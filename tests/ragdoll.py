@@ -207,10 +207,19 @@ def study(browser):
         impact(page, start)
         finish(page)
     # Outside the automatic jump line the standards must hold at every gait.
-    for gait in range(1, 5):
+    for gait in range(2, 5):
         hit = impact(page, [17, 2.22, 0, gait], fall=gait == 4, jump=False)
         assert not hit[3]
         finish(page)
+    # Walked into: he stops against the standard. No stumble, no pole down.
+    assert page.evaluate("""()=>{
+      const s=horse.state;
+      place([17,2.22,0,1]);
+      for(let i=0;i<600 && s.gait;i++) { tick(); checkPose(); }
+      return !s.crash && !s.gait && !s.v && s.x<20 && boxes.every(b=>b[5]?.down==null);
+    }"""), 'Expected a walking bump'
+    print('walk bump at the standard', flush=True)
+    page.evaluate('()=>{for(let i=0;i<240;i++) tick(); place([0,0,0,0]); for(let i=0;i<100;i++) tick(30)}')
     assert not errors, errors
     if '--sheet' in sys.argv:
         OUT.mkdir(parents=True, exist_ok=True)
