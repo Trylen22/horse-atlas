@@ -988,6 +988,11 @@ const updateLandscape = landscape(scene,sunDir,vnoise,mulberry);
 // Whatever a map adds (ridges, forest, clouds, barn lamps, baked shade) listens through onTime.
 const daylight = window.daylight = dayNight({ scene, renderer, sun, hemi, sunDir, fog: scene.fog.color, sky: updateLandscape.sky });
 for (const listen of [updateLandscape.time, fieldTime]) if (listen) daylight.onTime(listen);
+// Keep the unlit stretches of trail legible during the sun/moon handoff.
+// dayNight sets the base intensity before each callback.
+if (region) daylight.onTime(now => {
+  hemi.intensity += (1 - now.day) * (.26 + .78 * (1 - now.night));
+});
 
 // grass: a grid of small cells around the horse that leapfrog as he moves. All cells share one set of blades.
 // Cheap tricks: cells past the fade circle aren't drawn, far cells draw fewer blades (dense near, sparse far),

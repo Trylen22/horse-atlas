@@ -218,12 +218,13 @@ function pond(scene,part,r) {
       '#include <begin_vertex>\n lake=position.xy;');
     sh.fragmentShader='varying vec2 lake; uniform float pondTime; uniform vec3 pondSky;\n'+
       sh.fragmentShader.replace('#include <opaque_fragment>', `
-        float ripple=sin(lake.y*112.+sin(lake.x*17.+pondTime)+pondTime*1.4)
-                    *sin(lake.y*63.-lake.x*9.-pondTime);
+        float ripple=sin(lake.y*173.+sin(lake.x*31.+pondTime)+pondTime*1.4)
+                    *sin(lake.y*97.-lake.x*19.-pondTime)
+                    *sin(lake.x*26.+lake.y*51.+pondTime*.6);
         float fresnel=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
         float edge=smoothstep(.72,1.,length(lake));
-        outgoingLight=mix(outgoingLight,pondSky,(.22+.49*fresnel+.1*ripple)*(1.-edge));
-        outgoingLight+=pondSky*(.45*smoothstep(.78,1.,ripple)+.28*edge);
+        outgoingLight=mix(outgoingLight,pondSky,(.13+.39*fresnel+.08*ripple)*(1.-edge));
+        outgoingLight+=pondSky*(.56*smoothstep(.66,1.,ripple)+.28*edge);
         #include <opaque_fragment>`);
   };
   const water=new T.Mesh(new T.CircleGeometry(1,64),surface);
@@ -268,7 +269,7 @@ export function build(scene,random) {
   const lamps=stable(scene,part,shade.shadow);
   const bounce=finish();
   function time(now) {
-    lamps(now.lamps);
+    lamps(Math.sqrt(now.lamps));
     bounce.value=.025+.145*now.day;
     lake.sky.value.copy(now.horizonFar).lerp(now.horizonSun,.45);
     for(const sign of signs) sign.color.setScalar(.28+.72*now.day);
