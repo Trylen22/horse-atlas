@@ -1,7 +1,6 @@
 import * as T from 'three';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {SIZE} from './terrain.js';
-import {ground,noise,ramp,bank,forest,meadow,trailDistance,inPass,passage} from './valley.js';
+import {ground,noise,ramp,bank,forest,meadow,trailDistance,inPass} from './valley.js';
 
 // All chunks borrow these shapes. Release instance buffers on eviction, never
 // dispose the shared geometries, textures or shader programs with a chunk.
@@ -63,18 +62,30 @@ const far=fade(new T.MeshLambertMaterial(),265,346);
 
 // Build a sprig once, then scatter it in large drifts.
 function sprig() {
-  const parts=[];
+  const pos=[],colors=[];
+  function tri(a,b,c,light) {
+    pos.push(...a,...b,...c);
+    for(let i=0;i<3;i++)colors.push(light,light,light);
+  }
   for(let i=0;i<4;i++) {
     const x=Math.sin(i*4)*.35,z=Math.cos(i*4)*.38,h=.65+.12*i;
-    for(const [geo,c] of [[new T.PlaneGeometry(.027,h).translate(x,h*.5,z),0x426022],
-      [new T.OctahedronGeometry(.155).scale(1,.58,1).translate(x,h,z),0xffffff]]) {
-      const g=geo.index?geo.toNonIndexed():geo,n=g.attributes.position.count;
-      const a=new Float32Array(n*3),color=new T.Color(c);
-      for(let j=0;j<n;j++)color.toArray(a,j*3);
-      g.setAttribute('color',new T.BufferAttribute(a,3)); parts.push(g);
+    const base=[x,h,z];
+    tri([x-.04,0,z],[x+.005,0,z],base,.16);
+    tri([x,h*.43,z],[x-.09,h*.56,z+.04],[x-.14,h*.79,z+.07],.32);
+    function rim(k,r,dy){
+      const a=k*Math.PI/5;
+      return [x+r*Math.cos(a),h+dy,z+r*Math.sin(a)];
+    }
+    for(let j=0;j<10;j++) {
+      const edge=k=>k%2?rim(k,.075,.026):rim(k,.15,.071);
+      tri(base,edge(j+1),edge(j),j%2?1.21:.95);
     }
   }
-  return mergeGeometries(parts);
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  g.computeVertexNormals();
+  return g;
 }
 forms.sprig=sprig();
 
@@ -179,16 +190,25 @@ export function scenery(scene,random) {
     for(let k=0;k<36;k++) {
       const x=x0+r()*SIZE,z=z0+r()*SIZE;
       if(Math.abs(x-757)<82 && Math.abs(z+471)<55 || Math.abs(x-480)<60 && Math.abs(z+2040)<120 || Math.abs(x)<56 && Math.abs(z)<40 || trailDistance(x,z)<3 || inPass(x,z))continue;
-      const y=ground(x,z),s=.2+r()**3*(y>80?6:1.35);
+      const y=ground(x,z),s=.2+r()**3*(y>80?3.6:1.35);
       if(noise(x,z,48)<.56 && y<70 && bank(x,z)>3)continue;
       stone.part('rock',x,y,z,s*1.4,s*.85,s,0x787867,r(),r()*6);
+    }
+    if(z0>-551 && z0<-70 && Math.abs(x0)<1180 && r()<.53) {
+      for(let k=0;k<6;k++) {
+        const x=x0+9+r()*78,z=z0+9+r()*78;
+        if(trailDistance(x,z)<5 || bank(x,z)<6 || forest(x,z)>.3 || noise(x,z,46)>.52)continue;
+        const y=ground(x,z);
+        stone.part('disc',x,y+.7,z,.83,1.59,.83,0xd49a46,Math.PI/2);
+        for(const s of [-1,1])stone.part('disc',x+s*.46,y+.7,z,.839,.047,.839,0x896440,Math.PI/2);
+      }
     }
     for(const b of [stone,conifer,broad])b.finish();
     scene.add(group);
     return {x0,z0,group,trees,i,j};
   }
-  function thicket(cell) {
-    const {trees,x0,z0}=cell,g=cell.near=new T.Group();
+  function* thicket(cell) {
+    const {trees,x0,z0}=cell,g=new T.Group();
     const conifer=builder(g,pine.cross),broad=builder(g,oak.cross),trunk=builder(g,detail),flowers=builder(g,petal);
     const r=random(371+x0*753+z0);
     for(const {x,z,y,w,h,c,needle} of trees) {
@@ -199,6 +219,7 @@ export function scenery(scene,random) {
     }
     const lush=meadow(x0+48,z0+48)>.12;
     for(let k=0;k<(lush?8200:1100);k++) {
+      if(k%560===559)yield;
       const x=x0+r()*SIZE,z=z0+r()*SIZE;
       if(Math.abs(x)<53 && Math.abs(z)<36 || trailDistance(x,z)<1.9 || bank(x,z)<.1 || inPass(x,z))continue;
       const drift=noise(x+12,z-7,8);
@@ -212,7 +233,7 @@ export function scenery(scene,random) {
       if(mesh.material===petal)continue;
       mesh.castShadow=true;
     }
-    scene.add(g);
+    cell.near=g;scene.add(g);
   }
   function drop(group) {
     if(!group)return;
@@ -238,10 +259,15 @@ export function scenery(scene,random) {
     }
     const end=performance.now()+1.8;
     while(todo.length && performance.now()<end) {
-      const {i,j,d}=todo.shift(),key=i+j*256;
+      const {i,j,d}=todo[0],key=i+j*256;
       if(!cells.has(key))cells.set(key,stands(i,j));
       const cell=cells.get(key);
-      if(!cell.near && d<121)thicket(cell);
+      if(!cell.near && d<121) {
+        cell.work??=thicket(cell);
+        if(!cell.work.next().done)continue;
+        cell.work=null;
+      }
+      todo.shift();
     }
   }
   function time(now) {

@@ -209,6 +209,9 @@ function mill(site,r) {
     for(let k=0;k<6;k++)for(let j=-5;j<=5;j++)
       box(j*.72,-2.24+k*.392,s*9.14,.706,.386,1.83,stone());
   }
+  // A low landing at the door and timber sills for the wheel bearings.
+  for(let i=0;i<11;i++)box(-10,-.44,-7+i*.26,3.5,.15,.25,i%2?oak:honey);
+  for(const x of [-18.9,-11.1])box(x,.64,-5.8,.25,.28,4.3,chestnut);
   // Bank stones, cattails, reed rafts and five mallards.
   for(let i=0;i<740;i++) {
     const x=r()*114-42,z=r()*74-45,d=bank(x,z-560);
@@ -382,10 +385,23 @@ function falls(site,r) {
   }
   for(const s of [-1,1])for(let i=0;i<50;i++) {
     const x=5+s*(14+r()*42),z=-1+r()*4;
-    part('rock',x,12+r()*24,z,4+r()*4,18+r()*16,4+r()*3,0x77766a,r()*.13,r()*2);
+    part('rock',x,14+r()*8,z,4+r()*4,29+r()*19,4+r()*3,0x77766a,r()*.13,r()*2);
   }
   finish(true);
   const mat=new T.MeshLambertMaterial({transparent:true,opacity:.78,depthWrite:false});
+  const flow={value:0};
+  mat.onBeforeCompile=sh=>{
+    sh.uniforms.flow=flow;
+    sh.vertexShader='varying vec3 sheet;\n'+sh.vertexShader.replace('#include <project_vertex>', `
+      sheet=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
+      #include <project_vertex>`);
+    sh.fragmentShader='varying vec3 sheet; uniform float flow;\n'+sh.fragmentShader.replace('#include <opaque_fragment>', `
+      float band=sin(sheet.x*22.+sheet.z*7.+sin(sheet.y*.31+flow*3.));
+      float streak=sin(sheet.y*1.32+flow*14.+sheet.x*4.+band);
+      outgoingLight=mix(outgoingLight,vec3(.62,.83,.91)*max(.04,outgoingLight.g*1.6),.54+.25*streak);
+      diffuseColor.a*=.77+.13*band+.1*streak;
+      #include <opaque_fragment>`);
+  };
   const water=builder(site,mat),spray=new T.Group();site.add(spray);
   const mist=builder(spray,mat);
   for(let i=0;i<46;i++) {
@@ -396,7 +412,8 @@ function falls(site,r) {
   water.finish();mist.finish();
   site.userData.dispose=()=>mat.dispose();
   return (t,now,x,z)=>{
-    mat.opacity=.72*Math.min(1,Math.max(0,Math.hypot(x-486,z+2034)/10-.21));
+    flow.value=t;
+    mat.opacity=.78*Math.min(1,Math.max(0,Math.hypot(x-486,z+2034)/10-.21));
     spray.position.y=.65*sin(t*4.7);spray.position.x=sin(t*3);};
 }
 function hidden(site,r) {

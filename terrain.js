@@ -6,13 +6,13 @@ import {ground,bank,forest,meadow,noise,ramp,trailDistance,gorge} from './valley
 // surface sticking through the stream bed. Skirts close unmatched edge samples.
 export const SIZE=96;
 const stride=256, key=(i,j)=>i+j*stride;
-const sample=(x,z)=>ground(x,z);
-function geometry(x,z,step,n,skirt=true) {
+function* geometry(x,z,step,n,skirt=true) {
   const count=(n+1)**2+(skirt?4*(n+1):0);
   const pos=new Float32Array(count*3),uv=new Float32Array(count*2),color=new Float32Array(count*3);
   const indices=[];
   for(let i=0,k=0;i<=n;i++) for(let j=0;j<=n;j++,k++) {
-    const a=x+j*step,b=z+i*step,y=sample(a,b);
+    const a=x+j*step,b=z+i*step,y=ground(a,b);
+    if(skirt && k%1024===1023)yield;
     pos[k*3]=a;pos[k*3+1]=y;pos[k*3+2]=b;
     uv[k*2]=a/14;uv[k*2+1]=-b/14;
     const trail=step>4?0:Math.max(0,1-trailDistance(a,b)/5);
@@ -42,6 +42,31 @@ function geometry(x,z,step,n,skirt=true) {
     }
     g.setIndex(indices);
   }
+  // Project onto successively coarser triangles in the same diagonal
+  // convention as the index buffer. No more calls to the height function.
+  const levels=new Float32Array(count*4);
+  for(let i=0;i<=n;i++)for(let j=0;j<=n;j++) {
+    const k=i*(n+1)+j;
+    for(let l=0;l<4;l++) {
+      const q=(2<<l)/step;
+      if(q<=1){levels[k*4+l]=pos[k*3+1];continue;}
+      const u=j%q,v=i%q;
+      let base=k-u-v*(n+1),d=q;
+      let a=u/q,b=v/q;
+      if(a+b>1){base+=q*(n+2);d=-d;a=1-a;b=1-b;}
+      let y=(1-a-b)*pos[3*base+1];
+      if(a)y+=a*pos[3*(base+d)+1];
+      if(b)y+=b*pos[3*(base+d*(n+1))+1];
+      levels[k*4+l]=y;
+    }
+  }
+  if(skirt) {
+    let k=(n+1)**2;
+    for(const [base,d] of [[0,1],[n,n+1],[(n+1)**2-1,-1],[n*(n+1),-n-1]])
+      for(let i=0;i<=n;i++,k++)for(let l=0;l<4;l++)
+        levels[k*4+l]=levels[(base+i*d)*4+l]-step*5;
+  }
+  g.setAttribute('levels',new T.BufferAttribute(levels,4));
   return g;
 }
 
@@ -50,12 +75,21 @@ function geometry(x,z,step,n,skirt=true) {
 export function survey() {
   const size=73, data=new Float32Array(size*size*4);
   const texture=new T.DataTexture(data,size,size,T.RGBAFormat,T.FloatType);
-  const origin=new T.Vector2(Infinity,Infinity);
+  const origin=new T.Vector2(Infinity,Infinity),center=new T.Vector2();
+  const previous=new Float32Array(data.length);
   function refresh(x,z) {
     const a=Math.round(x/8)*8-36,b=Math.round(z/8)*8-36;
+    center.set(x,z);
     if(origin.x===a && origin.y===b)return;
+    const dx=a-origin.x,dz=b-origin.y;
+    previous.set(data);
     origin.set(a,b);
     for(let i=0,k=0;i<size;i++)for(let j=0;j<size;j++,k+=4) {
+      if(i+dz>=0 && i+dz<size && j+dx>=0 && j+dx<size) {
+        const old=k+(dz*size+dx)*4;
+        for(let c=0;c<4;c++) data[k+c]=previous[old+c];
+        continue;
+      }
       const u=a+j,v=b+i;
       data[k]=ground(u,v);
       data[k+1]=trailDistance(u,v);
@@ -64,11 +98,11 @@ export function survey() {
     }
     texture.needsUpdate=true;
   }
-  return {texture,origin,refresh};
+  return {texture,origin,center,refresh};
 }
 
 export function terrain(scene,material) {
-  const n=240, far=geometry(-1920,-3072,16,n,false);
+  const n=240, far=geometry(-1920,-3072,16,n,false).next().value;
   const atlas=new T.Mesh(far,material);
   scene.add(atlas);
   const live=new Map();
@@ -107,15 +141,18 @@ export function terrain(scene,material) {
     }
     const until=performance.now()+(jump?20:2.4);
     while(queue.length && (queue[0].d<36||performance.now()<until)) {
-      const item=queue.shift(),{i,j,step}=item,id=key(i,j);
+      const item=queue[0],{i,j,step}=item,id=key(i,j);
+      item.work??=geometry(i*SIZE,j*SIZE,step,SIZE/step);
+      const {done,value:g}=item.work.next();
+      if(!done) continue;
+      queue.shift();
       let m=live.get(id);
-      const g=geometry(i*SIZE,j*SIZE,step,SIZE/step);
       if(m) {m.geometry.dispose();m.geometry=g;}
       else {
         m=new T.Mesh(g,material);m.receiveShadow=true;
         scene.add(m);live.set(id,m);cover(i,j,true);
       }
-      m.userData=item;
+      m.userData={i,j,step};
     }
   }
   return {update,live};
@@ -129,8 +166,13 @@ export function surfaceShader(mat,shade) {
     sh.uniforms.shadeOn=shade.enabled;
     sh.uniforms.shadeDepth=shade.strength;
     sh.uniforms.localGrid={value:shade.grid.texture};
+    sh.uniforms.rider={value:shade.grid.center};
     sh.uniforms.gridOrigin={value:shade.grid.origin};
     sh.vertexShader=`varying vec2 fieldXZ;
+      #ifdef USE_MAP
+        attribute vec4 levels;
+        uniform vec2 rider;
+      #endif
       uniform sampler2D localGrid; uniform vec2 gridOrigin;
     `+sh.vertexShader.replace('#include <project_vertex>',`
       #ifdef USE_INSTANCING
@@ -148,6 +190,13 @@ export function surfaceShader(mat,shade) {
         vColor.rgb*=1.-s.a*.57;
       #else
         fieldXZ=position.xz;
+        // Blend before the CPU swaps topology. At the outside edge the
+        // elevations are already exactly those of the static 16 m survey.
+        float range=distance(fieldXZ,rider);
+        transformed.y=mix(transformed.y,levels.x,smoothstep(31.,43.,range));
+        transformed.y=mix(transformed.y,levels.y,smoothstep(95.,130.,range));
+        transformed.y=mix(transformed.y,levels.z,smoothstep(174.,230.,range));
+        transformed.y=mix(transformed.y,levels.w,smoothstep(280.,376.,range));
       #endif
       #include <project_vertex>`);
     sh.fragmentShader=`varying vec2 fieldXZ; uniform sampler2D shade; uniform bool shadeOn; uniform float shadeDepth;
@@ -160,12 +209,16 @@ export function surfaceShader(mat,shade) {
         float fleck=grain(floor(p*54.));
         float t=vColor.b;
         float country=smoothstep(0.,34.,max(abs(p.x)-53.,abs(p.y)-37.));
-        float mountain=smoothstep(60.,160.,vViewPosition.y*0.+cameraPosition.y-(vec4(vViewPosition,0.)*viewMatrix).y);
+        float mountain=smoothstep(60.,160.,cameraPosition.y-(vec4(vViewPosition,0.)*viewMatrix).y);
         float crag=max(mountain,1.-smoothstep(.57,.89,(vec4(normalize(vNormal),0.)*viewMatrix).y));
         vec3 greens=mix(vec3(.26,.30,.32),vec3(1.46,1.,.85),smoothstep(.0,.85,t));
         diffuseColor.rgb*=mix(vec3(1.),greens,country);
         vec3 stone=vec3(.232,.23,.208)*(.58+1.9*diffuseColor.g+.16*fleck);
         diffuseColor.rgb=mix(diffuseColor.rgb,stone,crag);
+        // Blue-grey scree in the shade, bands of snow on the high shoulders.
+        float altitude=cameraPosition.y-(vec4(vViewPosition,0.)*viewMatrix).y;
+        float snow=smoothstep(193.,253.,altitude+8.*sin(p.x*.06)+5.*sin(p.y*.18));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.81,.88,.92),snow);
         float grit=.72+fleck*.33+.23*grain(floor(p*6.));
         float wear=smoothstep(.54,.85,vColor.r+.12*(fleck-.5)+.1*sin(p.x*4.+p.y*3.));
         vec3 earth=vec3(.355,.213,.096)*grit;
@@ -179,8 +232,9 @@ export function surfaceShader(mat,shade) {
         diffuseColor.rgb*=mix(1.,texture2D(shade,fieldUV).r,shadeDepth);`);
     // Extend aerial perspective on high ground so the actual relief reads through the haze.
     if(mat.map) sh.fragmentShader=sh.fragmentShader.replace('#include <fog_fragment>',`
-      float veil=1.-exp(-.0043*max(0.,vFogDepth-30.));
-      gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,veil*(1.-.36*mountain)*.92);`);
+      float veil=1.-exp(-.0034*max(0.,vFogDepth-30.));
+      vec3 haze=mix(fogColor,fogColor*vec3(.57,.69,.80),mountain);
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,haze,veil*(1.-.18*mountain)*.94);`);
   };
 }
 
@@ -195,8 +249,10 @@ export function water(scene) {
   function mirror(renderer,camera,x,z) {
     const d=bank(x,z);
     strength.value=ramp(59,22,d);
-    if(!strength.value || camera.position.y<=-1)return 0;
+    if(!strength.value || camera.position.y<=-1){strength.value=0;return 0;}
     reflected.copy(camera,false); reflected.layers.set(1);
+    reflected.far=110;
+    reflected.updateProjectionMatrix();
     reflected.position.y=-2-camera.position.y;
     camera.getWorldDirection(aim); aim.y*=-1;
     reflected.lookAt(aim.add(reflected.position));
@@ -238,7 +294,7 @@ export function water(scene) {
       float fresnel=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
       vec2 uv=.5+.5*projected.xy/projected.w;
       vec3 bankView=texture2D(reflectedView,uv+vec2(.008,.044)*r).rgb;
-      vec3 reflected=mix(skyLight,bankView,bankStrength);
+      vec3 reflected=mix(skyLight,bankView,bankStrength*(1.-smoothstep(46.,125.,length(vViewPosition))));
       outgoingLight=mix(outgoingLight,reflected,.22+.53*fresnel+.11*r);
       outgoingLight+=skyLight*(.44*smoothstep(.41,.67,r));
       #include <opaque_fragment>`);

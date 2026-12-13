@@ -199,8 +199,8 @@ export function buildField(scene, random, sunDir) {
           if(along && side===-1 && t>=0 && t<=6.5) {
             if(t<6.5) {r();r();r();continue;}
           } else {
-          rail(t,height/2,.17,height,.17,0x805838);
-          rail(t,height,.18,.045,.18,oak);
+            rail(t,height/2,.17,height,.17,0x805838);
+            rail(t,height,.18,.045,.18,oak);
           }
         }
         if (i===n) continue;
@@ -332,8 +332,10 @@ export function buildField(scene, random, sunDir) {
   light.position.set(-9,3.1,-27.5);
   scene.add(light);
   const stats={reflectionCalls:0};
-  let fieldRenderer;
+  let fieldRenderer,atFarm=true;
   function update(camera,x,z,quality,shadow,t,target,examining) {
+    atFarm=Math.abs(x)<108 && Math.abs(z)<92;
+    fixtures.visible=Math.hypot(x,z)<470;
     sites.update(x,z,t);
     woods.update(x,z,t);
     stream.clock.value=t;
@@ -369,7 +371,7 @@ export function buildField(scene, random, sunDir) {
     const dx=camera.position.x-x, dz=camera.position.z-z;
     stable.visible = hit(barn,x,z,dx,dz,0)>1;
     details.visible = camera.position.distanceTo(stable.position)<25+24*quality;
-    shade.enabled.value=shadow;
+    shade.enabled.value=shadow && atFarm;
     stats.reflectionCalls=stream.mirror(fieldRenderer,camera,x,z);
   }
   // What the farm does with the time of day (daynight.js onTime).
@@ -380,7 +382,7 @@ export function buildField(scene, random, sunDir) {
     stream.time(now);
     fieldRenderer=now.renderer;
     shade.strength.value=now.shade;
-    shade.cast(now.renderer,now.light);
+    if(atFarm)shade.cast(now.renderer,now.light);
     light.intensity=38*now.lamps;
     panes.visible=now.lamps>0;
     glass.color.copy(dark).lerp(warm,now.lamps);
