@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { X,Z,FARM } from './world.js';
+
 
 const tau = 2*Math.PI;
 
@@ -141,98 +141,15 @@ function ranges(scene,noise) {
   return time;
 }
 
-// A branch silhouette for the far stand. The quad rotates around the trunk in the vertex shader.
-function pineCard(r) {
-  const cv=document.createElement('canvas');cv.width=128;cv.height=256;
-  const g=cv.getContext('2d');
-  g.fillStyle='#544536';g.fillRect(62,12,5,244);
-  for(let i=214;i>0;i--) {
-    const side=r()<.5?-1:1, span=side*(4+i*(.1+.17*r()));
-    const v=130+Math.floor(55*r()+45*(1-i/214));
-    g.fillStyle='rgb('+v+','+v+','+v+')';
-    g.beginPath();g.moveTo(64,i);g.lineTo(64+span,i+Math.abs(span)*.53);
-    g.lineTo(64,i+8+i*.06);g.fill();
-  }
-  const mat=new T.MeshBasicMaterial({map:new T.CanvasTexture(cv),alphaTest:.36,side:T.DoubleSide,toneMapped:false});
-  mat.onBeforeCompile=sh=>{
-    sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>',`
-      vec4 mvPosition=modelViewMatrix*instanceMatrix*vec4(0.,position.y,0.,1.);
-      mvPosition.x+=position.x*instanceMatrix[0].x;
-      gl_Position=projectionMatrix*mvPosition;`);
-  };
-  return mat;
-}
-
-export function landscape(scene,sun,noise,random) {
-  const r=random(723), dome=atmosphere(scene,sun,noise);
+export function landscape(scene,sun,noise) {
+  const dome=atmosphere(scene,sun,noise);
   const ridge=ranges(scene,noise);
-  // Open pasture: no forest ring, and the ridges stay on the horizon however far he goes.
-  if (!FARM) {
-    const roam=camera=>{
-      dome.position.copy(camera.position);
-      ridge.mesh.position.set(camera.position.x,0,camera.position.z);
-    };
-    roam.sky=dome.material.uniforms;
-    roam.time=now=>{ dome.time(now); ridge(now); };
-    return roam;
-  }
-  const trees=[], ob=new T.Object3D();
-  for (let i=0;i<1700;i++) {
-    const a=r()*tau, distance=1.18+2.6*r()**1.4;
-    const x=X*Math.cos(a), z=Z*Math.sin(a);
-    const scale=distance/Math.max(Math.abs(x/X),Math.abs(z/Z));
-    const clump=noise(x*.12,z*.12,0);
-    if (clump<.34 && distance<1.9) continue;
-    trees.push([x*scale,z*scale,(3+9*r())*(.45+clump),r()]);
-  }
-  const card=new T.InstancedMesh(new T.PlaneGeometry(),pineCard(r),trees.length);
-  // Nearby trees have depth from three crossing branch planes and a tapered trunk.
-  const crown=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
-    map:card.material.map,alphaTest:.36,side:T.DoubleSide,toneMapped:false
-  }),trees.length*3);
-  const trunk=new T.InstancedMesh(new T.CylinderGeometry(.5,1,1,6),new T.MeshLambertMaterial({color:0x573f2b}),trees.length);
-  for(const mesh of [card,crown,trunk]) {mesh.frustumCulled=false;scene.add(mesh);}
-  function add(mesh,x,y,z,w,h,c,angle=0) {
-    ob.rotation.y=angle;
-    ob.position.set(x,y,z);ob.scale.set(w,h,w);ob.updateMatrix();
-    if(c)mesh.setColorAt(mesh.count,c);
-    mesh.setMatrixAt(mesh.count++,ob.matrix);
-  }
-  let lx=Infinity,lz=Infinity,lq;
-  // For daynight.js: the dome's uniforms, and what this map does with the time of day.
-  // Forest cards are unlit, so they take the light the pasture is getting, a little
-  // deeper at night because their painted haze is pale.
-  update.sky=dome.material.uniforms;
-  update.time=now=>{
-    dome.time(now); ridge(now);
-    const a=now.ambient, m=now.ambientMorning, k=.45+.55*now.day;
-    card.material.color.setRGB(Math.min(1.12,k*a.r/m.r),Math.min(1.12,k*a.g/m.g),Math.min(1.12,k*a.b/m.b));
-    crown.material.color.copy(card.material.color);
-  };
-  return update;
-  function update(camera,q) {
+  ridge.mesh.scale.setScalar(4);
+  function update(camera) {
     dome.position.copy(camera.position);
-    const {x,z}=camera.position, tier=q>.65?2:q>.32?1:0;
-    if(Math.hypot(x-lx,z-lz)<2 && tier===lq)return;
-    lx=x;lz=z;lq=tier;
-    card.count=crown.count=trunk.count=0;
-    for(const [tx,tz,h,tint] of trees) {
-      const d=Math.hypot(tx-x,tz-z);
-      const col=new T.Color(0x193c30).lerp(new T.Color(0x546631),tint);
-      col.lerp(new T.Color(0x759899),Math.min(.93,d/245));
-      if (d>24+10*tier) {
-        add(card,tx,h*.5,tz,h*.48,h,col);
-      } else {
-        add(trunk,tx,h*.21,tz,.015*h,h*.42);
-        for(let i=0;i<3;i++) {
-          add(crown,tx,h*.5,tz,h*.49,h,col,tint*tau+i*Math.PI/3);
-          col.multiplyScalar(1.05);
-        }
-      }
-    }
-    for(const m of [card,crown,trunk]) {
-      m.instanceMatrix.needsUpdate=true;
-      if(m.instanceColor)m.instanceColor.needsUpdate=true;
-    }
+    ridge.mesh.position.copy(camera.position);
   }
+  update.sky=dome.material.uniforms;
+  update.time=now=>{ dome.time(now); ridge(now); };
+  return update;
 }

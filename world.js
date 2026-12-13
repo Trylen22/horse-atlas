@@ -2,31 +2,27 @@ import {jumpPlan,startJump} from './jump.js';
 import {clearOfRail} from './ragdoll.js';
 import * as T from 'three';
 
-import * as explore from './explore.js';
+import * as valley from './valley.js';
+import {survey,surfaceShader,water} from './terrain.js';
 
-export const mapId = (() => {
-  let id = new URLSearchParams(location.search).get('map');
-  try { id ||= localStorage.getItem('horseAtlasMap'); } catch {}
-  return id === 'explore' || id === 'roam' ? id : 'farm';
-})();
-export const FARM = mapId === 'farm';
-export const region = mapId === 'explore' ? explore : null;
-export const X = FARM ? 52 : region?.extent ?? 1e6, Z = FARM ? 36 : X;
-const barn = [-15, -3, -36, -24]; // west, east, back, apron
-const walls = FARM ? [[-60,-X,-44,44],[X,60,-44,44],[-60,60,-44,-Z],[-60,60,Z,44], barn] : region?.walls ?? [];
+const url=new URL(location.href);
+const selection=url.searchParams.get('map');
+if(selection==='explore') {
+  url.searchParams.delete('map');
+  history.replaceState(null,'',url);
+}
+export const FARM=selection!=='roam';
+export const region=FARM ? valley : null;
+export const X=FARM?52:1e6,Z=FARM?36:1e6;
+const barn=[-15,-3,-36,-24];
+// Thin fences have two working faces. Outside approaches must meet the same rails.
+const walls=FARM ? [[-52,-52,-36,36],[52,52,-36,36],[-52,52,36,36],
+  [-52,0,-36,-36],[6.5,52,-36,-36],barn] : [];
 
-// As he approaches a rail, bring the standing pivot under his barrel so
-// repeated pivots cannot walk his root sideways through a wall.
 export function pivotRoom(s) {
-  if (region) {
-    let room=1;
-    for (const [l,r,b,f] of walls) room=Math.min(room,Math.max(l-s.x,s.x-r,b-s.z,s.z-f)-2);
-    return Math.max(0,room);
-  }
-  if (!FARM) return 1;
-  const [l,r,,f]=barn;
-  const gap=Math.min(X-Math.abs(s.x),Z-Math.abs(s.z),Math.max(l-s.x,s.x-r,s.z-f));
-  return Math.max(0,Math.min(1,gap-2));
+  let room=1;
+  for(const [l,r,b,f] of walls) room=Math.min(room,Math.max(l-s.x,s.x-r,b-s.z,s.z-f)-2);
+  return Math.max(0,room);
 }
 
 // Slab intersection, in metres along the ray. Expand each obstacle by body clearance.
@@ -39,7 +35,7 @@ function hit([l,r,b,f], x,z, dx,dz, pad) {
 
 const jumps = (FARM ? [
   [20,0,0x983d2b], [-23,-10,0x235e60], [3,16,0x36537b]
-] : region?.jumps ?? []).map(([x,z,color])=>({x,z,color}));
+] : []).map(([x,z,color])=>({x,z,color}));
 
 // [west, east, back, front, top, optional breakaway hurdle]. Include
 // the post caps, gate hardware, standards, wings and low bracing feet.
@@ -106,7 +102,7 @@ export function tickRails(A,dt) {
 // Space commits to the full arc, even while guidance is braking.
 export function manualJump(A) {
   const s=A.state;
-  startJump(A,jumpPlan(s,s.gait>=2 && s.v>=2.3 && hurdleAhead(s)<=4));
+  startJump(A,jumpPlan(s,s.gait>=2 && s.v>=2.3 && hurdleAhead(s)<=4),region?.height);
 }
 
 // Project the current track onto the rail. Hurdles never enter the steering rays.
@@ -137,7 +133,7 @@ export function guide(A, cmd, stopDist, vForDist, canJump) {
       // On a short stride, take off closer so the hind feet clear before descent.
       const offset=plan.speed<5 ? -.16 : .15;
       if (distance<=plan.speed*(plan.prep+plan.air/2)+offset) {
-        startJump(A,plan);
+        startJump(A,plan,region?.height);
         if (s.flight) return 0;
       }
     }
@@ -165,7 +161,7 @@ export function guide(A, cmd, stopDist, vForDist, canJump) {
 }
 
 export function buildField(scene, random, sunDir) {
-  if (!FARM && !region) {
+  if (!FARM) {
     const texture = new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);
     texture.needsUpdate = true;
     return {update() {}, shade:{texture,enabled:{value:false},strength:{value:1}}};
@@ -198,8 +194,12 @@ export function buildField(scene, random, sunDir) {
         const t = i*step-span;
         if (along || i && i<n) {
           const height = 1.42+r()*.07;
+          if(along && side===-1 && t>=0 && t<=6.5) {
+            if(t<6.5) {r();r();r();continue;}
+          } else {
           rail(t,height/2,.17,height,.17,0x805838);
           rail(t,height,.18,.045,.18,oak);
+          }
         }
         if (i===n) continue;
         if (along && side===1 && t===0) {
@@ -241,17 +241,6 @@ export function buildField(scene, random, sunDir) {
     j.mesh=rails;
     j.dummy=pole;
     j.invalidate=()=>{ shadeDirty=true; };
-  }
-
-  if (region) {
-    const field=region.build(fixtures,random);
-    const projection=shadeMap(fixtures,160,160,region.height);
-    field.shade.projection=projection;
-    return {...field,time(now) {
-      field.time(now);
-      projection.strength.value=now.shade;
-      projection.cast(now.renderer,now.light);
-    }};
   }
 
   // Local origin at the centre of the open threshold.
@@ -324,6 +313,8 @@ export function buildField(scene, random, sunDir) {
   }
   const details = batch(stable);
   const shade=shadeMap(fixtures);
+  shade.grid=survey();
+  const stream=water(scene),eye=new T.Vector3();
   // Lamplight: window panes, gable louvres and the aisle bulbs warm up
   // after dusk, and one lamp inside the doorway lights the aisle and the apron.
   const glass=new T.MeshBasicMaterial({color:0x263332,toneMapped:false});
@@ -338,7 +329,21 @@ export function buildField(scene, random, sunDir) {
   light.position.set(-9,3.1,-27.5);
   scene.add(light);
   let fieldRenderer;
-  function update(camera,x,z,quality,shadow) {
+  function update(camera,x,z,quality,shadow,t,target,examining) {
+    stream.clock.value=t;
+    shade.grid.refresh(x,z);
+    eye.copy(camera.position);
+    if(!examining) {
+      const p=camera.position;
+      p.y=Math.max(p.y,region.height(p.x,p.z)+.55);
+      for(let i=1;i<=10;i++) {
+        const a=i/10,u=target.x+(p.x-target.x)*a,v=target.z+(p.z-target.z)*a;
+        if(region.height(u,v)+.28>target.y+(p.y-target.y)*a){
+          p.lerp(target,1-(i-1)*.1); break;
+        }
+      }
+      camera.lookAt(target);
+    }
     if (shadeDirty && fieldRenderer) {
       shade.cast(fieldRenderer,sunDir,true);
       shadeDirty=false;
@@ -351,6 +356,7 @@ export function buildField(scene, random, sunDir) {
   // What the farm does with the time of day (daynight.js onTime).
   const dark=new T.Color(0x263332), warm=new T.Color().setRGB(1,.70,.34);
   function time(now) {
+    stream.time(now);
     fieldRenderer=now.renderer;
     shade.strength.value=now.shade;
     shade.cast(now.renderer,now.light);
@@ -358,7 +364,9 @@ export function buildField(scene, random, sunDir) {
     panes.visible=now.lamps>0;
     glass.color.copy(dark).lerp(warm,now.lamps);
   }
-  return {update,shade,time};
+  return {update,shade,time,restore(camera,target){
+    camera.position.copy(eye);camera.lookAt(target);
+  }};
 }
 
 // Sun or moon projection for distant props. The horse keeps its small, high-resolution
@@ -403,26 +411,5 @@ function shadeMap(fixtures, halfX=64, halfZ=48, elevation=null) {
 }
 
 export function receiveShade(mat, map) {
-  if (region) return map.apply?.(mat);
-  const build=mat.onBeforeCompile;
-  mat.onBeforeCompile=shader=>{
-    build.call(mat,shader);
-    shader.uniforms.shade={value:map.texture};
-    shader.uniforms.shadeOn=map.enabled;
-    shader.uniforms.shadeDepth=map.strength;
-    shader.vertexShader='varying vec2 fieldUV;\n'+shader.vertexShader.replace('#include <project_vertex>',`
-      #include <project_vertex>
-      #ifdef USE_INSTANCING
-        fieldUV=ipos.xz;
-      #else
-        fieldUV=(modelMatrix*vec4(transformed,1.)).xz;
-      #endif
-      fieldUV=fieldUV/vec2(128.,96.)+.5;`);
-    shader.fragmentShader='varying vec2 fieldUV; uniform sampler2D shade; uniform bool shadeOn; uniform float shadeDepth;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
-      #include <color_fragment>
-      vec2 field=abs(fieldUV-.5)*vec2(128.,96.);
-      float edge=max(field.x-${X}.0,field.y-${Z}.0);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.042,.091,.058),.88*smoothstep(1.,32.,edge));
-      if(shadeOn)diffuseColor.rgb*=mix(1.,texture2D(shade,fieldUV).r,shadeDepth);`);
-  };
+  if (region) surfaceShader(mat,map);
 }

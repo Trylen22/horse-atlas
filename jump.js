@@ -22,7 +22,7 @@ export function jumpPlan(s, hurdle=false) {
   return {power,speed,push,air,support,prep,recover,t:-prep,u:0,lift:0};
 }
 
-export function startJump(A, f=jumpPlan(A.state)) {
+export function startJump(A, f=jumpPlan(A.state), height=()=>0) {
   const s=A.state;
   if (s.flight || s.crash || A.cart.on || A.long.n || A.pm.on || A.idle.id ||
       s.turnTo!==null || s.rear>=0 || s.pendingRear || s.spookT>=0 || s.sliding!==null) return;
@@ -47,6 +47,8 @@ export function startJump(A, f=jumpPlan(A.state)) {
     return {hold,release,on,off,land,gather,landing,from:L.gNow.clone(),planted:L.stance,
       angles:L.ang.slice(),phi:L.phi,glide:[L.gx,L.gy]};
   });
+  const groundAt=t=>height(s.x+Math.cos(s.yaw)*v*t,s.z-Math.sin(s.yaw)*v*t);
+  f.launch=groundAt(f.prep); f.land=groundAt(f.prep+air);
   s.flight=f;
   s.v=v;
   s.omegaF=0;

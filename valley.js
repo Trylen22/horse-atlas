@@ -1,0 +1,201 @@
+// Metres in the farm's frame. North is -Z. All the streams meet at -1 m.
+import * as T from 'three';
+
+export const places = {
+  farm:[0,0], mill:[0,-560], homestead:[-904,-612], orchard:[890,-466],
+  meadow:[-870,-1240], lake:[-96,-1240], creek:[920,-1210],
+  forest:[-866,-1860], lookout:[-1040,-2360], falls:[480,-2040],
+  hidden:[480,-2330], upper:[1080,-1880], ridge:[-295,-2500]
+};
+const {sin,cos,abs,min,max,sqrt}=Math;
+const mix=(a,b,k)=>a+(b-a)*k;
+export function ramp(a,b,x) {
+  const k=min(1,max(0,(x-a)/(b-a)));
+  return k*k*(3-2*k);
+}
+function hill(x,z,a,b,w,d=w) {
+  const u=(x-a)/w,v=(z-b)/d;
+  return ramp(1,0,sqrt(u*u+v*v));
+}
+function hash(x,z) {
+  let h=Math.imul(x,374761393)+Math.imul(z,668265263);
+  h=Math.imul(h^(h>>>13),1274126177);
+  return ((h^(h>>>16))>>>0)/4294967296;
+}
+export function noise(x,z,size) {
+  x/=size; z/=size;
+  const a=Math.floor(x),b=Math.floor(z),u=ramp(0,1,x-a),v=ramp(0,1,z-b);
+  return mix(mix(hash(a,b),hash(a+1,b),u),mix(hash(a,b+1),hash(a+1,b+1),u),v);
+}
+export function forest(x,z) {
+  return max(ramp(140,290,z),ramp(.08,.38,hill(x,z,-830,-1860,790,535)),
+    .94*hill(x,z,1250,-850,330,760),.88*hill(x,z,-1250,-290,360,690));
+}
+export function meadow(x,z) {
+  return max(hill(x,z,-870,-1240,600,515),hill(x,z,1080,-1880,425,390));
+}
+export function gorge(z) { return -1460+34*sin(z*.009)+19*sin(z*.025); }
+export function east(z) { return 1460+48*cos(z*.008)+25*sin(z*.027); }
+export function north(x) { return -2630+65*cos(x*.009)+25*sin(x*.03); }
+
+// The pond widens upstream (east) of the wheel. Gentle banks mark the fords.
+export function millRun(x) {
+  return -560+ramp(28,160,abs(x))*(52*sin(x/138)+19*sin(x/41)+6*sin(x/17));
+}
+export function willow(z) {
+  return 920+ramp(8,90,abs(z+1210))*(69*sin(z/112)+22*sin(z/37)+9*cos(z/14));
+}
+function outlet(z) {return -96+88*sin((z+1240)/310)+29*sin(z/51)+370*ramp(-1090,-631,z);}
+function inlet(z) {const u=z+1720;return 480-ramp(-1995,-1350,z)*(520+ramp(38,150,abs(u))*(48*sin(z/72)+7*sin(z/18)));}
+export function lake(x,z) {
+  const u=(x+96)/302,v=(z+1240)/232;
+  return (sqrt(u*u+v*v)-1)*242+18*sin(x*.022+z*.014)+10*sin(z*.042)+8*cos(x*.051);
+}
+// Signed metres from the closest bank. Distance fields also drive rushes, mud and sound.
+export function bank(x,z) {
+  let d=lake(x,z);
+  if (z>-1180) {
+    d=min(d,max(abs(z-millRun(x))-7,x-960),
+      (Math.hypot((x-59)*.66,z+545)-26),max(abs(x-outlet(z))-6,z-millRun(x),-1160-z));
+  }
+  if(z<-1080) d=min(d,max(abs(x-inlet(z))-5,-2031-z,z+1240),Math.hypot(x-480,z+2014)-23);
+  return min(d,max(abs(x-willow(z))-8,-1580-z,z-millRun(x)),Math.hypot(x-willow(-1580),z+1580)-16);
+}
+export function ford(x,z) {
+  return max(hill(x,z,920,-1210,45,25),hill(x,z,-570,millRun(-570),30,60),
+    hill(x,z,outlet(-830),-830,55,22),hill(x,z,inlet(-1720),-1720,52,21));
+}
+export const inBridge=(x,z)=>abs(x)<3.6 && abs(z+560)<13;
+export function passage(z) {return 486+7*sin((z+2040)*.052);}
+export const inPass=(x,z)=>z<-2034 && z>-2200 && abs(x-passage(z))<4;
+
+// Bare terrain and the walkable surface differ only under the bridge and jetty.
+export function ground(x,z) {
+  const apron=max(abs(x)-55,abs(z)-39);
+  if(apron<=0) return 0;
+  const wall=max(x-east(z),north(x)-z);
+  const rock=noise(x,z,109)*.59+noise(x,z,42)*.28+noise(x,z,15)*.13;
+  const highland=ramp(-1770,-2540,z);
+  let y=2+23*noise(x,z,220)+6*noise(x,z,85)+1.3*noise(x,z,24)
+    +.26*noise(x,z,7)+17*sin(x*.009)*sin(z*.007)*noise(x,z,410);
+  y*=1-.86*meadow(x,z);
+  y+=56*hill(x,z,890,-466,392,340)+31*hill(x,z,-550,-220,397,215)
+    +19*hill(x,z,190,-294,147,238)+highland*(55+32*noise(x,z,175)+9*rock)
+    +95*hill(x,z,-1040,-2360,440,346)+72*hill(x,z,-295,-2500,540,204)
+    +ramp(-183,193,wall)*(123+362*rock)+ramp(300,730,z)*(80+160*rock);
+  // Ring of granite around the hanging pasture. A winding cleft is roofed with stone.
+  if(z<-1980 && abs(x-480)<410) {
+    const rim=Math.hypot((x-480)*1.05,(z+2330)*.86);
+    const floor=4+5*noise(x,z,110)+.4*noise(x,z,12);
+    const ridge=76+rock*84;
+    y=mix(y,mix(floor,ridge,ramp(127,208,rim)),ramp(366,240,rim)*ramp(-2027,-2042,z));
+    if(z>-2200) y=mix(y,mix(0,floor,ramp(-2070,-2180,z)),ramp(8,3,abs(x-passage(z))));
+  }
+  const mill=max(abs(x)-32,abs(z+560)-33);
+  y*=ramp(0,80,mill);
+  y*=ramp(0,65,apron);
+  const d=bank(x,z);
+  const shelf=mix(-2.45,-1.18,ramp(.12,.72,ford(x,z)));
+  const edge=mix(shelf,-1,ramp(-4,0,d))+ramp(0,5,d);
+  if (d<205) {
+    // Keep the lip above the falls and flatten the apron on either side of the bridge.
+    const cut=125+75*highland;
+    y=mix(edge,y,ramp(2,cut,d)+(1-ramp(2,cut,d))*ramp(-2031,-2042,z));
+  }
+  if(z<-2016 && z>-2080) {
+    const lip=ramp(-2016,-2034,z)*ramp(-2080,-2060,z);
+    y=mix(y,0,lip*ramp(18,9,abs(x-490)));
+  }
+  const w=x-gorge(z);
+  y=mix(-45+6*rock,y,ramp(0,28,w));
+  if(w<-46) y+=ramp(-46,-130,w)*(135+160*rock);
+  return y;
+}
+export const onPier=(x,z)=>abs(x+96)<1.9 && z>=-1052 && z<=-972;
+export function height(x,z) {
+  if(inBridge(x,z)) return .23*ramp(13,10,abs(z+560));
+  if(onPier(x,z)) return max(-.09,ground(x,z));
+  return ground(x,z);
+}
+export function wet(x,z) {return height(x,z)<-1;}
+export function waterSound(x,z) {
+  return max(.54*ramp(48,-3,bank(x,z)),ramp(98,8,Math.hypot(x-480,z+2040)),ramp(90,20,x-gorge(z)));
+}
+export function pace(s) {
+  const {x,z,yaw}=s;
+  const grade=height(x+cos(yaw),z-sin(yaw))-height(x,z);
+  return (wet(x,z)?.46:1)*max(.42,1-.56*max(0,grade));
+}
+export function walkable(x,z) {
+  if(z>298 || x<gorge(z)+25 || x>east(z) || z<north(x)) return false;
+  if(height(x,z)<-1.58) return false;
+  const dx=height(x+.7,z)-height(x-.7,z),dz=height(x,z+.7)-height(x,z-.7);
+  return dx*dx+dz*dz<1.21;
+}
+export function contain(s,oldX,oldZ) {
+  if(walkable(s.x,s.z)) return;
+  if(walkable(oldX,s.z)) s.x=oldX;
+  else if(walkable(s.x,oldZ)) s.z=oldZ;
+  else {s.x=oldX;s.z=oldZ;s.v=0;}
+}
+const up=new T.Vector3(0,1,0), normal=new T.Vector3(), tilt=new T.Quaternion();
+export function align(group,flight) {
+  const {x,z}=group.position;
+  let y=height(x,z);
+  // Use the takeoff-to-landing chord while airborne: don't follow hollows mid-jump.
+  if(flight && flight.t>=0 && flight.t<=flight.air) {
+    const u=flight.u;
+    y=mix(flight.launch,flight.land,u);
+  }
+  normal.set(height(x-.5,z)-height(x+.5,z),1,height(x,z-.5)-height(x,z+.5)).normalize();
+  group.position.y+=y;
+  group.quaternion.premultiply(tilt.setFromUnitVectors(up,normal));
+  group.updateMatrixWorld(true);
+}
+
+// Survey stakes. Subdivide twice with corner cutting, retaining the ends at junctions.
+const {mill,homestead,orchard,meadow:flowers,forest:pines,lookout,upper,ridge}=places;
+export const trails=[
+  [[3,-23],[3.25,-40],[4,-56],[19,-91],[-15,-172],[-58,-260],[-22,-345],[24,-444],[0,-501],[0,-538],mill,[0,-615],[-46,-716],[-55,-856],[-96,-972]],
+  [[0,-538],[-65,-528],[-192,-420],[-371,-435],[-570,millRun(-570)+67],[-570,millRun(-570)-64],[-704,-677],homestead],
+  [[0,-538],[58,-503],[181,-417],[345,-397],[517,-320],[711,-375],orchard],
+  [homestead,[-942,-796],[-786,-967],[-918,-1124],flowers,[-782,-1480],[-888,-1705],pines,[-1000,-2060],[-939,-2182],lookout],
+  [flowers,[-650,-1254],[-494,-1308],[-432,-1165],[-397,-1005],[-248,-918],[-96,-972]],
+  [[-55,-856],[95,-829],[outlet(-830)-74,-830],[outlet(-830)+82,-830],[537,-947],[710,-1043],[850,-1210],[990,-1210],[1150,-1340],[1094,-1670],upper],
+  [orchard,[1010,-350],[1180,-420],[1200,-735],[1065,-901],[1097,-1107],[990,-1210]],
+  [pines,[-639,-1805],[-520,-1690],[-220,-1623],[47,-1689],[inlet(-1720)-65,-1720],[inlet(-1720)+63,-1720],[503,-1857],[517,-1982],[513,-2026],[494,-2035],[486,-2036]],
+  [[517,-1982],[702,-1864],[928,-1811],upper],
+  [[537,-947],[348,-1111],[317,-1360],[339,-1537],[inlet(-1720)+63,-1720]],
+  [lookout,[-801,-2334],[-623,-2411],[-459,-2372],ridge]
+].map(points=>{
+  for(let i=0;i<2;i++) {
+    const result=[points[0]];
+    for(let j=1;j<points.length;j++) for(const k of [.25,.75]) {
+      const a=points[j-1],b=points[j];
+      result.push([mix(a[0],b[0],k),mix(a[1],b[1],k)]);
+    }
+    result.push(points.at(-1)); points=result;
+  }
+  return points;
+});
+const grid=new Map();
+for(const path of trails) for(let i=1;i<path.length;i++) {
+  const [x,z]=path[i-1],[a,b]=path[i],dx=a-x,dz=b-z;
+  if(!dx && !dz)continue;
+  for(let u=Math.floor((min(x,a)-12)/64);u<=(max(x,a)+12)/64;u++)
+    for(let v=Math.floor((min(z,b)-12)/64);v<=(max(z,b)+12)/64;v++) {
+      const key=u+v*256;
+      if(!grid.has(key))grid.set(key,[]);
+      grid.get(key).push([x,z,dx,dz,1/(dx*dx+dz*dz)]);
+    }
+}
+export function trailDistance(x,z) {
+  const lines=grid.get(Math.floor(x/64)+256*Math.floor(z/64));
+  if(!lines)return 12;
+  let best=144;
+  for(const [a,b,u,v,k] of lines) {
+    const t=min(1,max(0,((x-a)*u+(z-b)*v)*k));
+    best=min(best,(x-a-t*u)**2+(z-b-t*v)**2);
+  }
+  return sqrt(best);
+}

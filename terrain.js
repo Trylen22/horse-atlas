@@ -1,0 +1,212 @@
+import * as T from 'three';
+import {ground,bank,forest,meadow,noise,ramp,trailDistance,gorge} from './valley.js';
+
+// Fixed 96 m cells, power-of-two sample spacing. Keep a single, indexed 16 m
+// survey behind them. Only its replaced cells need holes, never a second terrain
+// surface sticking through the stream bed. Skirts close unmatched edge samples.
+export const SIZE=96;
+const stride=256, key=(i,j)=>i+j*stride;
+const sample=(x,z)=>ground(x,z);
+function geometry(x,z,step,n,skirt=true) {
+  const count=(n+1)**2+(skirt?4*(n+1):0);
+  const pos=new Float32Array(count*3),uv=new Float32Array(count*2),color=new Float32Array(count*3);
+  const indices=[];
+  for(let i=0,k=0;i<=n;i++) for(let j=0;j<=n;j++,k++) {
+    const a=x+j*step,b=z+i*step,y=sample(a,b);
+    pos[k*3]=a;pos[k*3+1]=y;pos[k*3+2]=b;
+    uv[k*2]=a/14;uv[k*2+1]=-b/14;
+    const trail=step>4?0:Math.max(0,1-trailDistance(a,b)/5);
+    const soil=ramp(6,-1,bank(a,b));
+    const woods=forest(a,b),gold=meadow(a,b);
+    const tint=ramp(0,53,Math.max(Math.abs(a)-53,Math.abs(b)-37));
+    color[3*k]=trail; color[3*k+1]=soil;
+    color[3*k+2]=tint*(.52+gold*.4-woods*.49+.18*(noise(a,b,24)-.5));
+    if(i<n && j<n) indices.push(k,k+n+1,k+1,k+1,k+n+1,k+n+2);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.BufferAttribute(pos,3));
+  g.setAttribute('uv',new T.BufferAttribute(uv,2));
+  g.setAttribute('color',new T.BufferAttribute(color,3));
+  g.setIndex(indices); g.computeVertexNormals();
+  if(skirt) {
+    const normal=g.attributes.normal.array;
+    let k=(n+1)**2;
+    for(const [base,d] of [[0,1],[n,n+1],[(n+1)**2-1,-1],[n*(n+1),-n-1]]) {
+      for(let i=0;i<=n;i++,k++) {
+        const v=base+i*d;
+        for(const a of [pos,color,normal]) a.copyWithin(3*k,3*v,3*v+3);
+        uv.copyWithin(2*k,2*v,2*v+2);
+        pos[3*k+1]-=step*5;
+        if(i<n) indices.push(v,v+d,k,k,v+d,k+1);
+      }
+    }
+    g.setIndex(indices);
+  }
+  return g;
+}
+
+// The grass and the soil share path wear and tree shade. A local floating point
+// survey covers all 49 grass cells. Snap in 8 m steps, not every frame.
+export function survey() {
+  const size=73, data=new Float32Array(size*size*4);
+  const texture=new T.DataTexture(data,size,size,T.RGBAFormat,T.FloatType);
+  const origin=new T.Vector2(Infinity,Infinity);
+  function refresh(x,z) {
+    const a=Math.round(x/8)*8-36,b=Math.round(z/8)*8-36;
+    if(origin.x===a && origin.y===b)return;
+    origin.set(a,b);
+    for(let i=0,k=0;i<size;i++)for(let j=0;j<size;j++,k+=4) {
+      const u=a+j,v=b+i;
+      data[k]=ground(u,v);
+      data[k+1]=trailDistance(u,v);
+      data[k+2]=ramp(0,2,bank(u,v));
+      data[k+3]=forest(u,v);
+    }
+    texture.needsUpdate=true;
+  }
+  return {texture,origin,refresh};
+}
+
+export function terrain(scene,material) {
+  const n=240, far=geometry(-1920,-3072,16,n,false);
+  const atlas=new T.Mesh(far,material);
+  scene.add(atlas);
+  const live=new Map();
+  const index=far.index, original=index.array.slice();
+  function cover(i,j,hide) {
+    const col=(i+20)*6,row=(j+32)*6;
+    if(col<0||row<0||col>=n||row>=n)return;
+    for(let v=row;v<row+6;v++) {
+      const k=6*(v*n+col);
+      if(hide) index.array.fill(0,k,k+36);
+      else index.array.set(original.subarray(k,k+36),k);
+      index.addUpdateRange(k,36);
+    }
+    index.needsUpdate=true;
+  }
+  let lastX=Infinity,lastZ=Infinity,queue=[];
+  function update(x,z) {
+    const jump=Math.hypot(x-lastX,z-lastZ)>90;
+    if(jump || Math.hypot(x-lastX,z-lastZ)>9) {
+      lastX=x;lastZ=z; queue=[];
+      for(const [id,m] of live) {
+        const {i,j}=m.userData;
+        if(Math.hypot(i*SIZE+48-x,j*SIZE+48-z)>479) {
+          cover(i,j,false); scene.remove(m);m.geometry.dispose();live.delete(id);
+        }
+      }
+      for(let i=Math.floor(x/SIZE)-5;i<=Math.floor(x/SIZE)+5;i++)
+        for(let j=Math.floor(z/SIZE)-5;j<=Math.floor(z/SIZE)+5;j++) {
+          const dx=Math.abs(i*SIZE+48-x), dz=Math.abs(j*SIZE+48-z);
+          if(Math.hypot(dx,dz)>460)continue;
+          const d=Math.hypot(Math.max(0,dx-48),Math.max(0,dz-48));
+          const step=d<55?1:d<144?2:d<245?4:8;
+          if(live.get(key(i,j))?.userData.step!==step)queue.push({i,j,step,d});
+        }
+      queue.sort((a,b)=>a.d-b.d);
+    }
+    const until=performance.now()+(jump?20:2.4);
+    while(queue.length && (queue[0].d<36||performance.now()<until)) {
+      const item=queue.shift(),{i,j,step}=item,id=key(i,j);
+      let m=live.get(id);
+      const g=geometry(i*SIZE,j*SIZE,step,SIZE/step);
+      if(m) {m.geometry.dispose();m.geometry=g;}
+      else {
+        m=new T.Mesh(g,material);m.receiveShadow=true;
+        scene.add(m);live.set(id,m);cover(i,j,true);
+      }
+      m.userData=item;
+    }
+  }
+  return {update,live};
+}
+
+export function surfaceShader(mat,shade) {
+  const build=mat.onBeforeCompile;
+  mat.onBeforeCompile=sh=>{
+    build.call(mat,sh);
+    sh.uniforms.shade={value:shade.texture};
+    sh.uniforms.shadeOn=shade.enabled;
+    sh.uniforms.shadeDepth=shade.strength;
+    sh.uniforms.localGrid={value:shade.grid.texture};
+    sh.uniforms.gridOrigin={value:shade.grid.origin};
+    sh.vertexShader=`varying vec2 fieldXZ;
+      uniform sampler2D localGrid; uniform vec2 gridOrigin;
+    `+sh.vertexShader.replace('#include <project_vertex>',`
+      #ifdef USE_INSTANCING
+        fieldXZ=ipos.xz;
+        vec2 q=fieldXZ-gridOrigin;
+        ivec2 cell=ivec2(floor(q));
+        vec2 f=fract(q);
+        if(f.x+f.y>1.){cell+=ivec2(1);f-=1.;}
+        vec4 s=texelFetch(localGrid,cell,0);
+        vec4 dx=texelFetch(localGrid,cell+ivec2(int(sign(f.x)),0),0);
+        vec4 dz=texelFetch(localGrid,cell+ivec2(0,int(sign(f.y))),0);
+        s+=abs(f.x)*(dx-s)+abs(f.y)*(dz-s);
+        transformed*=smoothstep(.72,2.,s.g+gpatch*.4)*s.b;
+        transformed.y+=(s.r-ipos.y)/instanceMatrix[1].y;
+        vColor.rgb*=1.-s.a*.57;
+      #else
+        fieldXZ=position.xz;
+      #endif
+      #include <project_vertex>`);
+    sh.fragmentShader=`varying vec2 fieldXZ; uniform sampler2D shade; uniform bool shadeOn; uniform float shadeDepth;
+      float grain(vec2 p) {
+        vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);
+      }
+    `+sh.fragmentShader.replace('#include <color_fragment>',`
+      #ifdef USE_MAP
+        vec2 p=fieldXZ;
+        float fleck=grain(floor(p*54.));
+        float t=vColor.b;
+        float country=smoothstep(0.,34.,max(abs(p.x)-53.,abs(p.y)-37.));
+        float mountain=smoothstep(60.,160.,vViewPosition.y*0.+cameraPosition.y-(vec4(vViewPosition,0.)*viewMatrix).y);
+        float crag=max(mountain,1.-smoothstep(.57,.89,(vec4(normalize(vNormal),0.)*viewMatrix).y));
+        vec3 greens=mix(vec3(.26,.30,.32),vec3(1.46,1.,.85),smoothstep(.0,.85,t));
+        diffuseColor.rgb*=mix(vec3(1.),greens,country);
+        vec3 stone=vec3(.232,.23,.208)*(.58+1.9*diffuseColor.g+.16*fleck);
+        diffuseColor.rgb=mix(diffuseColor.rgb,stone,crag);
+        float grit=.72+fleck*.33+.23*grain(floor(p*6.));
+        float wear=smoothstep(.54,.85,vColor.r+.12*(fleck-.5)+.1*sin(p.x*4.+p.y*3.));
+        vec3 earth=vec3(.355,.213,.096)*grit;
+        diffuseColor.rgb=mix(diffuseColor.rgb,earth*.62,vColor.g*.89);
+        diffuseColor.rgb=mix(diffuseColor.rgb,earth,wear*.94);
+      #else
+        #include <color_fragment>
+      #endif
+      vec2 fieldUV=fieldXZ/vec2(128.,96.)+.5;
+      if(shadeOn && max(abs(fieldUV.x-.5),abs(fieldUV.y-.5))<.5)
+        diffuseColor.rgb*=mix(1.,texture2D(shade,fieldUV).r,shadeDepth);`);
+    // Extend aerial perspective on high ground so the actual relief reads through the haze.
+    if(mat.map) sh.fragmentShader=sh.fragmentShader.replace('#include <fog_fragment>',`
+      float veil=1.-exp(-.0043*max(0.,vFogDepth-30.));
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,veil*(1.-.36*mountain)*.92);`);
+  };
+}
+
+export function water(scene) {
+  const clock={value:0},sky={value:new T.Color()};
+  const mat=new T.MeshLambertMaterial({color:0x2b6869});
+  mat.onBeforeCompile=sh=>{
+    Object.assign(sh.uniforms,{waterTime:clock,skyLight:sky});
+    sh.vertexShader='varying vec2 waterXZ;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nwaterXZ=position.xy;');
+    sh.fragmentShader='varying vec2 waterXZ; uniform float waterTime; uniform vec3 skyLight;\n'+
+      sh.fragmentShader.replace('#include <opaque_fragment>',`
+      vec2 p=waterXZ; float t=waterTime;
+      float r=sin(p.y*21.+sin(p.x*3.+t)+t*1.4)*sin(p.y*17.-p.x*5.-t)*sin(p.x*7.+p.y*13.+t*.6);
+      float fresnel=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+      outgoingLight=mix(outgoingLight,skyLight,.10+.38*fresnel+.09*r);
+      outgoingLight+=skyLight*(.66*smoothstep(.72,1.,r));
+      #include <opaque_fragment>`);
+  };
+  const sheet=new T.PlaneGeometry(3200,3200,1,400);
+  const edge=sheet.attributes.position;
+  for(let i=0;i<edge.count;i+=2) edge.setX(i,gorge(-1150-edge.getY(i))+34-200);
+  const lake=new T.Mesh(sheet,mat);
+  lake.rotation.x=-Math.PI/2;lake.position.set(200,-1,-1150);
+  lake.receiveShadow=true;scene.add(lake);
+  const river=new T.Mesh(new T.PlaneGeometry(400,3300),mat);
+  river.rotation.x=-Math.PI/2;river.position.set(-1490,-35,-1150);scene.add(river);
+  return {clock,time(now){sky.value.copy(now.horizonFar).lerp(now.horizonSun,.35);}};
+}

@@ -240,10 +240,9 @@ document.addEventListener('pointerdown', e => {
       <button id="wire" class="pill">X-ray</button>
       <button id="sound" class="pill on">Sound</button>
     </div>
-    <div class="row" id="mapRow" role="group" aria-label="Map">
-      <button data-map="farm" class="pill">Farm</button>
+    <div class="row" id="mapRow">
+      <button id="homeFarm" class="pill">Start at the farm</button>
       <button data-map="roam" class="pill">Open pasture</button>
-      <button data-map="explore" class="pill">Explore</button>
     </div>
   </section>
   <section id="timeOfDay">
@@ -532,9 +531,10 @@ document.addEventListener('pointerdown', e => {
 <script type="module">
 import { rigImpact, crash, tumble } from './ragdoll.js';
 import { advanceJump, jumpLeg, jumpPose } from './jump.js';
-import { dislodge, tickRails, obstacles, buildField, receiveShade, pivotRoom, guide, manualJump, mapId, region, FARM, X as fieldX, Z as fieldZ } from './world.js';
+import { dislodge, tickRails, obstacles, buildField, receiveShade, pivotRoom, guide, manualJump, region, FARM } from './world.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { terrain } from './terrain.js';
 import { landscape } from './landscape.js';
 import { createSounds } from './sound.js';
 import { Sky } from 'three/addons/objects/Sky.js';
@@ -919,10 +919,6 @@ function drawView(A) {
   renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H); BENCH.last = BENCH.cams.over; BENCH.lastT.copy(BENCH.tgt.over);
 }
 controls.target.set(0.15, 1.12, 0);
-if (region) {
-  controls.target.set(.2,1.38,0);
-  camera.position.set(-8.4,3.05,camera.aspect < .7 ? 2.6 : 2);
-}
 // Leave room for the muzzle and tail in a full-height portrait viewport.
 camera.position.sub(controls.target).multiplyScalar(Math.max(1, .69 / camera.aspect)).add(controls.target);
 controls.enableDamping = true; controls.dampingFactor = 0.08;
@@ -979,11 +975,13 @@ function groundTexture() {
   return t;
 }
 const GROUND_TILE = 14;
-const ground = new THREE.Mesh(region ? region.terrain() : new THREE.PlaneGeometry(4000, 4000),
-  new THREE.MeshLambertMaterial({ map: groundTexture() }));
-receiveShade(ground.material,shade);
-ground.material.map.repeat.setScalar((region ? 320 : 4000) / GROUND_TILE);
-ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const turf=new THREE.MeshLambertMaterial({map:groundTexture(),vertexColors:!!region});
+receiveShade(turf,shade);
+const ground=region ? terrain(scene,turf) : new THREE.Mesh(new THREE.PlaneGeometry(4000,4000),turf);
+if (!region) {
+  turf.map.repeat.setScalar(4000/GROUND_TILE);
+  ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+}
 
 const updateLandscape = landscape(scene,sunDir,vnoise,mulberry);
 // Day and night: moves sunDir (sun by day, moon at night) and recolours sky, lights and fog.
@@ -1021,7 +1019,7 @@ const grassTiles = (() => {
       #include <begin_vertex>
       #ifdef USE_INSTANCING
         vec3 ipos = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
-        if (abs(ipos.x) > ${fieldX}.0 || abs(ipos.z) > ${fieldZ}.0${FARM ? ' || (abs(ipos.x+9.)<5.4 && ipos.z < -24.)' : ''}) transformed *= 0.;
+        ${FARM ? 'if (abs(ipos.x+9.)<5.4 && ipos.z < -24. && ipos.z > -36.) transformed *= 0.;' : ''}
         float gpatch = gn(ipos.xz * 0.35 + 40.0);
         transformed.yz *= 0.6 + 0.9 * gpatch;                       // taller clumps
         #ifdef USE_COLOR
@@ -1067,7 +1065,7 @@ function updateGrass(hx, hz) {
     t.position.set(cx, region?.height(cx,cz) ?? 0, cz);
     // distance from the horse to the nearest point of this cell
     const dx = Math.max(0, Math.abs(hx - cx) - H), dz = Math.max(0, Math.abs(hz - cz) - H), d = Math.hypot(dx, dz);
-    if (Math.abs(cx)-H >= fieldX || Math.abs(cz)-H >= fieldZ || d > fadeEnd) { t.visible = false; continue; }
+    if (d > fadeEnd) { t.visible = false; continue; }
     const f = d < 6 ? 1 : lerp(1, 0.35, clamp((d - 6) / 14, 0, 1));
     t.count = Math.max(1, Math.floor(GRASS_N * f * grassQ.density)); t.visible = true; grassDrawn += t.count;
   }
@@ -8627,14 +8625,14 @@ function updateCart(dt, snap = false) { const A = PLAYER.animal;
     let yaw = snap ? fyaw : Math.atan2(-(Hz - A.cart.az), Hx - A.cart.ax);            // trailer: the axle is dragged toward the hitch...
     yaw = fyaw + clamp(wrapPi(yaw - fyaw), -CART_REL, CART_REL);                  // ...but the shafts only let it swing so far
     A.cart.ax = Hx - Math.cos(yaw) * CART_L; A.cart.az = Hz + Math.sin(yaw) * CART_L; A.cart.yaw = yaw;
-    const tp = Math.asin(clamp((ty - TUG_H) / CART_L, -0.3, 0.3));                // the shafts ride up and down with the horse
+    const tp = Math.asin(clamp((ty - (region?.height(A.cart.ax,A.cart.az) ?? 0) - TUG_H) / CART_L, -0.3, 0.3));                // the shafts ride up and down with the horse
     A.cart.pitch = snap ? tp : damp(A.cart.pitch, tp, 25, dt);
   } else A.cart.pitch = damp(A.cart.pitch, CART_PARK, 3, dt);                          // unhitched: tips forward onto the shaft tips
   const moved = snap ? 0 : Math.hypot(A.cart.ax - ox, A.cart.az - oz);
   A.cart.dist += moved;
   const roll = (0.006 * Math.sin(A.cart.dist * 2.3) + 0.004 * Math.sin(A.cart.dist * 5.1 + 1)) * clamp(A.cart.speed || 0, 0, 1);
   A.cart.speed = damp(A.cart.speed || 0, moved / Math.max(dt, 1e-3), 5, dt);
-  g.position.set(A.cart.ax, 0, A.cart.az); g.rotation.y = A.cart.yaw;
+  g.position.set(A.cart.ax, region?.height(A.cart.ax,A.cart.az) ?? 0, A.cart.az); g.rotation.y = A.cart.yaw;
   A.cart.pivot.rotation.set(roll, 0, A.cart.pitch);
   g.updateMatrixWorld(true);
   const fx = Math.cos(A.cart.yaw), fz = -Math.sin(A.cart.yaw);
@@ -8813,6 +8811,7 @@ function updateAnimal(A, dt) {
   A.state.bend = A.state.headF - A.state.yaw; A.state.bendRate = (A.state.bend - b0) / dt;
   A.state.omega = yawRate;
   // standing turns pivot about the hips (Back pivots) or the withers (Front first): move the root so that point stays put
+  const oldX=A.state.x,oldZ=A.state.z;
   const pf = A.state.pivotFront && A.state.spookT < 0, pmP = A.pm.on && !A.long.n && Math.max(A.pm.memeH || 0, A.pm.memeC || 0) > 0.3, px = (1 - mv) * pivotRoom(A.state) * (pmP ? A.pm.W + (A.pm.dx || 0) : pf ? A.type.wx : A.type.hx);   // P6: on two legs (or none) he spins on the spot about his waist
   // how fast each end is moving sideways (body frame) decides how much its legs cross
   const latF = yawRate * (A.type.wx - px) + A.state.bendRate * A.type.frontShare * 0.6, latH = yawRate * (A.type.hx - px);
@@ -8852,7 +8851,7 @@ function updateAnimal(A, dt) {
     A.state.sliding = null;
   }
   if (CORNER.R) reverseStep(A, dt);   // 1.7.11-Long: backing up along his own path
-  if (region && !A.wrap) region.contain(A.state);
+  if (region && !A.wrap) region.contain(A.state,oldX,oldZ);
   A.group.position.set(A.state.x + Math.cos(A.state.yaw) * CORNER.offF, CORNER.liftF, A.state.z - Math.sin(A.state.yaw) * CORNER.offF); A.group.rotation.set(0, A.state.yaw, CORNER.pitchF);   // 1.7.11-Long: + his jump over his own body
   A.group.updateMatrixWorld(true); _gqi.copy(A.group.quaternion).invert();
   A.state.skid = damp(A.state.skid, slowing(A) && A.state.v > 0.4 ? 1 : 0, slowing(A) ? 9 : target > A.state.v + 0.5 || A.state.skidEnd ? 16 : 4, dt);
@@ -8905,7 +8904,7 @@ function updateAnimal(A, dt) {
   pmFlipWait(A);
   hIdleRoll(A); hIdleTail(A);   // 1.8.39-Anim: one-head horse Roll; the tail under gravity / above the grass
   // Keep IK and jump contacts in their level simulation frame, then place the rig on the tangent plane.
-  if (region && !A.wrap) region.align(A.group);
+  if (region && !A.wrap) region.align(A.group,A.state.flight);
   updateTack(A, dt);
   if (!A.long.n) { pmUpdate(A, dt); pmReinsAfter(A); }   // 1.8.8-Pushmi (with body sections: at the end of updateLong, after his hindquarters are placed); 1.8.23-Pushmi: reins redrawn once the back head is posed / after a lead flip
 }
@@ -9324,16 +9323,17 @@ const hold = (id, dir) => { const el = document.getElementById(id);
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, () => { if (PLAYER.animal.state.steer === dir) PLAYER.animal.state.steer = 0; }); };
 hold('left', 1); hold('right', -1); hold('steerL', 1); hold('steerR', -1);   // 1.8.7: floating ◀ ▶ on the viewer too
 const wireBtn = document.getElementById('wire'), soundBtn = document.getElementById('sound');
-// Map: the farm's fixtures and the grass limits are built once at load, so changing map reloads the page.
-for (const b of document.querySelectorAll('#mapRow button')) {
-  const on = b.dataset.map === mapId;
-  b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
-  b.onclick = () => {
-    if (on) return;
-    try { localStorage.setItem('horseAtlasMap', b.dataset.map); } catch (e) {}
-    const u = new URL(location.href); u.searchParams.delete('map'); location.replace(u);
-  };
-}
+const pasture=document.querySelector('[data-map="roam"]');
+pasture.textContent=FARM?'Open pasture':'Back to valley';
+pasture.onclick=()=>{
+  const url=new URL(location.href);
+  if(FARM)url.searchParams.set('map','roam');else url.searchParams.delete('map');
+  location.assign(url);
+};
+document.getElementById('homeFarm').onclick=()=>{
+  const url=new URL(location.href);url.searchParams.delete('map');
+  location.replace(url);
+};
 // Shape view (user, 2026-12-09: "is this a dent on the model or part of the texture?"): every lit material draws its own
 // surface direction (view-space normal from the mesh, before any normal / bump map) as colour. Done by patching the
 // shared shader chunks and recompiling, so skinning and every onBeforeCompile bend still apply (an overrideMaterial would lose them).
@@ -9983,7 +9983,7 @@ function frame(now) { const A = PLAYER.animal;
   pmCamFly(dt);   // Pushmi: flying over to the new leader after a 180
   }
   // Filter changes of heading without overriding the player's orbit or zoom.
-  if (region && !exchange && REC.pos < 0 && !BENCH.on) {
+  if (region && (Math.abs(A.state.x)>54 || Math.abs(A.state.z)>38) && !exchange && REC.pos < 0 && !BENCH.on) {
     followLag += wrapPi(A.state.yaw - previousYaw);
     const turn = followLag * (1 - Math.exp(-9 * dt));
     followLag -= turn;
@@ -10007,7 +10007,8 @@ function frame(now) { const A = PLAYER.animal;
   const sc = sun.shadow.camera;
   if (sc.right !== half) { sc.left = sc.bottom = -half; sc.right = sc.top = half; sc.far = 80 + half * 2; sc.updateProjectionMatrix(); }
   sun.target.position.set(cx, 0.9 + (region?.height(cx,cz) ?? 0), cz); sun.position.copy(sun.target.position).addScaledVector(sunDir, 40 + half);
-  if (!region) ground.position.set(Math.round(hx / GROUND_TILE) * GROUND_TILE, 0, Math.round(hz / GROUND_TILE) * GROUND_TILE);
+  if(region) ground.update(hx,hz);
+  else ground.position.set(Math.round(hx / GROUND_TILE) * GROUND_TILE, 0, Math.round(hz / GROUND_TILE) * GROUND_TILE);
   updateLandscape(camera,grassQ.density);
   updateField(camera,hx,hz,grassQ.density,sun.castShadow,A.state.time,controls.target,exchange || studying);
   updateGrass(hx, hz);
@@ -10041,7 +10042,7 @@ setTimeout(() => {
     PLAYER.animal.group.updateMatrixWorld(true);
     for (const L of PLAYER.animal.legs) { homeWorld(PLAYER.animal, L, L.lock); L.gNow.copy(L.lock); }
     console.log(`horse built in ${Math.round(performance.now() - t0)} ms — ${PLAYER.animal.mesh.geometry.attributes.position.count} vertices, ${PLAYER.animal.mesh.geometry.index.count / 3} triangles, ${PLAYER.animal.boneList.length} bones`);
-    window.horse = { ANIMALS, PLAYER, TYPES, ITEMS, addHorse, removeHorse, setControl, lookPtr: () => ({ x: pointer.x, y: pointer.y, t: pointerTime }), DUFP, riderArmsF: () => PLAYER.animal.rider.arms.sides, DUF, dufBuild, dufStart, dufCancel, tack: () => PLAYER.animal.tack, IDLE: PLAYER.animal.idle, pmIdleStart, pmIdleOk, hIdleOk, PM: PLAYER.animal.pm, PMC, REC, pmSet, frame, CORNER, SCENE, sceneStart, sceneGo, selfGrid, turnBy, spook, rearTune: (r, w, c) => { REAR_REACH = r; REAR_WAIST = w; if (c !== undefined) REAR_CROUCH = c; }, refreshAvail, AVAIL, canUse, WAVE: PLAYER.animal.wave, BRAIN: PLAYER.animal.brain, LONG: PLAYER.animal.long, setLongCount, layoutLong, longOrder, RT: PLAYER.animal.rider.tail, RF: PLAYER.animal.rider.rf, rfToggle, rfJump, rfSwitch, riderCtx: () => PLAYER.animal.rider.ctx, riderRoot: () => PLAYER.animal.rider.root, HAIR, CLUMP: PLAYER.animal.clump, FEED: PLAYER.animal.feed, startFeed, CART: PLAYER.animal.cart, toggleCart, updCart: updateCart, updLong: updateLong, SKIN, CAMF, setSkin, camClose, RELIEF, xrayToggle: () => toggleWire(), bodyMesh: PLAYER.animal.mesh, state: PLAYER.animal.state, setGait, rearUp, camera, controls, legs: PLAYER.animal.legs, B: PLAYER.animal.B, renderer, scene };
+    window.horse = { ground, region, ANIMALS, PLAYER, TYPES, ITEMS, addHorse, removeHorse, setControl, lookPtr: () => ({ x: pointer.x, y: pointer.y, t: pointerTime }), DUFP, riderArmsF: () => PLAYER.animal.rider.arms.sides, DUF, dufBuild, dufStart, dufCancel, tack: () => PLAYER.animal.tack, IDLE: PLAYER.animal.idle, pmIdleStart, pmIdleOk, hIdleOk, PM: PLAYER.animal.pm, PMC, REC, pmSet, frame, CORNER, SCENE, sceneStart, sceneGo, selfGrid, turnBy, spook, rearTune: (r, w, c) => { REAR_REACH = r; REAR_WAIST = w; if (c !== undefined) REAR_CROUCH = c; }, refreshAvail, AVAIL, canUse, WAVE: PLAYER.animal.wave, BRAIN: PLAYER.animal.brain, LONG: PLAYER.animal.long, setLongCount, layoutLong, longOrder, RT: PLAYER.animal.rider.tail, RF: PLAYER.animal.rider.rf, rfToggle, rfJump, rfSwitch, riderCtx: () => PLAYER.animal.rider.ctx, riderRoot: () => PLAYER.animal.rider.root, HAIR, CLUMP: PLAYER.animal.clump, FEED: PLAYER.animal.feed, startFeed, CART: PLAYER.animal.cart, toggleCart, updCart: updateCart, updLong: updateLong, SKIN, CAMF, setSkin, camClose, RELIEF, xrayToggle: () => toggleWire(), bodyMesh: PLAYER.animal.mesh, state: PLAYER.animal.state, setGait, rearUp, camera, controls, legs: PLAYER.animal.legs, B: PLAYER.animal.B, renderer, scene };
     window.THREE_ = THREE;   // for the headless tests
     availReady = true; refreshAvail();
     for (const t of ['click', 'keydown', 'pointerup']) window.addEventListener(t, () => setTimeout(refreshAvail, 0));
