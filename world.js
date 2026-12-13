@@ -1,4 +1,5 @@
 import {jumpPlan,startJump} from './jump.js';
+import {clearOfRail} from './ragdoll.js';
 import * as T from 'three';
 
 // Two maps: the fenced farm, or the open pasture with no fixtures (?map=roam, or the Map choice in the menu).
@@ -31,8 +32,67 @@ const jumps = (FARM ? [
   [20,0,0x983d2b], [-23,-10,0x235e60], [3,16,0x36537b]
 ] : []).map(([x,z,color])=>({x,z,color}));
 
-export const obstacles = walls.map(w=>w===barn ? w : [...w,1.42])
-  .concat(jumps.map(({x,z})=>[x-.055,x+.055,z-2.12,z+2.12,.945,true]));
+// [west, east, back, front, top, optional breakaway hurdle]. Include
+// the post caps, gate hardware, standards, wings and low bracing feet.
+export const obstacles = walls.map(w=>w===barn ? w :
+  Object.assign([w[0]-.14,w[1]+.14,w[2]-.14,w[3]+.14,1.52],{perimeter:true}));
+for (const j of jumps) {
+  const {x,z}=j;
+  for (const sign of [-1,1]) {
+    const end=z+sign*2.22;
+    obstacles.push([x-.11,x+.11,end-(sign<0 ? .58 : .18),end+(sign>0 ? .58 : .18),1.64],
+                   [x-.5,x+.5,end-.13,end+.13,.62]);
+  }
+  obstacles.push([x-.055,x+.055,z-2.12,z+2.12,.945,j]);
+}
+
+// Both poles spill from their cups. Unequal end velocities tip the pole,
+// then each end bounces and loses energy independently on the turf.
+export function dislodge(j, speed, offset, trailing) {
+  j.down=0;
+  for (const p of j.poles) {
+    p.dx=0;
+    p.vx=Math.sign(speed)*Math.min(3,.85+.32*Math.abs(speed))*(p.height>.5 ? 1 : .72)*(trailing ? .27 : 1);
+    p.a=p.b=p.height;
+    p.va=-.34+offset*.36;
+    p.vb=-.34-offset*.36;
+  }
+}
+
+export function tickRails(A,dt) {
+  for (const j of jumps) {
+    if (j.down==null) continue;
+    j.down+=dt;
+    // A horse can stop between the standards. Never reset a pole
+    // through a leg, including when he has turned along the obstacle.
+    const reset=j.down>4 && clearOfRail(A,j);
+    if (!reset && j.down>2 && j.down-dt>2) continue;
+    for (const p of j.poles) {
+      if (reset) { p.dx=0; p.a=p.b=p.height; }
+      else {
+        const steps=Math.ceil(dt*120), h=dt/steps;
+        for(let i=0;i<steps;i++) {
+          p.dx+=h*p.vx;
+          p.a+=h*(p.va-=9.81*h);
+          p.b+=h*(p.vb-=9.81*h);
+          if (p.a<.055) { p.a=.055; p.va*=-.24; p.vx*=.93; }
+          if (p.b<.055) { p.b=.055; p.vb*=-.24; p.vx*=.93; }
+        }
+      }
+      const angle=Math.asin((p.b-p.a)/4.23);
+      for(let i=-4;i<=4;i++) {
+        const m=j.dummy;
+        m.position.set(j.x+p.dx,(p.a+p.b)/2+i*.47*Math.sin(angle),j.z+i*.47*Math.cos(angle));
+        m.rotation.x=Math.PI/2-angle;
+        m.updateMatrix();
+        j.mesh.setMatrixAt(p.first+i+4,m.matrix);
+      }
+    }
+    j.mesh.instanceMatrix.needsUpdate=true;
+    if (reset || Math.floor(15*j.down)!==Math.floor(15*(j.down-dt))) j.invalidate();
+    if (reset) j.down=null;
+  }
+}
 
 // Space commits to the full arc, even while guidance is braking.
 export function manualJump(A) {
@@ -46,6 +106,7 @@ function hurdleAhead(s) {
   if (Math.abs(dx)<Math.cos(35*Math.PI/180)) return Infinity;
   let nearest=Infinity;
   for (const j of jumps) {
+    if (j.down!=null) continue;
     const distance=(j.x-s.x)/dx;
     if (distance>0 && Math.abs(s.z+distance*dz-j.z)<=1.62)
       nearest=Math.min(nearest,distance);
@@ -154,10 +215,22 @@ export function buildField(scene, random, sunDir) {
     for (let i=0;i<5;i++) box(x,.64,end+sign*(.15+i*.094),.085,1.2-i*.14,.085,i%2?trim:color);
   }
   batch();
-  for (const {x,z,color} of jumps) for (const y of [.47,.89]) {
-    for (let i=-4;i<=4;i++) box(x,y,z+i*.47,.055,.47,.055,i%2?color:trim,0,Math.PI/2);
+  for (const j of jumps) {
+    j.poles=[];
+    for (const y of [.47,.89]) {
+      j.poles.push({height:y,first:parts.length});
+      for (let i=-4;i<=4;i++) box(j.x,y,j.z+i*.47,.055,.47,.055,i%2?j.color:trim,0,Math.PI/2);
+    }
   }
-  batch(fixtures,new T.CylinderGeometry(1,1,1,12));
+  const rails=batch(fixtures,new T.CylinderGeometry(1,1,1,12));
+  let shadeDirty=false;
+  const pole=new T.Object3D();
+  pole.scale.set(.055,.47,.055);
+  for (const j of jumps) {
+    j.mesh=rails;
+    j.dummy=pole;
+    j.invalidate=()=>{ shadeDirty=true; };
+  }
 
   // Local origin at the centre of the open threshold.
   const stable = new T.Group();
@@ -242,7 +315,12 @@ export function buildField(scene, random, sunDir) {
   const light=new T.PointLight(0xffb45e,0,26,1.7);
   light.position.set(-9,3.1,-27.5);
   scene.add(light);
+  let fieldRenderer;
   function update(camera,x,z,quality,shadow) {
+    if (shadeDirty && fieldRenderer) {
+      shade.cast(fieldRenderer,sunDir,true);
+      shadeDirty=false;
+    }
     const dx=camera.position.x-x, dz=camera.position.z-z;
     stable.visible = hit(barn,x,z,dx,dz,0)>1;
     details.visible = camera.position.distanceTo(stable.position)<25+24*quality;
@@ -251,6 +329,7 @@ export function buildField(scene, random, sunDir) {
   // What the farm does with the time of day (daynight.js onTime).
   const dark=new T.Color(0x263332), warm=new T.Color().setRGB(1,.70,.34);
   function time(now) {
+    fieldRenderer=now.renderer;
     shade.strength.value=now.shade;
     shade.cast(now.renderer,now.light);
     light.intensity=38*now.lamps;
@@ -280,8 +359,8 @@ function shadeMap(fixtures) {
     copy.frustumCulled=false;
     stage.add(copy);
   });
-  function cast(renderer,light) {
-    if(last.dot(light)>.99999)return;
+  function cast(renderer,light,force=false) {
+    if(!force && last.dot(light)>.99999)return;
     last.copy(light);
     // Shear each point down the light to y=0, then map the field to clip space.
     const a=light.x/light.y, b=light.z/light.y;

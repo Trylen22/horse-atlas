@@ -529,9 +529,9 @@ document.addEventListener('pointerdown', e => {
 </aside>
 
 <script type="module">
-import { crash, tumble } from './ragdoll.js';
-import { jumpImpact, advanceJump, jumpLeg, jumpPose } from './jump.js';
-import { obstacles, buildField, receiveShade, pivotRoom, guide, manualJump, FARM, X as fieldX, Z as fieldZ } from './world.js';
+import { rigImpact, crash, tumble } from './ragdoll.js';
+import { advanceJump, jumpLeg, jumpPose } from './jump.js';
+import { dislodge, tickRails, obstacles, buildField, receiveShade, pivotRoom, guide, manualJump, FARM, X as fieldX, Z as fieldZ } from './world.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { landscape } from './landscape.js';
@@ -2033,6 +2033,21 @@ function solveAllLegs(A) {
     }
     L.glideW = 1; if (L.front) { L.shr = A.pm.on && !A.long.n ? A.pm.shH : 1; L.hf = A.pm.on && !A.long.n ? A.pm.hfH ?? 1 : 1; }
     { const io = A.pm.on ? (L.front ? pmIdleLeg(A, false, L) : null) : hIdleLeg(A, L); if (io) { _g.x += io.x; _g.y += io.y; kappa += io.k; psi += io.psi; if (io.y > 0.005) swing = true; } }   // 1.8.39-Anim (one-head: hIdleLeg)
+    if (A.state.crash && !A.state.crash.fall) {
+      // Catch the weight on the opposite forefoot, then step the
+      // trailing pair under him and bring the forefeet back square.
+      const d=A.state.crash, u=d.time-d.land;
+      const delay=(L.front?0:.27)+(L.s===d.sign?0:.17);
+      const lift=ldArc(delay,delay+.26,u);
+      const step=sstep(delay,delay+.26,u);
+      if (d.carry) {
+        const plant=1-(1-Math.min(1,(delay+d.land)/(d.land+.56)))**2;
+        _g.x+=clamp(d.carry*(lerp(plant,1,step)-d.travel),-.35,.38);
+      } else _g.x+=d.severity*(L.front ? .25 : -.16)*(1-step);
+      _g.y+=.135*lift;
+      kappa+=L.front ? .94*lift+.86*d.severity*(1-sstep(0,.35,u)) : 0;
+      swing=lift>.005 || kappa>0;
+    }
     let over = solveLeg(A, L, _g, psi, thPas, kappa, swing);
     if (L.front && L.shr < 0.999) { over = 0; L.glideW = 0; }   // P6: a pair going up into the body isn't meant to reach the ground (its 'over-reach' was sinking his whole body)
     if (L.front && wFK > 0) {                          // rearing: forelegs fold up and paw
@@ -8686,10 +8701,16 @@ function updatePerf(A, dt) {
 
 // Borrow the Lie down get-up choreography without starting an idle or
 // queuing movement. Replant in the recovered frame, never at the jump locks.
-function standAfterCrash(A, dt, t, side) {
+function standAfterCrash(A, dt, t, side, stride) {
+  const s=A.state, d=s.crash;
+  const catching=stride!==undefined;
+  const dip=catching ? d.severity*(1-sstep(.08,.53,stride)) : 0;
+  const rebound=catching ? ldArc(.24,.72,stride) : 0;
+  s.dropF=.36*dip-.045*rebound;
+  s.dropH=.08*dip+.035*rebound;
   const idle=A.idle;
   A.idle=A.recoveryIdle ??= {id:15,out:true,lean:1};
-  A.idle.w=Math.max(0,1-t/LD_UP);
+  A.idle.w=catching ? 0 : Math.max(0,1-t/LD_UP);
   A.idle.t=t; A.idle.side=side;
   sampleGait(A,0);
   A.group.updateMatrixWorld(true);
@@ -8702,11 +8723,18 @@ function standAfterCrash(A, dt, t, side) {
   }
   poseTrunk(A); poseSecondary(A,dt);
   A.group.updateMatrixWorld(true);
-  hIdleNeck(A); solveAllLegs(A); hIdleTail(A);
+  if (catching) {
+    A.B.neck1.rotation.z+=-.22*dip+.14*rebound;
+    A.B.neck2.rotation.z-=.1*dip;
+    A.B.head.rotation.z+=.17*dip;
+  } else hIdleNeck(A);
+  solveAllLegs(A);
+  if (!catching) hIdleTail(A);
   A.idle=idle;
 }
 
 function updateAnimal(A, dt) {
+  if (A===PLAYER.animal) tickRails(A,dt);
   if (A.state.crash) {
     A.state.time+=dt;
     tailSample(A);
@@ -8846,12 +8874,13 @@ function updateAnimal(A, dt) {
     A.B.body.position.y -= Math.max(oF,oH)*1.15;
     A.group.updateMatrixWorld(true); solveAllLegs(A);
   } else if (oF > 0 || oH > 0) { poseTrunk(A); A.group.updateMatrixWorld(true); solveAllLegs(A); }
-  if (A.state.flight) {
-    const hit=jumpImpact(A,obstacles);
-    if (hit) {
-      crash(A,obstacles,hit);
-      if (A===PLAYER.animal) { introStop(); showGait(0); hoofSound(.84); }
-    }
+  const impact=rigImpact(A,obstacles);
+  if (impact) {
+    const rail=impact.hit[5], s=A.state;
+    const speed=s.v*Math.cos(s.yaw);
+    crash(A,obstacles,impact);
+    if (rail) dislodge(rail,speed,s.z-rail.z,s.crash.hind);
+    if (A===PLAYER.animal) { introStop(); showGait(0); turnUI(A); hoofSound(.84); }
   }
   for (const u of A.hairU) { u.uTime.value = A.state.time; u.uWind.value = A.state.wind; u.uStrand.value = HAIR.on ? HAIR.strand : 0; u.uGust.value = HAIR.gust; }
   xrayPmSync(A);

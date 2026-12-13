@@ -19,24 +19,150 @@ function project(p,r,box,normal) {
   else p.z=f;
 }
 
-// Whatever already overhangs a box at the hit (muzzle, knees) starts
-// with that much slack and is drawn back in over a quarter second.
-// Round the top edge of the perimeter in section. The muzzle can reach
-// over a rail, but has to come back in continuously as the chest drops.
-function contact(p,n,box,d) {
-  let r=n.r-n.slack*d.loose;
-  if (box[5]) {
-    if (p.y-r>box[4]) return;
-  } else if (box[4]!=null && n!==d.byName.body) {
-    r-=1.7*Math.max(0,p.y-r-box[4]);
+// The same samples protect locomotion, flight and the fitted ragdoll.
+// Sample the long bones between joints too, including the swept toe.
+const probes=[
+  ['head',.115,.46,-.42], ['head',.15,.26,-.19], ['head',.15],
+  ['neck3',.18], ['neck2',.22], ['neck1',.25], ['chest',.36,.08,-.08],
+  ['body',.37], ['loin',.36], ['hips',.34,-.04], ['tail0',.09]
+];
+for (const side of ['L','R']) {
+  for (const part of ['scap','hum','rad','can','pas','hoof','fem','tib','hcan','hpas','hhoof']) {
+    const name=part+side;
+    probes.push([name,/^(scap|hum|fem)/.test(part) ? .14 : .08]);
+    if (part.endsWith('hoof')) probes.push([name,.06,.045,-.044]);
+    else if (!part.endsWith('pas')) probes.push([name,.086,0,0,true]);
   }
-  project(p,r,box,box===d.hit && box[5] ? d.normal:null);
+}
+
+function samples(A) {
+  return A.contacts ??= probes.map(([name,r,dx=0,dy=0,mid])=>{
+    const bone=A.B[name];
+    const offset=mid ? bone.children[0].position.clone().multiplyScalar(.5) : new V(dx,dy,0);
+    return {bone,name,r,offset,p:new V(),prev:new V()};
+  });
+}
+
+function nearby(A,boxes) {
+  const s=A.state, near=A.closeBoxes ??= [];
+  near.length=0;
+  for (const box of boxes) {
+    if (s.x>box[0]-3 && s.x<box[1]+3 && s.z>box[2]-3 && s.z<box[3]+3 &&
+        box[5]?.down==null) near.push(box);
+  }
+  return near;
+}
+
+export function clearOfRail(A,j) {
+  if (Math.abs(A.state.x-j.x)>2.65 || Math.abs(A.state.z-j.z)>4.6) return true;
+  if (A.state.crash || A.state.flight) return false;
+  return samples(A).every(n=>{
+    x.copy(n.offset).applyMatrix4(n.bone.matrixWorld);
+    return x.y-n.r>1.04 || Math.abs(x.x-j.x)>n.r+.11 || Math.abs(x.z-j.z)>2.18+n.r;
+  });
+}
+
+// Clip a segment against the expanded slabs, including the top plane.
+// Keep the entry face even when an entire thin pole passes in one frame.
+function sweep(n,box,prior) {
+  const {p,r}=n, q=prior?n.prev:p;
+  const dx=p.x-q.x||1e-10, dz=p.z-q.z||1e-10, dy=p.y-q.y;
+  const ax=(box[0]-r-q.x)/dx, bx=(box[1]+r-q.x)/dx;
+  const az=(box[2]-r-q.z)/dz, bz=(box[3]+r-q.z)/dz;
+  const near=Math.max(0,Math.min(ax,bx),Math.min(az,bz));
+  const far=Math.min(1,Math.max(ax,bx),Math.max(az,bz));
+  if (near>far) return;
+  // The farm boundary always holds the barrel. Neck and knees can
+  // overhang the top only while they actually clear it.
+  const top=n.name==='body' && box.perimeter ? Infinity : box[4]??Infinity;
+  if (q.y+Math.min(near*dy,far*dy)-r>top) return;
+  return dy<0 ? Math.max(near,(top+r-q.y)/dy) : near;
+}
+
+function face(p,box,out) {
+  const l=p.x-box[0], h=box[1]-p.x, b=p.z-box[2], f=box[3]-p.z;
+  const d=Math.min(l,h,b,f);
+  return out.set(d===l?-1:d===h?1:0,0,d===b?-1:d===f?1:0).normalize();
+}
+
+function translate(A,dx,dz) {
+  A.group.position.x=A.state.x+=dx;
+  A.group.position.z=A.state.z+=dz;
+  for (const L of A.legs) for (const p of [L.lock,L.gNow,L.p0]) {
+    p.x+=dx; p.z+=dz;
+  }
+  A.group.updateMatrixWorld(true);
+}
+
+export function rigImpact(A,boxes) {
+  if (!boxes.length || A.wrap || A.long.n || A.pm.on) return;
+  const s=A.state, close=nearby(A,boxes);
+  if (!close.length) { A.tracking=false; return; }
+  A.group.updateMatrixWorld(true);
+  const prior=A.tracking && Math.hypot(s.x-A.lastX,s.z-A.lastZ)<1;
+  let hit,part,rewindX=0,rewindZ=0,first=Infinity;
+  for (const n of samples(A)) {
+    n.p.copy(n.offset).applyMatrix4(n.bone.matrixWorld);
+    for (const box of close) {
+      const t=sweep(n,box,prior);
+      if (t<first) {
+        hit=box; part=n; first=t;
+        rewindX=prior ? (n.prev.x-n.p.x)*(1-t) : 0;
+        rewindZ=prior ? (n.prev.z-n.p.z)*(1-t) : 0;
+      }
+    }
+    n.prev.copy(n.p);
+  }
+  A.lastX=s.x; A.lastZ=s.z; A.tracking=true;
+  if (!hit) return;
+  // Pull the striking probe back to its time of impact before releasing
+  // a pole or transferring the velocity to the articulated body.
+  const normal=face(A.group.position,hit,x);
+  const rewind=Math.max(0,rewindX*normal.x+rewindZ*normal.z);
+  if (rewind>0) translate(A,normal.x*rewind,normal.z*rewind);
+  const speed=s.v*(Math.sin(s.yaw)*normal.z-Math.cos(s.yaw)*normal.x);
+  // A slow pivot or idle can touch a post. Slide the pose clear without
+  // interrupting the turn or repeatedly starting a recovery.
+  if (!s.flight && (speed<.5 || s.rear>=0 || A.cart.on)) {
+    confine(A,close);
+    A.tracking=false;
+    return;
+  }
+  A.tracking=false;
+  return {hit,part:part.name,speed:Math.abs(speed)};
+}
+
+function confine(A,boxes) {
+  delta.set(0,0,0);
+  for (const n of samples(A)) {
+    x.copy(n.offset).applyMatrix4(n.bone.matrixWorld).add(delta);
+    for (const box of boxes) {
+      const r=clearance(x,n.r,box,n.name==='body');
+      if (r===null) continue;
+      y.copy(x);
+      project(x,r+.003,box,face(A.group.position,box,z));
+      delta.add(x).sub(y);
+    }
+  }
+  if (delta.x || delta.z) translate(A,delta.x,delta.z);
+}
+
+// As the neck comes down, start drawing the muzzle back before it
+// reaches rail height. This bevel keeps the full radius at the timber.
+function clearance(p,r,box,barrel) {
+  if (box.perimeter) return barrel ? r : r-1.4*Math.max(0,p.y-r-box[4]);
+  return p.y-r>box[4] ? null : r;
+}
+
+function contact(p,n,box,d) {
+  const r=clearance(p,n.r,box,n===d.byName.body);
+  if (r!==null) project(p,r,box,box===d.hit ? d.normal:null);
 }
 
 function build(A) {
   const nodes=[], links=[], byName={};
   function add(name,bone,r,w,limit,offset) {
-    const n={bone,r,w,limit,offset,slack:0,p:new V(),old:new V(),q:new Q(),pos:new V(),
+    const n={bone,r,w,limit,offset,p:new V(),old:new V(),q:new Q(),pos:new V(),
       rest:new Q(),axis:new V(),world:new Q(),joint:new V()};
     nodes.push(n);
     return byName[name]=n;
@@ -79,48 +205,55 @@ function build(A) {
   return {nodes,links,byName,offset:new V(),normal:new V(),goal:new V(),start:new V(),camera:new V()};
 }
 
-export function crash(A,boxes,hit) {
+export function crash(A,boxes,{hit,part,speed:impact}) {
   const s=A.state, f=s.flight, d=A.doll ??= build(A);
   d.time=d.acc=0;
-  d.speed=f.speed;
+  d.speed=s.v;
   d.offset.copy(A.B.body.position).setY(0);
-  d.boxes=boxes; d.hit=hit;
-  const l=s.x-hit[0], r=hit[1]-s.x, b=s.z-hit[2], t=hit[3]-s.z;
-  const face=Math.min(l,r,b,t);
-  d.normal.set(face===l?-1:face===r?1:0,0,face===b?-1:face===t?1:0).normalize();
+  d.boxes=boxes.filter(box=>box[5]?.down==null && !(box===hit && hit[5]));
+  d.hit=hit; d.part=part;
+  d.fall=!hit[5] && impact>8.5;
+  d.severity=MathUtils.clamp(impact/7,.16,1);
+  d.hind=/^(hhoof|hpas|hcan|tib|fem)/.test(part);
+  face(A.group.position,hit,d.normal);
   const c=Math.cos(s.yaw), sn=Math.sin(s.yaw);
-  d.sign=Math.sign(c*d.normal.z+sn*d.normal.x)||1;
-  const speed=Math.min(f.speed,12), vy=f.t>0 && f.t<f.air ? f.push-9.81*f.t : 0;
-  d.camera.set(s.x,Math.max(0,f.lift)*.38,s.z);
+  d.sign=part.endsWith('R') ? 1 : -1;
+  confine(A,d.boxes);
+  d.start.copy(A.group.position);
+  d.goal.copy(d.start);
+  // Leave room for the recovery step. A trailing hoof catch carries
+  // the body on past the cups, a head-on stop rocks it back.
+  d.carry=hit[5] && d.hind ? 1.85 : 0;
+  if (d.carry) d.goal.addScaledVector(x.set(c,0,-sn),d.carry);
+  else d.goal.addScaledVector(d.normal,hit[5] ? .18 : .28*d.severity);
+  const speed=Math.min(s.v,12), vy=f && f.t>0 && f.t<f.air ? f.push-9.81*f.t : 0;
+  d.camera.set(s.x,Math.max(0,f?.lift||0)*.38,s.z);
+  d.land=Math.max(.18,(vy+Math.sqrt(vy*vy+19.62*Math.max(0,A.B.body.position.y-1.18)))/9.81);
   for (const n of d.nodes) {
     n.p.setFromMatrixPosition(n.bone.matrixWorld);
     if (n.offset) n.p.copy(n.offset).applyMatrix4(n.bone.matrixWorld);
+    n.pos.copy(n.bone.position);
     n.q.copy(n.bone.quaternion);
     n.rest.copy(n.q);
     if (n.child) n.axis.copy(n.child.offset || n.child.bone.position).normalize();
-    // Oblique impacts retain tangential speed. A small off-centre impulse
-    // breaks symmetry on a square hit so he tips onto one shoulder.
-    const u=(n.p.x-s.x)*c-(n.p.z-s.z)*sn;
-    const twist=d.sign*(1.5+.22*speed)*u;
-    const roll=d.sign*3*(n.p.y-d.byName.body.p.y);
+    // Absorb the normal impulse. Keep some lateral momentum and
+    // transfer the off-centre load into roll about the long axis.
+    const roll=d.sign*3.6;
+    const side=(n.p.x-s.x)*sn+(n.p.z-s.z)*c;
+    const lateral=roll*(n.p.y-d.byName.body.p.y);
     n.old.copy(n.p);
-    n.old.x-=dt*(speed*c+(twist+roll)*sn);
-    n.old.z-=dt*(-speed*sn+(twist+roll)*c);
-    n.old.y-=dt*vy;
+    n.old.x-=dt*(.35*(speed*c+impact*d.normal.x)+1.45*d.normal.x+lateral*sn);
+    n.old.z-=dt*(.35*(-speed*sn+impact*d.normal.z)+1.45*d.normal.z+lateral*c);
+    n.old.y-=dt*(vy-roll*side);
   }
   for (const link of d.links) link.length=link.a.p.distanceTo(link.b.p);
-  d.loose=1;
-  for (const n of d.nodes) {
-    n.slack=0;
-    for (const box of boxes) {
-      contact(x.copy(n.p),n,box,d);
-      n.slack=Math.max(n.slack,Math.abs(x.x-n.p.x)+Math.abs(x.z-n.p.z));
-    }
-  }
+  s.skid=s.spook=0;
+  s.sliding=s.slidePend=s.turnTo=null;
+  s.turnWait=false; s.turnResume=s.spookT=-1; s.headF=s.yaw;
   s.flight=null; s.crash=d;
   s.v=s.gait=s.act=s.accel=s.omega=s.omegaF=s.bend=s.bendRate=s.dropF=s.dropH=0;
   s.cross.fill(0);
-  s.windV.x+=f.speed;
+  s.windV.x+=speed;
   s.wind=0;
 }
 
@@ -217,38 +350,47 @@ function contain(A,d) {
     x.add(delta);
     y.copy(x);
     y.y=Math.max(n.r,y.y);
-    for (const box of d.boxes) if (!box[5]) contact(y,n,box,d);
+    for (const box of d.boxes) contact(y,n,box,d);
     delta.add(y.sub(x));
   }
   A.B.body.position.y+=delta.y;
   A.group.position.x=A.state.x+=delta.x;
   A.group.position.z=A.state.z+=delta.z;
   A.group.updateMatrixWorld(true);
+  confine(A,d.boxes);
 }
 
 function gather(A,d) {
+  confine(A,d.boxes);
   d.start.copy(A.group.position);
   d.goal.copy(d.start);
   for (let i=0;i<3;i++) for (const box of d.boxes) project(d.goal,2.2,box);
-  const s=A.state;
-  d.yaw=Math.atan2(-d.normal.z,d.normal.x);
-  // Express the settled pose in the final heading before blending. This
-  // avoids composing a second spin with the yaw already in the tumble.
-  inv.setFromAxisAngle(y.set(0,1,0),s.yaw-d.yaw);
   for (const n of d.nodes) {
     n.q.copy(n.bone.quaternion); n.pos.copy(n.bone.position);
   }
-  d.byName.body.q.premultiply(inv);
-  d.byName.body.pos.applyQuaternion(inv);
 }
 
 export function tumble(A,elapsed,standPose) {
   const s=A.state, d=s.crash;
   const was=d.time;
   d.time+=elapsed;
-  d.loose=1-ease(d.time,.04,.3);
+
   const t=d.time-1.85;
-  if (t<0) {
+  if (!d.fall) {
+    const u=d.time-d.land;
+    const w=ease(d.time,0,d.land);
+    const stride=Math.min(1,d.time/(d.land+.56));
+    d.travel=d.carry ? 1-(1-stride)**2 : ease(stride,0,1);
+    A.group.position.lerpVectors(d.start,d.goal,d.travel);
+    s.x=A.group.position.x; s.z=A.group.position.z;
+    standPose(A,elapsed,0,d.sign,u);
+    if (w<1) for (const n of d.nodes) if (!n.offset) {
+      n.bone.quaternion.slerp(n.q,1-w);
+      n.bone.position.lerp(n.pos,1-w);
+    }
+    contain(A,d);
+    if (u>1.08) s.crash=null;
+  } else if (t<0) {
     d.acc+=elapsed;
     while (d.acc>=dt) { step(d); d.acc-=dt; }
     fit(A,d,elapsed);
@@ -258,7 +400,6 @@ export function tumble(A,elapsed,standPose) {
     const w=ease(t,0,.85);
     A.group.position.lerpVectors(d.start,d.goal,w);
     s.x=A.group.position.x; s.z=A.group.position.z;
-    A.group.rotation.y=s.headF=s.yaw=d.yaw;
     for (const n of d.nodes) if (!n.offset) n.bone.quaternion.identity();
     standPose(A,elapsed,Math.max(0,t-.85)*1.45,d.sign);
     if (w<1) {
