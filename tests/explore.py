@@ -1,9 +1,11 @@
 """Drive Explore from the crossroads. Uses the existing static server."""
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from tempfile import mkdtemp
 from playwright.sync_api import sync_playwright
 
-out = Path('docs/world/explore')
-out.mkdir(parents=True, exist_ok=True)
+out = Path(mkdtemp(prefix='atlas-explore-'))
+print('Test captures', out)
 
 
 def check(browser, phone):
@@ -23,6 +25,7 @@ def check(browser, phone):
             return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)
         }""")
         assert 'NVIDIA' in gpu, gpu
+        page.wait_for_function('Number.isFinite(window.introDone)')
         assert page.locator('#mapRow .on').get_attribute('data-map') == map_id
 
     def wait(expr):
@@ -34,11 +37,18 @@ def check(browser, phone):
             raise
 
     def place(x, z, yaw):
-        page.evaluate('([x,z,yaw])=>Object.assign(horse.state,{x,z,yaw,headF:yaw})', [x, z, yaw])
+        page.evaluate('''([x,z,yaw])=>{
+            Object.assign(horse.state,{x,z,yaw,headF:yaw});
+            for (const leg of horse.legs) {
+                leg.lock.copy(leg.home).applyAxisAngle(new THREE_.Vector3(0,1,0),yaw);
+                leg.lock.x+=x; leg.lock.z+=z;
+                leg.gNow.copy(leg.lock);
+            }
+        }''', [x, z, yaw])
         page.wait_for_timeout(300)
 
     def shot(name):
-        print(name, page.evaluate('''()=>{const {x,z,yaw,v}=horse.state;
+        print(name, "phone" if phone else "desktop", page.evaluate('''()=>{const {x,z,yaw,v}=horse.state;
             return [x,z,yaw,v,horse.PLAYER.animal.group.position.y]}'''), flush=True)
         page.screenshot(path=out / (name + ('-phone' if phone else '') + '.jpg'), quality=91)
 
@@ -56,8 +66,12 @@ def check(browser, phone):
         })"""), flush=True)
 
     start()
+    assert page.locator('#mapRow button').all_text_contents() == ['Farm', 'Open pasture', 'Explore']
     shot('crossroads')
-    press('5')
+    if phone:
+        page.tap('[data-g="4"]')
+    else:
+        press('5')
     measure('trail')
     wait('s.x>22')
     press('3')
@@ -94,10 +108,12 @@ def check(browser, phone):
     wait('s.turnTo===null && s.yaw>3')
     shot('valley')
     press('e')
-    page.wait_for_timeout(2500)
+    page.wait_for_function("document.querySelector('#atlas')?.open && !document.querySelector('#atlas main').inert")
+    assert page.locator('#atlas canvas').is_visible()
     shot('examine-hill')
-    press('e')
-    page.wait_for_timeout(1500)
+    page.click('#return')
+    page.wait_for_function("!document.querySelector('#atlas').open")
+    wait('horse.controls.enabled && horse.PLAYER.animal.group.position.y>12.9')
 
     # Gallop at the stable's west wall: he must steer round it, never through a stall.
     start()
@@ -112,7 +128,7 @@ def check(browser, phone):
         })(t0);
     })''')
     shot('stable-wall')
-    assert not inside
+    assert not inside and page.evaluate('horse.state.x > -23')
 
     # The pond beside the orchard trail blocks him too.
     start()
@@ -122,7 +138,7 @@ def check(browser, phone):
     press('1')
     wait('s.v===0')
     shot('pond')
-    assert page.evaluate('''()=>{const {x,z}=horse.state; return !(Math.abs(x-38)<7.6 && Math.abs(z-65)<5.2)}''')
+    assert page.evaluate('''()=>{const {x,z}=horse.state; return !(Math.abs(x-38)<8.6 && Math.abs(z-65)<6)}''')
     start()
     press('q')
     wait('s.turnTo===null && s.yaw>1.5')
@@ -133,17 +149,53 @@ def check(browser, phone):
     wait('s.z < -76')
     press('1')
     wait('s.v===0')
+    page.evaluate('daylight.set(.9)')
+    wait('daylight.now.lamps === 1')
+    assert page.evaluate('''()=>{let lit=0;
+        horse.scene.traverse(o=>{if(o.isPointLight && o.intensity>20) lit++});
+        return lit===2}''')
     shot('aisle')
     measure('aisle')
     press('4')
     wait('s.z < -96')
     shot('exit')
+    # Both rails must trigger full jumps on the centreline, without turning.
+    start()
+    place(0, 0, 3.141592653589793)
+    press('5')
+    for rail in (-32, -63):
+        wait(f's.x <= {rail}')
+        assert page.evaluate('''()=>{const s=horse.state;
+            return s.flight?.lift > .3 && Math.abs(s.z)<.02 && Math.abs(s.yaw-Math.PI)<.002}''')
+        wait('!s.flight')
+    # Keep galloping into the western boundary, checking every frame.
+    wait('s.x < -110')
+    limit = page.evaluate('''()=>new Promise(resolve=>{
+        let furthest=0, start=performance.now();
+        function sample(now) {
+            const {x,z}=horse.state;
+            furthest=Math.max(furthest,Math.abs(x),Math.abs(z));
+            if(now-start<5500) requestAnimationFrame(sample);
+            else resolve(furthest);
+        }
+        requestAnimationFrame(sample);
+    })''')
+    print('Western approach', limit)
+    assert 122 < limit <= 148.15
     assert not errors, errors
     page.close()
 
 
-with sync_playwright() as pw:
-    chrome = pw.chromium.launch(channel='chrome', args=['--use-angle=gl', '--enable-gpu'])
-    check(chrome, False)
-    check(chrome, True)
-    chrome.close()
+def run(phone):
+    with sync_playwright() as pw:
+        chrome = pw.chromium.launch(channel='chrome', args=['--use-angle=gl', '--enable-gpu'])
+        try:
+            check(chrome, phone)
+        finally:
+            chrome.close()
+
+
+if __name__ == '__main__':
+    # Independent Chrome sessions keep both viewports foregrounded during the rides.
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(run, [False, True]))
