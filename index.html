@@ -521,8 +521,8 @@ document.addEventListener('pointerdown', e => {
 </aside>
 
 <script type="module">
-import { startJump, advanceJump, jumpLeg, jumpPose } from './jump.js';
-import { buildField, receiveShade, pivotRoom, guide, X as fieldX, Z as fieldZ } from './world.js';
+import { advanceJump, jumpLeg, jumpPose } from './jump.js';
+import { buildField, receiveShade, pivotRoom, guide, manualJump, X as fieldX, Z as fieldZ } from './world.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { landscape } from './landscape.js';
@@ -1981,6 +1981,12 @@ const legToLocal = (A, v) => A.wrap ? v.applyMatrix4(_wInv) : A.group.worldToLoc
 const legToWorld = (A, v) => A.wrap ? v.applyMatrix4(A.group.matrix) : A.group.localToWorld(v);
 function solveAllLegs(A) {
   let oF = 0, oH = 0;
+  // The jump re-solves after compression. Measure scapular glide from rest
+  // on each pass so the previous translation never enters the reach test.
+  if (A.state.flight) for (const L of A.legs) if (L.front) {
+    L.bones[0].position.copy(L.restPos);
+    L.bones[0].updateWorldMatrix(true,false);
+  }
   if (A.wrap) { A.group.updateMatrix(); _wInv.copy(A.group.matrix).invert(); }
   const a = A.state.act, gi = A.G.knee / 100, wFK = Math.max(sstep(0.02, 0.3, A.state.rearR), CORNER.foldF), bodyPitch = A.state.pitch + A.B.chest.rotation.z;
   for (const L of A.legs) {
@@ -8903,7 +8909,7 @@ function setGait(i, user, noSlide) { const A = PLAYER.animal;
   // rearing, not the rider's "Stopping to get off" = noSlide). Picking a faster gait during the slide calls it off.
   // User 2026-12-08: from above the "Stop: slide from" speed he first slows normally, then the slide fires (in the main loop).
   A.state.slidePend = null;
-  if (user && i <= 1 && !noSlide && A.state.v > 5 && !A.cart.on && A.state.rear < 0 && !A.state.pendingRear && A.state.turnWait !== 'slow') {
+  if (user && i <= 1 && !A.state.flight && !noSlide && A.state.v > 5 && !A.cart.on && A.state.rear < 0 && !A.state.pendingRear && A.state.turnWait !== 'slow') {
     const toV = i <= 0 ? 0 : A.type.gaits[1].v;
     if (A.state.v > SLIDE_AT + 0.05 && !slowing(A)) A.state.slidePend = toV; else startSlide(A, toV);
   }
@@ -9278,7 +9284,7 @@ window.addEventListener('keydown', e => {
   if (e.code.startsWith('Arrow')) e.preventDefault();
   if (rfKey(PLAYER.animal.rider, e)) return;
   if (e.code.startsWith('Digit')) { const n = +e.code.slice(5); if (n >= 1 && n <= 5 && canUse(gaitButtons[n - 1])) setGait(n - 1, true); return; }
-  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { introStop(); startJump(PLAYER.animal); } return; }
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { introStop(); manualJump(PLAYER.animal); } return; }
   if (e.repeat) return;
   if (e.code === 'KeyQ') { turnBy(1); return; }
   if (e.code === 'KeyE' && e.shiftKey) { turnBy(-1); return; }

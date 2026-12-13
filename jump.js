@@ -16,7 +16,7 @@ export function jumpPlan(s) {
   const push = full ? 3.48 - .036*Math.max(0,s.v-6) : pop ? 2.1 : 1.04;
   const air = 2*push/gravity;
   const support = Math.min(.19,1.04/Math.max(1,speed));
-  const prep = .27+support;
+  const prep = .135+Math.min(.14,.76/Math.max(1,speed))+support;
   const recover = support+.105;
   return {power,speed,push,air,support,prep,recover,t:-prep,u:0,lift:0};
 }
@@ -35,13 +35,16 @@ export function startJump(A, f=jumpPlan(A.state)) {
     const point=(time,x,z)=>L.home.clone().set(
       s.x+Math.cos(s.yaw)*((f.prep+time)*v+x)+Math.sin(s.yaw)*z,0,
       s.z-Math.sin(s.yaw)*((f.prep+time)*v+x)+Math.cos(s.yaw)*z);
-    const gather=point(on,L.home.x+(off-on)*v*(front?.51:.61),L.home.z*(front?1:.77));
+    const gather=point(on,L.home.x+(off-on)*v*(front ? .51 : .61),L.home.z*(front?1:.77));
     const reach=front ? Math.min(.42,v*A.G.T*A.G.duty*.44) : Math.min(.52,v*A.G.T*A.G.duty*.5);
     const landing=point(land,L.home.x+reach,L.home.z);
+    // Finish loading a planted hoof before the gathering step.
     const hold=v<.1 && L.stance;
+    const release=L.stance ? Math.min(on-.085,-f.prep+Math.min(.15,
+      Math.max(0,.41+(L.lock.x-s.x)*Math.cos(s.yaw)-(L.lock.z-s.z)*Math.sin(s.yaw)-L.home.x)/Math.max(1,v))) : -f.prep;
     if (hold) gather.copy(L.lock);
-    return {hold,on,off,land,gather,landing,from:L.gNow.clone(),planted:L.stance,
-      angles:L.ang.slice(),phi:L.phi};
+    return {hold,release,on,off,land,gather,landing,from:L.gNow.clone(),planted:L.stance,
+      angles:L.ang.slice(),phi:L.phi,glide:[L.gx,L.gy]};
   });
   s.flight=f;
   s.v=v;
@@ -53,8 +56,9 @@ export function advanceJump(A,dt,sound) {
   const s=A.state, f=s.flight, prev=f.t;
   f.t+=dt;
   if (prev<f.air && f.t>=f.air) {
-    // Set the next trailing hind beat at its scheduled landing.
-    s.phase=(1+(f.t-f.air-f.support-.02)/A.G.T)%1;
+    // The hind pair arrives compressed. Allow an extra beat before the
+    // next fore swing so the trailing foot catches this cycle, not the next.
+    s.phase=(1-(f.power===1 ? .17 : 0)+(f.t-f.air-f.support-.02)/A.G.T)%1;
   }
   f.u=unit(f.t/f.air);
   for (const L of A.legs) {
@@ -99,44 +103,46 @@ export function jumpPose(A) {
 }
 
 const tuck=[14,33,84,-56,-86,-102], reach=[10,19,25,22,4,-9];
-const trail=[-18,-22,-22,-36,-53], fold=[18,-44,-4,-60,-76];
+const trail=[-18,-22,-22,-36,-53], fold=[26,-48,6,-63,-80];
 const rad=Math.PI/180;
 
 // Own each leg only up to touchdown. Thereafter the stride controller picks
 // up its actual lock and elapsed stance time, even while the hinds are aloft.
 export function jumpLeg(A,L,solveLeg,local) {
-  const f=A.state.flight, {t,power:k,speed:v,u}=f;
-  const {on,off,land,from,gather,landing,angles,phi,planted,hold}=f.feet[L.i];
+  const f=A.state.flight, {t,power:k,u}=f;
+  const {on,off,land,from,gather,landing,angles,phi,glide,release,planted,hold}=f.feet[L.i];
   const g=L.gNow;
   let hoof=0, pas=0, knee=0, weight=0;
   L.glideW=1;
-  L.stance=t<off && (t>=on || hold);
+  const initial=t<release && !hold;
+  L.stance=t<off && (initial || t>=on || hold);
   if (L.stance) {
-    L.lock.copy(gather);
+    if (!initial) L.lock.copy(gather);
     g.copy(L.lock);
     L.u=unit((t-on)/(off-on));
     pas=rad*k*16*Math.sin(Math.PI*L.u);
     hoof=-rad*32*k*ease(.67,1,L.u);
     pas+=hoof*.55;
   } else if (t<on) {
-    const p=unit((t+f.prep)/(on+f.prep));
-    const step=ease(planted?.11:0,1,p);
+    const step=ease(release,on,t);
     g.lerpVectors(from,gather,step);
     const swing=Math.sin(Math.PI*step);
-    g.y+=.16*swing;
+    g.y+=.19*swing;
     knee=L.front ? 1.05*swing : 0;
     hoof=-.54*swing;
     pas=-.36*swing;
   } else {
     const elapsed=t-off, left=land-t;
-    const leaving=elapsed<left;
-    g.copy(leaving?gather:landing);
+    g.lerpVectors(gather,landing,ease(.18,.8,elapsed/(land-off)));
     local(A,g);
     // Aim toward the contact during breakover and reach. Limit the sweep
     // beneath the barrel while the free limb is folded.
     g.x=L.home.x+Math.max(-.52,Math.min(.55,g.x-L.home.x));
-    const p=ease(0,.16*k+.045,elapsed), q=ease(0,.14*k+.04,left);
-    g.y=Math.max(0,f.lift-.115*k)+.045*k*p*q;
+    const p=ease(0,L.front ? .12*k+.03 : .15*k+.04,elapsed);
+    const q=ease(0,L.front ? .14*k+.04 : .19*k+.055,left);
+    g.y=Math.max(0,f.lift-.115*k)+.066*Math.sin(.56*k)*(1-p)
+      +(.03+.20*k)*Math.sin(Math.PI*p*q)+.13*k*p*q;
+    if (!L.front) g.y+=.21*k*q*ease(0,.065,left)*ease(.73,1,u);
     hoof=-.56*k*(1-p);
     pas=hoof*.55;
     weight=p*q;
@@ -152,13 +158,16 @@ export function jumpLeg(A,L,solveLeg,local) {
   };
   if (weight) {
     const a=L.front?tuck:trail, b=L.front?reach:fold;
-    const h=L.front?ease(.53,.88,u):ease(.18,.61,u);
+    const h=L.front ? ease(.55,.90,u) : ease(.15,.56,u);
     const pose=a.map((angle,i)=>rad*mix(angle,b[i],h));
     blend(pose,weight*k);
-  } else if (t<on && !hold) {
+  } else if (t<on && !hold && !planted) {
     const w=1-ease(0,Math.min(.105,on+f.prep),t+f.prep);
     blend(angles,w);
     L.phi+=w*phi;
+    L.glideW=1;
+    L.gx=mix(L.gx,glide[0],w);
+    L.gy=mix(L.gy,glide[1],w);
   }
   return L.stance?over:0;
 }

@@ -27,6 +27,26 @@ const jumps = [
   [20,0,0x983d2b], [-23,-10,0x235e60], [3,16,0x36537b]
 ].map(([x,z,color])=>({x,z,color, bounds:[x-.24,x+.24,z-2.35,z+2.35]}));
 
+// Space can be pressed while field guidance is braking for a wall. Reserve
+// room for the whole stride before locking horizontal speed and foot targets.
+export function manualJump(A) {
+  const s=A.state, dx=Math.cos(s.yaw), dz=-Math.sin(s.yaw);
+  let room=Infinity;
+  for (const wall of walls) room=Math.min(room,hit(wall,s.x,s.z,dx,dz,1.85));
+  const plan=jumpPlan(s);
+  for (const j of jumps) {
+    const distance=(j.x-s.x)/dx;
+    const apex=plan.speed*(plan.prep+plan.air/2);
+    if (plan.power===1 && Math.abs(dx)>.955 && Math.abs(s.z+distance*dz-j.z)<1.62 &&
+        Math.abs(distance-apex)<plan.speed*.09) continue;
+    room=Math.min(room,hit(j.bounds,s.x,s.z,dx,dz,.84));
+  }
+  // When boxed in, collect to a pop or a hop in place.
+  if (room<plan.speed*(plan.prep+plan.air+plan.recover+.05)) {
+    startJump(A,jumpPlan({...s,v:Math.min(s.v,room/1.55)}));
+  } else startJump(A,plan);
+}
+
 function course(A) {
   const s=A.state, dx=Math.cos(s.yaw), dz=-Math.sin(s.yaw);
   let line = null;
