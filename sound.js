@@ -67,9 +67,9 @@ export function createSounds() {
   function update(dt, on, night, speed, standing) {
     if (!actx) return;
     const k = on ? 1 : 0;
-    level('amb_day', k * 0.55 * (1 - night));
-    level('amb_night', k * 0.5 * night);
-    level('wind', k * 0.5 * Math.min(1, Math.max(0, (speed - 3) / 9)) ** 1.5);
+    level('amb_day', k * 1.5 * (1 - night));
+    level('amb_night', k * 1.4 * night);
+    level('wind', k * 0.8 * Math.min(1, Math.max(0, (speed - 3) / 9)) ** 1.5);
     if (!on) return;
     if (standing) {
       idleIn -= dt;
