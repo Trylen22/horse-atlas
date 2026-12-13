@@ -187,6 +187,13 @@ function build(A) {
     // Branch bones follow the spine. Scapulae and thighs hang off it.
     if (!/^(scap|fem|tail0)/.test(name)) parent.child=n;
   }
+  // Joint rotations in the relaxed, slightly flexed leg. Bias the
+  // hinge joints back into their sagittal plane as the load comes off.
+  const flex={scap:0,hum:.09,rad:.4,can:-.92,pas:.08,hoof:.12,
+              fem:.16,tib:-.42,hcan:.68,hpas:-.25,hhoof:-.14};
+  for (const [part,angle] of Object.entries(flex)) for (const side of ['L','R']) {
+    byName[part+side].relaxed=new Q().setFromAxisAngle(z.set(0,0,1),angle);
+  }
   const {body,chest,loin,hips,head,tail4}=byName;
   head.child=add('nose',head.bone,.09,1,0,new V(.45,-.42,0));
   tail4.child=add('tip',tail4.bone,.04,3,0,new V(0,-.23,0));
@@ -197,7 +204,8 @@ function build(A) {
   // yield slightly under compression. The limbs remain free to swing.
   const up=add('up',body.bone,.09,.35,0,new V(0,.31,0));
   const side=add('side',body.bone,.08,.35,0,new V(0,0,.28));
-  const core=[body,chest,loin,hips,up,side];
+  const opposite=add('opposite',body.bone,.08,.35,0,new V(0,0,-.28));
+  const core=[body,chest,loin,hips,up,side,opposite];
   for (let i=0;i<core.length;i++) for (let j=0;j<i;j++) link(core[i],core[j],.75);
   for (const name of ['scapR','scapL','femR','femL']) {
     for (const anchor of core) link(anchor,byName[name],.42);
@@ -238,7 +246,7 @@ export function crash(A,boxes,{hit,part,speed:impact}) {
     if (n.child) n.axis.copy(n.child.offset || n.child.bone.position).normalize();
     // Absorb the normal impulse. Keep some lateral momentum and
     // transfer the off-centre load into roll about the long axis.
-    const roll=d.sign*3.6;
+    const roll=d.sign*4.4;
     const side=(n.p.x-s.x)*sn+(n.p.z-s.z)*c;
     const lateral=roll*(n.p.y-d.byName.body.p.y);
     n.old.copy(n.p);
@@ -285,13 +293,13 @@ function step(d) {
 // Fit the simulated spine frame, then swing each joint in its parent's
 // frame. Keep bind lengths and twist, limiting the swing of each link.
 function fit(A,d,elapsed) {
-  const {body,side,up,chest,hips}=d.byName;
+  const {body,side,opposite,up,chest,hips}=d.byName;
   const s=A.state;
   body.bone.position.copy(d.offset).multiplyScalar(1-ease(d.time,0,.15));
   x.copy(body.bone.position).applyQuaternion(A.group.quaternion);
   s.x=body.p.x-x.x; s.z=body.p.z-x.z;
   A.group.position.set(s.x,0,s.z);
-  z.subVectors(side.p,body.p).normalize();
+  z.subVectors(side.p,opposite.p).normalize();
   y.subVectors(up.p,body.p).normalize();
   x.crossVectors(y,z).normalize();
   y.crossVectors(z,x);
@@ -312,6 +320,7 @@ function fit(A,d,elapsed) {
       if (angle>n.limit) swing.slerp(identity,1-n.limit/angle);
       q.premultiply(swing);
     }
+    if (n.relaxed) q.slerp(n.relaxed,.84*ease(d.time,.12,.69));
     q.copy(n.q.rotateTowards(q,elapsed*13));
     n.world.multiplyQuaternions(n.parent.world,q);
     if (n.child && n.w>=.65) {
