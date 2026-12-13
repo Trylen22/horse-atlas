@@ -191,19 +191,156 @@ export function build(scene,random) {
   sign(scene,part,7,-3.1,-1.37,['←  North Stable','↑  Pip & Hill','Orchard  →','↓  Jump Run']);
   sign(scene,part,96,4,-1.57,['Clover Hill']);
   sign(scene,part,-18,78,0,['Pip’s Orchard']);
+  stable(scene,part,shade.shadow);
   finish();
+  const residents=[];
+  function populate(make) {
+    residents.push(resident(make,-4.96,-80,0,0xd8c5aa),resident(make,4.96,-86,Math.PI,0x472c27),
+      resident(make,4.96,-74,Math.PI,0xc06736));
+  }
   const eye=new T.Vector3();
   function update(camera,x,z,q,shadow,time,target,examining) {
     eye.copy(camera.position);
     if (!examining) {
       camera.position.y=Math.max(height(eye.x,eye.z)+.6,eye.y+.72*(height(eye.x,eye.z)-height(x,z)));
+      aisle(camera,target);
       camera.lookAt(target);
     }
+    for(const animate of residents) animate(time,x,z,false);
     shade.enabled.value=shadow;
   }
   // Preserve the requested orbit distance even when terrain shortens the view.
   function restore(camera,target) {
     camera.position.copy(eye); camera.lookAt(target);
   }
-  return {update,shade,restore};
+  return {update,shade,restore,populate};
+}
+
+const stalls=[[-8.2,-3.8,-89.2,-70.8],[3.8,8.2,-89.2,-70.8]];
+function stable(scene,part,shadow) {
+  walls.push(...stalls);
+  const cream=0xffe4ae, roof=0x354b51, iron=0x2d302e, oak=0x975532;
+  function box(x,y,z,w,h,d,c,angle=0) {
+    part('timber',x,y,z-80,w,h,d,c,angle);
+  }
+  shadow(0,-80,14,16);
+  for(const s of [-1,1]) {
+    box(s*6,.02,0,4,.04,18,0xd5a254);
+    box(s*8,1,0,.2,2,18,oak);
+    box(s*8,4,0,.2,2,18,oak);
+    box(s*4.25,6.37,0,9.33,.23,19.7,roof,-s*.36);
+    box(s*8.55,4.8,0,.18,.24,19.7,cream);
+    for(let i=-9;i<=9;i++) {
+      box(s*8,2.5,i,.24,1.18,.1,cream);
+      box(s*4.25,6.51,i,9.33,.05,.059,0x586b6c,-s*.36);
+    }
+    for(let z=-9;z<=9;z+=6) {
+      box(s*4,2.5,z,.24,5,.24,0x542f1f);
+      box(s*8,2.5,z,.25,5,.25,cream);
+      box(s*6,.75,z,4,1.5,.14,oak);
+      box(s*6,1.51,z,4,.14,.21,cream);
+      box(s*4.8,4.3,z,2.35,.19,.19,oak,s*.75);
+    }
+    for(const z of [-6,0,6]) {
+      for(let i=-12;i<=12;i++)
+        box(s*4,.58,z+i*.235,.14,1.16,.23,i%2?oak:0x844929);
+      for(const y of [.14,1.14]) box(s*4,y,z,.2,.13,6,cream);
+      for(const a of [-1,1]) {
+        box(s*4,.6,z+a*1.35,.22,1.2,.11,iron);
+        box(s*4,1.5,z+a*2.18,.14,.78,1.56,oak);
+        for(const y of [.31,.89]) box(s*3.9,y,z+a*1.19,.08,.09,.37,iron);
+      }
+      box(s*3.9,.73,z,.09,.23,.51,0xe0ae57);
+    }
+    for(const e of [-1,1]) {
+      for(let i=0;i<32;i++) {
+        const x=.125+i*.25, top=7.95-x*.375, low=x<4?5:0;
+        box(s*x,(top+low)/2,e*9,.246,top-low,.19,i%2?0x923e2e:0xac5033);
+      }
+      box(s*4.25,6.37,e*9.85,9.34,.26,.17,cream,-s*.36);
+      box(s*4,2.5,e*9.18,.31,5,.19,cream);
+      for(const a of [-1,1]) {
+        box(s*6,2.44,e*9.17,5.84,.15,.14,cream,a*.87);
+        box(s*6,2.44+a*2.32,e*9.17,4,.17,.15,cream);
+      }
+    }
+    box(0,5,s*9.17,16,.25,.19,cream);
+  }
+  box(0,8.04,0,.3,.21,19.8,roof);
+  for(const z of [-9,-3,3,9]) {
+    box(0,5,z,16,.23,.23,oak);
+    box(0,4.75,z,.055,.58,.055,iron);
+    box(0,4.52,z,.65,.12,.65,iron);
+    box(0,4.37,z,.31,.23,.31,0xffcc70);
+  }
+  const light=new T.PointLight(0xffda98,32,13);
+  light.position.set(0,4,-80); scene.add(light);
+  for(const s of [-1,1]) {
+    const x=6*s;
+    box(x,.32,10.2,2.75,.64,1,0x556962);
+    box(x,.65,10.2,2.66,.04,.98,0x5babb8);
+    for(const a of [-1,1]) {
+      box(x,.68,10.2+a*.5,2.84,.11,.085,0xb5b9a9);
+      box(x+a*1.38,.68,10.2,.085,.11,1,0xb5b9a9);
+    }
+    walls.push([x-1.45,x+1.45,-70.4,-69.2]);
+  }
+}
+
+// Keep the eye on the aisle side of stall fronts, including oblique threshold crossings.
+function aisle(camera,target) {
+  const p=camera.position;
+  if(Math.abs(target.z+80)>42) return;
+  const dx=p.x-target.x,dz=p.z-target.z;
+  for(const [l,r,b,f] of stalls) {
+    const a=(l-.35-target.x)/(dx||1e-9),c=(r+.35-target.x)/(dx||1e-9);
+    const u=(b-.35-target.z)/(dz||1e-9),v=(f+.35-target.z)/(dz||1e-9);
+    const near=Math.max(0,Math.min(a,c),Math.min(u,v));
+    if(near<1 && near<=Math.min(Math.max(a,c),Math.max(u,v))) p.lerp(target,1-near);
+  }
+  if(Math.abs(p.x)<9 && Math.abs(p.z+80)<10.3 ||
+     Math.abs(target.x)<4 && Math.abs(target.z+80)<10.3) p.y=Math.min(3.94,p.y);
+}
+
+function resident(make,x,z,yaw,coat) {
+  const {group,B,mesh,hairMeshes}=make();
+  group.matrixAutoUpdate=true;
+  group.position.set(x,0,z); group.rotation.y=yaw;
+  // Preserve the star, stockings and muzzle while recolouring the bay hairs.
+  const colors=mesh.geometry.attributes.color.clone(), tint=new T.Color(coat);
+  for(let i=0;i<colors.count;i++) {
+    const red=colors.getX(i),green=colors.getY(i);
+    if(red>green*1.7) {
+      const light=.42+red*2.15;
+      colors.setXYZ(i,tint.r*light,tint.g*light,tint.b*light);
+    }
+  }
+  mesh.geometry.setAttribute('color',colors);
+  group.traverse(o=>{
+    o.castShadow=false;
+    if(o.isSkinnedMesh) {
+      o.frustumCulled=true;
+      o.boundingSphere=new T.Sphere(new T.Vector3(0,1,0),2);
+    }
+  });
+  for(const m of hairMeshes) m.geometry.setDrawRange(0,6*Math.floor(m.geometry.index.count/24));
+  const sin=Math.sin;
+  let gaze=0;
+  return function animate(time,px,pz,look) {
+    const dx=px-x,dz=pz-z;
+    group.visible=dx*dx+dz*dz<55*55;
+    if(!group.visible) return;
+    const t=time+x+z;
+    const angle=Math.atan2(-dz,dx)-yaw;
+    const toward=Math.atan2(sin(angle),Math.cos(angle));
+    gaze+=.09*((look?T.MathUtils.clamp(toward,-1.08,1.08):.19*sin(.73*t))-gaze);
+    B.ribs.scale.set(1,1+.013*sin(2*t),1+.027*sin(2*t));
+    B.neck1.rotation.set(0,.24*gaze,.052*sin(1.2*t));
+    B.neck2.rotation.y=.23*gaze;
+    B.neck3.rotation.y=.21*gaze;
+    B.head.rotation.set(0,.32*gaze,.055*sin(1.7*t)-.08);
+    B.earL.rotation.x=.37*sin(3*t);
+    B.earR.rotation.z=.28*sin(2*t);
+    B.tail0.rotation.x=.35*sin(3*t)*Math.pow(.5+.5*sin(t),4);
+  };
 }

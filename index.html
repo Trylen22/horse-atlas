@@ -9935,6 +9935,7 @@ setTimeout(() => {
   try {
     const t0 = performance.now();
     buildHorse(PLAYER.animal);
+    activeField.populate?.(() => makeDuplicate(PLAYER.animal,{B:{}},{all:true}));
     PLAYER.animal.legs.push(makeLeg(PLAYER.animal, 0, true, -1), makeLeg(PLAYER.animal, 1, true, 1), makeLeg(PLAYER.animal, 2, false, -1), makeLeg(PLAYER.animal, 3, false, 1));
     PLAYER.animal.group.updateMatrixWorld(true);
     for (const L of PLAYER.animal.legs) { homeWorld(PLAYER.animal, L, L.lock); L.gNow.copy(L.lock); }
