@@ -242,7 +242,8 @@ document.addEventListener('pointerdown', e => {
     </div>
     <div class="row" id="mapRow" role="group" aria-label="Map">
       <button data-map="farm" class="pill">Farm</button>
-      <button data-map="roam" class="pill">Free roam</button>
+      <button data-map="roam" class="pill">Open pasture</button>
+      <button data-map="explore" class="pill">Explore</button>
     </div>
   </section>
   <section id="timeOfDay">
@@ -530,7 +531,7 @@ document.addEventListener('pointerdown', e => {
 
 <script type="module">
 import { advanceJump, jumpLeg, jumpPose } from './jump.js';
-import { buildField, receiveShade, pivotRoom, guide, manualJump, FARM, X as fieldX, Z as fieldZ } from './world.js';
+import { buildField, receiveShade, pivotRoom, guide, manualJump, mapId, region, FARM, X as fieldX, Z as fieldZ } from './world.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { landscape } from './landscape.js';
@@ -917,6 +918,10 @@ function drawView(A) {
   renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H); BENCH.last = BENCH.cams.over; BENCH.lastT.copy(BENCH.tgt.over);
 }
 controls.target.set(0.15, 1.12, 0);
+if (region) {
+  controls.target.set(.2,1.38,0);
+  camera.position.set(-8.4,3.05,camera.aspect < .7 ? 2.6 : 2);
+}
 // Leave room for the muzzle and tail in a full-height portrait viewport.
 camera.position.sub(controls.target).multiplyScalar(Math.max(1, .69 / camera.aspect)).add(controls.target);
 controls.enableDamping = true; controls.dampingFactor = 0.08;
@@ -954,7 +959,8 @@ const hemi = new THREE.HemisphereLight(0xc4d8f0, 0x5d7038, 1.25);
 scene.add(hemi);
 
 /* ───────────────────────────── environment ───────────────────────────── */
-const {update:updateField,shade,time:fieldTime} = buildField(scene, mulberry, sunDir);
+const activeField = buildField(scene, mulberry, sunDir);
+const {update:updateField, shade, time:fieldTime} = activeField;
 function groundTexture() {
   const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S;
   const g = cv.getContext('2d'); g.fillStyle = '#6d8b3c'; g.fillRect(0, 0, S, S);
@@ -972,10 +978,10 @@ function groundTexture() {
   return t;
 }
 const GROUND_TILE = 14;
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000),
+const ground = new THREE.Mesh(region ? region.terrain() : new THREE.PlaneGeometry(4000, 4000),
   new THREE.MeshLambertMaterial({ map: groundTexture() }));
 receiveShade(ground.material,shade);
-ground.material.map.repeat.setScalar(4000 / GROUND_TILE);
+ground.material.map.repeat.setScalar((region ? 320 : 4000) / GROUND_TILE);
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
 const updateLandscape = landscape(scene,sunDir,vnoise,mulberry);
@@ -983,6 +989,11 @@ const updateLandscape = landscape(scene,sunDir,vnoise,mulberry);
 // Whatever a map adds (ridges, forest, clouds, barn lamps, baked shade) listens through onTime.
 const daylight = window.daylight = dayNight({ scene, renderer, sun, hemi, sunDir, fog: scene.fog.color, sky: updateLandscape.sky });
 for (const listen of [updateLandscape.time, fieldTime]) if (listen) daylight.onTime(listen);
+// Keep the unlit stretches of trail legible during the sun/moon handoff.
+// dayNight sets the base intensity before each callback.
+if (region) daylight.onTime(now => {
+  hemi.intensity += (1 - now.day) * (.26 + .78 * (1 - now.night));
+});
 
 // grass: a grid of small cells around the horse that leapfrog as he moves. All cells share one set of blades.
 // Cheap tricks: cells past the fade circle aren't drawn, far cells draw fewer blades (dense near, sparse far),
@@ -1035,7 +1046,7 @@ const grassTiles = (() => {
     c.copy(cA).lerp(cB, r()); if (r() < 0.14) c.lerp(cC, 0.4 + r() * 0.5);
     first.setColorAt(i, c);
   }
-  first.computeBoundingSphere(); first.boundingSphere.radius += 0.3;
+  first.computeBoundingSphere(); first.boundingSphere.radius += region ? 1 : 0.3;
   const tiles = [], half = (GRASS_GRID - 1) / 2;
   for (let i = 0; i < GRASS_GRID * GRASS_GRID; i++) {
     const t = i === 0 ? first : new THREE.InstancedMesh(g, mat, GRASS_N);
@@ -1052,7 +1063,7 @@ function updateGrass(hx, hz) {
   grassDrawn = 0;
   for (const t of grassTiles) {
     const cx = bx + t.userData.o[0] * GRASS_CELL, cz = bz + t.userData.o[1] * GRASS_CELL;
-    t.position.set(cx, 0, cz);
+    t.position.set(cx, region?.height(cx,cz) ?? 0, cz);
     // distance from the horse to the nearest point of this cell
     const dx = Math.max(0, Math.abs(hx - cx) - H), dz = Math.max(0, Math.abs(hz - cz) - H), d = Math.hypot(dx, dz);
     if (Math.abs(cx)-H >= fieldX || Math.abs(cz)-H >= fieldZ || d > fadeEnd) { t.visible = false; continue; }
@@ -8692,7 +8703,7 @@ function updateAnimal(A, dt) {
   sceneTick(A);     // 1.8.0-Long test scene: Stop at the picked moment
   updateRear(A, dt);
   const cornerCmd = CORNER.H ? cornerUpdate(A, dt) : null;   // 1.7.10-Long: cornered by his own body (wall-following)
-  const target = (A.state.rear >= 0 || A.state.pendingRear) ? 0 : CORNER.R ? -BACKV : CORNER.H ? CORNER.H.v : Math.min(A.type.gaits[A.state.gait].v, CORNER.fenceV ?? 99, CORNER.hump && CORNER.slow ? A.type.gaits[1].v : 99), v0 = A.state.v;   // hump: walk while his body crosses itself
+  const target = (A.state.rear >= 0 || A.state.pendingRear) ? 0 : CORNER.R ? -BACKV : CORNER.H ? CORNER.H.v : Math.min(A.type.gaits[A.state.gait].v * (region ? region.pace(A.state) : 1), CORNER.fenceV ?? 99, CORNER.hump && CORNER.slow ? A.type.gaits[1].v : 99), v0 = A.state.v;   // hump: walk while his body crosses itself
   const acc = (target > A.state.v ? 1.3 + A.state.v * 0.4 : 2.4 + A.state.v * 0.55) * (slowing(A) ? 2.3 : 1);
   const e2v = A.pm.on && !A.long.n ? sstep(0.31, 0.4, A.pm.shrink) : 0, vCap = PM_CRAWL_V + 12 * (1 - e2v) * (1 - e2v);   // (user: 40 km/h on stubs is impossible) slower as the last pair shortens
   const tgtC = e2v > 0 ? Math.sign(target) * Math.min(Math.abs(target), vCap) : target;   // P6: legless = a slow wiggle
@@ -8783,6 +8794,7 @@ function updateAnimal(A, dt) {
     A.state.sliding = null;
   }
   if (CORNER.R) reverseStep(A, dt);   // 1.7.11-Long: backing up along his own path
+  if (region && !A.wrap) region.contain(A.state);
   A.group.position.set(A.state.x + Math.cos(A.state.yaw) * CORNER.offF, CORNER.liftF, A.state.z - Math.sin(A.state.yaw) * CORNER.offF); A.group.rotation.set(0, A.state.yaw, CORNER.pitchF);   // 1.7.11-Long: + his jump over his own body
   A.group.updateMatrixWorld(true); _gqi.copy(A.group.quaternion).invert();
   A.state.skid = damp(A.state.skid, slowing(A) && A.state.v > 0.4 ? 1 : 0, slowing(A) ? 9 : target > A.state.v + 0.5 || A.state.skidEnd ? 16 : 4, dt);
@@ -8826,6 +8838,8 @@ function updateAnimal(A, dt) {
   pmDecideTick(A);   // 1.8.39-Pushmi: before the rider is posed
   pmFlipWait(A);
   hIdleRoll(A); hIdleTail(A);   // 1.8.39-Anim: one-head horse Roll; the tail under gravity / above the grass
+  // Keep IK and jump contacts in their level simulation frame, then place the rig on the tangent plane.
+  if (region && !A.wrap) region.align(A.group);
   updateTack(A, dt);
   if (!A.long.n) { pmUpdate(A, dt); pmReinsAfter(A); }   // 1.8.8-Pushmi (with body sections: at the end of updateLong, after his hindquarters are placed); 1.8.23-Pushmi: reins redrawn once the back head is posed / after a lead flip
 }
@@ -9245,7 +9259,7 @@ hold('left', 1); hold('right', -1); hold('steerL', 1); hold('steerR', -1);   // 
 const wireBtn = document.getElementById('wire'), soundBtn = document.getElementById('sound');
 // Map: the farm's fixtures and the grass limits are built once at load, so changing map reloads the page.
 for (const b of document.querySelectorAll('#mapRow button')) {
-  const on = (b.dataset.map === 'farm') === FARM;
+  const on = b.dataset.map === mapId;
   b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
   b.onclick = () => {
     if (on) return;
@@ -9809,6 +9823,7 @@ document.getElementById('bReset').addEventListener('click', () => { benchReset()
 const speedEl = document.getElementById('speed');
 let last = performance.now(), shownKmh = -1;
 const prev = new V3();
+let followLag = 0;
 // Keep the original rig and world intact. Only run the horse while scanning.
 let atlas, exchange, studying = false, opening = false;
 const examine = document.getElementById('examine');
@@ -9889,15 +9904,23 @@ function frame(now) { const A = PLAYER.animal;
   const rdt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now;
   const dt = benchDt(rdt);   // Crossing: 0 while paused
   prev.copy(camFoc);
+  const previousYaw = A.state.yaw;
   if (dt > 0) { introTick(A, dt); benchTick(A, dt); updateAnimal(A, dt); for (const C of ANIMALS) if ((C === ANIMALS[0] || C.free) && C !== A) updateAnimal(C, dt); herdHairLod(); }
   // the world follows whoever you steer (the horse, or the rider on foot): camera, light, ground, grass, hills
   if (REC.pos < 0) {   // Crossing: on a recorded frame the camera is locked on him in recFrame instead
   const key0 = camKey; camTarget(A, _camT);
-  if (A.state.flight && camKey === 'horse') _camT.set(A.state.x, Math.max(0,A.state.flight.lift)*.38, A.state.z);
+  if (A.state.flight && camKey === 'horse') _camT.set(A.state.x, (region ? A.group.position.y : 0) + Math.max(0,A.state.flight.lift)*.38, A.state.z);
   if (camKey !== key0) camOff.subVectors(camFoc, _camT);
   camOff.multiplyScalar(Math.exp(-4 * dt)); camFoc.copy(_camT).add(camOff);
   pmCamFly(dt);   // Pushmi: flying over to the new leader after a 180
   }
+  // Filter changes of heading without overriding the player's orbit or zoom.
+  if (region && !exchange && REC.pos < 0 && !BENCH.on) {
+    followLag += wrapPi(A.state.yaw - previousYaw);
+    const turn = followLag * (1 - Math.exp(-9 * dt));
+    followLag -= turn;
+    camera.position.sub(controls.target).applyAxisAngle(YA, turn).add(controls.target);
+  } else followLag = 0;
   _t.subVectors(camFoc, prev); camera.position.add(_t); controls.target.add(_t); if (REC.pos < 0) pmCamPull(); introOrbit(A, dt); controls.update();
   if (exchange) atlasFrame(A, now);
   const hx = benchViewOn() ? BENCH.cx : camFoc.x, hz = benchViewOn() ? BENCH.cz : camFoc.z;   // (bench: ground, grass, shadows round the crossing)
@@ -9915,10 +9938,10 @@ function frame(now) { const A = PLAYER.animal;
   }
   const sc = sun.shadow.camera;
   if (sc.right !== half) { sc.left = sc.bottom = -half; sc.right = sc.top = half; sc.far = 80 + half * 2; sc.updateProjectionMatrix(); }
-  sun.target.position.set(cx, 0.9, cz); sun.position.copy(sun.target.position).addScaledVector(sunDir, 40 + half);
-  ground.position.set(Math.round(hx / GROUND_TILE) * GROUND_TILE, 0, Math.round(hz / GROUND_TILE) * GROUND_TILE);
+  sun.target.position.set(cx, 0.9 + (region?.height(cx,cz) ?? 0), cz); sun.position.copy(sun.target.position).addScaledVector(sunDir, 40 + half);
+  if (!region) ground.position.set(Math.round(hx / GROUND_TILE) * GROUND_TILE, 0, Math.round(hz / GROUND_TILE) * GROUND_TILE);
   updateLandscape(camera,grassQ.density);
-  updateField(camera,hx,hz,grassQ.density,sun.castShadow);
+  updateField(camera,hx,hz,grassQ.density,sun.castShadow,A.state.time,controls.target,exchange || studying);
   updateGrass(hx, hz);
   grassU.uTime.value = A.state.time; grassU.uCenter.value.set(hx, hz);
   const kmh = Math.round(A.state.v * 3.6);
@@ -9929,6 +9952,7 @@ function frame(now) { const A = PLAYER.animal;
   if (REC.pos < 0) pmPlanes(A);   // 1.8.16-Recorder: the cuts as they will be drawn, before the recorder keeps them
   recFrame(A, dt, rdt);   // Crossing recorder: keep this frame, or show a recorded one
   drawView(A);
+  activeField.restore?.(camera,controls.target);
   benchHud(A);
   updatePerf(A, rdt);
   if ((availTick = (availTick + 1) % 12) === 0) refreshAvail();   // catches state changes nobody announced (e.g. cart in reach)
@@ -9944,6 +9968,7 @@ setTimeout(() => {
   try {
     const t0 = performance.now();
     buildHorse(PLAYER.animal);
+    activeField.populate?.(() => makeDuplicate(PLAYER.animal,{B:{}},{all:true}));
     PLAYER.animal.legs.push(makeLeg(PLAYER.animal, 0, true, -1), makeLeg(PLAYER.animal, 1, true, 1), makeLeg(PLAYER.animal, 2, false, -1), makeLeg(PLAYER.animal, 3, false, 1));
     PLAYER.animal.group.updateMatrixWorld(true);
     for (const L of PLAYER.animal.legs) { homeWorld(PLAYER.animal, L, L.lock); L.gNow.copy(L.lock); }

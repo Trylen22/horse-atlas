@@ -1,18 +1,27 @@
 import {jumpPlan,startJump} from './jump.js';
 import * as T from 'three';
 
-// Two maps: the fenced farm, or the open pasture with no fixtures (?map=roam, or the Map choice in the menu).
-export const FARM = (() => {
-  try { return (new URLSearchParams(location.search).get('map') || localStorage.getItem('horseAtlasMap')) !== 'roam'; }
-  catch (e) { return true; }
+import * as explore from './explore.js';
+
+export const mapId = (() => {
+  let id = new URLSearchParams(location.search).get('map');
+  try { id ||= localStorage.getItem('horseAtlasMap'); } catch {}
+  return id === 'explore' || id === 'roam' ? id : 'farm';
 })();
-export const X = FARM ? 52 : 1e6, Z = FARM ? 36 : 1e6;
+export const FARM = mapId === 'farm';
+export const region = mapId === 'explore' ? explore : null;
+export const X = FARM ? 52 : region?.extent ?? 1e6, Z = FARM ? 36 : X;
 const barn = [-15, -3, -36, -24]; // west, east, back, apron
-const walls = FARM ? [[-60,-X,-44,44],[X,60,-44,44],[-60,60,-44,-Z],[-60,60,Z,44], barn] : [];
+const walls = FARM ? [[-60,-X,-44,44],[X,60,-44,44],[-60,60,-44,-Z],[-60,60,Z,44], barn] : region?.walls ?? [];
 
 // As he approaches a rail, bring the standing pivot under his barrel so
 // repeated pivots cannot walk his root sideways through a wall.
 export function pivotRoom(s) {
+  if (region) {
+    let room=1;
+    for (const [l,r,b,f] of walls) room=Math.min(room,Math.max(l-s.x,s.x-r,b-s.z,s.z-f)-2);
+    return Math.max(0,room);
+  }
   if (!FARM) return 1;
   const [l,r,,f]=barn;
   const gap=Math.min(X-Math.abs(s.x),Z-Math.abs(s.z),Math.max(l-s.x,s.x-r,s.z-f));
@@ -29,7 +38,7 @@ function hit([l,r,b,f], x,z, dx,dz, pad) {
 
 const jumps = (FARM ? [
   [20,0,0x983d2b], [-23,-10,0x235e60], [3,16,0x36537b]
-] : []).map(([x,z,color])=>({x,z,color}));
+] : region?.jumps ?? []).map(([x,z,color])=>({x,z,color}));
 
 // Space can be pressed while field guidance is braking for a wall. Reserve
 // room for the whole stride before locking horizontal speed and foot targets.
@@ -99,7 +108,7 @@ export function guide(A, cmd, stopDist, vForDist, canJump) {
 }
 
 export function buildField(scene, random, sunDir) {
-  if (!FARM) {
+  if (!FARM && !region) {
     const texture = new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);
     texture.needsUpdate = true;
     return {update() {}, shade:{texture,enabled:{value:false},strength:{value:1}}};
@@ -121,32 +130,34 @@ export function buildField(scene, random, sunDir) {
     return mesh;
   }
   const iron = 0x383b38, trim = 0xf5dfaf, oak = 0xa47a51, slate = 0x414f54;
-  for (const side of [-1,1]) for (const along of [true,false]) {
-    const n = along ? 32 : 24, span = along ? X : Z, step = 2*span/n;
-    function rail(t,y,length,h,depth,col) {
-      if (along) box(t,y,Z*side,length,h,depth,col);
-      else box(X*side,y,t,depth,h,length,col);
-    }
-    for (let i=0;i<=n;i++) {
-      const t = i*step-span;
-      if (along || i && i<n) {
-        const height = 1.42+r()*.07;
-        rail(t,height/2,.17,height,.17,0x805838);
-        rail(t,height,.18,.045,.18,oak);
+  if (FARM) {
+    for (const side of [-1,1]) for (const along of [true,false]) {
+      const n = along ? 32 : 24, span = along ? X : Z, step = 2*span/n;
+      function rail(t,y,length,h,depth,col) {
+        if (along) box(t,y,Z*side,length,h,depth,col);
+        else box(X*side,y,t,depth,h,length,col);
       }
-      if (i===n) continue;
-      if (along && side===1 && t===0) {
-        for (const x of [.19,step-.19]) {
-          rail(x,.83,.15,1.23,.12,oak);
-          for (const y of [.4,1.25]) box(x,y,Z-.08,.34,.085,.05,iron);
+      for (let i=0;i<=n;i++) {
+        const t = i*step-span;
+        if (along || i && i<n) {
+          const height = 1.42+r()*.07;
+          rail(t,height/2,.17,height,.17,0x805838);
+          rail(t,height,.18,.045,.18,oak);
         }
-        for (const a of [-1,1]) box(step/2,.82,Z+a*.055,3.04,.095,.058,trim,a*.356);
-        for (const y of [.29,.81,1.36]) rail(step/2,y,step-.34,.115,.09,oak);
-      } else for (const y of [.42,.86,1.30])
-        rail(t+step/2,y,step,.118,.075,r()<.5 ? oak : 0x966a46);
+        if (i===n) continue;
+        if (along && side===1 && t===0) {
+          for (const x of [.19,step-.19]) {
+            rail(x,.83,.15,1.23,.12,oak);
+            for (const y of [.4,1.25]) box(x,y,Z-.08,.34,.085,.05,iron);
+          }
+          for (const a of [-1,1]) box(step/2,.82,Z+a*.055,3.04,.095,.058,trim,a*.356);
+          for (const y of [.29,.81,1.36]) rail(step/2,y,step-.34,.115,.09,oak);
+        } else for (const y of [.42,.86,1.30])
+          rail(t+step/2,y,step,.118,.075,r()<.5 ? oak : 0x966a46);
+      }
     }
+    batch();
   }
-  batch();
 
   for (const {x,z,color} of jumps) for (const sign of [-1,1]) {
     const end = z+sign*2.22;
@@ -162,6 +173,17 @@ export function buildField(scene, random, sunDir) {
     for (let i=-4;i<=4;i++) box(x,y,z+i*.47,.055,.47,.055,i%2?color:trim,0,Math.PI/2);
   }
   batch(fixtures,new T.CylinderGeometry(1,1,1,12));
+
+  if (region) {
+    const field=region.build(fixtures,random);
+    const projection=shadeMap(fixtures,160,160,region.height);
+    field.shade.projection=projection;
+    return {...field,time(now) {
+      field.time(now);
+      projection.strength.value=now.shade;
+      projection.cast(now.renderer,now.light);
+    }};
+  }
 
   // Local origin at the centre of the open threshold.
   const stable = new T.Group();
@@ -268,8 +290,8 @@ export function buildField(scene, random, sunDir) {
 // moving shadow map. Both grass and soil sample the same world-space footprint. The
 // fixtures are flattened along the light onto the ground in one fixed-size target, and
 // drawn again only once the light has moved a quarter of a degree.
-function shadeMap(fixtures) {
-  const target=new T.WebGLRenderTarget(2048,1536,{
+function shadeMap(fixtures, halfX=64, halfZ=48, elevation=null) {
+  const target=new T.WebGLRenderTarget(2048,elevation ? 2048 : 1536,{
     samples:4,depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
   const stage=new T.Scene(), camera=new T.Camera(), last=new T.Vector3();
   const grey=new T.MeshBasicMaterial({side:T.DoubleSide,depthTest:false,toneMapped:false});
@@ -280,6 +302,12 @@ function shadeMap(fixtures) {
     if(!mesh.isInstancedMesh)return;
     const copy=new T.InstancedMesh(mesh.geometry,grey,mesh.count);
     copy.instanceMatrix=mesh.instanceMatrix;
+    if (elevation) {
+      // Project from the local ground line so the summit tree casts onto the crest.
+      copy.instanceMatrix=mesh.instanceMatrix.clone();
+      const m=copy.instanceMatrix.array;
+      for(let i=0;i<m.length;i+=16) m[i+13]-=elevation(m[i+12],m[i+14]);
+    }
     copy.matrixAutoUpdate=false; copy.matrix.copy(mesh.matrixWorld);
     copy.frustumCulled=false;
     stage.add(copy);
@@ -289,7 +317,7 @@ function shadeMap(fixtures) {
     last.copy(light);
     // Shear each point down the light to y=0, then map the field to clip space.
     const a=light.x/light.y, b=light.z/light.y;
-    camera.projectionMatrix.set(1/64,-a/64,0,0, 0,-b/48,1/48,0, 0,.01,0,-.5, 0,0,0,1);
+    camera.projectionMatrix.set(1/halfX,-a/halfX,0,0, 0,-b/halfZ,1/halfZ,0, 0,.01,0,-.5, 0,0,0,1);
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     const screen=renderer.getRenderTarget();
     renderer.setRenderTarget(target);
@@ -300,6 +328,7 @@ function shadeMap(fixtures) {
 }
 
 export function receiveShade(mat, map) {
+  if (region) return map.apply?.(mat);
   const build=mat.onBeforeCompile;
   mat.onBeforeCompile=shader=>{
     build.call(mat,shader);

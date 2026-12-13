@@ -20,6 +20,8 @@
 }
 #playHeader h1 { transition: color 1.5s, text-shadow 1.5s }
 #view.night #playHeader h1 { color: var(--paper); text-shadow: 0 1px 8px #0009 }
+#panel #mapRow { flex-basis: 100%; flex-wrap: nowrap }
+#mapRow button { flex: 1 0 auto; padding-inline: 6px }
 #panel #timeOfDay .slide { margin-top: 0 !important }
 #playHeader button, #bar, .steerF {
   pointer-events: auto;
@@ -127,7 +129,7 @@
     border-radius: 0 0 18px 18px;
   }
   #panel > section:first-child { padding-top: 0 }
-  #panel #playView { display: flex; align-items: center; gap: 18px; padding-block: 10px }
+  #panel #playView { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding-block: 10px }
   #playView h2, #panel #playView .row { margin: 0 }
   #panel summary, #panel .devToggle { min-height: 44px }
 }
@@ -135,4 +137,36 @@
   #turns { display: flex; gap: 5px }
   #turns button { flex: 1 0 auto; font-size: 13px }
   #panel { --sheet-default: 353px }
+}
+
+#pip {
+  position: absolute;
+  top: max(72px, 12%);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(354px, 90vw);
+  padding: 14px 20px;
+  background: #fff8e6;
+  color: #183b35;
+  border-radius: 19px;
+  box-shadow: 0 5px 20px #162c2533;
+  font: 18px/1.32 Georgia, serif;
+  text-align: left;
+  white-space: normal;
+  z-index: 4;
+}
+#pip::after {
+  content: "";
+  position: absolute;
+  left: 20%;
+  bottom: -15px;
+  border: solid transparent;
+  border-width: 16px 16px 0 0;
+  border-top-color: #fff8e6;
+}
+#pip strong, #pip small { display: block; font: 600 13px/1.5 system-ui; color: #266454 }
+#pip strong { margin-bottom: 4px; font-size: 15px }
+#pip small { margin-top: 6px; text-align: right }
+@media (max-height: 550px) {
+  #pip { top: 57px; left: 12px; transform: none; width: 43vw; padding: 10px 14px; font-size: 16px }
 }
