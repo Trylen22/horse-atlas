@@ -521,7 +521,7 @@ document.addEventListener('pointerdown', e => {
 </aside>
 
 <script type="module">
-import { buildField, guide, X as fieldX, Z as fieldZ } from './world.js';
+import { buildField, guide, jumpLeg, jumpPose, X as fieldX, Z as fieldZ } from './world.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Sky } from 'three/addons/objects/Sky.js';
@@ -1938,7 +1938,7 @@ function updateLegStates(A, dt, moving) {
         if (mt && mt.stance && frac(A.state.phase - mt.off) < pmin) L.sw = 0.999; }
       if (L.sw >= 1) { L.stance = true; L.sw = 0; L.u = 0; L.off = frac(A.state.phase); L.p = 0;
         homeWorld(A, L, L.lock, 0, A.state.v * A.G.duty * A.G.T * 0.5);
-        if (!(A.pm.on && (!L.front || (L.shr ?? 1) < 0.5))) hoofSound(0.25 + 0.75 * clamp(A.state.v / 9, 0, 1) * L.stepScale + (moving ? 0 : -0.1)); }   // (user: on two legs, 2 beats, not doubled) pushmi: his hidden hind legs and a folded pair are silent
+        if (!A.state.flight && !(A.pm.on && (!L.front || (L.shr ?? 1) < 0.5))) hoofSound(0.25 + 0.75 * clamp(A.state.v / 9, 0, 1) * L.stepScale + (moving ? 0 : -0.1)); }   // (user: on two legs, 2 beats, not doubled) pushmi: his hidden hind legs and a folded pair are silent
     }
     if (!L.stance) allDown = false;
   }
@@ -2032,6 +2032,7 @@ function solveAllLegs(A) {
     } else if (L.stance) { if (L.front) oF = Math.max(oF, over); else oH = Math.max(oH, over); }
     L.over = L.stance && wFK <= 0 ? over : 0;          // 1.7.3-Gait: read next frame by updateLegStates (over-reach safety net)
     if (L.front && A.pm.on) pmIdleFold(A, L, false); else if (!A.pm.on) hIdleFold(A, L); else pmHindFold(A, L);   // 1.8.40-Anim: pushmi lying: his hind legs folded too (they show during Magic)   // 1.8.39-Anim: Lie down kneels (one-head: hind legs too)
+    if (A.state.flight) jumpLeg(L,A.state.flight.u,sstep,lerp);
     applyLeg(L); if (L.front) pmShrLeg(A, L);
     if (!L.front) hIdleSplay(A, L);   // 1.8.39-Anim: lying / sitting / rolling: hind thighs tip out
   }
@@ -8686,7 +8687,7 @@ function updateAnimal(A, dt) {
   A.state.v = A.state.v < tgtC ? Math.min(tgtC, A.state.v + acc * dt) : Math.max(tgtC, A.state.v - acc * dt);
   if (exchange?.enter && A === PLAYER.animal)
     A.state.v = exchange.skip ? 0 : exchange.speed * (1 - sstep(0, 640, performance.now() - exchange.start));
-  A.state.v = Math.min(A.state.v, A.state.fieldCap ?? Infinity);
+  A.state.v = A.state.flight?.speed ?? Math.min(A.state.v, A.state.fieldCap ?? Infinity);
   A.state.accel = damp(A.state.accel, (A.state.v - v0) / dt, 6, dt);
   // The FRONT steers (headF); the body (yaw = hips->withers line) follows. bend = headF - yaw.
   const mv = sstep(0.1, 1.0, A.state.v);                       // 0 standing .. 1 moving
@@ -8711,7 +8712,7 @@ function updateAnimal(A, dt) {
     if (A.state.turnTo !== null && !A.state.turnWait && A.state.gait === 0) { if (A.state.turnResume < 0) A.state.turnResume = 0; setGait(1); }
     const cap = Math.max(0, A.state.v) / CART_R; cmd = clamp(cmd, -cap, cap);
   }
-  cmd = guide(A, cmd, stopDist, vForDist);
+  cmd = guide(A, cmd, stopDist, vForDist, !exchange);
   A.state.omegaF = damp(A.state.omegaF, cmd, A.state.spookT >= 0 ? 9 : 3.5, dt);
   if (A.state.steerSpot && ((CORNER.touch && CORNER.touch.k < 1) || CORNER.elbowK < 1)) A.state.omegaF = Math.sign(A.state.omegaF) === Math.sign(cmd) ? Math.min(Math.abs(A.state.omegaF), Math.abs(cmd)) * Math.sign(cmd) : A.state.omegaF;   // 1.7.12-Long: easing in against a body: no run-on
   const y0 = A.state.yaw, b0 = A.state.bend;
@@ -8741,6 +8742,13 @@ function updateAnimal(A, dt) {
   A.state.boost = 1 + (1 - mv) * clamp(Math.max(Math.abs(latF), Math.abs(latH)) / 0.6, 0, 1) * ((A.state.ridden ? 0.55 : 0.8) + 1.6 * A.state.spook);
   A.state.x += px * (Math.cos(y0) - Math.cos(A.state.yaw)); A.state.z -= px * (Math.sin(y0) - Math.sin(A.state.yaw));
   A.state.x += Math.cos(A.state.yaw) * A.state.v * dt; A.state.z -= Math.sin(A.state.yaw) * A.state.v * dt;
+  const flight = A.state.flight;
+  if (flight) {
+    const prevU = flight.u;
+    flight.u += A.state.v*dt/(2*flight.half);
+    if (prevU < .88 && flight.u >= .88) hoofSound(1);
+    if (flight.u >= 1) { A.state.flight = null; hoofSound(.7); }
+  }
   if (A.state.turnWait === 'settle' && Math.abs(A.state.bend) < 0.003) {   // turn finished: square the body exactly
     A.state.yaw = A.state.headF = A.state.turnTo; A.state.bend = 0; A.state.turnTo = null; A.state.turnWait = false;
     if (A.state.turnResume >= 0) { setGait(A.state.turnResume); A.state.turnResume = -1; }
@@ -8799,6 +8807,7 @@ function updateAnimal(A, dt) {
   A.state.dropF = clamp(A.state.dropF + dF, 0, 0.2); A.state.dropH = clamp(A.state.dropH + dH, 0, 0.2);
   if (oF > 0 || oH > 0) { poseTrunk(A); A.group.updateMatrixWorld(true); solveAllLegs(A); }
   for (const u of A.hairU) { u.uTime.value = A.state.time; u.uWind.value = A.state.wind; u.uStrand.value = HAIR.on ? HAIR.strand : 0; u.uGust.value = HAIR.gust; }
+  if (A.state.flight) jumpPose(A,sstep);
   xrayPmSync(A);
   pmDecideTick(A);   // 1.8.39-Pushmi: before the rider is posed
   pmFlipWait(A);
@@ -8927,6 +8936,7 @@ const Q = Math.PI / 2, turnBtns = { '1': 'tL', '-1': 'tR', '2': 'tU', '3': 'tK' 
 // Like Mixmo: every turn lands on one of the four main directions (exact 90/180 when square on,
 // otherwise the nearest main direction that way).
 function turnBy(dir) { const A = PLAYER.animal;          // 1 = left 90, -1 = right 90, 2 = turn around
+  if (A.state.flight) return;
   if (A.state.rear >= 0 || A.state.pendingRear) return;
   if (dir === 2 && A.pm.on) {   // 1.8.8-Pushmi P2 (user): 180 hands the lead to the other head
     // 1.8.39-Pushmi (user, 2026-12-11): moving, he first skids to a stand (the 180's scrape, from whatever speed), then
@@ -8966,6 +8976,7 @@ function setBusy(el, on) {
   el.animate([from, end], { duration: 700, easing: 'cubic-bezier(.2,.7,.4,1)', id: 'busyFade' });
 }
 function spook() { const A = PLAYER.animal;             // startle: whip round 180 on the haunches, then trot off if he was standing
+  if (A.state.flight) return;
   if (A.state.rear >= 0 || A.state.pendingRear || A.state.spookT >= 0 || (CORNER.H && CORNER.H.spook)) return;
   if (cornerWanted()) { if (CORNER.H) endCorner(A, 'cancel'); startCorner(A, true); return; }   // 1.7.10-Long
   if (A.state.v > 2 || A.cart.on) { turnBy(2); return; }   // at speed (or in the shafts) a spook is just the 180
@@ -9200,6 +9211,7 @@ document.getElementById('mountF').addEventListener('click', () => { rfToggle(); 
 })();
 bendBtn.addEventListener('click', () => { PLAYER.animal.state.bendOn = !PLAYER.animal.state.bendOn; bendBtn.classList.toggle('on', PLAYER.animal.state.bendOn); });
 function rearUp() { const A = PLAYER.animal;
+  if (A.state.flight) return;
   if (A.state.rear >= 0 || A.state.pendingRear || !AVAIL.rear()) return;   // no rearing in the shafts (1.8.3: unless the cart is behind his body sections)
   if (A.state.gait !== 0) { const g = A.state.gait; setGait(0); A.state.resume = g; }
   A.state.pendingRear = true;
@@ -9780,6 +9792,7 @@ examine.onclick = async () => {
   examine.textContent = 'Loading bones…';
   try {
     atlas ??= await (await import('./atlas.js')).createAtlas(() => swapAtlas(false));
+    while (PLAYER.animal.state.flight) await new Promise(requestAnimationFrame);
     swapAtlas(true);
   } catch (error) {
     console.error(error);
@@ -9851,7 +9864,7 @@ function frame(now) { const A = PLAYER.animal;
   if (dt > 0) { introTick(A, dt); benchTick(A, dt); updateAnimal(A, dt); for (const C of ANIMALS) if ((C === ANIMALS[0] || C.free) && C !== A) updateAnimal(C, dt); herdHairLod(); }
   // the world follows whoever you steer (the horse, or the rider on foot): camera, light, ground, grass, hills
   if (REC.pos < 0) {   // Crossing: on a recorded frame the camera is locked on him in recFrame instead
-  const key0 = camKey; camTarget(A, _camT); if (camKey !== key0) camOff.subVectors(camFoc, _camT);
+  const key0 = camKey; camTarget(A, _camT); if (A.state.flight) _camT.set(A.state.x, A.group.position.y*.38, A.state.z); if (camKey !== key0) camOff.subVectors(camFoc, _camT);
   camOff.multiplyScalar(Math.exp(-4 * dt)); camFoc.copy(_camT).add(camOff);
   pmCamFly(dt);   // Pushmi: flying over to the new leader after a 180
   }

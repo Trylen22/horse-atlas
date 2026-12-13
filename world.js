@@ -12,13 +12,70 @@ function hit([l,r,b,f], x,z, dx,dz, pad) {
   return near <= Math.min(Math.max(a,c),Math.max(u,v)) ? near : Infinity;
 }
 
-export function guide(A, cmd, stopDist, vForDist) {
+const jumps = [
+  [20,0,0x983d2b], [-23,-10,0x235e60], [3,16,0x36537b]
+].map(([x,z,color])=>({x,z,color, bounds:[x-.24,x+.24,z-2.35,z+2.35]}));
+
+function course(A) {
+  const s=A.state, dx=Math.cos(s.yaw), dz=-Math.sin(s.yaw);
+  let line = null;
+  for (const j of jumps) {
+    const distance = (j.x-s.x)/dx;
+    if (s.gait<3 || s.turnTo!==null || A.cart.on || A.long.n || A.pm.on ||
+        Math.abs(dx)<.955 || distance<=0 || Math.abs(s.z+distance*dz-j.z)>1.62 ||
+        Math.abs(s.bend)>.09 || Math.abs(s.omegaF)>.23) continue;
+    line = j;
+    if (distance <= s.v*.53+.15 && s.v>4.4) {
+      s.flight={rail:j, speed:s.v, half:distance, u:0};
+    }
+  }
+  return line;
+}
+
+// Blend the stride into a fold, then reach the forefeet out for landing.
+// Rotations are absolute deviations from rest, as in the rear/Cornered FK pose.
+const tuck = [14,33,84,-56,-86,-102], reach = [10,19,25,22,4,-9];
+const push = [-18,-22,-22,-36,-53], trail = [18,-44,-4,-60,-76];
+export function jumpLeg(L,u,smooth,lerp) {
+  const t = u + L.s*.014;
+  const w = L.front ? smooth(.02,.30,t)*(1-smooth(.74,.94,t))
+                    : smooth(.13,.36,t)*(1-smooth(.79,.99,t));
+  const k = L.front ? smooth(.51,.77,t) : smooth(.26,.59,t);
+  for (let i=0;i<L.ang.length;i++) {
+    const a = L.front ? lerp(tuck[i],reach[i],k) : lerp(push[i],trail[i],k);
+    L.ang[i] = lerp(L.ang[i],a*Math.PI/180,w);
+  }
+  L.phi *= 1-w;
+  L.glideW *= 1-w;
+}
+
+export function jumpPose(A,smooth) {
+  const {u} = A.state.flight;
+  const air = smooth(.02,.27,u)*(1-smooth(.73,.98,u));
+  const p = air*(.36*Math.cos(Math.PI*u)-A.state.pitch);
+  const t = Math.max(0,1-Math.abs(2*u-1)/.79);
+  const lift = .82*t*(2-t);
+  // Pitch about the barrel, preserving the forward line of travel.
+  A.group.rotation.z=p;
+  const offset=1.23*Math.sin(p);
+  A.group.position.x+=Math.cos(A.state.yaw)*offset;
+  A.group.position.z-=Math.sin(A.state.yaw)*offset;
+  A.group.position.y=lift+1.23*(1-Math.cos(p));
+  A.B.neck1.rotation.z-=air*.23;
+  A.group.updateMatrixWorld(true);
+}
+
+export function guide(A, cmd, stopDist, vForDist, canJump) {
   const s = A.state;
   s.fieldCap = Infinity;
   if (!s.gait && s.v < .1) return cmd;
+  const line = s.flight?.rail ?? (canJump && course(A));
+  if (s.flight) return 0;
   const range = h => {
     let d = Infinity;
     for (const w of walls) d = Math.min(d,hit(w,s.x,s.z,Math.cos(h),-Math.sin(h),.85));
+    for (const j of jumps) if (j!==line)
+      d=Math.min(d,hit(j.bounds,s.x,s.z,Math.cos(h),-Math.sin(h),.64));
     return d;
   };
   const ahead = range(s.yaw);
@@ -81,6 +138,21 @@ export function buildField(scene, random, sunDir) {
     }
   }
   batch();
+
+  for (const {x,z,color} of jumps) for (const sign of [-1,1]) {
+    const end = z+sign*2.22;
+    box(x,.79,end,.14,1.58,.14,trim);
+    box(x,1.59,end,.19,.09,.19,color);
+    box(x,.1,end,1,.15,.25,color);
+    for (const a of [-1,1]) box(x+a*.19,.31,end,.1,.55,.11,trim,a*.82);
+    for (const y of [.47,.89]) box(x,y,end-sign*.10,.17,.16,.15,iron);
+    for (let i=0;i<5;i++) box(x,.64,end+sign*(.15+i*.094),.085,1.2-i*.14,.085,i%2?trim:color);
+  }
+  batch();
+  for (const {x,z,color} of jumps) for (const y of [.47,.89]) {
+    for (let i=-4;i<=4;i++) box(x,y,z+i*.47,.055,.47,.055,i%2?color:trim,0,Math.PI/2);
+  }
+  batch(fixtures,new T.CylinderGeometry(1,1,1,12));
 
   // Local origin at the centre of the open threshold.
   const stable = new T.Group();
