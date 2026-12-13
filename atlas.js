@@ -30,7 +30,7 @@ const layout = `
       <input type="search" aria-label="Search bones" placeholder="Search bones or Latin names" autocomplete="off">
       <div id="regions"></div>
     </div>
-    <button id="about">ⓘ　About this model</button>
+    <button id="about" aria-label="About this model">ⓘ　About this model</button>
   </aside>
 </main>
 <button id="skip">Skip transition</button>
@@ -58,13 +58,20 @@ function silhouette(meshes, region) {
     for (const m of meshes) {
       if ((m.bone.region === region) !== active) continue;
       const g = m.geometry, p = g.attributes.position;
+      const tri = [new V(), new V(), new V()];
       ctx.beginPath();
-      for (let i=0; i<(g.index?.count ?? p.count); i++) {
-        const j = g.index ? g.index.getX(i) : i;
-        const x = 90 - 60*p.getX(j), y = 115 - 60*p.getY(j);
-        if (i%3===0) ctx.moveTo(x,y);
-        else ctx.lineTo(x,y);
-        if (i%3===2) ctx.closePath();
+      for (let i=0; i<(g.index?.count ?? p.count); i+=3) {
+        for (let k=0;k<3;k++) {
+          const point=tri[k].fromBufferAttribute(p,g.index ? g.index.getX(i+k) : i+k).applyMatrix4(m.matrixWorld);
+          point.set(90-60*point.x,115-60*point.y,0);
+        }
+        const [a,b,c]=tri;
+        // Keep one winding so the front and back faces don't cancel in the fill.
+        if ((b.x-a.x)*(c.y-a.y)<(b.y-a.y)*(c.x-a.x)) continue;
+        ctx.moveTo(a.x,a.y);
+        ctx.lineTo(b.x,b.y);
+        ctx.lineTo(c.x,c.y);
+        ctx.closePath();
       }
       ctx.fill();
     }
@@ -83,8 +90,9 @@ export async function createAtlas(back) {
   dialog.innerHTML = layout;
   const $ = selector => dialog.querySelector(selector);
   const canvas = $('canvas'), stage = $('article'), tip = $('output'), facts = $('#facts');
-  const renderer = new T.WebGLRenderer({canvas, antialias:true});
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+  const renderer = new T.WebGLRenderer({canvas, antialias:false});
+  // Supersample instead of MSAA. ANGLE GL dropped geometry on the first hover with MSAA.
+  renderer.setPixelRatio(Math.min(Math.max(1.4, devicePixelRatio), 1.75));
   renderer.toneMapping = T.ACESFilmicToneMapping;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(34,1,.001,50);
   const orbit = new OrbitControls(camera,canvas);
@@ -132,7 +140,7 @@ export async function createAtlas(back) {
     const width = x ? size.z : size.x, height = y ? size.z : size.y;
     const depth = x ? size.x : y ? size.y : size.z;
     const room = Math.max(.32,1-174/stage.clientHeight);
-    const distance = Math.max(width/(camera.aspect*.89),height/room) /
+    const distance = Math.max(width/(camera.aspect*.89),height/(room*(items.length===1 ? .79 : 1))) /
       (2*Math.tan(camera.fov*Math.PI/360)) + depth*.5;
     const end = new T.Spherical().setFromVector3(new V(x,y,z).setLength(Math.max(.06,distance)));
     const start = new T.Spherical().setFromVector3(camera.position.clone().sub(orbit.target));
@@ -212,6 +220,10 @@ export async function createAtlas(back) {
       const half=m.bone.short.length*3.9+12;
       if (Math.abs(p.z)>1 || x<half || x>w-half || y<80 || y>h-100 ||
           occupied.some(a=>Math.abs(a.y-y)<34 && Math.abs(a.x-x)<a.half+half)) continue;
+      // Don't project far-side labels through the nearer limb.
+      const side = camera.position.z - orbit.target.z;
+      if (scope!=='bone' && m!==choice && Math.abs(side)>.4*camera.position.distanceTo(orbit.target)
+          && m.bone.side===(side>0?'left':'right')) continue;
       const tag=document.createElement('span');
       tag.className='tag';
       tag.style.left=x+'px'; tag.style.top=y+'px';
@@ -337,7 +349,11 @@ export async function createAtlas(back) {
       $('#skip').onclick=skip;
       $('#skip').focus();
     },
-    fade(k){$('main').style.opacity=k;},
+    fade(k){
+      // Darken the meadow before revealing the independent specimen.
+      dialog.style.backgroundColor='rgba(0,0,0,'+T.MathUtils.smoothstep(k,0,.54)+')';
+      $('main').style.opacity=T.MathUtils.smoothstep(k,.41,1);
+    },
     ready(){$('main').inert=false;$('#skip').hidden=true;$('#return').focus();},
     close(){dialog.close();}
   };

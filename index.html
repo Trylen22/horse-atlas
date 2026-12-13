@@ -9779,7 +9779,7 @@ examine.onclick = async () => {
   } finally { opening = false; }
   examine.innerHTML = label;
 };
-let savedOrbit, savedAim;
+let savedOrbit, savedAim, lateralDistance;
 function swapAtlas(enter) {
   if (exchange) return;
   const A = PLAYER.animal;
@@ -9789,10 +9789,10 @@ function swapAtlas(enter) {
     keysDown.clear(); A.rider.rf.keys.clear(); syncSteer();
     cancelTurn(A); setGait(0, true, true);
     controls.enabled = false;
-    atlas.open(); atlas.fade(0);
-  } else atlas.reset();
+    atlas.open(); atlas.fade(0); lateralDistance = atlas.distance();
+  }
   studying = false;
-  exchange = { enter, start: performance.now(), speed: A.state.v, skip: atlas.reduced() };
+  exchange = { enter, start: performance.now(), distance: lateralDistance, speed: A.state.v, skip: atlas.reduced() };
   atlas.transition(() => { exchange.skip = true; });
 }
 function atlasFrame(A, now) {
@@ -9802,7 +9802,7 @@ function atlasFrame(A, now) {
   const u = sstep(0, .69, k);
   const az = savedOrbit.theta + u * wrapPi(A.state.yaw + Math.PI - savedOrbit.theta);
   controls.target.copy(savedAim).lerp(new V3(.17, .92, 0).applyAxisAngle(YA,A.state.yaw),u).add(camFoc);
-  camera.position.setFromSphericalCoords(lerp(savedOrbit.radius, atlas.distance(), u),
+  camera.position.setFromSphericalCoords(lerp(savedOrbit.radius, exchange.distance, u),
     lerp(savedOrbit.phi, Math.PI/2, u), az).add(controls.target);
   camera.lookAt(controls.target);
   atlas.fade(sstep(.53, 1, k));
