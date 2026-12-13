@@ -9761,7 +9761,7 @@ document.getElementById('bReset').addEventListener('click', () => { benchReset()
 const speedEl = document.getElementById('speed');
 let last = performance.now(), shownKmh = -1;
 const prev = new V3();
-// Keep the original rig and world intact. Only run the horse during the two fades.
+// Keep the original rig and world intact. Only run the horse while scanning.
 let atlas, exchange, studying = false, opening = false;
 const examine = document.getElementById('examine');
 examine.onclick = async () => {
@@ -9779,7 +9779,7 @@ examine.onclick = async () => {
   } finally { opening = false; }
   examine.innerHTML = label;
 };
-let savedOrbit, savedAim, lateralDistance;
+let savedOrbit, savedAim;
 function swapAtlas(enter) {
   if (exchange) return;
   const A = PLAYER.animal;
@@ -9789,23 +9789,26 @@ function swapAtlas(enter) {
     keysDown.clear(); A.rider.rf.keys.clear(); syncSteer();
     cancelTurn(A); setGait(0, true, true);
     controls.enabled = false;
-    atlas.open(); atlas.fade(0); lateralDistance = atlas.distance();
+    atlas.open();
   }
   studying = false;
-  exchange = { enter, start: performance.now(), distance: lateralDistance, speed: A.state.v, skip: atlas.reduced() };
-  atlas.transition(() => { exchange.skip = true; });
+  const quick = atlas.reduced();
+  exchange = { enter, speed: A.state.v, skip: false, quick };
+  atlas.transition(() => { exchange.skip = true; }, A, quick);
+  atlas.sweep(enter ? 0 : 1, quick);
+  exchange.start = performance.now();
 }
 function atlasFrame(A, now) {
-  const { enter, start, skip } = exchange;
-  const t = skip ? 1 : clamp((now - start) / (enter ? 1450 : 1050), 0, 1);
+  const { enter, start, skip, quick } = exchange;
+  const t = skip ? 1 : clamp((now - start) / (quick ? 150 : 2500), 0, 1);
   const k = enter ? t : 1 - t;
-  const u = sstep(0, .69, k);
+  const u = quick ? 0 : sstep(0, .205, k);
   const az = savedOrbit.theta + u * wrapPi(A.state.yaw + Math.PI - savedOrbit.theta);
-  controls.target.copy(savedAim).lerp(new V3(.17, .92, 0).applyAxisAngle(YA,A.state.yaw),u).add(camFoc);
-  camera.position.setFromSphericalCoords(lerp(savedOrbit.radius, exchange.distance, u),
+  controls.target.copy(savedAim).lerp(new V3(.22, 1, 0).applyAxisAngle(YA,A.state.yaw),u).add(camFoc);
+  camera.position.setFromSphericalCoords(lerp(savedOrbit.radius, Math.max(4.35,5.7/camera.aspect), u),
     lerp(savedOrbit.phi, Math.PI/2, u), az).add(controls.target);
   camera.lookAt(controls.target);
-  atlas.fade(sstep(.53, 1, k));
+  atlas.sweep(k, quick);
   if (t === 1) {
     exchange = null;
     studying = enter;

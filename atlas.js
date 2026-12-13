@@ -1,3 +1,4 @@
+import { createScan } from './registration.js';
 import { splitHead, grainMap, boneMaterial } from './specimen.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as T from 'three';
@@ -184,7 +185,8 @@ export async function createAtlas(back) {
   function resize() {
     if (!dialog.open || !stage.clientHeight) return;
     const w=stage.clientWidth, h=stage.clientHeight;
-    renderer.setSize(w,h,false);
+    if(dialog.classList.contains('scanning')) renderer.setSize(innerWidth,innerHeight,false);
+    else renderer.setSize(w,h,false);
     camera.aspect=w/h;
     camera.updateProjectionMatrix();
     frame(direction || 'Left',undefined,true);
@@ -364,22 +366,62 @@ export async function createAtlas(back) {
   $('#return').onclick=back;
   dialog.oncancel=e=>{e.preventDefault();if ($('main').inert) $('#skip').click(); else back();};
   document.body.append(dialog);
+  const scanCamera=new T.PerspectiveCamera(34,1,.01,50);
+  let rig;
+  function normalLayout() {
+    dialog.classList.remove('scanning');
+    dialog.style.opacity='';
+    dialog.style.removeProperty('--panels');
+    plane.value=-5;
+    if(rig) rig.pose(0);
+    if(!dialog.open) return;
+    renderer.setSize(stage.clientWidth,stage.clientHeight,false);
+    render();
+  }
   return {
-    reduced, reset,
+    reduced,
     open(){dialog.showModal();resize();reset();},
-    distance:()=>camera.position.distanceTo(orbit.target),
-    transition(skip){
+    transition(skip,A,quick){
       $('main').inert=true;
       $('#skip').hidden=false;
       $('#skip').onclick=skip;
       $('#skip').focus();
+      if(quick) return;
+      if(rig?.animal!==A) {
+        rig?.dispose();
+        rig=createScan(A,meshes,plane);
+        scene.add(rig.shell);
+      }
+      reset();
+      dialog.classList.add('scanning');
+      renderer.setSize(innerWidth,innerHeight,false);
     },
-    fade(k){
-      // Darken the meadow before revealing the independent specimen.
-      dialog.style.backgroundColor='rgba(0,0,0,'+T.MathUtils.smoothstep(k,0,.54)+')';
-      $('main').style.opacity=T.MathUtils.smoothstep(k,.41,1);
+    sweep(k,quick){
+      if(quick) {
+        dialog.style.opacity=k;
+        return;
+      }
+      const smooth=T.MathUtils.smoothstep;
+      const settle=smooth(k,.765,1);
+      const visibility=smooth(k,.205,.30);
+      dialog.style.opacity=visibility;
+      dialog.style.setProperty('--panels',smooth(k,.87,1));
+      dialog.style.setProperty('--catalog',smooth(k,.38,.65));
+      plane.value=T.MathUtils.lerp(1.78,-1.45,T.MathUtils.clamp((k-.30)/.48,0,1));
+      rig.pose(1-settle);
+      const w=innerWidth,h=innerHeight;
+      const viewport=document.querySelector('#view').getBoundingClientRect();
+      const startDistance=Math.max(4.35,5.7*viewport.height/viewport.width)*h/viewport.height;
+      const target=new V(.22,1,0).lerp(orbit.target,settle);
+      const distance=T.MathUtils.lerp(startDistance,camera.position.distanceTo(orbit.target)*h/stage.clientHeight,settle);
+      scanCamera.position.copy(target);
+      scanCamera.position.z-=distance;
+      scanCamera.lookAt(target);
+      scanCamera.setViewOffset(w,h,(w-T.MathUtils.lerp(viewport.width,stage.clientWidth,settle))/2,
+        (h-T.MathUtils.lerp(viewport.height,stage.clientHeight,settle))/2,w,h);
+      renderer.render(scene,scanCamera);
     },
-    ready(){$('main').inert=false;$('#skip').hidden=true;$('#return').focus();},
-    close(){dialog.close();}
+    ready(){normalLayout();$('main').inert=false;$('#skip').hidden=true;$('#return').focus();},
+    close(){dialog.close();normalLayout();}
   };
 }
