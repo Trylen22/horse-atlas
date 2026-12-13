@@ -24,7 +24,7 @@ export function jumpPlan(s, hurdle=false) {
 
 export function startJump(A, f=jumpPlan(A.state)) {
   const s=A.state;
-  if (s.flight || A.cart.on || A.long.n || A.pm.on || A.idle.id ||
+  if (s.flight || s.crash || A.cart.on || A.long.n || A.pm.on || A.idle.id ||
       s.turnTo!==null || s.rear>=0 || s.pendingRear || s.spookT>=0 || s.sliding!==null) return;
   const {speed:v,support:d,air}=f;
   // Right fore is the later (leading) beat in the canter and gallop tables.
@@ -173,9 +173,8 @@ export function jumpLeg(A,L,solveLeg,local) {
   return L.stance?over:0;
 }
 
-// [west,east,back,front,optional top]. Solid boxes include the perimeter,
-// even above its top rail: a high jump must never escape the riding area.
-// A finite top denotes a jumpable obstacle. Sweep between rendered poses so
+// [west,east,back,front,optional top,jumpable]. Test the actual rail height,
+// keeping a solid stop for the barrel at the perimeter. Sweep between rendered poses so
 // even the narrow hurdle is tested on a long frame.
 const probes = [
   ['head',.09,.45,-.42], ['head',.15,.15,-.13], ['chest',.34, .07,-.05],
@@ -199,14 +198,15 @@ export function jumpImpact(A,boxes) {
     const dz=f.sampled ? p.z-prev[k+2] : 0;
     prev[k]=p.x; prev[k+1]=p.y; prev[k+2]=p.z;
     for (const box of boxes) {
-      const [l,h,b,t,top=Infinity]=box;
+      const [l,h,b,t,height=Infinity,jumpable]=box;
+      const top=jumpable ? height-.09 : name==='chest' ? Infinity : height;
       // Forgive a brush of the toes, but catch a shin or a missed takeoff.
-      if (top<Infinity && (f.speed<2 || Math.min(p.y,p.y-dy)-r>top-.09)) continue;
+      if ((jumpable && f.speed<2) || Math.min(p.y,p.y-dy)-r>top) continue;
       const ax=(p.x-l+r)/(dx||1e-9), bx=(p.x-h-r)/(dx||1e-9);
       const az=(p.z-b+r)/(dz||1e-9), bz=(p.z-t-r)/(dz||1e-9);
       const near=Math.max(0,Math.min(ax,bx),Math.min(az,bz));
       const far=Math.min(1,Math.max(ax,bx),Math.max(az,bz));
-      if (near<=far && p.y-Math.max(near*dy,far*dy)-r<=top-.09) return box;
+      if (near<=far && p.y-Math.max(near*dy,far*dy)-r<=top) return box;
     }
   }
   f.sampled=true;

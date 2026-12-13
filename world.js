@@ -31,7 +31,8 @@ const jumps = (FARM ? [
   [20,0,0x983d2b], [-23,-10,0x235e60], [3,16,0x36537b]
 ] : []).map(([x,z,color])=>({x,z,color}));
 
-export const obstacles = walls.concat(jumps.map(({x,z})=>[x-.055,x+.055,z-2.12,z+2.12,.945]));
+export const obstacles = walls.map(w=>w===barn ? w : [...w,1.42])
+  .concat(jumps.map(({x,z})=>[x-.055,x+.055,z-2.12,z+2.12,.945,true]));
 
 // Space commits to the full arc, even while guidance is braking.
 export function manualJump(A) {
