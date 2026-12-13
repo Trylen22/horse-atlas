@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { X,Z } from './world.js';
+import { X,Z,FARM } from './world.js';
 
 const tau = 2*Math.PI;
 
@@ -86,7 +86,10 @@ function ranges(scene,noise) {
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
   g.setIndex(indices);
-  scene.add(new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false,toneMapped:false})));
+  const mesh=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false,toneMapped:false}));
+  mesh.frustumCulled=false;
+  scene.add(mesh);
+  return mesh;
 }
 
 // A branch silhouette for the far stand. The quad rotates around the trunk in the vertex shader.
@@ -113,7 +116,12 @@ function pineCard(r) {
 
 export function landscape(scene,sun,noise,random) {
   const r=random(723), dome=atmosphere(scene,sun,noise);
-  ranges(scene,noise);
+  const ridges=ranges(scene,noise);
+  // Open pasture: no forest ring, and the ridges stay on the horizon however far he goes.
+  if (!FARM) return camera=>{
+    dome.position.copy(camera.position);
+    ridges.position.set(camera.position.x,0,camera.position.z);
+  };
   const trees=[], ob=new T.Object3D();
   for (let i=0;i<1700;i++) {
     const a=r()*tau, distance=1.18+2.6*r()**1.4;

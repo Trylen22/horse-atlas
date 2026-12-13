@@ -1,13 +1,19 @@
 import {jumpPlan,startJump} from './jump.js';
 import * as T from 'three';
 
-export const X = 52, Z = 36;
+// Two maps: the fenced farm, or the open pasture with no fixtures (?map=roam, or the Map choice in the menu).
+export const FARM = (() => {
+  try { return (new URLSearchParams(location.search).get('map') || localStorage.getItem('horseAtlasMap')) !== 'roam'; }
+  catch (e) { return true; }
+})();
+export const X = FARM ? 52 : 1e6, Z = FARM ? 36 : 1e6;
 const barn = [-15, -3, -36, -24]; // west, east, back, apron
-const walls = [[-60,-X,-44,44],[X,60,-44,44],[-60,60,-44,-Z],[-60,60,Z,44], barn];
+const walls = FARM ? [[-60,-X,-44,44],[X,60,-44,44],[-60,60,-44,-Z],[-60,60,Z,44], barn] : [];
 
 // As he approaches a rail, bring the standing pivot under his barrel so
 // repeated pivots cannot walk his root sideways through a wall.
 export function pivotRoom(s) {
+  if (!FARM) return 1;
   const [l,r,,f]=barn;
   const gap=Math.min(X-Math.abs(s.x),Z-Math.abs(s.z),Math.max(l-s.x,s.x-r,s.z-f));
   return Math.max(0,Math.min(1,gap-2));
@@ -21,9 +27,9 @@ function hit([l,r,b,f], x,z, dx,dz, pad) {
   return near <= Math.min(Math.max(a,c),Math.max(u,v)) ? near : Infinity;
 }
 
-const jumps = [
+const jumps = (FARM ? [
   [20,0,0x983d2b], [-23,-10,0x235e60], [3,16,0x36537b]
-].map(([x,z,color])=>({x,z,color}));
+] : []).map(([x,z,color])=>({x,z,color}));
 
 // Space can be pressed while field guidance is braking for a wall. Reserve
 // room for the whole stride before locking horizontal speed and foot targets.
@@ -93,6 +99,11 @@ export function guide(A, cmd, stopDist, vForDist, canJump) {
 }
 
 export function buildField(scene, random, sunDir) {
+  if (!FARM) {
+    const texture = new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);
+    texture.needsUpdate = true;
+    return {update() {}, shade:{texture,enabled:{value:false}}};
+  }
   const r = random(405), cube = new T.BoxGeometry(), timber = new T.MeshLambertMaterial();
   const dummy = new T.Object3D(), fixtures = new T.Group();
   scene.add(fixtures);

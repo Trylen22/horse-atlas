@@ -240,6 +240,10 @@ document.addEventListener('pointerdown', e => {
       <button id="wire" class="pill">X-ray</button>
       <button id="sound" class="pill on">Sound</button>
     </div>
+    <div class="row" id="mapRow" role="group" aria-label="Map">
+      <button data-map="farm" class="pill">Farm</button>
+      <button data-map="roam" class="pill">Free roam</button>
+    </div>
   </section>
   <details id="extras">
   <summary>Extras</summary>
@@ -522,7 +526,7 @@ document.addEventListener('pointerdown', e => {
 
 <script type="module">
 import { advanceJump, jumpLeg, jumpPose } from './jump.js';
-import { buildField, receiveShade, pivotRoom, guide, manualJump, X as fieldX, Z as fieldZ } from './world.js';
+import { buildField, receiveShade, pivotRoom, guide, manualJump, FARM, X as fieldX, Z as fieldZ } from './world.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { landscape } from './landscape.js';
@@ -994,7 +998,7 @@ const grassTiles = (() => {
       #include <begin_vertex>
       #ifdef USE_INSTANCING
         vec3 ipos = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
-        if (abs(ipos.x) > ${fieldX}.0 || abs(ipos.z) > ${fieldZ}.0 || (abs(ipos.x+9.)<5.4 && ipos.z < -24.)) transformed *= 0.;
+        if (abs(ipos.x) > ${fieldX}.0 || abs(ipos.z) > ${fieldZ}.0${FARM ? ' || (abs(ipos.x+9.)<5.4 && ipos.z < -24.)' : ''}) transformed *= 0.;
         float gpatch = gn(ipos.xz * 0.35 + 40.0);
         transformed.yz *= 0.6 + 0.9 * gpatch;                       // taller clumps
         #ifdef USE_COLOR
@@ -9220,6 +9224,16 @@ const hold = (id, dir) => { const el = document.getElementById(id);
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, () => { if (PLAYER.animal.state.steer === dir) PLAYER.animal.state.steer = 0; }); };
 hold('left', 1); hold('right', -1); hold('steerL', 1); hold('steerR', -1);   // 1.8.7: floating ◀ ▶ on the viewer too
 const wireBtn = document.getElementById('wire'), soundBtn = document.getElementById('sound');
+// Map: the farm's fixtures and the grass limits are built once at load, so changing map reloads the page.
+for (const b of document.querySelectorAll('#mapRow button')) {
+  const on = (b.dataset.map === 'farm') === FARM;
+  b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+  b.onclick = () => {
+    if (on) return;
+    try { localStorage.setItem('horseAtlasMap', b.dataset.map); } catch (e) {}
+    const u = new URL(location.href); u.searchParams.delete('map'); location.replace(u);
+  };
+}
 // Shape view (user, 2026-12-09: "is this a dent on the model or part of the texture?"): every lit material draws its own
 // surface direction (view-space normal from the mesh, before any normal / bump map) as colour. Done by patching the
 // shared shader chunks and recompiling, so skinning and every onBeforeCompile bend still apply (an overrideMaterial would lose them).
