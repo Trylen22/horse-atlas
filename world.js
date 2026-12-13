@@ -22,10 +22,10 @@ function course(A) {
   for (const j of jumps) {
     const distance = (j.x-s.x)/dx;
     if (s.gait<3 || s.turnTo!==null || A.cart.on || A.long.n || A.pm.on ||
-        Math.abs(dx)<.955 || distance<=0 || Math.abs(s.z+distance*dz-j.z)>1.62 ||
-        Math.abs(s.bend)>.09 || Math.abs(s.omegaF)>.23) continue;
+        Math.abs(dx)<.955 || distance<Math.max(2.2,s.v*.41) || (s.v<4.5 && distance<5) || Math.abs(s.z+distance*dz-j.z)>1.62 ||
+        Math.abs(s.bend)>.065 || Math.abs(s.omegaF)>.23) continue;
     line = j;
-    if (distance <= s.v*.53+.15 && s.v>4.4) {
+    if (distance <= s.v*.53+.15 && s.v>=4.5) {
       s.flight={rail:j, speed:s.v, half:distance, u:0};
     }
   }
@@ -73,14 +73,15 @@ export function guide(A, cmd, stopDist, vForDist, canJump) {
   if (s.flight) return 0;
   const range = h => {
     let d = Infinity;
-    for (const w of walls) d = Math.min(d,hit(w,s.x,s.z,Math.cos(h),-Math.sin(h),.85));
+    const dx=Math.cos(h), dz=-Math.sin(h);
+    for (const w of walls) d = Math.min(d,hit(w,s.x,s.z,dx,dz,1.85));
     for (const j of jumps) if (j!==line)
-      d=Math.min(d,hit(j.bounds,s.x,s.z,Math.cos(h),-Math.sin(h),.64));
+      d=Math.min(d,hit(j.bounds,s.x,s.z,dx,dz,.84));
     return d;
   };
   const ahead = range(s.yaw);
   const look = 5 + 1.05*s.v + stopDist(s.v);
-  if (ahead < look) s.fieldCap = vForDist(ahead - 1.65);
+  if (ahead < look) s.fieldCap = vForDist(ahead - 1.3);
   if (s.turnTo !== null || ahead >= look && range(s.headF + cmd*.45) >= look) return cmd;
   // Prefer the open tangent. Keep turning the same way through a head-on approach.
   const rate = Math.min(1.18,.68 + s.v*.14);
@@ -216,10 +217,80 @@ export function buildField(scene, random, sunDir) {
     box(-3.9+a*1.26,.65,1,.07,.12,1,0x99a39d);
   }
   const details = batch(stable);
-  return (camera,x,z,quality,shadow) => {
+  const shade=shadeMap(fixtures,sunDir);
+  function update(camera,x,z,quality,shadow) {
     const dx=camera.position.x-x, dz=camera.position.z-z;
     stable.visible = hit(barn,x,z,dx,dz,0)>1;
     details.visible = Math.hypot(x+9,z+26)<20+20*quality;
-    fixtures.traverse(m=>{ if (m.isMesh) m.castShadow = shadow; });
+    shade.enabled.value=shadow;
+  }
+  return {update,shade};
+}
+
+// Static sun projection for distant props. The horse keeps its small, high-resolution
+// moving shadow map. Both grass and soil sample the same world-space footprint.
+function shadeMap(fixtures,sun) {
+  const cv=document.createElement('canvas');
+  cv.width=2048; cv.height=1536;
+  const g=cv.getContext('2d');
+  g.fillStyle='white';g.fillRect(0,0,cv.width,cv.height);
+  g.setTransform(16,0,0,16,1024,768);
+  g.fillStyle='#878787';
+  const m=new T.Matrix4(),v=new T.Vector3();
+  fixtures.updateMatrixWorld();
+  fixtures.traverse(mesh=>{
+    if(!mesh.isInstancedMesh)return;
+    const radius=mesh.geometry.type==='CylinderGeometry'?1:.5;
+    for(let i=0;i<mesh.count;i++) {
+      mesh.getMatrixAt(i,m);m.premultiply(mesh.matrixWorld);
+      const points=[];
+      for(const a of [-radius,radius])for(const b of [-.5,.5])for(const c of [-radius,radius]) {
+        v.set(a,b,c).applyMatrix4(m).addScaledVector(sun,-v.y/sun.y);
+        points.push([v.x,v.z]);
+      }
+      // The convex hull of the projected corners.
+      points.sort(([a,b],[c,d])=>a-c||b-d);
+      g.beginPath();
+      for(let k=0;k<2;k++) {
+        const hull=[];
+        for(const p of points) {
+          while(hull.length>1) {
+            const a=hull.at(-2),b=hull.at(-1);
+            if((b[0]-a[0])*(p[1]-a[1])>(p[0]-a[0])*(b[1]-a[1]))break;
+            hull.pop();
+          }
+          hull.push(p);
+        }
+        for(const p of hull)g.lineTo(...p);
+        points.reverse();
+      }
+      g.fill();
+    }
+  });
+  const map=new T.CanvasTexture(cv);
+  map.flipY=false;
+  return {texture:map,enabled:{value:true}};
+}
+
+export function receiveShade(mat, map) {
+  const build=mat.onBeforeCompile;
+  mat.onBeforeCompile=shader=>{
+    build.call(mat,shader);
+    shader.uniforms.shade={value:map.texture};
+    shader.uniforms.shadeOn=map.enabled;
+    shader.vertexShader='varying vec2 fieldUV;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+      #include <project_vertex>
+      #ifdef USE_INSTANCING
+        fieldUV=ipos.xz;
+      #else
+        fieldUV=(modelMatrix*vec4(transformed,1.)).xz;
+      #endif
+      fieldUV=fieldUV/vec2(128.,96.)+.5;`);
+    shader.fragmentShader='varying vec2 fieldUV; uniform sampler2D shade; uniform bool shadeOn;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 field=abs(fieldUV-.5)*vec2(128.,96.);
+      float edge=max(field.x-${X}.0,field.y-${Z}.0);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.042,.091,.058),.88*smoothstep(1.,32.,edge));
+      if(shadeOn)diffuseColor.rgb*=texture2D(shade,fieldUV).r;`);
   };
 }
