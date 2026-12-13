@@ -5,7 +5,7 @@
     python3 tools/make_sounds.py --force    # remake everything
 
 Raw takes go to assets/sound/raw/ (git-ignored); tools/trim_sounds.sh turns them into the files the page loads.
-The key is read from ~/.config/hunt/elevenlabs_api_key.txt (never printed). The prompts describe sounds only.
+The key is read from the file named in ELEVEN_KEY_FILE, else ~/.config/hunt/elevenlabs_api_key.txt (never printed). The prompts describe sounds only.
 """
 import json, sys, urllib.request
 from pathlib import Path
@@ -27,7 +27,9 @@ SFX = {
 }
 
 def key() -> str:
-    raw = (Path.home() / ".config/hunt/elevenlabs_api_key.txt").read_text().strip()
+    import os
+    path = os.environ.get("ELEVEN_KEY_FILE") or str(Path.home() / ".config/hunt/elevenlabs_api_key.txt")
+    raw = Path(path).read_text().strip()
     return raw.split("=", 1)[1].strip().strip('"') if "=" in raw else raw
 
 def main() -> None:
