@@ -1,0 +1,344 @@
+import * as T from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const views = { Left:[0,0,-1], Right:[0,0,1], Cranial:[1,0,0], Caudal:[-1,0,0], Dorsal:[0,1,-.00001] };
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const title = s => s[0].toUpperCase() + s.slice(1);
+const V = T.Vector3;
+const layout = `
+<main>
+  <article>
+    <canvas aria-label="Equine skeleton"></canvas>
+    <div id="tags"></div>
+    <header>
+      <button id="return">← Back to horse</button>
+      <button id="detail">Skull detail</button>
+      <button id="labels" aria-pressed="false">Labels</button>
+    </header>
+    <footer>
+      <nav aria-label="Camera view">${Object.keys(views).map(v=>`<button>${v}</button>`).join('')}</nav>
+      <small>Drag to orbit　·　Scroll to zoom　·　Right-drag to pan</small>
+    </footer>
+    <output hidden></output>
+  </article>
+  <aside>
+    <div id="facts" hidden></div>
+    <div id="catalog">
+      <h1>Horse Atlas</h1>
+      <small>177 bones and fragments in 5 regions</small>
+      <input type="search" aria-label="Search bones" placeholder="Search bones or Latin names" autocomplete="off">
+      <div id="regions"></div>
+    </div>
+    <button id="about">ⓘ　About this model</button>
+  </aside>
+</main>
+<button id="skip">Skip transition</button>
+<dialog aria-label="About this model">
+  <h2>About this model</h2>
+  <p>The 177 selectable pieces include fused bones and individual teeth. Confidence describes identification in this model.</p>
+  <p>There are 17 thoracic vertebrae and 17 rib pairs (usually 18 each). The withers peak at T9 instead of T4–T6. The skull, sacrum, each hip bone and each radius–ulna are fused.</p>
+  <p>Two upper incisors share one piece. Each arcade has eight cheek teeth with uncertain identities. Canines, hyoid, sternum, costal cartilages, splints, proximal sesamoids, navicular bones, separate fibulae, accessory carpals and fused first/second tarsals are absent. C2 in the carpus has a small palmar artifact.</p>
+  <h2>Sources</h2>
+  <p>Models adapted under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank">CC BY 4.0</a>. The skeleton was scaled and segmented. Both heads were cleaned, simplified and scaled separately.</p>
+  <p><a href="https://sketchfab.com/3d-models/horse-skeleton-e31cac68387d4d8e9d4eccdbc319ceab" target="_blank">Horse Skeleton</a> by SA Anatomy</p>
+  <p><a href="https://sketchfab.com/3d-models/horse-equus-ferus-caballus-ea9a974658fc4cab9860b75024f51791" target="_blank">Horse (Equus ferus caballus)</a> by University of Edinburgh Open.Ed. CT courtesy of Dr. Tobias Schwarz, adapted by Brian Mather, Royal (Dick) School of Veterinary Studies.</p>
+  <p><a href="https://sketchfab.com/3d-models/lebka-kone-horse-skull-b2b5037626514e88bf183db22acbc8bc" target="_blank">Lebka koně – Horse skull</a> by matousekfoto</p>
+  <p>Horse page by liangforstudy, <a href="https://github.com/liangforstudy/fireship-fable-5-2-horse-with-addons" target="_blank">fireship-fable-5-2-horse-with-addons</a> (MIT), from typescript.dev / Fireship.</p>
+  <form method="dialog"><button>Close</button></form>
+</dialog>`;
+
+// Project the same triangles used for picking into each regional index illustration.
+function silhouette(meshes, region) {
+  const c = document.createElement('canvas');
+  c.width = 180; c.height = 120;
+  const ctx = c.getContext('2d');
+  for (const active of [false,true]) {
+    ctx.fillStyle = active ? '#87decc' : '#717980';
+    for (const m of meshes) {
+      if ((m.bone.region === region) !== active) continue;
+      const g = m.geometry, p = g.attributes.position;
+      ctx.beginPath();
+      for (let i=0; i<(g.index?.count ?? p.count); i++) {
+        const j = g.index ? g.index.getX(i) : i;
+        const x = 90 - 60*p.getX(j), y = 115 - 60*p.getY(j);
+        if (i%3===0) ctx.moveTo(x,y);
+        else ctx.lineTo(x,y);
+        if (i%3===2) ctx.closePath();
+      }
+      ctx.fill();
+    }
+  }
+  return c.toDataURL();
+}
+
+export async function createAtlas(back) {
+  const loader = new GLTFLoader();
+  const [{bones}, {scene:skeleton}] = await Promise.all([
+    fetch('data/bones.json').then(r=>r.json()), loader.loadAsync('assets/skeleton-bones.glb')
+  ]);
+  const dialog = document.createElement('dialog');
+  dialog.id = 'atlas';
+  dialog.setAttribute('aria-label','Horse Atlas');
+  dialog.innerHTML = layout;
+  const $ = selector => dialog.querySelector(selector);
+  const canvas = $('canvas'), stage = $('article'), tip = $('output'), facts = $('#facts');
+  const renderer = new T.WebGLRenderer({canvas, antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(34,1,.001,50);
+  const orbit = new OrbitControls(camera,canvas);
+  orbit.minDistance = .025;
+  orbit.maxDistance = 15;
+  orbit.zoomToCursor = true;
+  const ivory = new T.MeshStandardMaterial({color:0xeadac0,roughness:.68,side:T.DoubleSide});
+  const selected = ivory.clone(), hovered = ivory.clone();
+  selected.color.set(0x54d8c2); selected.emissive.set(0x07483b);
+  hovered.color.set(0xffbf62); hovered.emissive.set(0x763200);
+  scene.add(skeleton,new T.HemisphereLight(0xfffaff,0x9b8875,1.25));
+  for (const [x,y,z,power,color] of [[3,5,-4,2.3,0xfff8ea],[-2,3,4,2,0xdbeaff],[-4,1,-1,.65,0xffefdb]]) {
+    const light = new T.DirectionalLight(color,power);
+    light.position.set(x,y,z);
+    scene.add(light);
+  }
+  const meshes = bones.map(bone=>{
+    const m = skeleton.getObjectByName(bone.id);
+    m.bone = bone;
+    m.material = ivory;
+    m.box = new T.Box3().setFromObject(m);
+    return m;
+  });
+  let choice, hot, scope = 'all', head, flight, direction = 'Left', labels = false;
+  const visible = () => meshes.filter(m=>m.visible);
+  const buttons = [...dialog.querySelectorAll('nav button')];
+  const render = () => {
+    renderer.render(scene,camera);
+    drawLabels();
+  };
+  function markView(view) {
+    direction = view;
+    buttons.forEach(b=>b.setAttribute('aria-pressed',b.textContent===view));
+  }
+  orbit.addEventListener('change',render);
+  orbit.addEventListener('start',()=>{ flight = null; markView(null); clearHover(); });
+  function frame(view, items=visible(), instant=false) {
+    clearHover();
+    markView(view);
+    const box = new T.Box3();
+    if (scope==='head') box.setFromObject(head);
+    else items.forEach(m=>box.union(m.box));
+    const center = box.getCenter(new V()), size = box.getSize(new V());
+    const [x,y,z] = views[view];
+    const width = x ? size.z : size.x, height = y ? size.z : size.y;
+    const depth = x ? size.x : y ? size.y : size.z;
+    const room = Math.max(.32,1-174/stage.clientHeight);
+    const distance = Math.max(width/(camera.aspect*.89),height/room) /
+      (2*Math.tan(camera.fov*Math.PI/360)) + depth*.5;
+    const end = new T.Spherical().setFromVector3(new V(x,y,z).setLength(Math.max(.06,distance)));
+    const start = new T.Spherical().setFromVector3(camera.position.clone().sub(orbit.target));
+    const aim = orbit.target.clone(), time = performance.now();
+    const angle = end.theta-start.theta;
+    const arc = Math.atan2(Math.sin(angle),Math.cos(angle));
+    const move = now=>{
+      if (flight!==move) return;
+      const t = instant || reduced() ? 1 : T.MathUtils.smoothstep(now-time,0,560);
+      orbit.target.lerpVectors(aim,center,t);
+      camera.position.setFromSphericalCoords(T.MathUtils.lerp(start.radius,end.radius,t),
+        T.MathUtils.lerp(start.phi,end.phi,t),start.theta+arc*t).add(orbit.target);
+      orbit.update();
+      if (t<1) requestAnimationFrame(move);
+      else { flight = null; render(); }
+    };
+    flight = move;
+    move(time);
+  }
+  buttons.forEach(b=>b.onclick=()=>frame(b.textContent));
+  function resize() {
+    if (!dialog.open || !stage.clientHeight) return;
+    const w=stage.clientWidth, h=stage.clientHeight;
+    renderer.setSize(w,h,false);
+    camera.aspect=w/h;
+    camera.updateProjectionMatrix();
+    frame(direction || 'Left',undefined,true);
+  }
+  new ResizeObserver(resize).observe(stage);
+  function clearHover() {
+    tip.hidden=true;
+    if (!hot) return;
+    hot.material = hot===choice && scope!=='bone' ? selected : ivory;
+    hot=null;
+    render();
+  }
+  const ray = new T.Raycaster();
+  function pick(e) {
+    if (scope==='head') return;
+    const r=canvas.getBoundingClientRect();
+    ray.setFromCamera(new T.Vector2((e.clientX-r.left)*2/r.width-1,1-(e.clientY-r.top)*2/r.height),camera);
+    return ray.intersectObjects(visible(),false)[0]?.object;
+  }
+  let press;
+  canvas.addEventListener('pointerdown',e=>{press=e.isPrimary && e.button===0 ? e : null;});
+  canvas.addEventListener('pointerup',e=>{
+    if (!press || Math.hypot(e.clientX-press.clientX,e.clientY-press.clientY)>5) return;
+    const m=pick(e);
+    if (m) choose(m,false);
+  });
+  canvas.addEventListener('pointerleave',clearHover);
+  canvas.addEventListener('pointermove',e=>{
+    if (e.buttons || flight || e.pointerType==='touch') return;
+    const m=pick(e);
+    if (hot!==m) {
+      clearHover();
+      if (!m) return;
+      hot=m;
+      m.material=hovered;
+      const b=m.bone;
+      tip.innerHTML=`<b>${b.name}</b><em>${b.latin}</em><small>${title(b.region)} · ${b.confidence} confidence</small><small>${b.note}</small>`;
+      tip.hidden=false;
+      render();
+    }
+    if (!hot) return;
+    tip.style.left=Math.max(4,Math.min(e.clientX+16,stage.clientWidth-tip.offsetWidth-6))+'px';
+    tip.style.top=(e.clientY+tip.offsetHeight+20>innerHeight ? e.clientY-tip.offsetHeight-12 : e.clientY+16)+'px';
+  });
+  function drawLabels() {
+    if (!labels) return;
+    const occupied=[], tags=$('#tags');
+    tags.replaceChildren();
+    const w=stage.clientWidth,h=stage.clientHeight;
+    for (const m of choice ? [choice,...visible()] : visible()) {
+      const p=m.box.getCenter(new V()).project(camera);
+      const x=(p.x+1)*w/2, y=(1-p.y)*h/2;
+      const half=m.bone.short.length*3.9+12;
+      if (Math.abs(p.z)>1 || x<half || x>w-half || y<80 || y>h-100 ||
+          occupied.some(a=>Math.abs(a.y-y)<34 && Math.abs(a.x-x)<a.half+half)) continue;
+      const tag=document.createElement('span');
+      tag.className='tag';
+      tag.style.left=x+'px'; tag.style.top=y+'px';
+      tag.textContent=m.bone.short;
+      tags.append(tag);
+      occupied.push({x,y,half});
+      if (occupied.length>=14) break;
+    }
+  }
+  $('#labels').onclick=()=>{
+    labels=!labels;
+    $('#labels').setAttribute('aria-pressed',labels);
+    $('#tags').replaceChildren();
+    drawLabels();
+  };
+  const search=$('input'), regions=$('#regions');
+  for (const region of new Set(bones.map(b=>b.region))) {
+    const group=document.createElement('details');
+    group.innerHTML=`<summary><img alt="" src="${silhouette(meshes,region)}">${title(region)}<small></small></summary>`;
+    regions.append(group);
+    for (const m of meshes.filter(m=>m.bone.region===region)) {
+      const b=m.bone;
+      m.row=document.createElement('button');
+      m.row.textContent=b.name;
+      m.key=[b.name,b.short,b.latin,b.group,b.region,b.side,b.id].join(' ').toLowerCase();
+      m.row.onclick=()=>choose(m,true);
+      group.append(m.row);
+    }
+  }
+  const empty=document.createElement('p');
+  empty.textContent='No matching bones. Try a region or a shorter name.';
+  regions.after(empty);
+  search.oninput=()=>{
+    const q=search.value.trim().toLowerCase();
+    for (const m of meshes) m.row.hidden=!q.split(/\s+/).every(word=>m.key.includes(word));
+    for (const group of regions.children) {
+      const count=group.querySelectorAll('button:not([hidden])').length;
+      group.querySelector('small').textContent=count;
+      group.hidden=!count;
+      group.open=!!q;
+    }
+    empty.hidden=meshes.some(m=>!m.row.hidden);
+  };
+  function show(mode) {
+    clearHover();
+    scope=mode;
+    skeleton.visible=mode!=='head';
+    if (head) head.visible=!skeleton.visible;
+    for (const m of meshes) {
+      m.visible=mode==='all' || m===choice || (mode==='region' && m.bone.region===choice.bone.region);
+      m.material=m===choice && mode!=='bone' ? selected : ivory;
+      m.row.setAttribute('aria-pressed',m===choice);
+    }
+    $('#catalog').hidden=$('#labels').hidden=mode==='head';
+    $('#detail').textContent=mode==='head'?'Skeleton':'Skull detail';
+    facts.hidden=!choice && mode!=='head';
+    $('aside').scrollTop=0;
+    if (choice) {
+      const b=choice.bone;
+      const caveat={
+        'carpus':'No separate accessory carpal. The second carpal has a small palmar artifact.',
+        'tarsus':'The fused first and second tarsals are absent.',
+        'thoracic vertebrae':'The withers peak at T9 here, usually T4–T6.'
+      }[b.group] || ({'thoracic limb':'Splint bones, proximal sesamoids and navicular bones are absent.',
+        'pelvic limb':'No separate fibula, splint bones, proximal sesamoids or navicular bones.'})[b.region];
+      facts.innerHTML=`<h2>${b.name}</h2><em>${b.latin}</em>
+        <small>${title(b.region)} · ${title(b.side)} · ${b.confidence} confidence</small>
+        ${b.note?`<p>${b.note}</p>`:''}${caveat?`<p>${caveat}</p>`:''}
+        <div id="actions"><button aria-pressed="${mode==='bone'}">Isolate</button><button aria-pressed="${mode==='region'}">Isolate region</button><button>Show all</button></div>`;
+      const [one,region,all]=facts.querySelectorAll('button');
+      one.onclick=()=>{show('bone');frame(direction||'Left');};
+      region.onclick=()=>{show('region');frame(direction||'Left');};
+      all.onclick=()=>reset(false);
+    }
+    render();
+  }
+  function choose(m,fly) {
+    choice=m;
+    show(fly?'all':scope);
+    if (fly) frame(m.bone.side==='right'?'Right':'Left',[m]);
+  }
+  function reset(instant=true) {
+    choice=null;
+    search.value=''; search.oninput();
+    if (labels) $('#labels').click();
+    show('all');
+    frame('Left',undefined,instant);
+  }
+  $('#detail').onclick=async()=>{
+    if (scope==='head') return reset();
+    const button=$('#detail');
+    button.disabled=true;
+    button.textContent='Loading CT…';
+    try {
+      if (!head) {
+        head=(await loader.loadAsync('assets/head-ct.glb')).scene;
+        head.traverse(o=>{if(o.isMesh)o.material=ivory;});
+        head.visible=false;
+        scene.add(head);
+      }
+      if (!dialog.open || $('main').inert) return;
+      choice=null;
+      show('head');
+      facts.innerHTML='<h2>Skull detail</h2><em>Equus ferus caballus</em><p>University of Edinburgh CT reconstruction. Orbit to inspect the skull and mandible. This separate scan has no individual bone labels.</p><button>Show all</button>';
+      facts.querySelector('button').onclick=()=>reset();
+      frame('Left',undefined,true);
+    } catch(error) {
+      console.error(error);
+      button.textContent='Retry CT';
+    } finally { button.disabled=false; }
+  };
+  $('#about').onclick=()=>$('dialog').showModal();
+  $('#return').onclick=back;
+  dialog.oncancel=e=>{e.preventDefault();if ($('main').inert) $('#skip').click(); else back();};
+  document.body.append(dialog);
+  return {
+    reduced, reset,
+    open(){dialog.showModal();resize();reset();},
+    distance:()=>camera.position.distanceTo(orbit.target),
+    transition(skip){
+      $('main').inert=true;
+      $('#skip').hidden=false;
+      $('#skip').onclick=skip;
+      $('#skip').focus();
+    },
+    fade(k){$('main').style.opacity=k;},
+    ready(){$('main').inert=false;$('#skip').hidden=true;$('#return').focus();},
+    close(){dialog.close();}
+  };
+}

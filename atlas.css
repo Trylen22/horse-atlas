@@ -1,0 +1,66 @@
+#examine {position:absolute;left:16px;top:14px;min-height:44px;padding:0 18px;background:#182129da;font-size:15px;z-index:4}
+#examine:hover {background:#101820}
+#examine kbd {margin-left:6px}
+@media(max-width:760px){
+  #examine {top:auto;bottom:12px;left:50%;transform:translateX(-50%)}
+  #examine kbd {display:none}
+}
+#atlas {
+  --mint:#87decc; --soft:#adb4bc; --line:#303539;
+  inset:0;margin:0;padding:0;border:0;width:100%;height:100%;max-height:none;max-width:none;
+  background:transparent;color:#f1f3f4;font:14px/1.48 system-ui,sans-serif;
+}
+#atlas::backdrop {background:transparent}
+#atlas [hidden] {display:none}
+#atlas button {min-height:44px}
+#atlas button[aria-pressed=true] {background:var(--mint);color:#071d1b}
+#atlas main {height:100%;display:grid;grid-template-columns:minmax(0,1fr) clamp(320px,25vw,390px);background:black}
+#atlas article {position:relative;overflow:hidden}
+#atlas nav,#atlas header,#atlas footer {display:flex;gap:5px;align-items:center}
+#atlas header,#atlas footer {position:absolute;left:18px;right:18px;pointer-events:none}
+#atlas header {top:16px}
+#atlas header button:first-child {margin-right:auto}
+#atlas header button,#atlas nav {pointer-events:auto;background:#191c1e}
+#atlas header button:hover {background:#303539}
+#atlas footer {bottom:15px;flex-direction:column;gap:10px}
+#atlas nav {border-radius:30px;padding:3px}
+#atlas nav button {background:transparent;font-weight:500}
+#atlas nav button:hover {background:#333}
+#atlas small {color:var(--soft);font-size:13px}
+#atlas aside {overflow:auto;background:#14171a;border-left:1px solid #23282c;padding:24px;scrollbar-width:thin}
+#atlas h1,#atlas h2 {font:normal 32px/1.12 Georgia,serif;margin:0 0 8px;letter-spacing:-.5px;text-transform:none;color:#f5eddf}
+#atlas h2 {font-size:25px}
+#atlas input {box-sizing:border-box;font:16px system-ui;width:100%;padding:11px 14px;border:1px solid #43484d;color:white;background:#0c0f11;border-radius:10px;margin:18px 0 8px}
+#atlas summary {cursor:pointer;display:flex;align-items:center;gap:10px;min-height:65px;font-weight:600;font-size:15px}
+#atlas summary:after {content:'›';font-size:22px;color:var(--soft)}
+#atlas details[open]>summary:after {transform:rotate(90deg)}
+#atlas summary:hover,#atlas a {color:var(--mint)}
+#atlas summary small {margin-left:auto;font-weight:400}
+#atlas summary img {width:58px}
+#atlas details {border-bottom:1px solid var(--line)}
+#atlas details button {display:block;width:100%;text-align:left;background:none;font-weight:400;white-space:normal;border-radius:8px}
+#atlas details button:hover {background:#272c31}
+#atlas #facts {border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:18px}
+#atlas p {color:#c7ced2;margin:10px 0}
+#atlas em {display:block;color:var(--mint);font:italic 18px/1.3 Georgia,serif;margin-bottom:10px}
+#atlas #actions {display:flex;flex-wrap:wrap;gap:5px;margin-top:12px}
+#atlas #actions button {padding:8px 10px;font-size:13px}
+#atlas #skip {position:fixed;bottom:20px;right:20px;background:#25292d}
+#atlas output,#atlas .tag {position:fixed;pointer-events:none;background:#15191bf5;padding:12px;border:1px solid #3e4848;border-radius:10px;max-width:min(285px,80vw)}
+#atlas .tag {position:absolute;transform:translate(-50%,-50%);padding:4px 8px;font-size:12px;border-radius:5px;white-space:nowrap}
+#atlas output small {display:block}
+#atlas #about {margin-top:16px;background:none;color:var(--soft);padding-left:0}
+#atlas #about:hover {color:white}
+#atlas dialog {background:#191c1e;color:white;border:1px solid #444;border-radius:16px;padding:24px;width:min(500px,75vw)}
+#atlas dialog::backdrop {background:#000b}
+@media(max-width:850px){
+  #atlas main {grid-template-columns:100%;grid-template-rows:57% 43%}
+  #atlas aside {padding:16px 20px;border-top:1px solid var(--line)}
+  #atlas header {top:6px;left:6px;right:6px}
+  #atlas footer {bottom:6px}
+  #atlas footer small {display:none}
+  #atlas header button,#atlas nav button {padding:6px 8px;font-size:clamp(11px,3.4vw,14px)}
+  #atlas nav {gap:0}
+  #atlas summary {min-height:54px}
+  #atlas h1 {font-size:26px}
+}
