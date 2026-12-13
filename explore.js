@@ -78,9 +78,12 @@ function trails(r) {
   }
   const enabled={value:true};
   function apply(mat) {
+    const projection=this.projection;
     const compile=mat.onBeforeCompile;
     mat.onBeforeCompile=sh=>{
       compile.call(mat,sh);
+      sh.uniforms.footprint={value:projection.texture};
+      sh.uniforms.shadeDepth=projection.strength;
       sh.uniforms.trails={value:texture}; sh.uniforms.contact=enabled;
       sh.vertexShader='uniform sampler2D trails; varying vec2 survey;\n'+sh.vertexShader.replace('#include <project_vertex>',`
         #ifdef USE_INSTANCING
@@ -92,13 +95,13 @@ function trails(r) {
           survey=(modelMatrix*vec4(transformed,1.)).xz/320.+.5;
         #endif
         #include <project_vertex>`);
-      sh.fragmentShader='uniform sampler2D trails; uniform bool contact; varying vec2 survey;\n'+sh.fragmentShader.replace('#include <color_fragment>',`
+      sh.fragmentShader='uniform sampler2D trails, footprint; uniform float shadeDepth; uniform bool contact; varying vec2 survey;\n'+sh.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
         vec2 trail=texture2D(trails,survey).rg;
         #ifdef USE_MAP
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.39,.234,.102)*(.35+3.1*diffuseColor.g),smoothstep(.15,1.,trail.r));
         #endif
-        if(contact) diffuseColor.rgb*=trail.g;`);
+        if(contact) diffuseColor.rgb*=trail.g*mix(1.,texture2D(footprint,survey).r,shadeDepth);`);
     };
   }
   return {apply,shadow,enabled};
@@ -120,16 +123,19 @@ function scenery(scene) {
   }
   function finish() {
     const mat=new T.MeshLambertMaterial();
+    const bounce={value:.17};
     // Faces turned from the sun (canopy undersides, the roof seen from the aisle) keep some colour.
     mat.onBeforeCompile=sh=>{
-      sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*.17;');
+      sh.uniforms.bounce=bounce;
+      sh.fragmentShader='uniform float bounce;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*bounce;');
     };
     for(const {kind,parts} of batches.values()) {
       const mesh=new T.InstancedMesh(shapes[kind],mat,parts.length);
       parts.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});
       mesh.receiveShadow=true; scene.add(mesh);
     }
+    return bounce;
   }
   return {part,finish};
 }
@@ -196,12 +202,31 @@ function sign(scene,part,x,z,yaw,lines) {
   board.rotation.y=yaw;board.position.set(x,y+3-.2125*lines.length,z);
   scene.add(board);
   walls.push([x-.15,x+.15,z-.15,z+.15]);
+  return board.material;
 }
 
 // Still water in a stone-edged hollow beside the orchard trail.
 function pond(scene,part,r) {
   const [x,z]=places.pond;
-  const water=new T.Mesh(new T.CircleGeometry(1,40),new T.MeshLambertMaterial({color:0x3f8296,emissive:0x12303a}));
+  // Broad sky reflection with short wind ripples and a softer edge at the bank.
+  const surface=new T.MeshLambertMaterial({color:0x326779});
+  const clock={value:0}, sky={value:new T.Color()};
+  surface.onBeforeCompile=sh=>{
+    sh.uniforms.pondTime=clock;
+    sh.uniforms.pondSky=sky;
+    sh.vertexShader='varying vec2 lake;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n lake=position.xy;');
+    sh.fragmentShader='varying vec2 lake; uniform float pondTime; uniform vec3 pondSky;\n'+
+      sh.fragmentShader.replace('#include <opaque_fragment>', `
+        float ripple=sin(lake.y*112.+sin(lake.x*17.+pondTime)+pondTime*1.4)
+                    *sin(lake.y*63.-lake.x*9.-pondTime);
+        float fresnel=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+        float edge=smoothstep(.72,1.,length(lake));
+        outgoingLight=mix(outgoingLight,pondSky,(.22+.49*fresnel+.1*ripple)*(1.-edge));
+        outgoingLight+=pondSky*(.45*smoothstep(.78,1.,ripple)+.28*edge);
+        #include <opaque_fragment>`);
+  };
+  const water=new T.Mesh(new T.CircleGeometry(1,64),surface);
   water.rotation.x=-Math.PI/2; water.scale.set(8.6,6,1); water.position.set(x,.05,z);
   scene.add(water);
   for(let i=0;i<34;i++) {
@@ -215,7 +240,8 @@ function pond(scene,part,r) {
   }
   for(const [u,v,s] of [[-3,1,.55],[-2.1,1.7,.4],[2.4,-1.6,.5],[3.4,-.8,.36],[.4,2.6,.45]])
     part('limb',x+u,.065,z+v,s,.02,s,0x4f8a3d);
-  walls.push([x-7.6,x+7.6,z-5.2,z+5.2]);
+  walls.push([x-8.6,x+8.6,z-6,z+6]);
+  return {clock,sky};
 }
 
 function cairn(part,x,z) {
@@ -228,17 +254,25 @@ function cairn(part,x,z) {
 export function build(scene,random) {
   const r=random(93), shade=trails(r), {part,finish}=scenery(scene);
   woodland(part,r,shade.shadow);
-  pond(scene,part,r);
+  const lake=pond(scene,part,r);
   cairn(part,103,4);
   // Forest floor beyond the survey, so the view from the hill never runs out of ground.
   const floor=new T.Mesh(new T.CircleGeometry(900,48),new T.MeshLambertMaterial({color:0x2f4a31,polygonOffset:true,polygonOffsetFactor:4,polygonOffsetUnits:40}));
   floor.rotation.x=-Math.PI/2; floor.position.y=-.3; scene.add(floor);
-  sign(scene,part,30,76,-1.2,['Still Pond']);
-  sign(scene,part,7,-3.1,-1.37,['←  North Stable','↑  Pip & Hill','Orchard  →','↓  Jump Run']);
-  sign(scene,part,96,4,-1.57,['Clover Hill']);
-  sign(scene,part,-18,78,0,['Pip’s Orchard']);
-  stable(scene,part,shade.shadow);
-  finish();
+  const signs=[
+    sign(scene,part,30,76,-1.2,['Still Pond']),
+    sign(scene,part,7,-3.1,-1.37,['←  North Stable','↑  Pip & Hill','Orchard  →','↓  Jump Run']),
+    sign(scene,part,96,4,-1.57,['Clover Hill']),
+    sign(scene,part,-18,78,0,['Pip’s Orchard'])
+  ];
+  const lamps=stable(scene,part,shade.shadow);
+  const bounce=finish();
+  function time(now) {
+    lamps(now.lamps);
+    bounce.value=.025+.145*now.day;
+    lake.sky.value.copy(now.horizonFar).lerp(now.horizonSun,.45);
+    for(const sign of signs) sign.color.setScalar(.28+.72*now.day);
+  }
   const residents=[], speak=conversation(), [px,pz]=places.pip;
   let pip;
   walls.push([px-1,px+1,pz-.65,pz+.65]);
@@ -250,6 +284,7 @@ export function build(scene,random) {
   }
   const eye=new T.Vector3(), focus=new T.Vector3();
   function update(camera,x,z,q,shadow,time,target,examining) {
+    lake.clock.value=time;
     const distance=Math.hypot(px-x,pz-z), nearby=distance<8;
     speak(nearby && !examining);
     pip?.(time,x,z,distance<11);
@@ -270,7 +305,7 @@ export function build(scene,random) {
   function restore(camera,target) {
     camera.position.copy(eye); camera.lookAt(target);
   }
-  return {update,shade,restore,populate};
+  return {update,shade,restore,populate,time};
 }
 
 const stalls=[[-8.2,-3.8,-89.2,-70.8],[3.8,8.2,-89.2,-70.8]];
@@ -324,14 +359,20 @@ function stable(scene,part,shadow) {
     box(0,5,s*9.17,16,.25,.19,cream);
   }
   box(0,8.04,0,.3,.21,19.8,roof);
+  const glass=new T.MeshBasicMaterial({toneMapped:false});
+  const bulb=new T.BoxGeometry(.31,.23,.31);
   for(const z of [-9,-3,3,9]) {
     box(0,5,z,16,.23,.23,oak);
     box(0,4.75,z,.055,.58,.055,iron);
     box(0,4.52,z,.65,.12,.65,iron);
-    box(0,4.37,z,.31,.23,.31,0xffcc70);
+    const lamp=new T.Mesh(bulb,glass);
+    lamp.position.set(0,4.37,z-80); scene.add(lamp);
   }
-  const light=new T.PointLight(0xffda98,32,13);
-  light.position.set(0,4,-80); scene.add(light);
+  const lights=[-85,-75].map(z=>{
+    const lamp=new T.PointLight(0xffbe72,0,14,1.7);
+    lamp.position.set(0,4,z); scene.add(lamp);
+    return lamp;
+  });
   for(const s of [-1,1]) {
     const x=6*s;
     box(x,.32,10.2,2.75,.64,1,0x556962);
@@ -342,6 +383,11 @@ function stable(scene,part,shadow) {
     }
     walls.push([x-1.45,x+1.45,-70.4,-69.2]);
   }
+  const unlit=new T.Color(0xd1b582), lit=new T.Color(0xffe1a0);
+  return strength=>{
+    glass.color.copy(unlit).lerp(lit,strength);
+    for(const light of lights) light.intensity=5+35*strength;
+  };
 }
 
 // Keep the eye on the aisle side of stall fronts, including oblique threshold crossings.

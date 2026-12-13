@@ -174,7 +174,16 @@ export function buildField(scene, random, sunDir) {
   }
   batch(fixtures,new T.CylinderGeometry(1,1,1,12));
 
-  if (region) return region.build(scene,random);
+  if (region) {
+    const field=region.build(fixtures,random);
+    const projection=shadeMap(fixtures,160,160,region.height);
+    field.shade.projection=projection;
+    return {...field,time(now) {
+      field.time(now);
+      projection.strength.value=now.shade;
+      projection.cast(now.renderer,now.light);
+    }};
+  }
 
   // Local origin at the centre of the open threshold.
   const stable = new T.Group();
@@ -281,8 +290,8 @@ export function buildField(scene, random, sunDir) {
 // moving shadow map. Both grass and soil sample the same world-space footprint. The
 // fixtures are flattened along the light onto the ground in one fixed-size target, and
 // drawn again only once the light has moved a quarter of a degree.
-function shadeMap(fixtures) {
-  const target=new T.WebGLRenderTarget(2048,1536,{
+function shadeMap(fixtures, halfX=64, halfZ=48, elevation=null) {
+  const target=new T.WebGLRenderTarget(2048,elevation ? 2048 : 1536,{
     samples:4,depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
   const stage=new T.Scene(), camera=new T.Camera(), last=new T.Vector3();
   const grey=new T.MeshBasicMaterial({side:T.DoubleSide,depthTest:false,toneMapped:false});
@@ -293,6 +302,12 @@ function shadeMap(fixtures) {
     if(!mesh.isInstancedMesh)return;
     const copy=new T.InstancedMesh(mesh.geometry,grey,mesh.count);
     copy.instanceMatrix=mesh.instanceMatrix;
+    if (elevation) {
+      // Project from the local ground line so the summit tree casts onto the crest.
+      copy.instanceMatrix=mesh.instanceMatrix.clone();
+      const m=copy.instanceMatrix.array;
+      for(let i=0;i<m.length;i+=16) m[i+13]-=elevation(m[i+12],m[i+14]);
+    }
     copy.matrixAutoUpdate=false; copy.matrix.copy(mesh.matrixWorld);
     copy.frustumCulled=false;
     stage.add(copy);
@@ -302,7 +317,7 @@ function shadeMap(fixtures) {
     last.copy(light);
     // Shear each point down the light to y=0, then map the field to clip space.
     const a=light.x/light.y, b=light.z/light.y;
-    camera.projectionMatrix.set(1/64,-a/64,0,0, 0,-b/48,1/48,0, 0,.01,0,-.5, 0,0,0,1);
+    camera.projectionMatrix.set(1/halfX,-a/halfX,0,0, 0,-b/halfZ,1/halfZ,0, 0,.01,0,-.5, 0,0,0,1);
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     const screen=renderer.getRenderTarget();
     renderer.setRenderTarget(target);
