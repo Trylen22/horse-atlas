@@ -4,6 +4,12 @@
   core horse extracted from typescript.dev, Fireship's realistic horse video).
 - Examine: anatomical horse built on open scans (credits below), filled in phase by phase.
 
+## The valley
+
+Ride through the gap in the north fence beside the barn. The track leads to the covered bridge. Your position is saved in this browser. Choose **Start at the farm** in the ≡ menu to return home.
+
+The [Pass 1 field notes](docs/bigworld/PASS1.md) include a labelled map, location screenshots, GPU measurements and the remaining work.
+
 ## Credits
 - Horse page base: https://github.com/liangforstudy/fireship-fable-5-2-horse-with-addons (MIT), typescript.dev / Fireship.
 - Skeleton: "Horse Skeleton" by SA Anatomy, Sketchfab, CC BY 4.0.
