@@ -68,9 +68,10 @@ function ranges(scene,noise) {
       const a=tau*i/n, h=profile(a);
       for(let j=0;j<=5;j++) {
         const t=j/5, b=a+(1-t)*.115, radius=R*(.78+t*.22);
-        const light=profile(b+.012)-profile(b-.012)+.022*(noise(68*Math.cos(b),68*Math.sin(b),j)-.5);
+        const slope = profile(b+.022)-profile(b-.022);
+        const light = slope*.58+.026*(noise(38*Math.cos(b),38*Math.sin(b),j*.45)-.5);
         const y=t===1?h:t*(h*.56+profile(b)*.44)-.04*(1-t);
-        pos.push(radius*Math.cos(a),R*y*.66,radius*Math.sin(a));
+        pos.push(radius*Math.cos(a+.065*(1-t)),R*y*.60,radius*Math.sin(a+.065*(1-t)));
         const c=new T.Color(ink).multiplyScalar(1+Math.max(-.18,Math.min(.3,light*7)));
         c.lerp(mist,.14+.78*(1-t)**2);
         colors.push(c.r,c.g,c.b);
@@ -123,10 +124,14 @@ export function landscape(scene,sun,noise,random) {
     trees.push([x*scale,z*scale,(3+9*r())*(.45+clump),r()]);
   }
   const card=new T.InstancedMesh(new T.PlaneGeometry(),pineCard(r),trees.length);
-  const crown=new T.InstancedMesh(new T.ConeGeometry(1,1,9),new T.MeshLambertMaterial({flatShading:true}),trees.length*5);
+  // Nearby trees have depth from three crossing branch planes and a tapered trunk.
+  const crown=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
+    map:card.material.map,alphaTest:.36,side:T.DoubleSide,toneMapped:false
+  }),trees.length*3);
   const trunk=new T.InstancedMesh(new T.CylinderGeometry(.5,1,1,6),new T.MeshLambertMaterial({color:0x573f2b}),trees.length);
   for(const mesh of [card,crown,trunk]) {mesh.frustumCulled=false;scene.add(mesh);}
-  function add(mesh,x,y,z,w,h,c) {
+  function add(mesh,x,y,z,w,h,c,angle=0) {
+    ob.rotation.y=angle;
     ob.position.set(x,y,z);ob.scale.set(w,h,w);ob.updateMatrix();
     if(c)mesh.setColorAt(mesh.count,c);
     mesh.setMatrixAt(mesh.count++,ob.matrix);
@@ -141,14 +146,14 @@ export function landscape(scene,sun,noise,random) {
     for(const [tx,tz,h,tint] of trees) {
       const d=Math.hypot(tx-x,tz-z);
       const col=new T.Color(0x193c30).lerp(new T.Color(0x546631),tint);
+      col.lerp(new T.Color(0x759899),Math.min(.93,d/245));
       if (d>24+10*tier) {
-        col.lerp(new T.Color(0x759899),Math.min(.93,d/245));
         add(card,tx,h*.5,tz,h*.48,h,col);
       } else {
         add(trunk,tx,h*.21,tz,.015*h,h*.42);
-        for(let i=0;i<5;i++) {
-          add(crown,tx,h*(.33+.123*i),tz,h*(.19-.031*i),h*.39,col);
-          col.multiplyScalar(1.13);
+        for(let i=0;i<3;i++) {
+          add(crown,tx,h*.5,tz,h*.49,h,col,tint*tau+i*Math.PI/3);
+          col.multiplyScalar(1.05);
         }
       }
     }

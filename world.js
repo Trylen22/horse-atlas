@@ -4,6 +4,16 @@ export const X = 52, Z = 36;
 const barn = [-15, -3, -36, -24]; // west, east, back, apron
 const walls = [[-60,-X,-44,44],[X,60,-44,44],[-60,60,-44,-Z],[-60,60,Z,44], barn];
 
+// As he approaches a rail, bring the standing pivot under his barrel so
+// repeated pivots cannot walk his root sideways through a wall.
+export function pivotRoom(s) {
+  const [l,r,,f]=barn;
+  let gap=Math.min(X-Math.abs(s.x),Z-Math.abs(s.z),Math.max(l-s.x,s.x-r,s.z-f));
+  for (const j of jumps)
+    gap=Math.min(gap,Math.max(Math.abs(s.x-j.x)+.76,Math.abs(s.z-j.z)-1.35));
+  return Math.max(0,Math.min(1,gap-2));
+}
+
 // Slab intersection, in metres along the ray. Expand each obstacle by body clearance.
 function hit([l,r,b,f], x,z, dx,dz, pad) {
   const a = (l-pad-x)/(dx || 1e-9), c = (r+pad-x)/(dx || 1e-9);
@@ -26,7 +36,8 @@ function course(A) {
         Math.abs(s.bend)>.065 || Math.abs(s.omegaF)>.23) continue;
     line = j;
     if (distance <= s.v*.53+.15 && s.v>=4.5) {
-      s.flight={rail:j, speed:s.v, half:distance, u:0};
+      s.flight={speed:s.v, half:distance, u:0};
+      break;
     }
   }
   return line;
@@ -51,7 +62,7 @@ export function jumpLeg(L,u,smooth,lerp) {
 
 export function jumpPose(A,smooth) {
   const {u} = A.state.flight;
-  const air = smooth(.02,.27,u)*(1-smooth(.73,.98,u));
+  const air = smooth(.06,.27,u)*(1-smooth(.73,.94,u));
   const p = air*(.36*Math.cos(Math.PI*u)-A.state.pitch);
   const t = Math.max(0,1-Math.abs(2*u-1)/.79);
   const lift = .82*t*(2-t);
@@ -69,7 +80,8 @@ export function guide(A, cmd, stopDist, vForDist, canJump) {
   const s = A.state;
   s.fieldCap = Infinity;
   if (!s.gait && s.v < .1) return cmd;
-  const line = s.flight?.rail ?? (canJump && course(A));
+  if (s.flight) return 0;
+  const line = canJump && course(A);
   if (s.flight) return 0;
   const range = h => {
     let d = Infinity;
@@ -204,6 +216,12 @@ export function buildField(scene, random, sunDir) {
   box(0,7.64,-4,1.45,1.56,1.45,trim);
   for (let i=0;i<6;i++) box(0,7.44+i*.14,-4,1.5,.08,1.5,iron);
   for (let i=0;i<9;i++) box(0,8.39+i*.09,-4,2-i*.22,.1,2-i*.22,slate);
+  // A pair of suspended shades and warm bulbs along the aisle.
+  for (const z of [-1.8,-5.7]) {
+    box(0,3.69,z,.035,.49,.035,iron);
+    box(0,3.44,z,.46,.085,.46,iron);
+    box(0,3.34,z,.21,.17,.21,0xffd28c);
+  }
   batch(stable);
   for (const [x,y,z] of [[-1.3,.3,-2],[-1.4,.88,-2.1],[3.5,.3,1],[4.9,.3,1],[4.1,.89,1]]) {
     box(x,y,z,1.36,.58,.75,0xd79f3e);
@@ -211,6 +229,7 @@ export function buildField(scene, random, sunDir) {
     for (let i=0;i<40;i++) box(x+r()*1.14-.57,y+r()*.54-.27,z+.38,.18,.013,.02,r()<.5?0xf2ce72:0xb48330,r()*.25);
   }
   box(-3.9,.3,1,2.5,.6,.95,0x59625d);
+  for (const x of [-4.97,-4.33,-3.47,-2.83]) box(x,.31,1,.055,.62,1,0x82918a);
   box(-3.9,.61,1,2.42,.02,.9,0x60999b);
   for (const a of [-1,1]) {
     box(-3.9, .65,1+a*.48,2.58,.12,.065,0x99a39d);
@@ -221,7 +240,7 @@ export function buildField(scene, random, sunDir) {
   function update(camera,x,z,quality,shadow) {
     const dx=camera.position.x-x, dz=camera.position.z-z;
     stable.visible = hit(barn,x,z,dx,dz,0)>1;
-    details.visible = Math.hypot(x+9,z+26)<20+20*quality;
+    details.visible = camera.position.distanceTo(stable.position)<25+24*quality;
     shade.enabled.value=shadow;
   }
   return {update,shade};
