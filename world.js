@@ -9,9 +9,7 @@ const walls = [[-60,-X,-44,44],[X,60,-44,44],[-60,60,-44,-Z],[-60,60,Z,44], barn
 // repeated pivots cannot walk his root sideways through a wall.
 export function pivotRoom(s) {
   const [l,r,,f]=barn;
-  let gap=Math.min(X-Math.abs(s.x),Z-Math.abs(s.z),Math.max(l-s.x,s.x-r,s.z-f));
-  for (const j of jumps)
-    gap=Math.min(gap,Math.max(Math.abs(s.x-j.x)+.76,Math.abs(s.z-j.z)-1.35));
+  const gap=Math.min(X-Math.abs(s.x),Z-Math.abs(s.z),Math.max(l-s.x,s.x-r,s.z-f));
   return Math.max(0,Math.min(1,gap-2));
 }
 
@@ -25,7 +23,7 @@ function hit([l,r,b,f], x,z, dx,dz, pad) {
 
 const jumps = [
   [20,0,0x983d2b], [-23,-10,0x235e60], [3,16,0x36537b]
-].map(([x,z,color])=>({x,z,color, bounds:[x-.24,x+.24,z-2.35,z+2.35]}));
+].map(([x,z,color])=>({x,z,color}));
 
 // Space can be pressed while field guidance is braking for a wall. Reserve
 // room for the whole stride before locking horizontal speed and foot targets.
@@ -33,36 +31,24 @@ export function manualJump(A) {
   const s=A.state, dx=Math.cos(s.yaw), dz=-Math.sin(s.yaw);
   let room=Infinity;
   for (const wall of walls) room=Math.min(room,hit(wall,s.x,s.z,dx,dz,1.85));
-  const plan=jumpPlan(s);
-  for (const j of jumps) {
-    const distance=(j.x-s.x)/dx;
-    const apex=plan.speed*(plan.prep+plan.air/2);
-    if (plan.power===1 && Math.abs(dx)>.955 && Math.abs(s.z+distance*dz-j.z)<1.62 &&
-        Math.abs(distance-apex)<plan.speed*.09) continue;
-    room=Math.min(room,hit(j.bounds,s.x,s.z,dx,dz,.84));
-  }
+  const plan=jumpPlan(s, s.gait>=2 && s.v>=2.3 && hurdleAhead(s)<=4);
   // When boxed in, collect to a pop or a hop in place.
   if (room<plan.speed*(plan.prep+plan.air+plan.recover+.05)) {
     startJump(A,jumpPlan({...s,v:Math.min(s.v,room/1.55)}));
   } else startJump(A,plan);
 }
 
-function course(A) {
-  const s=A.state, dx=Math.cos(s.yaw), dz=-Math.sin(s.yaw);
-  let line = null;
+// Project the current track onto the rail. Hurdles never enter the steering rays.
+function hurdleAhead(s) {
+  const dx=Math.cos(s.yaw), dz=-Math.sin(s.yaw);
+  if (Math.abs(dx)<Math.cos(35*Math.PI/180)) return Infinity;
+  let nearest=Infinity;
   for (const j of jumps) {
-    const distance = (j.x-s.x)/dx;
-    if (s.gait<3 || s.turnTo!==null || A.cart.on || A.long.n || A.pm.on ||
-        Math.abs(dx)<.955 || distance<Math.max(2.2,s.v*.41) || (s.v<4.5 && distance<5) || Math.abs(s.z+distance*dz-j.z)>1.62 ||
-        Math.abs(s.bend)>.065 || Math.abs(s.omegaF)>.23) continue;
-    line = j;
-    const plan=jumpPlan(s);
-    if (distance <= plan.speed*(plan.prep+plan.air/2)+.15 && s.v>=4.5) {
-      startJump(A,plan);
-      break;
-    }
+    const distance=(j.x-s.x)/dx;
+    if (distance>0 && Math.abs(s.z+distance*dz-j.z)<=1.62)
+      nearest=Math.min(nearest,distance);
   }
-  return line;
+  return nearest;
 }
 
 export function guide(A, cmd, stopDist, vForDist, canJump) {
@@ -70,19 +56,29 @@ export function guide(A, cmd, stopDist, vForDist, canJump) {
   s.fieldCap = Infinity;
   if (!s.gait && s.v < .1) return cmd;
   if (s.flight) return 0;
-  const line = canJump && course(A);
-  if (s.flight) return 0;
+  const distance=hurdleAhead(s);
+  if (Number.isFinite(distance)) {
+    if (s.gait<2) {
+      s.fieldCap=vForDist(distance-2);
+    } else if (canJump && s.v>=2.3) {
+      const plan=jumpPlan(s,true);
+      // On a short stride, take off closer so the hind feet clear before descent.
+      const offset=plan.speed<5 ? -.16 : .15;
+      if (distance<=plan.speed*(plan.prep+plan.air/2)+offset) {
+        startJump(A,plan);
+        if (s.flight) return 0;
+      }
+    }
+  }
   const range = h => {
     let d = Infinity;
     const dx=Math.cos(h), dz=-Math.sin(h);
     for (const w of walls) d = Math.min(d,hit(w,s.x,s.z,dx,dz,1.85));
-    for (const j of jumps) if (j!==line)
-      d=Math.min(d,hit(j.bounds,s.x,s.z,dx,dz,.84));
     return d;
   };
   const ahead = range(s.yaw);
   const look = 5 + 1.05*s.v + stopDist(s.v);
-  if (ahead < look) s.fieldCap = vForDist(ahead - 1.3);
+  if (ahead < look) s.fieldCap = Math.min(s.fieldCap,vForDist(ahead - 1.3));
   if (s.turnTo !== null || ahead >= look && range(s.headF + cmd*.45) >= look) return cmd;
   // Prefer the open tangent. Keep turning the same way through a head-on approach.
   const rate = Math.min(1.18,.68 + s.v*.14);

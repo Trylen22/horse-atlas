@@ -80,7 +80,7 @@ def study(browser):
           const pt=x=>bone.localToWorld(new THREE_.Vector3(x,-.08,0));
           const toe=pt(.078),heel=pt(-.05);
           const low=toe.y<heel.y?toe:heel;
-          return [L.stance,low.y,low.x-s.x,low.x-L.lock.x-(low===toe ? .066 : -.062)];
+          return [L.stance,low.y,low.x-s.x,low.x-L.lock.x-Math.cos(s.yaw)*(low===toe ? .066 : -.062)];
         });
         samples.push([f.t,f.air,s.x,horse.B.body.position.y,...feet]);
       };
@@ -131,21 +131,57 @@ def study(browser):
     page.keyboard.press('Space')
     check(page.evaluate('()=>{while(horse.state.flight) step();return samples}'),'Walk')
 
-    for gait in (3,4):
-        # Cross the red vertical without pressing Space. Measure sole height
-        # when each hoof crosses the plane of the top rail.
-        samples=page.evaluate("""g=>{
-          const s=horse.state;
-          place(-12,0);
-          horse.setGait(g,true,true);
-          samples.length=0;
-          for(let i=0;i<1200 && s.x<29;i++) step();
-          return samples;
-        }""",gait)
-        check(samples,'Automatic '+str(gait))
-        for i in range(4):
-            near=[f[i][1] for t,a,x,y,*f in samples if abs(x+f[i][2]-20)<.09]
-            assert near and min(near)>.92, (gait,i,near)
+    # Ride each vertical without Space. Check the track, then measure each
+    # sole as it crosses the plane of the top rail.
+    for gait in (3,4,2):
+        for x,z,angle in [(20,0,0),(-23,-10,0),(3,16,0),(20,0,35)]:
+            samples=page.evaluate("""([g,x,z,angle])=>{
+              const s=horse.state, h=angle*Math.PI/180;
+              s.yaw=s.headF=h;
+              place(x-19*Math.cos(h),z+19*Math.sin(h));
+              horse.setGait(g,true,true);
+              s.v=horse.PLAYER.animal.type.gaits[g].v;
+              samples.length=0;
+              for(let i=0;i<1200;i++) {
+                step();
+                if(Math.abs(s.yaw-h)>1e-6 || s.fieldCap<s.v)
+                  throw Error("Deflected or braking at hurdle");
+                if(samples.length && !s.flight) break;
+              }
+              return samples;
+            }""",[gait,x,z,angle])
+            check(samples,f'Automatic {gait} at {x},{z} / {angle}°')
+            for i in range(4):
+                near=[f[i][1] for t,a,pos,y,*f in samples if abs(pos+f[i][2]-x)<.09]
+                assert near and min(near)>.92, (gait,i,near)
+
+    # Space just before automatic takeoff used to shorten the stride at this angle.
+    page.evaluate("""()=>{
+      const s=horse.state;
+      s.yaw=s.headF=35*Math.PI/180;
+      place(20-4.2*Math.cos(s.yaw),4.2*Math.sin(s.yaw));
+      horse.setGait(3,true,true);
+      s.v=6;
+    }""")
+    page.keyboard.press('Space')
+    assert page.evaluate("""()=>{
+      const s=horse.state;
+      if (!(s.flight?.speed>5.6)) return false;
+      while(s.flight) tick();
+      return s.x>20;
+    }""")
+
+    assert page.evaluate("""()=>{
+      const s=horse.state;
+      place(25,10);
+      s.yaw=s.headF=0;
+      horse.setGait(4,true,true);
+      for(let i=0;i<600;i++) {
+        tick();
+        if(s.x>=52) return false;
+      }
+      return Math.abs(s.yaw)>1;
+    }"""), 'Expected a turn inside the outer fence'
     assert not errors,errors
     page.close()
 

@@ -8,11 +8,12 @@ function ease(a,b,t) {
   return x*x*(3-2*x);
 }
 
-export function jumpPlan(s) {
-  const full = s.gait >= 3 && s.v >= 4.5;
+export function jumpPlan(s, hurdle=false) {
+  // A rail needs the full tuck even on the shorter arc from a trot.
+  const full = hurdle || (s.gait >= 3 && s.v >= 4.5);
   const pop = !full && s.gait >= 2 && s.v >= 2.3;
   const power = full ? 1 : pop ? .62 : .26;
-  const speed = s.v * (full ? .94 : .97);
+  const speed = Math.max(hurdle ? 4.2 : 0, s.v * (full ? .94 : .97));
   const push = full ? 3.48 - .036*Math.max(0,s.v-6) : pop ? 2.1 : 1.04;
   const air = 2*push/gravity;
   const support = Math.min(.19,1.04/Math.max(1,speed));
