@@ -245,6 +245,10 @@ document.addEventListener('pointerdown', e => {
       <button data-map="roam" class="pill">Free roam</button>
     </div>
   </section>
+  <section id="timeOfDay">
+    <div class="slide"><label for="tod">Time of day</label><input id="tod" type="range" min="0" max="24" step="0.05" value="8.4"><output id="todV">8:23 am</output></div>
+    <div class="row"><button id="todPlay" class="pill on" aria-pressed="true">Pause</button><span>Speed</span><button class="pill on" data-tods="1">1×</button><button class="pill" data-tods="4">4×</button></div>
+  </section>
   <details id="extras">
   <summary>Extras</summary>
   <section>
@@ -532,6 +536,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { landscape } from './landscape.js';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { dayNight } from './daynight.js';
 // Multi-horse rewrite (M1): everything that belongs to one animal lives on its object. Today there is one,
 // ANIMALS[0] = A, the horse the page opens with. Later steps pass the animal into the functions.
 const ANIMALS = [{}];
@@ -945,10 +950,11 @@ sun.shadow.mapSize.set(2048, 2048);
 { const c = sun.shadow.camera; c.left = -3.6; c.right = 3.6; c.top = 3.6; c.bottom = -3.6; c.near = 1; c.far = 80; }
 sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.025; sun.shadow.radius = 3;
 scene.add(sun, sun.target);
-scene.add(new THREE.HemisphereLight(0xc4d8f0, 0x5d7038, 1.25));
+const hemi = new THREE.HemisphereLight(0xc4d8f0, 0x5d7038, 1.25);
+scene.add(hemi);
 
 /* ───────────────────────────── environment ───────────────────────────── */
-const {update:updateField,shade} = buildField(scene, mulberry, sunDir);
+const {update:updateField,shade,time:fieldTime} = buildField(scene, mulberry, sunDir);
 function groundTexture() {
   const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S;
   const g = cv.getContext('2d'); g.fillStyle = '#6d8b3c'; g.fillRect(0, 0, S, S);
@@ -973,6 +979,10 @@ ground.material.map.repeat.setScalar(4000 / GROUND_TILE);
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
 const updateLandscape = landscape(scene,sunDir,vnoise,mulberry);
+// Day and night: moves sunDir (sun by day, moon at night) and recolours sky, lights and fog.
+// Whatever a map adds (ridges, forest, clouds, barn lamps, baked shade) listens through onTime.
+const daylight = window.daylight = dayNight({ scene, renderer, sun, hemi, sunDir, fog: scene.fog.color, sky: updateLandscape.sky });
+for (const listen of [updateLandscape.time, fieldTime]) if (listen) daylight.onTime(listen);
 
 // grass: a grid of small cells around the horse that leapfrog as he moves. All cells share one set of blades.
 // Cheap tricks: cells past the fade circle aren't drawn, far cells draw fewer blades (dense near, sparse far),
@@ -9925,7 +9935,8 @@ function frame(now) { const A = PLAYER.animal;
   const sx = A.cart.on && A.cart.group && A.cart.group.visible && !A.long.n ? (hx + A.cart.ax) / 2 : hx, sz = A.cart.on && A.cart.group && A.cart.group.visible && !A.long.n ? (hz + A.cart.az) / 2 : hz;
   // far shadows on a long horse: widen the shadow area to cover the whole body, not just the 3.6 m around the head
   // CX = Center X, CZ = Center Z, SX = Shadow X, SZ = Shadow Z, XZ = horse head position in XZ coords world
-  let cx = sx, cz = sz, half = 3.6;
+  daylight.update(rdt);
+  let cx = sx, cz = sz, half = daylight.reach;
   if (A.long.n && A.long.farShadow) {
     let x0 = hx, x1 = hx, z0 = hz, z1 = hz;
     for (const S of A.long.sections.slice(0, A.long.n)) { const p = S.group.position; x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
