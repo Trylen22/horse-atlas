@@ -530,8 +530,9 @@ document.addEventListener('pointerdown', e => {
 </aside>
 
 <script type="module">
+import { rigImpact, crash, tumble } from './ragdoll.js';
 import { advanceJump, jumpLeg, jumpPose } from './jump.js';
-import { buildField, receiveShade, pivotRoom, guide, manualJump, mapId, region, FARM, X as fieldX, Z as fieldZ } from './world.js';
+import { dislodge, tickRails, obstacles, buildField, receiveShade, pivotRoom, guide, manualJump, mapId, region, FARM, X as fieldX, Z as fieldZ } from './world.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { landscape } from './landscape.js';
@@ -2044,6 +2045,21 @@ function solveAllLegs(A) {
     }
     L.glideW = 1; if (L.front) { L.shr = A.pm.on && !A.long.n ? A.pm.shH : 1; L.hf = A.pm.on && !A.long.n ? A.pm.hfH ?? 1 : 1; }
     { const io = A.pm.on ? (L.front ? pmIdleLeg(A, false, L) : null) : hIdleLeg(A, L); if (io) { _g.x += io.x; _g.y += io.y; kappa += io.k; psi += io.psi; if (io.y > 0.005) swing = true; } }   // 1.8.39-Anim (one-head: hIdleLeg)
+    if (A.state.crash && !A.state.crash.fall) {
+      // Catch the weight on the opposite forefoot, then step the
+      // trailing pair under him and bring the forefeet back square.
+      const d=A.state.crash, u=d.time-d.land;
+      const delay=(L.front?0:.27)+(L.s===d.sign?0:.17);
+      const lift=ldArc(delay,delay+.26,u);
+      const step=sstep(delay,delay+.26,u);
+      if (d.carry) {
+        const plant=1-(1-Math.min(1,(delay+d.land)/(d.land+.56)))**2;
+        _g.x+=clamp(d.carry*(lerp(plant,1,step)-d.travel),-.35,.38);
+      } else _g.x+=d.severity*(L.front ? .25 : -.16)*(1-step);
+      _g.y+=.135*lift;
+      kappa+=L.front ? .94*lift+.86*d.severity*(1-sstep(0,.35,u)) : 0;
+      swing=lift>.005 || kappa>0;
+    }
     let over = solveLeg(A, L, _g, psi, thPas, kappa, swing);
     if (L.front && L.shr < 0.999) { over = 0; L.glideW = 0; }   // P6: a pair going up into the body isn't meant to reach the ground (its 'over-reach' was sinking his whole body)
     if (L.front && wFK > 0) {                          // rearing: forelegs fold up and paw
@@ -8695,7 +8711,49 @@ function updatePerf(A, dt) {
   document.getElementById('perfTxt').textContent = `${fps.toFixed(0)} fps · ${(r.triangles / 1000).toFixed(0)}k tris · ${r.calls} draws · res ×${renderer.getPixelRatio().toFixed(2)} · grass ${Math.round(grassQ.target * 100)}% (${(grassDrawn / 1000).toFixed(0)}k blades)`;
 }
 
+// Borrow the Lie down get-up choreography without starting an idle or
+// queuing movement. Replant in the recovered frame, never at the jump locks.
+function standAfterCrash(A, dt, t, side, stride) {
+  const s=A.state, d=s.crash;
+  const catching=stride!==undefined;
+  const dip=catching ? d.severity*(1-sstep(.08,.53,stride)) : 0;
+  const rebound=catching ? ldArc(.24,.72,stride) : 0;
+  s.dropF=.36*dip-.045*rebound;
+  s.dropH=.08*dip+.035*rebound;
+  const idle=A.idle;
+  A.idle=A.recoveryIdle ??= {id:15,out:true,lean:1};
+  A.idle.w=catching ? 0 : Math.max(0,1-t/LD_UP);
+  A.idle.t=t; A.idle.side=side;
+  sampleGait(A,0);
+  A.group.updateMatrixWorld(true);
+  _gqi.copy(A.group.quaternion).invert();
+  for (const L of A.legs) {
+    L.stance=true;
+    L.over=L.over0=L.u=L.sw=0;
+    homeWorld(A,L,L.lock);
+    L.p0.copy(L.lock);
+  }
+  poseTrunk(A); poseSecondary(A,dt);
+  A.group.updateMatrixWorld(true);
+  if (catching) {
+    A.B.neck1.rotation.z+=-.22*dip+.14*rebound;
+    A.B.neck2.rotation.z-=.1*dip;
+    A.B.head.rotation.z+=.17*dip;
+  } else hIdleNeck(A);
+  solveAllLegs(A);
+  if (!catching) hIdleTail(A);
+  A.idle=idle;
+}
+
 function updateAnimal(A, dt) {
+  if (A===PLAYER.animal) tickRails(A,dt);
+  if (A.state.crash) {
+    A.state.time+=dt;
+    tailSample(A);
+    tumble(A,dt,standAfterCrash);
+    updateTack(A,dt);
+    return;
+  }
   if (!A.pm.on) pmIdleTick(A, dt);   // 1.8.39-Anim: one-head horse idles (the pushmi-pullyu's tick runs in pmUpdate)
   tailSample(A);    // 1.7.9-Wind: where his hips (the tail head) really ended up last frame, before they go back under him
   restoreHips(A);   // long horse: his hindquarters go back under him while the legs are solved
@@ -8833,6 +8891,14 @@ function updateAnimal(A, dt) {
     A.B.body.position.y -= Math.max(oF,oH)*1.15;
     A.group.updateMatrixWorld(true); solveAllLegs(A);
   } else if (oF > 0 || oH > 0) { poseTrunk(A); A.group.updateMatrixWorld(true); solveAllLegs(A); }
+  const impact=rigImpact(A,obstacles);
+  if (impact) {
+    const rail=impact.hit[5], s=A.state;
+    const speed=s.v*Math.cos(s.yaw);
+    crash(A,obstacles,impact);
+    if (rail) dislodge(rail,speed,s.z-rail.z,s.crash.hind);
+    if (A===PLAYER.animal) { introStop(); showGait(0); turnUI(A); hoofSound(.84); }
+  }
   for (const u of A.hairU) { u.uTime.value = A.state.time; u.uWind.value = A.state.wind; u.uStrand.value = HAIR.on ? HAIR.strand : 0; u.uGust.value = HAIR.gust; }
   xrayPmSync(A);
   pmDecideTick(A);   // 1.8.39-Pushmi: before the rider is posed
@@ -8938,6 +9004,7 @@ function introOrbit(A, dt) {   // once he has come to a standstill: one lap in 1
   const x = p.x - q.x, z = p.z - q.z; p.x = q.x + x * c + z * s; p.z = q.z + z * c - x * s;
 }
 function setGait(i, user, noSlide) { const A = PLAYER.animal;
+  if (A.state.crash) return;
   if (DUF && DUF.on && i > 0) return;   // duffle-bag.html: no moving off while the bag is open
   if (user) introStop();
   if (user && i <= 0 && A.state.turnTo !== null && A.cart.on) { A.state.turnResume = -1; cancelTurn(A); }   // Stand always stops a cart turn
@@ -8968,7 +9035,7 @@ const Q = Math.PI / 2, turnBtns = { '1': 'tL', '-1': 'tR', '2': 'tU', '3': 'tK' 
 // Like Mixmo: every turn lands on one of the four main directions (exact 90/180 when square on,
 // otherwise the nearest main direction that way).
 function turnBy(dir) { const A = PLAYER.animal;          // 1 = left 90, -1 = right 90, 2 = turn around
-  if (A.state.flight) return;
+  if (A.state.flight || A.state.crash) return;
   if (A.state.rear >= 0 || A.state.pendingRear) return;
   if (dir === 2 && A.pm.on) {   // 1.8.8-Pushmi P2 (user): 180 hands the lead to the other head
     // 1.8.39-Pushmi (user, 2026-12-11): moving, he first skids to a stand (the 180's scrape, from whatever speed), then
@@ -9008,7 +9075,7 @@ function setBusy(el, on) {
   el.animate([from, end], { duration: 700, easing: 'cubic-bezier(.2,.7,.4,1)', id: 'busyFade' });
 }
 function spook() { const A = PLAYER.animal;             // startle: whip round 180 on the haunches, then trot off if he was standing
-  if (A.state.flight) return;
+  if (A.state.flight || A.state.crash) return;
   if (A.state.rear >= 0 || A.state.pendingRear || A.state.spookT >= 0 || (CORNER.H && CORNER.H.spook)) return;
   if (cornerWanted()) { if (CORNER.H) endCorner(A, 'cancel'); startCorner(A, true); return; }   // 1.7.10-Long
   if (A.state.v > 2 || A.cart.on) { turnBy(2); return; }   // at speed (or in the shafts) a spook is just the 180
@@ -9243,7 +9310,7 @@ document.getElementById('mountF').addEventListener('click', () => { rfToggle(); 
 })();
 bendBtn.addEventListener('click', () => { PLAYER.animal.state.bendOn = !PLAYER.animal.state.bendOn; bendBtn.classList.toggle('on', PLAYER.animal.state.bendOn); });
 function rearUp() { const A = PLAYER.animal;
-  if (A.state.flight) return;
+  if (A.state.flight || A.state.crash) return;
   if (A.state.rear >= 0 || A.state.pendingRear || !AVAIL.rear()) return;   // no rearing in the shafts (1.8.3: unless the cart is behind his body sections)
   if (A.state.gait !== 0) { const g = A.state.gait; setGait(0); A.state.resume = g; }
   A.state.pendingRear = true;
@@ -9835,7 +9902,7 @@ examine.onclick = async () => {
   examine.textContent = 'Loading bones…';
   try {
     atlas ??= await (await import('./atlas.js')).createAtlas(() => swapAtlas(false));
-    while (PLAYER.animal.state.flight) await new Promise(requestAnimationFrame);
+    while (PLAYER.animal.state.flight || PLAYER.animal.state.crash) await new Promise(requestAnimationFrame);
     swapAtlas(true);
   } catch (error) {
     console.error(error);
@@ -9909,6 +9976,7 @@ function frame(now) { const A = PLAYER.animal;
   // the world follows whoever you steer (the horse, or the rider on foot): camera, light, ground, grass, hills
   if (REC.pos < 0) {   // Crossing: on a recorded frame the camera is locked on him in recFrame instead
   const key0 = camKey; camTarget(A, _camT);
+  if (A.state.crash && camKey === 'horse') _camT.copy(A.state.crash.camera);
   if (A.state.flight && camKey === 'horse') _camT.set(A.state.x, (region ? A.group.position.y : 0) + Math.max(0,A.state.flight.lift)*.38, A.state.z);
   if (camKey !== key0) camOff.subVectors(camFoc, _camT);
   camOff.multiplyScalar(Math.exp(-4 * dt)); camFoc.copy(_camT).add(camOff);
