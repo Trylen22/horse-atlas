@@ -8903,7 +8903,10 @@ function updateAnimal(A, dt) {
     A.group.updateMatrixWorld(true); solveAllLegs(A);
   } else if (oF > 0 || oH > 0) { poseTrunk(A); A.group.updateMatrixWorld(true); solveAllLegs(A); }
   const impact=rigImpact(A,obstacles);
-  if (impact) {
+  if (impact?.bump) {   // walked into it: stop against the timber
+    A.state.v = 0; A.state.gait = 0; A.state.slidePend = A.state.sliding = null;
+    if (A===PLAYER.animal) { introStop(); showGait(0); hoofSound(.5); }
+  } else if (impact) {
     const rail=impact.hit[5], s=A.state;
     const speed=s.v*Math.cos(s.yaw);
     crash(A,obstacles,impact);
