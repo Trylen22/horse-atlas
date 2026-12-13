@@ -24,7 +24,7 @@ export function jumpPlan(s, hurdle=false) {
 
 export function startJump(A, f=jumpPlan(A.state)) {
   const s=A.state;
-  if (s.flight || s.crash || A.cart.on || A.long.n || A.pm.on || A.idle.id ||
+  if (s.flight || A.cart.on || A.long.n || A.pm.on || A.idle.id ||
       s.turnTo!==null || s.rear>=0 || s.pendingRear || s.spookT>=0 || s.sliding!==null) return;
   const {speed:v,support:d,air}=f;
   // Right fore is the later (leading) beat in the canter and gallop tables.
