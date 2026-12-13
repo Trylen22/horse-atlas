@@ -133,3 +133,35 @@
   #turns button { flex: 1 0 auto; font-size: 13px }
   #panel { --sheet-default: 353px }
 }
+
+#pip {
+  position: absolute;
+  top: max(72px, 12%);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(354px, 90vw);
+  padding: 14px 20px;
+  background: #fff8e6;
+  color: #183b35;
+  border-radius: 19px;
+  box-shadow: 0 5px 20px #162c2533;
+  font: 18px/1.32 Georgia, serif;
+  text-align: left;
+  white-space: normal;
+  z-index: 4;
+}
+#pip::after {
+  content: "";
+  position: absolute;
+  left: 20%;
+  bottom: -15px;
+  border: solid transparent;
+  border-width: 16px 16px 0 0;
+  border-top-color: #fff8e6;
+}
+#pip strong, #pip small { display: block; font: 600 13px/1.5 system-ui; color: #266454 }
+#pip strong { margin-bottom: 4px; letter-spacing: .08em; text-transform: uppercase }
+#pip small { margin-top: 6px; text-align: right }
+@media (max-height: 550px) {
+  #pip { top: 57px; left: 12px; transform: none; width: 43vw; padding: 10px 14px; font-size: 16px }
+}

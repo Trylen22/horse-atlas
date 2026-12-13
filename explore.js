@@ -2,7 +2,7 @@ import * as T from 'three';
 
 export const extent = 150;
 export const places = {
-  hill: [98,0], stable: [0,-80], pip: [40,-4], orchard: [-14,74]
+  hill: [98,0], stable: [0,-80], pip: [40,-3.6], orchard: [-14,74], pond: [38,65]
 };
 export const walls = [
   [-160,-150,-160,160],[150,160,-160,160],[-160,160,-160,-150],[-160,160,150,160]
@@ -55,6 +55,7 @@ function trails(r) {
     g.lineWidth=5.6-i*.4; g.strokeStyle='rgba(255,255,0,.27)'; g.stroke();
   }
   g.fillStyle='#ffff00'; g.fillRect(-8,-89,16,18);
+  g.beginPath(); g.ellipse(...places.pond,10.4,7.6,0,0,7); g.fill();
   for(let i=0;i<90000;i++) {
     g.fillStyle=r()<.5?'#00ff0022':'#ffff0022';
     g.fillRect(320*r()-160,320*r()-160,.12+r()*.2,.11+r()*.18);
@@ -112,6 +113,11 @@ function scenery(scene) {
   }
   function finish() {
     const mat=new T.MeshLambertMaterial();
+    // Faces turned from the sun (canopy undersides, the roof seen from the aisle) keep some colour.
+    mat.onBeforeCompile=sh=>{
+      sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*.17;');
+    };
     for(const {kind,parts} of batches.values()) {
       const mesh=new T.InstancedMesh(shapes[kind],mat,parts.length);
       parts.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});
@@ -185,26 +191,70 @@ function sign(scene,part,x,z,yaw,lines) {
   walls.push([x-.15,x+.15,z-.15,z+.15]);
 }
 
+// Still water in a stone-edged hollow beside the orchard trail.
+function pond(scene,part,r) {
+  const [x,z]=places.pond;
+  const water=new T.Mesh(new T.CircleGeometry(1,40),new T.MeshLambertMaterial({color:0x3f8296,emissive:0x12303a}));
+  water.rotation.x=-Math.PI/2; water.scale.set(8.6,6,1); water.position.set(x,.05,z);
+  scene.add(water);
+  for(let i=0;i<34;i++) {
+    const a=i*6.283/34+r()*.1, s=.35+r()*.5;
+    part('stone',x+8.9*Math.cos(a),.08,z+6.3*Math.sin(a),s*1.3,s*.6,s,i%3?0x7d8173:0x676e62,r()-.5,r()*3);
+  }
+  for(const a of [.5,.9,2.6,3.5,3.8,5.6]) for(let i=0;i<7;i++) {
+    const u=a+r()*.3, k=.84+r()*.1, h=.9+r()*.9;
+    part('limb',x+8.6*k*Math.cos(u),h/2,z+6*k*Math.sin(u),.035,h,.035,0x6f8a3a,r()*.3-.15);
+    if(i%3===0) part('limb',x+8.6*k*Math.cos(u),h,z+6*k*Math.sin(u),.07,.34,.07,0x5a3a22);
+  }
+  for(const [u,v,s] of [[-3,1,.55],[-2.1,1.7,.4],[2.4,-1.6,.5],[3.4,-.8,.36],[.4,2.6,.45]])
+    part('limb',x+u,.065,z+v,s,.02,s,0x4f8a3d);
+  walls.push([x-7.6,x+7.6,z-5.2,z+5.2]);
+}
+
+function cairn(part,x,z) {
+  const y=height(x,z);
+  [[.62,.2,0],[.5,.56,.5],[.4,.86,1.3],[.3,1.1,.4],[.19,1.29,2]].forEach(([s,h,a],i)=>
+    part('stone',x+.05*Math.sin(a*5),y+h,z+.05*Math.cos(a*3),s,s*.55,s*.9,i%2?0x8a8d80:0x73776a,0,a));
+  walls.push([x-.6,x+.6,z-.6,z+.6]);
+}
+
 export function build(scene,random) {
   const r=random(93), shade=trails(r), {part,finish}=scenery(scene);
   woodland(part,r,shade.shadow);
+  pond(scene,part,r);
+  cairn(part,103,4);
+  // Forest floor beyond the survey, so the view from the hill never runs out of ground.
+  const floor=new T.Mesh(new T.CircleGeometry(900,48),new T.MeshLambertMaterial({color:0x2f4a31,polygonOffset:true,polygonOffsetFactor:4,polygonOffsetUnits:40}));
+  floor.rotation.x=-Math.PI/2; floor.position.y=-.3; scene.add(floor);
+  sign(scene,part,30,76,-1.2,['Still Pond']);
   sign(scene,part,7,-3.1,-1.37,['←  North Stable','↑  Pip & Hill','Orchard  →','↓  Jump Run']);
   sign(scene,part,96,4,-1.57,['Clover Hill']);
   sign(scene,part,-18,78,0,['Pip’s Orchard']);
   stable(scene,part,shade.shadow);
   finish();
-  const residents=[];
+  const residents=[], speak=conversation(), [px,pz]=places.pip;
+  let pip;
+  walls.push([px-1,px+1,pz-.65,pz+.65]);
+  shade.shadow(px,pz,2,.93);
   function populate(make) {
+    pip=resident(make,px,pz,-2.36,0xe4ad5e);
     residents.push(resident(make,-4.96,-80,0,0xd8c5aa),resident(make,4.96,-86,Math.PI,0x472c27),
       resident(make,4.96,-74,Math.PI,0xc06736));
   }
-  const eye=new T.Vector3();
+  const eye=new T.Vector3(), focus=new T.Vector3();
   function update(camera,x,z,q,shadow,time,target,examining) {
+    const distance=Math.hypot(px-x,pz-z), nearby=distance<8;
+    speak(nearby && !examining);
+    pip?.(time,x,z,distance<11);
     eye.copy(camera.position);
     if (!examining) {
       camera.position.y=Math.max(height(eye.x,eye.z)+.6,eye.y+.72*(height(eye.x,eye.z)-height(x,z)));
       aisle(camera,target);
-      camera.lookAt(target);
+      focus.copy(target);
+      const interest=.46*(1-T.MathUtils.smoothstep(distance,5,10));
+      focus.x+=(px-x)*interest;
+      focus.z+=(pz-z)*interest;
+      camera.lookAt(focus);
     }
     for(const animate of residents) animate(time,x,z,false);
     shade.enabled.value=shadow;
@@ -342,5 +392,37 @@ function resident(make,x,z,yaw,coat) {
     B.earL.rotation.x=.37*sin(3*t);
     B.earR.rotation.z=.28*sin(2*t);
     B.tail0.rotation.x=.35*sin(3*t)*Math.pow(.5+.5*sin(t),4);
+  };
+}
+
+function conversation() {
+  const lines=[
+    'Oh good, a vet student. Can you write me a note excusing me from hills?',
+    'Clover Hill is just east of me. The apples at the top are technically high in fibre.',
+    'Head north from the signpost for the stable. My friends are on strict stall rest until lunch.',
+    'There’s a pond south of here, off the orchard trail. I checked my reflection. Still sound, still handsome.',
+    'I can tell you my resting heart rate, but first you’ll have to put that carrot away.',
+    'If you see a missing apple in the orchard, please respect patient confidentiality.'
+  ];
+  const bubble=document.createElement('button');
+  bubble.id='pip'; bubble.hidden=true;
+  bubble.setAttribute('aria-live','polite');
+  bubble.setAttribute('aria-keyshortcuts','N');
+  bubble.innerHTML='<strong>Pip</strong><span></span><small>Tap or press N  →</small>';
+  document.getElementById('view').append(bubble);
+  let line=0;
+  const words=bubble.querySelector('span');
+  words.textContent=lines[0];
+  function next() {
+    line=(line+1)%lines.length;
+    words.textContent=lines[line];
+    bubble.blur(); // Space must keep jumping after a tap
+  }
+  bubble.onclick=next;
+  window.addEventListener('keydown',e=>{
+    if(!bubble.hidden && e.code==='KeyN' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) next();
+  });
+  return visible=>{
+    if(bubble.hidden===visible) bubble.hidden=!visible;
   };
 }
