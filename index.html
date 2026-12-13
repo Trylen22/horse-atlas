@@ -531,7 +531,7 @@ document.addEventListener('pointerdown', e => {
 <script type="module">
 import { rigImpact, crash, tumble } from './ragdoll.js';
 import { advanceJump, jumpLeg, jumpPose } from './jump.js';
-import { dislodge, tickRails, obstacles, buildField, receiveShade, pivotRoom, guide, manualJump, region, FARM } from './world.js';
+import { dislodge, tickRails, obstacles, buildField, receiveShade, pivotRoom, guide, manualJump, resume, save, home, region, FARM } from './world.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { terrain } from './terrain.js';
@@ -991,6 +991,7 @@ for (const listen of [updateLandscape.time, fieldTime]) if (listen) daylight.onT
 // Keep the unlit stretches of trail legible during the sun/moon handoff.
 // dayNight sets the base intensity before each callback.
 if (region) daylight.onTime(now => {
+  scene.fog.color.copy(now.horizonFar).lerp(now.horizonSun,.29).multiplyScalar(.85);
   hemi.intensity += (1 - now.day) * (.26 + .78 * (1 - now.night));
 });
 
@@ -8851,7 +8852,7 @@ function updateAnimal(A, dt) {
     A.state.sliding = null;
   }
   if (CORNER.R) reverseStep(A, dt);   // 1.7.11-Long: backing up along his own path
-  if (region && !A.wrap) region.contain(A.state,oldX,oldZ);
+  if (region && !A.wrap) region.contain(A.state,oldX,oldZ,activeField.woods.blocked);
   A.group.position.set(A.state.x + Math.cos(A.state.yaw) * CORNER.offF, CORNER.liftF, A.state.z - Math.sin(A.state.yaw) * CORNER.offF); A.group.rotation.set(0, A.state.yaw, CORNER.pitchF);   // 1.7.11-Long: + his jump over his own body
   A.group.updateMatrixWorld(true); _gqi.copy(A.group.quaternion).invert();
   A.state.skid = damp(A.state.skid, slowing(A) && A.state.v > 0.4 ? 1 : 0, slowing(A) ? 9 : target > A.state.v + 0.5 || A.state.skidEnd ? 16 : 4, dt);
@@ -8922,6 +8923,7 @@ function initAudio() {
 }
 function hoofSound(vol) {
   if (!actx || !soundOn || vol <= 0.02) return;
+  if(region?.wet(PLAYER.animal.state.x,PLAYER.animal.state.z)) sounds.play('water', vol*.53,1.5+Math.random());
   if (sounds.hoof(vol)) return;   // a recorded hoofbeat on grass; the synthesized one below covers until the files load
   const t = actx.currentTime, src = actx.createBufferSource(); src.buffer = noiseBuf; src.playbackRate.value = 0.7 + Math.random() * 0.5;
   const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 240 + Math.random() * 220 + vol * 300; lp.Q.value = 1.1;
@@ -8980,7 +8982,7 @@ const INTRO = { gait: -1, t: 0, orbit: -1,   // orbit -2 = waiting for him to st
 function introStop() { INTRO.gait = INTRO.orbit = -1; }
 controls.addEventListener('start', () => { INTRO.orbit = -1; });
 function introStart(A) {
-  if (!window.introTap && !new URLSearchParams(location.search).has('intro')) return;
+  if (restored || !window.introTap && !new URLSearchParams(location.search).has('intro')) return;
   setGait(4); A.state.v = A.type.gaits[4].v; INTRO.gait = 4; INTRO.t = 0; INTRO.orbit = -2;
   for (let i = 0; i < 60; i++) updateAnimal(A, 1 / 60);   // already in his stride when the loading screen fades
   // the opening shot (user, 2026-12-08): low, side-on, a little ahead of him - azimuth 21.6 deg, elevation 1.1 deg, 7.37 m
@@ -9330,10 +9332,9 @@ pasture.onclick=()=>{
   if(FARM)url.searchParams.set('map','roam');else url.searchParams.delete('map');
   location.assign(url);
 };
-document.getElementById('homeFarm').onclick=()=>{
-  const url=new URL(location.href);url.searchParams.delete('map');
-  location.replace(url);
-};
+document.getElementById('homeFarm').onclick=home;
+let restored=false,lastSave=0;
+addEventListener('pagehide',()=>save(ANIMALS[0].state));
 // Shape view (user, 2026-12-09: "is this a dent on the model or part of the texture?"): every lit material draws its own
 // surface direction (view-space normal from the mesh, before any normal / bump map) as colour. Done by patching the
 // shared shader chunks and recompiling, so skinning and every onBeforeCompile bend still apply (an overrideMaterial would lose them).
@@ -9997,8 +9998,9 @@ function frame(now) { const A = PLAYER.animal;
   // far shadows on a long horse: widen the shadow area to cover the whole body, not just the 3.6 m around the head
   // CX = Center X, CZ = Center Z, SX = Shadow X, SZ = Shadow Z, XZ = horse head position in XZ coords world
   daylight.update(rdt);
-  sounds.update(rdt, soundOn, daylight.night, Math.abs(A.state.v), !A.state.gait && Math.abs(A.state.v) < 0.1);
+  sounds.update(rdt, soundOn, daylight.night, Math.abs(A.state.v), !A.state.gait && Math.abs(A.state.v) < 0.1, region?.waterSound(hx,hz));
   let cx = sx, cz = sz, half = daylight.reach;
+  if(region)half+=16*sstep(0,35,Math.max(Math.abs(hx)-52,Math.abs(hz)-36));
   if (A.long.n && A.long.farShadow) {
     let x0 = hx, x1 = hx, z0 = hz, z1 = hz;
     for (const S of A.long.sections.slice(0, A.long.n)) { const p = S.group.position; x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
@@ -10013,6 +10015,9 @@ function frame(now) { const A = PLAYER.animal;
   updateField(camera,hx,hz,grassQ.density,sun.castShadow,A.state.time,controls.target,exchange || studying);
   updateGrass(hx, hz);
   grassU.uTime.value = A.state.time; grassU.uCenter.value.set(hx, hz);
+  if(now-lastSave>2500 && REC.pos<0 && !BENCH.on) {
+    save(ANIMALS[0].state);lastSave=now;
+  }
   const kmh = Math.round(A.state.v * 3.6);
   if (kmh !== shownKmh) { shownKmh = kmh; speedEl.textContent = kmh + ' km/h'; }
   if (dt > 0) { updateLong(dt); updateCart(dt); }
@@ -10037,12 +10042,23 @@ setTimeout(() => {
   try {
     const t0 = performance.now();
     buildHorse(PLAYER.animal);
+    restored=resume(PLAYER.animal.state);
+    if(restored) {
+      const {x,z,yaw}=PLAYER.animal.state;
+      PLAYER.animal.group.position.set(x,0,z);
+      PLAYER.animal.group.rotation.y=yaw;
+      if(Math.abs(x)>52 || Math.abs(z)>36) {
+        camera.position.set(-7.4,2.98,2.9).applyAxisAngle(YA,yaw);
+        controls.target.set(0,1.32,0);
+        controls.update();
+      }
+    }
     activeField.populate?.(() => makeDuplicate(PLAYER.animal,{B:{}},{all:true}));
     PLAYER.animal.legs.push(makeLeg(PLAYER.animal, 0, true, -1), makeLeg(PLAYER.animal, 1, true, 1), makeLeg(PLAYER.animal, 2, false, -1), makeLeg(PLAYER.animal, 3, false, 1));
     PLAYER.animal.group.updateMatrixWorld(true);
     for (const L of PLAYER.animal.legs) { homeWorld(PLAYER.animal, L, L.lock); L.gNow.copy(L.lock); }
     console.log(`horse built in ${Math.round(performance.now() - t0)} ms — ${PLAYER.animal.mesh.geometry.attributes.position.count} vertices, ${PLAYER.animal.mesh.geometry.index.count / 3} triangles, ${PLAYER.animal.boneList.length} bones`);
-    window.horse = { ground, region, ANIMALS, PLAYER, TYPES, ITEMS, addHorse, removeHorse, setControl, lookPtr: () => ({ x: pointer.x, y: pointer.y, t: pointerTime }), DUFP, riderArmsF: () => PLAYER.animal.rider.arms.sides, DUF, dufBuild, dufStart, dufCancel, tack: () => PLAYER.animal.tack, IDLE: PLAYER.animal.idle, pmIdleStart, pmIdleOk, hIdleOk, PM: PLAYER.animal.pm, PMC, REC, pmSet, frame, CORNER, SCENE, sceneStart, sceneGo, selfGrid, turnBy, spook, rearTune: (r, w, c) => { REAR_REACH = r; REAR_WAIST = w; if (c !== undefined) REAR_CROUCH = c; }, refreshAvail, AVAIL, canUse, WAVE: PLAYER.animal.wave, BRAIN: PLAYER.animal.brain, LONG: PLAYER.animal.long, setLongCount, layoutLong, longOrder, RT: PLAYER.animal.rider.tail, RF: PLAYER.animal.rider.rf, rfToggle, rfJump, rfSwitch, riderCtx: () => PLAYER.animal.rider.ctx, riderRoot: () => PLAYER.animal.rider.root, HAIR, CLUMP: PLAYER.animal.clump, FEED: PLAYER.animal.feed, startFeed, CART: PLAYER.animal.cart, toggleCart, updCart: updateCart, updLong: updateLong, SKIN, CAMF, setSkin, camClose, RELIEF, xrayToggle: () => toggleWire(), bodyMesh: PLAYER.animal.mesh, state: PLAYER.animal.state, setGait, rearUp, camera, controls, legs: PLAYER.animal.legs, B: PLAYER.animal.B, renderer, scene };
+    window.horse = { activeField, ground, region, ANIMALS, PLAYER, TYPES, ITEMS, addHorse, removeHorse, setControl, lookPtr: () => ({ x: pointer.x, y: pointer.y, t: pointerTime }), DUFP, riderArmsF: () => PLAYER.animal.rider.arms.sides, DUF, dufBuild, dufStart, dufCancel, tack: () => PLAYER.animal.tack, IDLE: PLAYER.animal.idle, pmIdleStart, pmIdleOk, hIdleOk, PM: PLAYER.animal.pm, PMC, REC, pmSet, frame, CORNER, SCENE, sceneStart, sceneGo, selfGrid, turnBy, spook, rearTune: (r, w, c) => { REAR_REACH = r; REAR_WAIST = w; if (c !== undefined) REAR_CROUCH = c; }, refreshAvail, AVAIL, canUse, WAVE: PLAYER.animal.wave, BRAIN: PLAYER.animal.brain, LONG: PLAYER.animal.long, setLongCount, layoutLong, longOrder, RT: PLAYER.animal.rider.tail, RF: PLAYER.animal.rider.rf, rfToggle, rfJump, rfSwitch, riderCtx: () => PLAYER.animal.rider.ctx, riderRoot: () => PLAYER.animal.rider.root, HAIR, CLUMP: PLAYER.animal.clump, FEED: PLAYER.animal.feed, startFeed, CART: PLAYER.animal.cart, toggleCart, updCart: updateCart, updLong: updateLong, SKIN, CAMF, setSkin, camClose, RELIEF, xrayToggle: () => toggleWire(), bodyMesh: PLAYER.animal.mesh, state: PLAYER.animal.state, setGait, rearUp, camera, controls, legs: PLAYER.animal.legs, B: PLAYER.animal.B, renderer, scene };
     window.THREE_ = THREE;   // for the headless tests
     availReady = true; refreshAvail();
     for (const t of ['click', 'keydown', 'pointerup']) window.addEventListener(t, () => setTimeout(refreshAvail, 0));

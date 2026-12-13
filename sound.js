@@ -13,6 +13,16 @@ export function createSounds() {
   function init(context, master) {
     if (actx) return;
     actx = context; out = master;
+    // Filtered noise with little bursts of faster ripples. The long bed
+    // crossfades like the recorded loops; hoof splashes use its first 180 ms.
+    const water=buf.water=actx.createBuffer(1,actx.sampleRate*6,actx.sampleRate);
+    const w=water.getChannelData(0);
+    let lo=0,hi=0;
+    for(let i=0;i<w.length;i++) {
+      const t=i/actx.sampleRate,n=Math.random()-.5;
+      lo+=.045*(n-lo); hi+=.43*(n-hi);
+      w[i]=(lo*1.8+.24*hi)*(.65+.15*Math.sin(t*6)+.13*Math.sin(t*14.5)+.08*Math.sin(t*37));
+    }
     for (const name of FILES) {
       fetch(`assets/sound/${name}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
         .then(data => actx.decodeAudioData(data)).then(b => { buf[name] = b; })
@@ -25,7 +35,11 @@ export function createSounds() {
     if (!actx || !b || vol <= 0) return false;
     const src = actx.createBufferSource(), g = actx.createGain();
     src.buffer = b; src.playbackRate.value = rate; g.gain.value = vol;
+    if(name==='water') {
+      g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+.18);
+    }
     src.connect(g).connect(out); src.start();
+    if(name==='water')src.stop(actx.currentTime+.19);
     return true;
   }
 
@@ -64,9 +78,10 @@ export function createSounds() {
   }
 
   // night: 0 by day to 1 in full dark. speed in m/s. standing: he is at Stand and still.
-  function update(dt, on, night, speed, standing) {
+  function update(dt, on, night, speed, standing, water=0) {
     if (!actx) return;
     const k = on ? 1 : 0;
+    level('water',k*water*.63);
     level('amb_day', k * 0.55 * (1 - night));
     level('amb_night', k * 0.5 * night);
     level('wind', k * 0.5 * Math.min(1, Math.max(0, (speed - 3) / 9)) ** 1.5);

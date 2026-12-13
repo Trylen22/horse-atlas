@@ -132,7 +132,12 @@ export function walkable(x,z) {
   const dx=height(x+.7,z)-height(x-.7,z),dz=height(x,z+.7)-height(x,z-.7);
   return dx*dx+dz*dz<1.21;
 }
-export function contain(s,oldX,oldZ) {
+export function contain(s,oldX,oldZ,blocked) {
+  if(blocked?.(s.x,s.z) && !blocked(oldX,oldZ)) {
+    if(!blocked(oldX,s.z))s.x=oldX;
+    else if(!blocked(s.x,oldZ))s.z=oldZ;
+    else {s.x=oldX;s.z=oldZ;s.v=0;}
+  }
   if(walkable(s.x,s.z)) return;
   if(walkable(oldX,s.z)) s.x=oldX;
   else if(walkable(s.x,oldZ)) s.z=oldZ;

@@ -1,3 +1,5 @@
+import {storm} from "./landmarks.js";
+import {scenery} from "./scenery.js";
 import {jumpPlan,startJump} from './jump.js';
 import {clearOfRail} from './ragdoll.js';
 import * as T from 'three';
@@ -312,9 +314,10 @@ export function buildField(scene, random, sunDir) {
     box(-3.9+a*1.26,.65,1,.07,.12,1,0x99a39d);
   }
   const details = batch(stable);
+  storm(fixtures,random);
   const shade=shadeMap(fixtures);
   shade.grid=survey();
-  const stream=water(scene),eye=new T.Vector3();
+  const woods=scenery(scene,random),stream=water(scene),eye=new T.Vector3();
   // Lamplight: window panes, gable louvres and the aisle bulbs warm up
   // after dusk, and one lamp inside the doorway lights the aisle and the apron.
   const glass=new T.MeshBasicMaterial({color:0x263332,toneMapped:false});
@@ -330,6 +333,7 @@ export function buildField(scene, random, sunDir) {
   scene.add(light);
   let fieldRenderer;
   function update(camera,x,z,quality,shadow,t,target,examining) {
+    woods.update(x,z,t);
     stream.clock.value=t;
     shade.grid.refresh(x,z);
     eye.copy(camera.position);
@@ -356,6 +360,7 @@ export function buildField(scene, random, sunDir) {
   // What the farm does with the time of day (daynight.js onTime).
   const dark=new T.Color(0x263332), warm=new T.Color().setRGB(1,.70,.34);
   function time(now) {
+    woods.time(now);
     stream.time(now);
     fieldRenderer=now.renderer;
     shade.strength.value=now.shade;
@@ -364,7 +369,7 @@ export function buildField(scene, random, sunDir) {
     panes.visible=now.lamps>0;
     glass.color.copy(dark).lerp(warm,now.lamps);
   }
-  return {update,shade,time,restore(camera,target){
+  return {update,shade,time,woods,restore(camera,target){
     camera.position.copy(eye);camera.lookAt(target);
   }};
 }
@@ -412,4 +417,33 @@ function shadeMap(fixtures, halfX=64, halfZ=48, elevation=null) {
 
 export function receiveShade(mat, map) {
   if (region) surfaceShader(mat,map);
+}
+
+// A checkpoint contains only a grounded pose. Do not persist a mid-air state,
+// an impact or a temporary camera/recorder transform.
+const checkpoint='horseAtlasValley1';
+let resetting=false;
+export function resume(s) {
+  if(!region)return false;
+  try {
+    const {x,z,yaw}=JSON.parse(localStorage.getItem(checkpoint))||{};
+    if([x,z,yaw].every(Number.isFinite) && region.walkable(x,z)) {
+      Object.assign(s,{x,z,yaw,headF:yaw});
+      return true;
+    }
+  } catch {}
+  return false;
+}
+export function save(s) {
+  if(!region || resetting || s.flight || s.crash || !region.walkable(s.x,s.z))return;
+  const {x,z,yaw}=s;
+  try {localStorage.setItem(checkpoint,JSON.stringify({x,z,yaw}));} catch {}
+}
+export function home() {
+  resetting=true;
+  try {localStorage.removeItem(checkpoint);} catch {}
+  const url=new URL(location.href);
+  url.searchParams.delete('map');
+  url.searchParams.delete('intro');
+  location.replace(url);
 }
