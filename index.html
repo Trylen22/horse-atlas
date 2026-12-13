@@ -521,6 +521,7 @@ document.addEventListener('pointerdown', e => {
 </aside>
 
 <script type="module">
+import { buildField, guide, X as fieldX, Z as fieldZ } from './world.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Sky } from 'three/addons/objects/Sky.js';
@@ -940,6 +941,7 @@ scene.add(sun, sun.target);
 scene.add(new THREE.HemisphereLight(0xc4d8f0, 0x5d7038, 1.25));
 
 /* ───────────────────────────── environment ───────────────────────────── */
+const updateField = buildField(scene, mulberry, sunDir);
 function groundTexture() {
   const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S;
   const g = cv.getContext('2d'); g.fillStyle = '#6d8b3c'; g.fillRect(0, 0, S, S);
@@ -1008,6 +1010,7 @@ const grassTiles = (() => {
       #include <begin_vertex>
       #ifdef USE_INSTANCING
         vec3 ipos = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
+        if (abs(ipos.x) > ${fieldX}.0 || abs(ipos.z) > ${fieldZ}.0 || (abs(ipos.x+9.)<5.4 && ipos.z < -24.)) transformed *= 0.;
         float gpatch = gn(ipos.xz * 0.35 + 40.0);
         transformed.yz *= 0.6 + 0.9 * gpatch;                       // taller clumps
         #ifdef USE_COLOR
@@ -1052,7 +1055,7 @@ function updateGrass(hx, hz) {
     t.position.set(cx, 0, cz);
     // distance from the horse to the nearest point of this cell
     const dx = Math.max(0, Math.abs(hx - cx) - H), dz = Math.max(0, Math.abs(hz - cz) - H), d = Math.hypot(dx, dz);
-    if (d > fadeEnd) { t.visible = false; continue; }
+    if (Math.abs(cx)-H >= fieldX || Math.abs(cz)-H >= fieldZ || d > fadeEnd) { t.visible = false; continue; }
     const f = d < 6 ? 1 : lerp(1, 0.35, clamp((d - 6) / 14, 0, 1));
     t.count = Math.max(1, Math.floor(GRASS_N * f * grassQ.density)); t.visible = true; grassDrawn += t.count;
   }
@@ -8683,6 +8686,7 @@ function updateAnimal(A, dt) {
   A.state.v = A.state.v < tgtC ? Math.min(tgtC, A.state.v + acc * dt) : Math.max(tgtC, A.state.v - acc * dt);
   if (exchange?.enter && A === PLAYER.animal)
     A.state.v = exchange.skip ? 0 : exchange.speed * (1 - sstep(0, 640, performance.now() - exchange.start));
+  A.state.v = Math.min(A.state.v, A.state.fieldCap ?? Infinity);
   A.state.accel = damp(A.state.accel, (A.state.v - v0) / dt, 6, dt);
   // The FRONT steers (headF); the body (yaw = hips->withers line) follows. bend = headF - yaw.
   const mv = sstep(0.1, 1.0, A.state.v);                       // 0 standing .. 1 moving
@@ -8707,6 +8711,7 @@ function updateAnimal(A, dt) {
     if (A.state.turnTo !== null && !A.state.turnWait && A.state.gait === 0) { if (A.state.turnResume < 0) A.state.turnResume = 0; setGait(1); }
     const cap = Math.max(0, A.state.v) / CART_R; cmd = clamp(cmd, -cap, cap);
   }
+  cmd = guide(A, cmd, stopDist, vForDist);
   A.state.omegaF = damp(A.state.omegaF, cmd, A.state.spookT >= 0 ? 9 : 3.5, dt);
   if (A.state.steerSpot && ((CORNER.touch && CORNER.touch.k < 1) || CORNER.elbowK < 1)) A.state.omegaF = Math.sign(A.state.omegaF) === Math.sign(cmd) ? Math.min(Math.abs(A.state.omegaF), Math.abs(cmd)) * Math.sign(cmd) : A.state.omegaF;   // 1.7.12-Long: easing in against a body: no run-on
   const y0 = A.state.yaw, b0 = A.state.bend;
@@ -9868,6 +9873,7 @@ function frame(now) { const A = PLAYER.animal;
   sun.target.position.set(cx, 0.9, cz); sun.position.copy(sun.target.position).addScaledVector(sunDir, 40 + half);
   ground.position.set(Math.round(hx / GROUND_TILE) * GROUND_TILE, 0, Math.round(hz / GROUND_TILE) * GROUND_TILE);
   hills.position.set(hx, 0, hz); sky.position.set(hx, 0, hz);
+  updateField(camera,hx,hz,grassQ.density,sun.castShadow);
   updateGrass(hx, hz);
   grassU.uTime.value = A.state.time; grassU.uCenter.value.set(hx, hz);
   const kmh = Math.round(A.state.v * 3.6);

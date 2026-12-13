@@ -1,0 +1,153 @@
+import * as T from 'three';
+
+export const X = 52, Z = 36;
+const barn = [-15, -3, -36, -24]; // west, east, back, apron
+const walls = [[-60,-X,-44,44],[X,60,-44,44],[-60,60,-44,-Z],[-60,60,Z,44], barn];
+
+// Slab intersection, in metres along the ray. Expand each obstacle by body clearance.
+function hit([l,r,b,f], x,z, dx,dz, pad) {
+  const a = (l-pad-x)/(dx || 1e-9), c = (r+pad-x)/(dx || 1e-9);
+  const u = (b-pad-z)/(dz || 1e-9), v = (f+pad-z)/(dz || 1e-9);
+  const near = Math.max(0,Math.min(a,c),Math.min(u,v));
+  return near <= Math.min(Math.max(a,c),Math.max(u,v)) ? near : Infinity;
+}
+
+export function guide(A, cmd, stopDist, vForDist) {
+  const s = A.state;
+  s.fieldCap = Infinity;
+  if (!s.gait && s.v < .1) return cmd;
+  const range = h => {
+    let d = Infinity;
+    for (const w of walls) d = Math.min(d,hit(w,s.x,s.z,Math.cos(h),-Math.sin(h),.85));
+    return d;
+  };
+  const ahead = range(s.yaw);
+  const look = 5 + 1.05*s.v + stopDist(s.v);
+  if (ahead < look) s.fieldCap = vForDist(ahead - 1.65);
+  if (s.turnTo !== null || ahead >= look && range(s.headF + cmd*.45) >= look) return cmd;
+  // Prefer the open tangent. Keep turning the same way through a head-on approach.
+  const rate = Math.min(1.18,.68 + s.v*.14);
+  let best = -Infinity, turn = 0;
+  for (let i=-16; i<=16; i++) {
+    const angle = i*.19635;
+    const free = range(s.headF + angle);
+    const score = Math.min(free,look+2) - 2*Math.abs(angle) + angle*(s.omegaF*.6 + cmd*.45);
+    if (score > best) { best = score; turn = angle; }
+  }
+  return Math.max(-rate,Math.min(rate,turn*3));
+}
+
+export function buildField(scene, random, sunDir) {
+  const r = random(405), cube = new T.BoxGeometry(), timber = new T.MeshLambertMaterial();
+  const dummy = new T.Object3D(), fixtures = new T.Group();
+  scene.add(fixtures);
+  let parts = [];
+  function box(x,y,z,w,h,d,color,rz=0,rx=0) {
+    dummy.position.set(x,y,z); dummy.scale.set(w,h,d); dummy.rotation.set(rx,0,rz);
+    dummy.updateMatrix();
+    parts.push([dummy.matrix.clone(),new T.Color(color)]);
+  }
+  function batch(parent=fixtures, geometry=cube) {
+    const mesh = new T.InstancedMesh(geometry,timber,parts.length);
+    parts.forEach(([m,c],i)=>{ mesh.setMatrixAt(i,m); mesh.setColorAt(i,c); });
+    mesh.receiveShadow = true;
+    parent.add(mesh); parts = [];
+    return mesh;
+  }
+  const iron = 0x383b38, trim = 0xf5dfaf, oak = 0xa47a51, slate = 0x414f54;
+  for (const side of [-1,1]) for (const along of [true,false]) {
+    const n = along ? 32 : 24, span = along ? X : Z, step = 2*span/n;
+    function rail(t,y,length,h,depth,col) {
+      if (along) box(t,y,Z*side,length,h,depth,col);
+      else box(X*side,y,t,depth,h,length,col);
+    }
+    for (let i=0;i<=n;i++) {
+      const t = i*step-span;
+      if (along || i && i<n) {
+        const height = 1.42+r()*.07;
+        rail(t,height/2,.17,height,.17,0x805838);
+        rail(t,height,.18,.045,.18,oak);
+      }
+      if (i===n) continue;
+      if (along && side===1 && t===0) {
+        for (const x of [.19,step-.19]) {
+          rail(x,.83,.15,1.23,.12,oak);
+          for (const y of [.4,1.25]) box(x,y,Z-.08,.34,.085,.05,iron);
+        }
+        for (const a of [-1,1]) box(step/2,.82,Z+a*.055,3.04,.095,.058,trim,a*.356);
+        for (const y of [.29,.81,1.36]) rail(step/2,y,step-.34,.115,.09,oak);
+      } else for (const y of [.42,.86,1.30])
+        rail(t+step/2,y,step,.118,.075,r()<.5 ? oak : 0x966a46);
+    }
+  }
+  batch();
+
+  // Local origin at the centre of the open threshold.
+  const stable = new T.Group();
+  stable.position.set(-9,0,-26); fixtures.add(stable);
+  const red = () => [0x913e2e,0xa34932,0x813627,0x99402d][Math.floor(4*r())];
+  box(0,2,-9.45,10,4,.14,0x301e19);
+  box(0,.025,-4.45,10,.05,10.5,0x75543a);
+  box(0,3.93,-4.7,10,.14,9.4,0x36211b);
+  for (let i=0;i<40;i++) {
+    const x = -4.875+i*.25, top = 7.15-Math.abs(x)*.61, low = Math.abs(x)<2 ? 3.48 : 0;
+    box(x,(top+low)/2,0,.246,top-low,.15,red());
+    for (const s of [-1,1]) box(s*4.94,2.07,-.24*i,.16,4.14,.239,red());
+  }
+  for (const s of [-1,1]) {
+    const angle = -s*Math.atan(.61);
+    box(s*2.77,5.54,-4.7,6.56,.21,10.6,slate,angle);
+    box(s*2.77,5.49,.62,6.56,.23,.17,trim,angle);
+    for (let i=0;i<21;i++) box(s*2.77,5.66,.5-i*.505,6.54,.055,.045,0x667478,angle);
+    box(s*5.47,3.9,-4.7,.14,.21,10.5,trim);
+    for (const z of [0,-9.4]) box(s*4.95,2,z,.22,4,.24,trim);
+    for (const z of [-2,-4.7,-7.4]) {
+      box(s*5.04,2.4,z,.1,1.38,1.52,trim);
+      for (const a of [-1,1]) for (const b of [-1,1])
+        box(s*5.1,2.4+a*.29,z+b*.31,.04,.53,.57,0x263332);
+      box(s*1.95,1.9,z,.22,3.8,.22,0x472b1d);
+      box(s*2,.7,z, .13,1.4,2.66,0x563320);
+    }
+    // Open sliding doors with crossbucks and strap hardware.
+    const x = s*3.09;
+    box(x,1.78,.16,2.13,3.52,.16,0x6f2b20);
+    for (let j=-4;j<=4;j++) box(x+j*.23,1.75,.25,.222,3.42,.05,red());
+    for (const a of [-1,1]) {
+      box(x+a,1.78,.3,.14,3.51,.08,trim);
+      box(x,1.78+a*1.68,.3,2.06,.14,.09,trim);
+      box(x,1.78,.31,3.75,.104,.07,trim,a*1.04);
+      box(x+a*.72,3.6,.3,.095,.3,.09,iron);
+    }
+    box(x-s*.83,1.3,.36,.065,.31,.065,iron);
+    box(s*1.86,5.28,.11,4.08,.115,.12,trim,-s*.53);
+  }
+  box(0,3.71,.18,9,.09,.12,iron);
+  box(0,4.11,.12,10,.18,.16,trim);
+  box(0,5.22,.22,1.62,1.73,.15,trim);
+  box(0,5.22,.31,1.39,1.49,.08,0x211916);
+  for (let j=-4;j<=4;j++) box(0,5.22+j*.156,.37,1.4,.07,.115,0x784231,0,.34);
+  box(0,7.21,-4.7,.29,.16,10.7,slate);
+  // Louvered ridge ventilator
+  box(0,7.64,-4,1.45,1.56,1.45,trim);
+  for (let i=0;i<6;i++) box(0,7.44+i*.14,-4,1.5,.08,1.5,iron);
+  for (let i=0;i<9;i++) box(0,8.39+i*.09,-4,2-i*.22,.1,2-i*.22,slate);
+  batch(stable);
+  for (const [x,y,z] of [[-1.3,.3,-2],[-1.4,.88,-2.1],[3.5,.3,1],[4.9,.3,1],[4.1,.89,1]]) {
+    box(x,y,z,1.36,.58,.75,0xd79f3e);
+    for (const a of [-.42,.42]) box(x+a,y,z,.032,.61,.77,0x735026);
+    for (let i=0;i<40;i++) box(x+r()*1.14-.57,y+r()*.54-.27,z+.38,.18,.013,.02,r()<.5?0xf2ce72:0xb48330,r()*.25);
+  }
+  box(-3.9,.3,1,2.5,.6,.95,0x59625d);
+  box(-3.9,.61,1,2.42,.02,.9,0x60999b);
+  for (const a of [-1,1]) {
+    box(-3.9, .65,1+a*.48,2.58,.12,.065,0x99a39d);
+    box(-3.9+a*1.26,.65,1,.07,.12,1,0x99a39d);
+  }
+  const details = batch(stable);
+  return (camera,x,z,quality,shadow) => {
+    const dx=camera.position.x-x, dz=camera.position.z-z;
+    stable.visible = hit(barn,x,z,dx,dz,0)>1;
+    details.visible = Math.hypot(x+9,z+26)<20+20*quality;
+    fixtures.traverse(m=>{ if (m.isMesh) m.castShadow = shadow; });
+  };
+}
