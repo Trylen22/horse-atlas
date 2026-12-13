@@ -17,7 +17,7 @@
      dragging and fast taps can't start a selection); everything else (hints, version number, readouts) can be
      selected and copied as normal. Keep NOSEL in the script in step with this rule. */
   * { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-  #view, #toast, #loader, #split, button, label, select, input[type=range], input[type=checkbox], input[type=radio] {
+  #view, #toast, #loader, #split, summary, button, label, select, input[type=range], input[type=checkbox], input[type=radio] {
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; }
   canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
@@ -74,17 +74,10 @@
   #toastBar { display: block; height: 100%; width: 0; border-radius: 2px; background: #fff; transition: width .25s ease-out; }
   #toast.indet #toastBar { width: 35%; animation: toastIndet 1.1s ease-in-out infinite; }
   @keyframes toastIndet { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
-  /* viewer + drawer (collapsing split drawer) */
-  #view { position: fixed; inset: 0 calc(var(--pw, 360px) + 10px) 0 0; touch-action: none; background: #b7c9d9; }
+  #view { position: fixed; inset: 0; touch-action: none; background: #b7c9d9; }
   #joy { position: absolute; left: 16px; bottom: 16px; width: 116px; height: 116px; border-radius: 50%; display: block; touch-action: none; z-index: 4; }
   #joyK { position: absolute; left: 37px; top: 37px; width: 42px; height: 42px; border-radius: 50%; background: rgba(255, 255, 255, .8); pointer-events: none; }
   #mountF { position: absolute; right: 16px; bottom: 30px; padding: 12px 18px; border-radius: 999px; color: #fff; border: 0; font: inherit; display: block; z-index: 4; }
-  #speed { position: absolute; top: 12px; right: 12px; padding: 7px 11px; border-radius: 999px; font-variant-numeric: tabular-nums; min-width: 70px; text-align: center; pointer-events: none; }
-  /* gait bar: desktop = bottom of the viewer, every gait that fits; phone = top-left, current gait only, arrows step it */
-  #bar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 3; display: flex; flex-wrap: wrap; justify-content: center;
-    gap: 6px; padding: 6px; border-radius: 16px; max-width: calc(100% - 24px); }
-  #bar button { min-height: 44px; min-width: 44px; }
-  #bar .gArrow { display: none; }
   /* crossing test bench */
   .bLbl { position: absolute; z-index: 3; pointer-events: none; padding: 4px 9px; border-radius: 8px; font-size: 12px; font-weight: 600;
     background: rgba(20,24,30,.55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: #fff; display: none; }
@@ -105,16 +98,6 @@
   @media (min-width: 761px) { #benchHud { bottom: 156px; } }
   #ver { padding: 10px 14px 4px; font-size: 11px; opacity: .45; font-variant-numeric: tabular-nums; }
   #left, #right { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-  #split { position: fixed; top: 0; bottom: 0; right: var(--pw, 360px); width: 10px; z-index: 6; background: #232733;
-    border-left: 1px solid #2a2e3a; border-right: 1px solid #2a2e3a; cursor: col-resize; touch-action: none; }
-  #split::before { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 36px; margin: -18px 0 0 -2px; border-radius: 2px; background: #6b7286;
-    transition: width .25s cubic-bezier(.32,.72,0,1), height .25s cubic-bezier(.32,.72,0,1), margin .25s cubic-bezier(.32,.72,0,1); }
-  html.mini #split::before { transition-duration: .42s; transition-timing-function: cubic-bezier(.1,.9,.2,1); }
-  #split.dragging::before { background: #3a8ee8; }
-  #panel { position: fixed; top: 0; right: 0; bottom: 0; width: var(--pw, 360px); overflow-y: auto; overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch; padding-bottom: calc(12px + env(safe-area-inset-bottom)); background: #171b21; }
-  #panel section { padding: 10px 14px 12px; border-bottom: 1px solid #262b35; }
-  #panel h2 { margin: 0 0 8px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; opacity: .6; font-weight: 700; }
   #panel .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
   #panel h2 + .row { margin-top: 0; }
   #panel b { min-width: 28px; text-align: center; }
@@ -124,26 +107,15 @@
   #info .keys { margin-top: 8px; opacity: .9; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; }
   /* 1.8.7 UI redesign (user, 2026-12-07): Dev section, Info overlay, floating steer, slider reset, iPhone haptics */
   #dev { padding: 0; }
-  .devToggle { display: flex; width: 100%; justify-content: space-between; align-items: center; background: transparent; border-radius: 0;
-    padding: 12px 14px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
-  .devToggle span { opacity: .6; }
-  .devToggle i { font-style: normal; transition: transform .2s; opacity: .6; }
   #dev.open .devToggle i { transform: rotate(90deg); }
   #devBody { display: none; }              /* a disclosure (open / closed), not the Show hidden buttons availability system */
   #dev.open #devBody { display: block; }
   .devSub { padding: 8px 14px 12px; border-top: 1px solid #222631; }
-  #panel h3 { margin: 0 0 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .45; font-weight: 700; }
   .camTxt { margin: 8px 0 0; font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; opacity: .85; }
-  #infoBtn { position: absolute; top: 56px; right: 12px; width: 44px; height: 44px; padding: 0; border-radius: 50%; z-index: 4; font-weight: 700; }
-  #infoBtn.on { background: #fff; color: #14181c; }
-  #infoPanel { position: absolute; top: 108px; right: 12px; z-index: 4; padding: 8px 10px; border-radius: 12px; max-width: calc(100% - 24px); display: none; }
+  #infoPanel { display: none; }
   #infoPanel.open { display: block; }
   #infoPanel .camTxt { margin: 4px 0 6px; }
   #infoFps { font-variant-numeric: tabular-nums; font-size: 12px; }
-  .steerF { position: absolute; bottom: 16px; width: 64px; height: 64px; padding: 0; border-radius: 50%; z-index: 3; font-size: 22px;
-    touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-  #steerL { left: 16px; } #steerR { right: 16px; }
-  @media (min-width: 761px) { .steerF { bottom: 80px; } }
   /* slider rows like Mixmo (user, 2026-12-07): name, value and ↺ on one line, the slider full width right under it;
      tight inside a row, more space between rows so each slider clearly belongs to the name above it */
   .slide { grid-template-columns: 1fr auto auto !important; gap: 0 8px !important; margin-top: 12px !important; }
@@ -158,25 +130,6 @@
   .hapOv { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; z-index: 2; cursor: inherit; }
   .hapNo > .hapOv, button.on.choice > .hapOv, .slide:not(.changed) .rs > .hapOv { pointer-events: none; }
   @media (max-width: 760px) {
-    #bar { left: 12px; top: 12px; bottom: auto; transform: none; flex-wrap: nowrap; align-items: center; max-width: none; }
-    #bar .gArrow { display: block; }
-    #bar [data-g]:not(.on) { display: none; }
-    #bar [data-g].on { background: transparent; color: inherit; min-width: 76px; pointer-events: none; }
-    #view { inset: 0 0 auto 0; height: 46vh; height: var(--sp, 46dvh); }
-    #split { top: var(--sp, 46dvh); bottom: auto; left: 0; right: 0; width: auto; height: 44px; cursor: row-resize; border: 0;
-      border-top: 1px solid #2a2e3a; border-bottom: 1px solid #2a2e3a; }
-    #split::before { width: 36px; height: 4px; margin: -2px 0 0 -18px; }
-    #split, #view, #panel { transition: top .25s cubic-bezier(.32,.72,0,1), height .25s cubic-bezier(.32,.72,0,1); }
-    html.mini #split { height: 12px; }   /* its top edge stays at the bottom of the viewer: it grows / shrinks downward only (user) */
-    html.mini #split, html.mini #view, html.mini #panel { transition-duration: .42s; transition-timing-function: cubic-bezier(.1,.9,.2,1); }
-    html.mini #split::before { height: 3px; margin-top: -1.5px; width: 28px; margin-left: -14px; }
-    html.mini #split::after { content: ''; position: absolute; left: 0; right: 0; top: -16px; bottom: -16px; }
-    html.splitDrag #split, html.splitDrag #panel, html.splitDrag #view { transition: none; }
-    #panel { padding-top: var(--push, 0px); }   /* at the top of the drawer the tall handle pushes the content down instead of covering it (user) */
-    #split, #view, #panel { transition-property: top, height, padding-top; }
-    html.splitDrag #panel { transition: padding-top .25s cubic-bezier(.32,.72,0,1); }
-    /* always under the thin (12 px) handle; the tall one lies over it, so the drawer never moves under a finger when the handle changes size */
-    #panel { top: calc(46vh + 12px); top: calc(var(--sp, 46dvh) + 12px); left: 0; width: auto; border-top: 1px solid #2a2e3a; }
     button { padding: 9px 11px; }
   }
   .pill { border-radius: 999px; padding: 8px 12px; }
@@ -192,6 +145,7 @@
   #loader > div { width: 73.2%; white-space: nowrap; letter-spacing: .08em; line-height: 1.2; overflow-wrap: break-word; }
   #loader small { display: block; white-space: normal; font-size: .8em; opacity: .6; margin-top: .5em; letter-spacing: .02em; }
 </style>
+<link rel="stylesheet" href="play.css">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -233,52 +187,53 @@ document.addEventListener('pointerdown', e => {
 
 <div id="view">
   <canvas id="c" tabindex="0"></canvas>
-  <button id="examine" class="glass" aria-keyshortcuts="E">Examine <kbd>E</kbd></button>
-  <div id="speed" class="glass">0 km/h</div>
+  <header id="playHeader">
+    <h1>Horse Atlas</h1>
+    <button id="examine" aria-keyshortcuts="E">Examine <kbd>E</kbd></button>
+    <button id="menuToggle" aria-label="Play controls" aria-controls="playMenu" aria-expanded="false">
+      <svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path d="M3 5h16M3 11h16M3 17h16"/><path d="M5 5l12 12M5 17L17 5"/>
+      </svg>
+    </button>
+  </header>
   <div id="bLblA" class="bLbl">Side view: over his body</div>
   <div id="bLblB" class="bLbl">Low view: under his legs</div>
   <div id="bDiv" class="bDiv"></div>
   <div id="benchHud"></div>
   <div id="joy" data-when="onfoot" class="glass"><div id="joyK"></div></div>
   <button id="mountF" class="glass" data-when="onfoot">Get on</button>
-  <button id="steerL" class="glass steerF" data-when="steerFloat" aria-label="Steer left (hold)">◀</button>
-  <button id="steerR" class="glass steerF" data-when="steerFloat" aria-label="Steer right (hold)">▶</button>
-  <button id="infoBtn" class="glass" aria-label="Info: fps and camera">i</button>
-  <div id="infoPanel" class="glass"><div id="infoFps">-- fps</div><pre id="infoCam" class="camTxt"></pre><button id="infoCopy" class="pill">Copy camera info</button></div>
-  <div id="bar" class="glass">
-    <button id="slower" class="gArrow" aria-label="Slower">◀</button>
+  <button id="steerL" class="steerF" data-when="steerFloat" aria-label="Steer left (hold)">◀</button>
+  <button id="steerR" class="steerF" data-when="steerFloat" aria-label="Steer right (hold)">▶</button>
+  <div id="bar" role="group" aria-label="Gait">
     <button data-g="0" class="on">Stand</button>
     <button data-g="1">Walk</button>
     <button data-g="2">Trot</button>
     <button data-g="3" data-when="fastGaits">Canter</button>
     <button data-g="4" data-when="fastGaits">Gallop</button>
-    <button id="faster" class="gArrow" aria-label="Faster">▶</button>
   </div>
 </div>
-<div id="split" role="separator" aria-label="Drag to resize the viewer"></div>
+<aside id="playMenu" hidden aria-label="Play controls">
+<div id="split" role="separator" aria-label="Drag to resize controls"></div>
 <div id="panel">
   <section>
-    <h2>Controls</h2>
-    <div id="turns" class="row">
-      <button id="left">◀</button>
-      <button id="right">▶</button>
+    <h2>Moves <span id="speed">0 km/h</span></h2>
+    <div id="turns">
       <button id="tL">&#8630; 90&deg;</button>
       <button id="tR">90&deg; &#8631;</button>
       <button id="tU">&#10226; 180&deg;</button>
       <button id="tK">Spook</button>
       <button id="rear" data-when="rear">Giddy up!</button>
     </div>
-    <p class="hint">◀ ▶ steer while held. 90° / 180° turn. Spook: spin round on the haunches. Giddy up!: he rears up on his hind legs (or tap the horse).</p>
   </section>
-  <section>
-    <h2>Horse</h2>
+  <section id="playView">
+    <h2>View</h2>
     <div class="row">
       <button id="wire" class="pill">X-ray</button>
-      <button id="shapeV" class="pill">Shape view</button>
       <button id="sound" class="pill on">Sound</button>
     </div>
-    <p class="hint">X-ray: shows the skeleton. Shape view: colours every surface by the way it faces (the rainbow look), with no coat texture - a dent or bump in the model shows as a colour change, a mark in the coat disappears. Everything keeps its pose and movement.</p>
   </section>
+  <details id="extras">
+  <summary>Extras</summary>
   <section>
     <h2>Rider</h2>
     <div class="row">
@@ -336,8 +291,26 @@ document.addEventListener('pointerdown', e => {
     <p class="hint" data-when="pmShortBody">Legs up first: keep pushing the squeeze knob left past his shortest and his legs pull up into his body, one pair at a time. This picks which pair goes up first - "back" = the back head's legs, "front" = the front head's. He balances on the other pair, then the second pair goes up and he sinks down.</p>
     <p class="hint" data-when="pmOn">Squeeze / stretch: hold the knob and push it left to pull the two halves together (past the old closest point he keeps squeezing: the first step of shrinking him down to a seed; keep going and his legs pull up into the body, one end's pair and then the other's - "Legs up first" picks which end), right to stretch them apart - the further from the middle, the faster. Stretched all the way, a body section with a pair of legs snaps in (and out again when you squeeze). Let go and it springs back to the middle; he stays as he is.</p>
   </section>
+  <section>
+    <h2>More controls</h2>
+    <div class="row">
+      <button id="left" aria-label="Hold to steer left">◀</button>
+      <button id="right" aria-label="Hold to steer right">▶</button>
+      <button id="slower">Slower</button>
+      <button id="faster">Faster</button>
+    </div>
+    <p class="hint">Hold ◀ or ▶ to steer. Spook spins the horse on his haunches. Giddy up! or a tap on the horse makes him rear.</p>
+    <div class="row">
+      <button id="shapeV" class="pill">Shape view</button>
+      <button id="infoBtn">Camera &amp; fps</button>
+    </div>
+    <div id="infoPanel"><div id="infoFps">-- fps</div><pre id="infoCam" class="camTxt"></pre><button id="infoCopy" class="pill">Copy camera info</button></div>
+    <p class="hint">X-ray shows the skeleton. Shape view colours each surface by the direction it faces, so dents and bumps stand out and coat markings disappear.</p>
+  </section>
+  </details>
+  <details id="playInfo">
+  <summary>Info</summary>
   <section id="perf">
-    <h2>Info</h2>
     <div id="infoVer"></div><!-- filled from #ver at the bottom: change the version there only -->
     <div id="perfTxt">-- fps</div>
     <div class="row"><button id="autoQ" class="pill on">Auto quality</button></div>
@@ -350,8 +323,29 @@ document.addEventListener('pointerdown', e => {
     <div class="row"><button id="camCopy" class="pill">Copy camera info</button></div>
     <p class="hint">Camera: where it is, the point it looks at, how far away and from which angle (azimuth / elevation in degrees, world axes). Copy it to paste into a chat.</p>
   </section>
+  <section id="info">
+    <h2>About</h2>
+    <p>100% procedural horse, meshed from signed-distance fields and auto-rigged when the page loads.</p>
+    <div class="keys">
+      <kbd>1–5</kbd><span>stand · walk · trot · canter · gallop</span>
+      <kbd>A / D</kbd><span>steer</span>
+      <kbd>Space</kbd><span>giddy up! - rear up (or tap the horse)</span>
+      <kbd>E</kbd><span>examine the skeleton</span>
+      <kbd>Q ⇧E R T</kbd><span>turn 90° left / right, 180°, spook</span>
+      <kbd>C</kbd><span>hitch / unhitch the cart</span>
+      <kbd>F</kbd><span>rider gets off / on</span>
+      <kbd>J</kbd><span>rider jumps off at speed</span>
+      <kbd>V</kbd><span>steer horse or rider (when he's off)</span>
+      <kbd>WASD</kbd><span>walk the rider · Shift to run</span>
+      <kbd>X</kbd><span>x-ray the skeleton</span>
+      <kbd>, .</kbd><span>previous / next frame (also ← → while paused)</span>
+      <kbd>Num 1 3 0</kbd><span>test camera: side · low · free</span>
+      <kbd>drag</kbd><span>orbit · pinch or scroll to zoom</span>
+    </div>
+  </section>
+  </details>
   <section id="dev">
-    <button id="devBtn" class="devToggle" aria-expanded="false"><span>Dev</span><i>▸</i></button>
+    <button id="devBtn" class="devToggle" aria-expanded="false"><span>Dev</span><i>›</i></button>
     <div id="devBody">
     <div class="devSub">
     <h3>Replay</h3>
@@ -513,28 +507,9 @@ document.addEventListener('pointerdown', e => {
     </div>
     </div>
   </section>
-  <section id="info">
-    <h2>About</h2>
-    <p>100% procedural horse, meshed from signed-distance fields and auto-rigged when the page loads.</p>
-    <div class="keys">
-      <kbd>1–5</kbd><span>stand · walk · trot · canter · gallop</span>
-      <kbd>A / D</kbd><span>steer</span>
-      <kbd>Space</kbd><span>giddy up! - rear up (or tap the horse)</span>
-      <kbd>E</kbd><span>examine the skeleton</span>
-      <kbd>Q ⇧E R T</kbd><span>turn 90° left / right, 180°, spook</span>
-      <kbd>C</kbd><span>hitch / unhitch the cart</span>
-      <kbd>F</kbd><span>rider gets off / on</span>
-      <kbd>J</kbd><span>rider jumps off at speed</span>
-      <kbd>V</kbd><span>steer horse or rider (when he's off)</span>
-      <kbd>WASD</kbd><span>walk the rider · Shift to run</span>
-      <kbd>X</kbd><span>x-ray the skeleton</span>
-      <kbd>, .</kbd><span>previous / next frame (also ← → while paused)</span>
-      <kbd>Num 1 3 0</kbd><span>test camera: side · low · free</span>
-      <kbd>drag</kbd><span>orbit · pinch or scroll to zoom</span>
-    </div>
-  </section>
   <div id="ver">Version 2.0.04</div>
 </div>
+</aside>
 
 <script type="module">
 import * as THREE from 'three';
@@ -682,7 +657,7 @@ const canUse = el => { if (typeof el === 'string') el = document.getElementById(
 // brings up the magnifier. Second tap within 300 ms on anything that isn't a control: cancel it (controls keep
 // fast repeated taps, e.g. +10 +10). Long-press menus are blocked over the view and the controls only.
 {
-  const CTRL = 'button, input, select, textarea, a, label, canvas, #split, #joy, [role="separator"]';
+  const CTRL = 'summary, button, input, select, textarea, a, label, canvas, #split, #joy, [role="separator"]';
   let lastEnd = 0;
   document.addEventListener('touchend', e => {
     const now = e.timeStamp, quick = now - lastEnd < 300; lastEnd = now;
@@ -694,24 +669,22 @@ const canUse = el => { if (typeof el === 'string') el = document.getElementById(
   { const sp = document.getElementById('split'); let x0 = 0, y0 = 0, last = -1e9;
     sp.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; }, true);
     sp.addEventListener('pointerup', e => { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 8) { last = -1e9; return; }
-      if (e.timeStamp - last < 350) { last = -1e9; const pn = document.getElementById('panel');   // after the drawer's resize (a tap on the pill opens it out, .42 s), which would cut a smooth scroll short
-        if (pn) setTimeout(() => pn.scrollTo({ top: 0, behavior: 'smooth' }), 450); }
+      if (e.timeStamp - last < 350) { last = -1e9; const pn = document.getElementById('panel');
+        pn.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }
       else last = e.timeStamp; }, true); }
   // no long-press menu or selection over the game view and the controls; text elsewhere selects and copies normally
-  const NOSEL = '#view, #toast, #loader, #split, button, label, select, input[type=range], input[type=checkbox], input[type=radio]';
+  const NOSEL = '#view, #toast, #loader, #split, summary, button, label, select, input[type=range], input[type=checkbox], input[type=radio]';
   const noSel = e => { const el = e.target.nodeType === 1 ? e.target : e.target.parentElement; return !!(el && el.closest(NOSEL)); };
   document.addEventListener('contextmenu', e => { if (noSel(e)) e.preventDefault(); });
   document.addEventListener('selectstart', e => { if (noSel(e)) e.preventDefault(); });
-  // A tap on the 3D view never reaches the drawer (user, 2026-12-10: tapping the scene tapped the menu text behind it).
-  // iOS can hit-test fixed panels out of step with what's drawn (after the page itself scrolls, e.g. overscroll past the
-  // drawer's end), so a touch that lands inside the view's box but targets the drawer is dropped, and the page itself is
-  // kept from scrolling.
+  // iOS may target scrolled drawer content outside its visible bounds. The viewer now
+  // extends behind the panel, so only reject hits beyond the panel itself.
   {
-    const inView = (x, y) => { const v = document.getElementById('view'); if (!v) return false; const r = v.getBoundingClientRect();
-      return x >= r.left && x < r.right && y >= r.top && y < r.bottom; };
     const stray = e => { const P = document.getElementById('panel'); if (!e.isTrusted || (e.type === 'click' || e.type === 'dblclick') && !e.detail) return false;   // a key press or a script's click has no real point
       if (!P || !(e.target instanceof Node) || !P.contains(e.target)) return false;
-      const t = e.changedTouches ? e.changedTouches[0] : e; return !!t && inView(t.clientX, t.clientY); };
+      const t = e.changedTouches ? e.changedTouches[0] : e; if (!t) return false;
+      const r = P.getBoundingClientRect();
+      return t.clientX < r.left || t.clientX >= r.right || t.clientY < r.top || t.clientY >= r.bottom; };
     for (const type of ['touchstart', 'touchend', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu'])
       document.addEventListener(type, e => { if (!stray(e)) return; if (e.cancelable) e.preventDefault(); e.stopImmediatePropagation();
         if (type === 'touchstart' || type === 'pointerdown' || type === 'mousedown') getSelection().removeAllRanges(); }, { capture: true, passive: false });
@@ -4266,7 +4239,7 @@ const _hwp = new V3();
 function setControl(C) {
   if (!C || C === PLAYER.animal) return;
   keysDown.clear(); PLAYER.animal = C;
-  gaitButtons.forEach(b => b.classList.toggle('on', +b.dataset.g === C.state.gait));
+  showGait(C.state.gait);
   herdUI(); refreshAvail();
 }
 // M4 (user's iPhone, 2026-12-13: 2 horses ~40 fps, 10 horses ~20 fps): hair detail by distance - a horse's mane and
@@ -8868,6 +8841,14 @@ function whinny() {
 
 /* ───────────────────────────── input / UI ───────────────────────────── */
 const gaitButtons = [...document.querySelectorAll('[data-g]')].sort((a, b) => a.dataset.g - b.dataset.g);
+function showGait(gait) {
+  for (const button of gaitButtons) {
+    const active = +button.dataset.g === gait;
+    button.classList.toggle('on', active);
+    button.setAttribute('aria-pressed', String(active));
+  }
+}
+showGait(PLAYER.animal.state.gait);
 // Opening scene (user, 2026-12-08): he gallops in, eases to a trot, 5 s later a walk, then stands, while the camera goes
 // once round him and ends where it always starts. Both stop for good the moment the player takes over: anything that
 // drives the horse ends all of it, dragging / zooming the camera only ends the orbit. It only plays if the screen was
@@ -8916,7 +8897,7 @@ function setGait(i, user, noSlide) { const A = PLAYER.animal;
   A.state.gait = clamp(i, 0, A.cart.on ? 2 : 4);        // in the shafts: walk and trot only
   if (user && A.state.turnResume >= 0) A.state.turnResume = A.state.gait;
   if (A.state.rear >= 0 || A.state.pendingRear) A.state.resume = -1;
-  gaitButtons.forEach(b => b.classList.toggle('on', +b.dataset.g === A.state.gait));
+  showGait(A.state.gait);
 }
 var SLIDE_END = 19 / 3.6;   // m/s: Dev > Gait "Slide ends at" (5-30 km/h)
 var SLIDE_AT = 35 / 3.6;   // m/s: Dev > Gait "Stop: slide from" (20-35 km/h)
@@ -9117,51 +9098,46 @@ document.getElementById('autoQ').addEventListener('click', e => { PERF.auto = !P
   r.addEventListener('input', e => { PERF.pr = +e.target.value; renderer.setPixelRatio(PERF.pr); drawView(PLAYER.animal); document.getElementById('qResV').value = PERF.pr.toFixed(2); });
   document.getElementById('qSh').addEventListener('click', e => { sun.castShadow = !sun.castShadow; e.currentTarget.classList.toggle('on', sun.castShadow); });
 }
-// ---- collapsing split drawer (viewer + controls) ----
-(function () {
-  const sp = document.getElementById('split'), root = document.documentElement, PREFIX = 'horseTurns';
-  const mobile = () => matchMedia('(max-width: 760px)').matches, key = () => PREFIX + (mobile() ? '.splitPct' : '.splitPctW');
-  let drag = false, pct = null, off = 0;   // off: where on the divider it was grabbed (so it doesn't jump to the finger)
-  function setPct(p) {
-    if (mobile()) { root.style.setProperty('--sp', p + 'dvh'); root.style.removeProperty('--pw'); }
-    else { root.style.setProperty('--pw', Math.max(280, innerWidth * (1 - p / 100) - 10) + 'px'); root.style.removeProperty('--sp'); }
-  }
-  const kick = () => dispatchEvent(new Event('resize'));   // the 3D view follows its new size
-  function apply() { root.style.removeProperty('--sp'); root.style.removeProperty('--pw');
-    let s = NaN; try { s = parseFloat(localStorage.getItem(key())); } catch (e) {}
-    pct = s >= 15 && s <= 85 ? s : null; if (pct !== null) setPct(pct); }
-  apply(); setTimeout(kick, 0);
-  let wasMobile = mobile();
-  addEventListener('resize', e => { if (!e.isTrusted) return; if (mobile() !== wasMobile) { wasMobile = mobile(); apply(); kick(); } else if (pct !== null && !mobile()) { setPct(pct); kick(); } });
-  let animT = 0;
-  const follow = () => { const t0 = performance.now(); animT = t0;
-    const step = () => { if (animT !== t0) return; kick(); if (performance.now() - t0 < 480) requestAnimationFrame(step); }; requestAnimationFrame(step); };
-  // At the top of the drawer the tall handle (+32 px) pushes the content down. The gap closes only once no finger is
-  // down and scrolling has stopped, so nothing moves under a finger. Part scrolled: the handle just lies over it.
-  const PUSH = 32, panel = document.getElementById('panel'); let pushed = false, held = false, settleT = 0;
-  const settle = () => { clearTimeout(settleT); if (pushed) settleT = setTimeout(() => {
-    if (!pushed || held || !root.classList.contains('mini')) return;
-    pushed = false; const gone = Math.min(PUSH, Math.max(0, panel.scrollTop));   // the part of the gap already scrolled away: drop it unseen
-    if (gone) { const st = panel.scrollTop; panel.style.transition = 'none'; root.style.setProperty('--push', PUSH - gone + 'px'); panel.scrollTop = st - gone; panel.offsetHeight; panel.style.transition = ''; }
-    root.style.setProperty('--push', '0px'); }, 180); };
-  panel.addEventListener('scroll', settle, { passive: true });
-  for (const t of ['touchstart', 'touchend', 'touchcancel']) addEventListener(t, e => { held = e.touches.length > 0; settle(); }, { passive: true, capture: true });
-  addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') held = true; }, true);
-  addEventListener('pointerup', e => { if (e.pointerType === 'mouse') held = false; settle(); }, true);
-  const setMini = on => { if (root.classList.contains('mini') === on) return; root.classList.toggle('mini', on); follow();
-    if (!on && mobile() && panel.scrollTop < PUSH) { pushed = true; root.style.setProperty('--push', PUSH + 'px'); } settle(); };
-  if (mobile()) root.classList.add('mini');
-  document.addEventListener('pointerdown', e => { if (mobile() && !sp.contains(e.target)) setMini(true); }, true);
-  let atTop = true;
-  sp.addEventListener('pointerdown', e => { atTop = panel.scrollTop <= 1; const r = sp.getBoundingClientRect(); off = mobile() ? e.clientY - r.top : e.clientX - r.left; setMini(false); drag = true; sp.classList.add('dragging'); sp.setPointerCapture(e.pointerId); e.preventDefault(); });
-  sp.addEventListener('pointermove', e => { if (!drag) return; root.classList.add('splitDrag');
-    pct = Math.max(15, Math.min(85, mobile() ? (e.clientY - off) / innerHeight * 100 : (e.clientX - off) / innerWidth * 100));
-    const t0 = mobile() ? panel.getBoundingClientRect().top : 0; setPct(pct);
-    if (mobile() && !atTop) panel.scrollTop += panel.getBoundingClientRect().top - t0;   // 1.8.23-Fix (user): part scrolled, the menu stays where it is while the drawer slides over it; scrolled to the top when the slide started, it moves with the drawer
-    kick(); });
-  const end = () => { if (!drag) return; drag = false; sp.classList.remove('dragging'); root.classList.remove('splitDrag'); try { localStorage.setItem(key(), pct); } catch (e) {} };
-  sp.addEventListener('pointerup', end); sp.addEventListener('pointercancel', end);
-})();
+// Non-modal controls. Leave the canvas and gait buttons live during dismissal.
+const menu = document.getElementById('playMenu'), menuToggle = document.getElementById('menuToggle');
+function setMenu(open) {
+  menu.hidden = !open;
+  menuToggle.setAttribute('aria-expanded', String(open));
+}
+menuToggle.onclick = e => {
+  setMenu(menu.hidden);
+  if (!menu.hidden && !e.detail) menu.querySelector('button').focus();
+};
+document.addEventListener('pointerdown', e => {
+  if (!menu.hidden && !menu.contains(e.target) && !menuToggle.contains(e.target)) setMenu(false);
+}, true);
+menu.addEventListener('keydown', e => {
+  if (e.target.matches('input:not([type=range]):not([type=checkbox]), textarea, [contenteditable]')) e.stopPropagation();
+});
+window.addEventListener('keydown', e => {
+  if (menu.hidden || e.key !== 'Escape') return;
+  setMenu(false);
+  menuToggle.focus({preventScroll:true});
+}, true);
+
+// Resize the overlay independently of the orbit camera.
+{
+  const edge = document.getElementById('split');
+  const sheet = matchMedia('(max-width: 760px)');
+  let start, size;
+  const coordinate = e => sheet.matches ? e.clientY : e.clientX;
+  edge.onpointerdown = e => {
+    start = coordinate(e);
+    size = sheet.matches ? menu.offsetHeight : menu.offsetWidth;
+    edge.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  };
+  edge.onpointermove = e => {
+    if (!edge.hasPointerCapture(e.pointerId)) return;
+    const delta = start - coordinate(e);
+    if (Math.abs(delta) >= 4) menu.style.setProperty(sheet.matches ? '--sheet' : '--drawer', size + delta + 'px');
+  };
+}
 const cartBtn = document.getElementById('cartBtn');
 function toggleCart() { const A = PLAYER.animal; cartWant = !cartWant; cartBtn.textContent = cartWant ? 'Unhitch cart' : '+ Hitch cart'; cartBtn.classList.toggle('on', cartWant); setCart(A); }
 cartBtn.addEventListener('click', () => { initAudio(); toggleCart(); });
@@ -9268,6 +9244,7 @@ const syncSteer = () => { PLAYER.animal.state.steer = (keysDown.has('KeyA') || k
 window.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   initAudio();
+  if (e.code.startsWith('Arrow')) e.preventDefault();
   if (rfKey(PLAYER.animal.rider, e)) return;
   if (e.code.startsWith('Digit')) { const n = +e.code.slice(5); if (n >= 1 && n <= 5 && canUse(gaitButtons[n - 1])) setGait(n - 1, true); return; }
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) rearUp(); return; }
@@ -9766,6 +9743,7 @@ let atlas, exchange, studying = false, opening = false;
 const examine = document.getElementById('examine');
 examine.onclick = async () => {
   if (opening || studying || exchange || !Number.isFinite(window.introDone)) return;
+  setMenu(false);
   opening = true;
   const label = examine.innerHTML;
   examine.textContent = 'Loading bones…';
@@ -9828,7 +9806,7 @@ window.addEventListener('keydown', e => {
     if (exchange && ['Escape','Space','KeyE'].includes(e.code)) { e.preventDefault(); exchange.skip = true; }
     return;
   }
-  if (e.code === 'KeyE' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.matches('input,textarea,[contenteditable]')) {
+  if (e.code === 'KeyE' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.matches('input:not([type=range]):not([type=checkbox]),textarea,[contenteditable]')) {
     e.stopImmediatePropagation();
     if (!e.repeat) examine.click();
   }

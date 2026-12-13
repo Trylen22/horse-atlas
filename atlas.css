@@ -1,12 +1,5 @@
-#examine {position:absolute;left:16px;top:14px;min-height:44px;padding:0 18px;background:#182129da;font-size:15px;z-index:4}
-#examine:hover {background:#101820}
-#examine kbd {margin-left:6px}
-@media(max-width:760px){
-  #examine {top:auto;bottom:12px;left:50%;transform:translateX(-50%)}
-  #examine kbd {display:none}
-}
+:root { --mint:#87decc; --soft:#adb4bc; --line:#303539; --paper:#f5eddf; --surface:#14171a; --pill:#191c1e }
 #atlas {
-  --mint:#87decc; --soft:#adb4bc; --line:#303539;
   inset:0;margin:0;padding:0;border:0;width:100%;height:100%;max-height:none;max-width:none;
   background:transparent;color:#f1f3f4;font:14px/1.48 system-ui,sans-serif;
 }
@@ -20,15 +13,15 @@
 #atlas header,#atlas footer {position:absolute;left:18px;right:18px;pointer-events:none}
 #atlas header {top:16px}
 #atlas header button:first-child {margin-right:auto}
-#atlas header button,#atlas nav {pointer-events:auto;background:#191c1e}
+#atlas header button,#atlas nav {pointer-events:auto;background:var(--pill)}
 #atlas header button:hover {background:#303539}
 #atlas footer {bottom:15px;flex-direction:column;gap:10px}
 #atlas nav {border-radius:30px;padding:3px}
 #atlas nav button {background:transparent;font-weight:500}
 #atlas nav button:hover {background:#333}
 #atlas small {color:var(--soft);font-size:13px}
-#atlas aside {overflow:auto;background:#14171a;border-left:1px solid #23282c;padding:24px;scrollbar-width:thin}
-#atlas h1,#atlas h2 {font:normal 32px/1.12 Georgia,serif;margin:0 0 8px;letter-spacing:-.5px;text-transform:none;color:#f5eddf}
+#atlas aside {overflow:auto;background:var(--surface);border-left:1px solid #23282c;padding:24px;scrollbar-width:thin}
+#atlas h1,#atlas h2 {font:normal 32px/1.12 Georgia,serif;margin:0 0 8px;letter-spacing:-.5px;text-transform:none;color:var(--paper)}
 #atlas h2 {font-size:25px}
 #atlas input {box-sizing:border-box;font:16px system-ui;width:100%;padding:11px 14px;border:1px solid #43484d;color:white;background:#0c0f11;border-radius:10px;margin:18px 0 8px}
 #atlas summary {cursor:pointer;display:flex;align-items:center;gap:10px;min-height:65px;font-weight:600;font-size:15px}
@@ -51,7 +44,7 @@
 #atlas output small {display:block}
 #atlas #about {margin-top:16px;background:none;color:var(--soft);padding-left:0}
 #atlas #about:hover {color:white}
-#atlas dialog {background:#191c1e;color:white;border:1px solid #444;border-radius:16px;padding:24px;width:min(500px,75vw)}
+#atlas dialog {background:var(--pill);color:white;border:1px solid #444;border-radius:16px;padding:24px;width:min(500px,75vw)}
 #atlas dialog::backdrop {background:#000b}
 @media(max-width:850px){
   #atlas main {grid-template-columns:100%;grid-template-rows:57% 43%}

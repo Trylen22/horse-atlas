@@ -1,0 +1,130 @@
+:root {
+  --edge: 18px;
+  --bottom: calc(var(--edge) + env(safe-area-inset-bottom));
+}
+#playHeader {
+  position: absolute;
+  inset: 16px var(--edge) auto;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+#playHeader h1 {
+  margin: 0 auto 0 4px;
+  font: 28px/1.12 Georgia, serif;
+  letter-spacing: -.5px;
+  color: #14171a;
+  text-shadow: 0 1px 8px #ffffff80;
+}
+#playHeader button, #bar, .steerF {
+  pointer-events: auto;
+  background: var(--pill);
+  font-size: 14px;
+  min-height: 44px;
+}
+#examine { padding: 0 17px }
+#examine kbd { margin-left: 6px }
+#menuToggle { display: grid; place-items: center; width: 44px; padding: 0 }
+#menuToggle[aria-expanded=false] path:last-child,
+#menuToggle[aria-expanded=true] path:first-child { display: none }
+
+#bar, .steerF { position: absolute; z-index: 3; bottom: var(--bottom); border-radius: 32px }
+#bar { left: 50%; transform: translateX(-50%); display: flex; gap: 5px; padding: 3px }
+#bar button { min-height: 44px; background: transparent; font-weight: 500; padding-inline: 18px }
+.steerF { width: 50px; height: 50px; padding: 0; font-size: 18px; touch-action: none }
+#steerL { left: var(--edge) }
+#steerR { right: var(--edge) }
+#joy, #mountF { bottom: calc(var(--bottom) + 62px) }
+@media (hover:hover) {
+  #playHeader button:hover, #bar button:hover, .steerF:hover { background: var(--line) }
+}
+#bar button.on, #panel button.on, .steerF:active { color: #071d1b; background: var(--mint) }
+
+#playMenu {
+  position: fixed;
+  z-index: 6;
+  right: var(--edge);
+  top: 72px;
+  width: clamp(310px, var(--drawer, 326px), 55vw);
+  background: var(--surface);
+  color: #f1f3f4;
+  font: 14px/1.48 system-ui, sans-serif;
+  border-radius: 18px;
+  box-shadow: 0 8px 30px #0003;
+}
+#split { position: absolute; inset: 12px auto 12px -8px; width: 18px; cursor: col-resize; touch-action: none }
+#split::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 3px;
+  height: 32px;
+  border-radius: 4px;
+  background: #717980;
+}
+#panel {
+  max-height: calc(100dvh - 136px - var(--bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: #555e64 transparent;
+  border-radius: inherit;
+  overflow-wrap: anywhere;
+}
+#panel section:not(#dev), .devSub { padding: 15px 20px; border-bottom: 1px solid var(--line) }
+#panel h2 { margin: 0 0 10px; font: 23px/1.15 Georgia, serif; color: var(--paper); letter-spacing: -.4px }
+#speed { float: right; font: 13px/26px system-ui; color: var(--soft); letter-spacing: normal; font-variant-numeric: tabular-nums }
+#panel h3 { margin: 0 0 6px; font-size: 15px }
+#panel button:not(.small) { min-height: 44px; white-space: normal }
+#panel .hint, #ver { color: var(--soft); opacity: 1; font-size: 12px; line-height: 1.48 }
+#panel .camTxt { white-space: pre-wrap }
+#panel .slide input { min-width: 0; accent-color: var(--mint) }
+#turns { display: grid; gap: 6px; grid-template-columns: repeat(6,1fr) }
+#turns button { grid-column: span 2; padding: 8px 4px }
+#turns :is(#tK,#rear) { grid-column: span 3 }
+#panel summary, .devToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  min-height: 50px;
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0 20px;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+}
+#panel summary::-webkit-details-marker { display: none }
+#panel .devToggle { background: transparent; width: calc(100% - 40px); border-radius: 0; min-height: 50px }
+#panel summary::after, .devToggle i { content: '›'; font: 600 22px system-ui; color: var(--soft) }
+#panel details[open] > summary::after { transform: rotate(90deg) }
+#panel summary:hover, #panel .devToggle:hover { color: var(--mint) }
+#ver { padding: 12px 20px 16px }
+@media (max-width:760px) {
+  :root { --edge: 10px }
+  #playHeader { top: 10px; gap: 5px }
+  #playHeader h1 { font-size: 23px }
+  #examine kbd { display: none }
+  #bar { gap: 0; font-size: clamp(11px, 3.3vw, 14px); width: min(420px, 100% - 128px) }
+  #bar button { padding: 0; flex: 1 0 auto }
+  .steerF { width: 44px; height: 44px; bottom: calc(var(--bottom) + 3px); font-size: 15px }
+  #playMenu {
+    inset: auto 0 calc(var(--bottom) + 60px);
+    width: auto;
+    padding-top: 24px;
+  }
+  #split { inset: 0 0 auto; width: auto; height: 24px; cursor: row-resize }
+  #split::before { width: 38px; height: 4px }
+  #panel {
+    height: clamp(140px, var(--sheet, 390px), 100dvh - 148px - var(--bottom));
+    border-radius: 0 0 18px 18px;
+  }
+  #panel > section:first-child { padding-top: 0 }
+  #panel #playView { display: flex; align-items: center; gap: 18px; padding-block: 10px }
+  #playView h2, #panel #playView .row { margin: 0 }
+  #panel summary, #panel .devToggle { min-height: 44px }
+}
