@@ -31,17 +31,12 @@ const jumps = (FARM ? [
   [20,0,0x983d2b], [-23,-10,0x235e60], [3,16,0x36537b]
 ] : []).map(([x,z,color])=>({x,z,color}));
 
-// Space can be pressed while field guidance is braking for a wall. Reserve
-// room for the whole stride before locking horizontal speed and foot targets.
+export const obstacles = walls.concat(jumps.map(({x,z})=>[x-.055,x+.055,z-2.12,z+2.12,.945]));
+
+// Space commits to the full arc, even while guidance is braking.
 export function manualJump(A) {
-  const s=A.state, dx=Math.cos(s.yaw), dz=-Math.sin(s.yaw);
-  let room=Infinity;
-  for (const wall of walls) room=Math.min(room,hit(wall,s.x,s.z,dx,dz,1.85));
-  const plan=jumpPlan(s, s.gait>=2 && s.v>=2.3 && hurdleAhead(s)<=4);
-  // When boxed in, collect to a pop or a hop in place.
-  if (room<plan.speed*(plan.prep+plan.air+plan.recover+.05)) {
-    startJump(A,jumpPlan({...s,v:Math.min(s.v,room/1.55)}));
-  } else startJump(A,plan);
+  const s=A.state;
+  startJump(A,jumpPlan(s,s.gait>=2 && s.v>=2.3 && hurdleAhead(s)<=4));
 }
 
 // Project the current track onto the rail. Hurdles never enter the steering rays.
