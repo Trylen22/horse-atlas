@@ -6,6 +6,9 @@
 
 ## Credits
 - Horse page base: https://github.com/liangforstudy/fireship-fable-5-2-horse-with-addons (MIT), typescript.dev / Fireship.
-- Skeleton: "Horse Skeleton" by SA Anatomy, Sketchfab, CC BY 4.0 (to be added).
+- Skeleton: "Horse Skeleton" by SA Anatomy, Sketchfab, CC BY 4.0.
 - Head CT: "Horse (Equus ferus caballus)", The University of Edinburgh Open.Ed; CT courtesy of Dr. Tobias Schwarz,
-  adapted by Brian Mather, Royal (Dick) School of Veterinary Studies. CC BY 4.0 (to be added).
+  adapted by Brian Mather, Royal (Dick) School of Veterinary Studies. CC BY 4.0.
+- Photo skull asset: “Lebka koně – Horse skull” by matousekfoto, Sketchfab, CC BY 4.0.
+
+See [Horse Atlas plan](HORSE_ATLAS_PLAN.md) for controls and alignment. With the site served on port 8440, run `python3 tests/atlas.py` to refresh the [Chrome screenshots](docs/atlas/).
