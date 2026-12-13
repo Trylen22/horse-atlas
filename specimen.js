@@ -2,28 +2,32 @@ import * as T from 'three';
 
 // The scan is welded across the bite. Partition its index buffer along the
 // lateral occlusal line (mm in scan space), keeping UVs and normals continuous.
-export function splitHead(scan, bones) {
+export function splitHead(scan, bones, jaw) {
   const g=scan.geometry, p=g.attributes.position, index=g.index.array;
-  const line=[[-310,65],[-192,66],[-174,96],[-120,78],[-98,8],[-64,-32],
-    [-15,-72],[72,-96],[155,-110],[233,-124],[267,-156],[310,-166]];
   const faces=[[],[]];
   for(let i=0;i<index.length;i+=3) {
-    const a=index[i], b=index[i+1], c=index[i+2];
-    const x=(p.getX(a)+p.getX(b)+p.getX(c))*1000/3;
-    const y=(p.getY(a)+p.getY(b)+p.getY(c))*1000/3;
-    const k=line.findIndex(v=>v[0]>x);
-    const [l,h]=line[k-1], [r,j]=line[k];
-    faces[Number(y<h+(j-h)*(x-l)/(r-l))].push(a,b,c);
+    const triangle=i/3;
+    const part=(jaw[triangle>>3]>>(triangle&7))&1;
+    faces[part].push(index[i],index[i+1],index[i+2]);
   }
+  const skull=bones.find(b=>b.id==='skull'), mandible=bones.find(b=>b.id==='mandible');
   const atlas=bones.find(b=>b.id==='c1_atlas');
   const incisor=bones.find(b=>b.id==='incisor_upper_i1');
   const rear=new T.Vector3(atlas.bbox[1][0]-.006,atlas.centroid[1],0);
   const axis=new T.Vector3(...incisor.centroid).sub(rear);
   const scanRear=new T.Vector3(-.278,.092,0);
   const baseline=new T.Vector3(.287,-.148,0).sub(scanRear);
-  const scale=axis.length()/baseline.length();
-  g.translate(...scanRear.negate().toArray()).scale(scale,scale,scale)
-    .rotateZ(Math.atan2(axis.y,axis.x)-Math.atan2(baseline.y,baseline.x))
+  // Anchor at the condyles. Least-squares sagittal similarity from the
+  // incisor and orbit offsets, with the incisor defining the longer baseline.
+  const socket=new T.Vector3(-.057,.085,0).sub(scanRear);
+  const orbit=new T.Vector3(skull.centroid[0],skull.centroid[1]+.033,0).sub(rear);
+  const dot=baseline.dot(axis)+socket.dot(orbit);
+  const cross=baseline.x*axis.y-baseline.y*axis.x+socket.x*orbit.y-socket.y*orbit.x;
+  const scale=Math.hypot(dot,cross)/(baseline.lengthSq()+socket.lengthSq());
+  const halfWidth=Math.max(skull.bbox[1][2],mandible.bbox[1][2]);
+  g.computeBoundingBox();
+  g.translate(...scanRear.negate().toArray()).scale(scale,scale,halfWidth/g.boundingBox.max.z)
+    .rotateZ(Math.atan2(cross,dot))
     .translate(...rear.toArray());
   return faces.map(indices=>{
     const part=new T.BufferGeometry();

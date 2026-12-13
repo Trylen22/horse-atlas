@@ -85,9 +85,10 @@ function silhouette(meshes, region) {
 
 export async function createAtlas(back) {
   const loader = new GLTFLoader();
-  const [{bones}, {scene:skeleton}, photo, buffer] = await Promise.all([
+  const [{bones}, {scene:skeleton}, photo, buffer, jaw] = await Promise.all([
     fetch('data/bones.json').then(r=>r.json()), loader.loadAsync('assets/skeleton-bones.glb'),
-    loader.loadAsync('assets/skull-photo.glb'), fetch('assets/occlusion.bin').then(r=>r.arrayBuffer())
+    loader.loadAsync('assets/skull-photo.glb'), fetch('assets/occlusion.bin').then(r=>r.arrayBuffer()),
+    fetch('assets/jaw.bin').then(r=>r.arrayBuffer())
   ]);
   const dialog = document.createElement('dialog');
   dialog.id = 'atlas';
@@ -110,7 +111,7 @@ export async function createAtlas(back) {
   scene.environmentIntensity=.36;
   env.dispose(); pmrem.dispose();
   const scan=photo.scene.getObjectByName('skull_photo');
-  const parts=splitHead(scan,bones), grain=grainMap(), plane={value:-5};
+  const parts=splitHead(scan,bones,new Uint8Array(jaw)), grain=grainMap(), plane={value:-5};
   let offset=0;
   function paint(m) {
     m.material=m.base;
@@ -397,25 +398,38 @@ export async function createAtlas(back) {
   return {
     reduced, fit,
     open(){dialog.showModal();resize();reset();},
-    transition(skip,A,quick){
+    transition(skip,A,quick,enter){
       $('main').inert=true;
       $('#skip').hidden=false;
       $('#skip').onclick=skip;
       $('#skip').focus();
-      if(quick) return;
+      if(quick) return 0;
       if(rig?.animal!==A) {
         rig?.dispose();
         rig=createScan(A,meshes,plane);
         scene.add(rig.shell);
       }
+      if(enter) return 0;
+      // Pull back from a close-up before running the scan in reverse.
+      const pos=camera.position.clone(), aim=orbit.target.clone();
+      const needsFlight=choice || scope==='head' || direction!=='Left';
       reset();
-      dialog.classList.add('scanning');
-      renderer.setSize(innerWidth,innerHeight,false);
+      if(!needsFlight && pos.distanceTo(camera.position)<.01 && aim.distanceTo(orbit.target)<.01) return 0;
+      camera.position.copy(pos);
+      orbit.target.copy(aim);
+      orbit.update();
+      frame('Left');
+      return 560;
     },
     sweep(k,quick){
       if(quick) {
         dialog.style.opacity=k;
         return;
+      }
+      if(!dialog.classList.contains('scanning')) {
+        if(flight) frame('Left',undefined,true);
+        dialog.classList.add('scanning');
+        renderer.setSize(innerWidth,innerHeight,false);
       }
       const smooth=T.MathUtils.smoothstep;
       const settle=smooth(k,.765,1);

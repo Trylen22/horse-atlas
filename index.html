@@ -9794,12 +9794,13 @@ function swapAtlas(enter) {
   studying = false;
   const quick = atlas.reduced();
   exchange = { enter, speed: A.state.v, skip: false, quick };
-  atlas.transition(() => { exchange.skip = true; }, A, quick);
-  atlas.sweep(enter ? 0 : 1, quick);
-  exchange.start = performance.now();
+  const delay = atlas.transition(() => { exchange.skip = true; }, A, quick, enter);
+  if (!delay) atlas.sweep(enter ? 0 : 1, quick);
+  exchange.start = performance.now() + delay;
 }
 function atlasFrame(A, now) {
   const { enter, start, skip, quick } = exchange;
+  if (!skip && now < start) return;
   const t = skip ? 1 : clamp((now - start) / (quick ? 150 : 2500), 0, 1);
   const k = enter ? t : 1 - t;
   const u = quick ? 0 : sstep(0, .205, k);
