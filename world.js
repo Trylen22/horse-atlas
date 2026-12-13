@@ -1,3 +1,4 @@
+import {jumpPlan,startJump} from './jump.js';
 import * as T from 'three';
 
 export const X = 52, Z = 36;
@@ -35,45 +36,13 @@ function course(A) {
         Math.abs(dx)<.955 || distance<Math.max(2.2,s.v*.41) || (s.v<4.5 && distance<5) || Math.abs(s.z+distance*dz-j.z)>1.62 ||
         Math.abs(s.bend)>.065 || Math.abs(s.omegaF)>.23) continue;
     line = j;
-    if (distance <= s.v*.53+.15 && s.v>=4.5) {
-      s.flight={speed:s.v, half:distance, u:0};
+    const plan=jumpPlan(s);
+    if (distance <= plan.speed*(plan.prep+plan.air/2)+.15 && s.v>=4.5) {
+      startJump(A,plan);
       break;
     }
   }
   return line;
-}
-
-// Blend the stride into a fold, then reach the forefeet out for landing.
-// Rotations are absolute deviations from rest, as in the rear/Cornered FK pose.
-const tuck = [14,33,84,-56,-86,-102], reach = [10,19,25,22,4,-9];
-const push = [-18,-22,-22,-36,-53], trail = [18,-44,-4,-60,-76];
-export function jumpLeg(L,u,smooth,lerp) {
-  const t = u + L.s*.014;
-  const w = L.front ? smooth(.02,.30,t)*(1-smooth(.74,.94,t))
-                    : smooth(.13,.36,t)*(1-smooth(.79,.99,t));
-  const k = L.front ? smooth(.51,.77,t) : smooth(.26,.59,t);
-  for (let i=0;i<L.ang.length;i++) {
-    const a = L.front ? lerp(tuck[i],reach[i],k) : lerp(push[i],trail[i],k);
-    L.ang[i] = lerp(L.ang[i],a*Math.PI/180,w);
-  }
-  L.phi *= 1-w;
-  L.glideW *= 1-w;
-}
-
-export function jumpPose(A,smooth) {
-  const {u} = A.state.flight;
-  const air = smooth(.06,.27,u)*(1-smooth(.73,.94,u));
-  const p = air*(.36*Math.cos(Math.PI*u)-A.state.pitch);
-  const t = Math.max(0,1-Math.abs(2*u-1)/.79);
-  const lift = .82*t*(2-t);
-  // Pitch about the barrel, preserving the forward line of travel.
-  A.group.rotation.z=p;
-  const offset=1.23*Math.sin(p);
-  A.group.position.x+=Math.cos(A.state.yaw)*offset;
-  A.group.position.z-=Math.sin(A.state.yaw)*offset;
-  A.group.position.y=lift+1.23*(1-Math.cos(p));
-  A.B.neck1.rotation.z-=air*.23;
-  A.group.updateMatrixWorld(true);
 }
 
 export function guide(A, cmd, stopDist, vForDist, canJump) {

@@ -338,7 +338,7 @@ document.addEventListener('pointerdown', e => {
     <div class="keys">
       <kbd>1–5</kbd><span>stand · walk · trot · canter · gallop</span>
       <kbd>A / D</kbd><span>steer</span>
-      <kbd>Space</kbd><span>giddy up! - rear up (or tap the horse)</span>
+      <kbd>Space</kbd><span>jump (tap the horse to rear)</span>
       <kbd>E</kbd><span>examine the skeleton</span>
       <kbd>Q ⇧E R T</kbd><span>turn 90° left / right, 180°, spook</span>
       <kbd>C</kbd><span>hitch / unhitch the cart</span>
@@ -521,7 +521,8 @@ document.addEventListener('pointerdown', e => {
 </aside>
 
 <script type="module">
-import { buildField, receiveShade, pivotRoom, guide, jumpLeg, jumpPose, X as fieldX, Z as fieldZ } from './world.js';
+import { startJump, advanceJump, jumpLeg, jumpPose } from './jump.js';
+import { buildField, receiveShade, pivotRoom, guide, X as fieldX, Z as fieldZ } from './world.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { landscape } from './landscape.js';
@@ -1882,6 +1883,7 @@ function updateLegStates(A, dt, moving) {
   // it, the way a real horse's change-over stride looks.
   const moveK = sstep(0.15, 0.4, A.state.act);   // standing / setting off: the old fixed pattern
   for (const L of A.legs) {
+    if (A.state.flight && A.state.flight.t < A.state.flight.feet[L.i].land) { allDown = false; continue; }
     if (L.off === undefined) L.off = A.G.off[L.i];
     if (moveK < 1 && L.stance) L.off = frac(L.off + wrapHalf(A.G.off[L.i] - L.off) * (1 - moveK) * Math.min(1, dt * 6));
     const p = frac(A.state.phase - L.off); L.p = p; LEG_OFF[L.i] = L.off;
@@ -1982,6 +1984,12 @@ function solveAllLegs(A) {
   if (A.wrap) { A.group.updateMatrix(); _wInv.copy(A.group.matrix).invert(); }
   const a = A.state.act, gi = A.G.knee / 100, wFK = Math.max(sstep(0.02, 0.3, A.state.rearR), CORNER.foldF), bodyPitch = A.state.pitch + A.B.chest.rotation.z;
   for (const L of A.legs) {
+    if (A.state.flight && A.state.flight.t < A.state.flight.feet[L.i].land) {
+      const excess = jumpLeg(A,L,solveLeg,legToLocal);
+      if (L.front) oF=Math.max(oF,excess); else oH=Math.max(oH,excess);
+      applyLeg(L);
+      continue;
+    }
     let psi, thPas, kappa = 0, swing = !L.stance;
     if (!swing) {
       const u = L.u;
@@ -2016,7 +2024,6 @@ function solveAllLegs(A) {
     } else if (L.stance) { if (L.front) oF = Math.max(oF, over); else oH = Math.max(oH, over); }
     L.over = L.stance && wFK <= 0 ? over : 0;          // 1.7.3-Gait: read next frame by updateLegStates (over-reach safety net)
     if (L.front && A.pm.on) pmIdleFold(A, L, false); else if (!A.pm.on) hIdleFold(A, L); else pmHindFold(A, L);   // 1.8.40-Anim: pushmi lying: his hind legs folded too (they show during Magic)   // 1.8.39-Anim: Lie down kneels (one-head: hind legs too)
-    if (A.state.flight) jumpLeg(L,A.state.flight.u,sstep,lerp);
     applyLeg(L); if (L.front) pmShrLeg(A, L);
     if (!L.front) hIdleSplay(A, L);   // 1.8.39-Anim: lying / sitting / rolling: hind thighs tip out
   }
@@ -8726,13 +8733,6 @@ function updateAnimal(A, dt) {
   A.state.boost = 1 + (1 - mv) * clamp(Math.max(Math.abs(latF), Math.abs(latH)) / 0.6, 0, 1) * ((A.state.ridden ? 0.55 : 0.8) + 1.6 * A.state.spook);
   A.state.x += px * (Math.cos(y0) - Math.cos(A.state.yaw)); A.state.z -= px * (Math.sin(y0) - Math.sin(A.state.yaw));
   A.state.x += Math.cos(A.state.yaw) * A.state.v * dt; A.state.z -= Math.sin(A.state.yaw) * A.state.v * dt;
-  const flight = A.state.flight;
-  if (flight) {
-    const prevU = flight.u;
-    flight.u += A.state.v*dt/(2*flight.half);
-    if (prevU < .88 && flight.u >= .88) hoofSound(1);
-    if (flight.u >= 1) { A.state.flight = null; hoofSound(.7); }
-  }
   if (A.state.turnWait === 'settle' && Math.abs(A.state.bend) < 0.003) {   // turn finished: square the body exactly
     A.state.yaw = A.state.headF = A.state.turnTo; A.state.bend = 0; A.state.turnTo = null; A.state.turnWait = false;
     if (A.state.turnResume >= 0) { setGait(A.state.turnResume); A.state.turnResume = -1; }
@@ -8780,18 +8780,23 @@ function updateAnimal(A, dt) {
   A.G.duty = lerp(A.G.duty, 0.5, (1 - A.state.act) * clamp(A.state.boost - 1, 0, 1));   // turning on the spot: hooves spend less time down so they keep up
   const moving = target > 0 || A.state.v > 0.03 || A.state.turnTo !== null || Math.abs(A.state.bend) > 0.01;
   if (!A.state.idle) A.state.phase = frac(A.state.phase + dt * A.state.boost * (1 - 0.85 * A.state.skid) / A.G.T);   // skid: hooves braced, the stride clock nearly stops
+  if (A.state.flight) advanceJump(A,dt,hoofSound);
   updateLegStates(A, dt, moving);
 
-  poseTrunk(A); poseSecondary(A, dt); A.group.updateMatrixWorld(true);
+  poseTrunk(A); poseSecondary(A, dt);
+  if (A.state.flight) jumpPose(A);
+  A.group.updateMatrixWorld(true);
   hIdleNeck(A);   // 1.8.39-Anim: one-head horse idles
   const [oF, oH] = solveAllLegs(A);
   for (const L of A.legs) L.over0 = L.over;   // 1.7.3-Gait: over-reach before the body sinks (the re-solve below hides it)
   // if a planted leg cannot reach, sink that end of the body just enough (this is what makes the trunk vault)
   const dF = oF > 0 ? Math.min(oF * 1.2, 0.9 * dt) : -0.3 * dt, dH = oH > 0 ? Math.min(oH * 1.2, 0.9 * dt) : -0.3 * dt;
   A.state.dropF = clamp(A.state.dropF + dF, 0, 0.2); A.state.dropH = clamp(A.state.dropH + dH, 0, 0.2);
-  if (oF > 0 || oH > 0) { poseTrunk(A); A.group.updateMatrixWorld(true); solveAllLegs(A); }
+  if (A.state.flight && (oF > 0 || oH > 0)) {
+    A.B.body.position.y -= Math.max(oF,oH)*1.15;
+    A.group.updateMatrixWorld(true); solveAllLegs(A);
+  } else if (oF > 0 || oH > 0) { poseTrunk(A); A.group.updateMatrixWorld(true); solveAllLegs(A); }
   for (const u of A.hairU) { u.uTime.value = A.state.time; u.uWind.value = A.state.wind; u.uStrand.value = HAIR.on ? HAIR.strand : 0; u.uGust.value = HAIR.gust; }
-  if (A.state.flight) jumpPose(A,sstep);
   xrayPmSync(A);
   pmDecideTick(A);   // 1.8.39-Pushmi: before the rider is posed
   pmFlipWait(A);
@@ -9273,7 +9278,7 @@ window.addEventListener('keydown', e => {
   if (e.code.startsWith('Arrow')) e.preventDefault();
   if (rfKey(PLAYER.animal.rider, e)) return;
   if (e.code.startsWith('Digit')) { const n = +e.code.slice(5); if (n >= 1 && n <= 5 && canUse(gaitButtons[n - 1])) setGait(n - 1, true); return; }
-  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) rearUp(); return; }
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { introStop(); startJump(PLAYER.animal); } return; }
   if (e.repeat) return;
   if (e.code === 'KeyQ') { turnBy(1); return; }
   if (e.code === 'KeyE' && e.shiftKey) { turnBy(-1); return; }
@@ -9849,7 +9854,7 @@ function frame(now) { const A = PLAYER.animal;
   // the world follows whoever you steer (the horse, or the rider on foot): camera, light, ground, grass, hills
   if (REC.pos < 0) {   // Crossing: on a recorded frame the camera is locked on him in recFrame instead
   const key0 = camKey; camTarget(A, _camT);
-  if (A.state.flight && camKey === 'horse') _camT.set(A.state.x, A.group.position.y*.38, A.state.z);
+  if (A.state.flight && camKey === 'horse') _camT.set(A.state.x, Math.max(0,A.state.flight.lift)*.38, A.state.z);
   if (camKey !== key0) camOff.subVectors(camFoc, _camT);
   camOff.multiplyScalar(Math.exp(-4 * dt)); camFoc.copy(_camT).add(camOff);
   pmCamFly(dt);   // Pushmi: flying over to the new leader after a 180
