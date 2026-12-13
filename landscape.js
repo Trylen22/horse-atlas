@@ -82,8 +82,6 @@ function ranges(scene,noise) {
   for (const [k,R,base,height,ink,haze] of [
     [3,1280,.125,.205,0x849eb5,0xe4e2d6],
     [2,760,.075,.165,0x607e95,0xc7d4d8],
-    [1,410,.045,.114,0x496e74,0xb6c6c5],
-    [0,238,.022,.085,0x40655b,0x92aaa0]
   ]) {
     const start=pos.length/3, mist=new T.Color(haze);
     function profile(a) {

@@ -1,4 +1,4 @@
-import {storm} from "./landmarks.js";
+import {storm,landmarks} from "./landmarks.js";
 import {scenery} from "./scenery.js";
 import {jumpPlan,startJump} from './jump.js';
 import {clearOfRail} from './ragdoll.js';
@@ -317,7 +317,7 @@ export function buildField(scene, random, sunDir) {
   storm(fixtures,random);
   const shade=shadeMap(fixtures);
   shade.grid=survey();
-  const woods=scenery(scene,random),stream=water(scene),eye=new T.Vector3();
+  const sites=landmarks(scene,random),woods=scenery(scene,random),stream=water(scene),eye=new T.Vector3();
   // Lamplight: window panes, gable louvres and the aisle bulbs warm up
   // after dusk, and one lamp inside the doorway lights the aisle and the apron.
   const glass=new T.MeshBasicMaterial({color:0x263332,toneMapped:false});
@@ -331,19 +331,33 @@ export function buildField(scene, random, sunDir) {
   const light=new T.PointLight(0xffb45e,0,26,1.7);
   light.position.set(-9,3.1,-27.5);
   scene.add(light);
+  const stats={reflectionCalls:0};
   let fieldRenderer;
   function update(camera,x,z,quality,shadow,t,target,examining) {
+    sites.update(x,z,t);
     woods.update(x,z,t);
     stream.clock.value=t;
     shade.grid.refresh(x,z);
     eye.copy(camera.position);
-    if(!examining) {
+    if(!examining && target) {
       const p=camera.position;
+      if(Math.hypot(x,z+560)<44) {
+        for(const wall of [[-20.5,-7.5,-581,-569],[-18.5,-11.5,-569,-563],
+          [-3.7,-3.23,-570,-550],[3.23,3.7,-570,-550]]) {
+          const d=hit(wall,target.x,target.z,p.x-target.x,p.z-target.z,.16);
+          if(d<1 && d>.02)p.lerp(target,1-d*.94);
+        }
+        if(Math.abs(x)<4 && Math.abs(z+560)<12)p.y=Math.min(3.31,p.y);
+      }
+      if(region.inPass(x,z)) {
+        p.y=Math.min(p.y,target.y+2.6);
+        if(p.z>-2033 && z<-2034)p.lerp(target,1-(-2033-z)/(p.z-z));
+      }
       p.y=Math.max(p.y,region.height(p.x,p.z)+.55);
       for(let i=1;i<=10;i++) {
         const a=i/10,u=target.x+(p.x-target.x)*a,v=target.z+(p.z-target.z)*a;
         if(region.height(u,v)+.28>target.y+(p.y-target.y)*a){
-          p.lerp(target,1-(i-1)*.1); break;
+          p.lerp(target,1-Math.max(.05,(i-1)*.1)); break;
         }
       }
       camera.lookAt(target);
@@ -356,10 +370,12 @@ export function buildField(scene, random, sunDir) {
     stable.visible = hit(barn,x,z,dx,dz,0)>1;
     details.visible = camera.position.distanceTo(stable.position)<25+24*quality;
     shade.enabled.value=shadow;
+    stats.reflectionCalls=stream.mirror(fieldRenderer,camera,x,z);
   }
   // What the farm does with the time of day (daynight.js onTime).
   const dark=new T.Color(0x263332), warm=new T.Color().setRGB(1,.70,.34);
   function time(now) {
+    sites.time(now);
     woods.time(now);
     stream.time(now);
     fieldRenderer=now.renderer;
@@ -369,7 +385,7 @@ export function buildField(scene, random, sunDir) {
     panes.visible=now.lamps>0;
     glass.color.copy(dark).lerp(warm,now.lamps);
   }
-  return {update,shade,time,woods,restore(camera,target){
+  return {update,shade,time,woods,stats,restore(camera,target){
     camera.position.copy(eye);camera.lookAt(target);
   }};
 }

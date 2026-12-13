@@ -186,18 +186,61 @@ export function surfaceShader(mat,shade) {
 
 export function water(scene) {
   const clock={value:0},sky={value:new T.Color()};
-  const mat=new T.MeshLambertMaterial({color:0x2b6869});
+  // A small second view of the bank, sky and structures only. Project in
+  // world space so ripples slide across the image as the horse moves.
+  const reflection=new T.WebGLRenderTarget(640,384);
+  const reflected=new T.PerspectiveCamera(),aim=new T.Vector3(),matrix=new T.Matrix4();
+  const strength={value:0};
+  const mat=new T.MeshLambertMaterial({color:0x24595c});
+  function mirror(renderer,camera,x,z) {
+    const d=bank(x,z);
+    strength.value=ramp(59,22,d);
+    if(!strength.value || camera.position.y<=-1)return 0;
+    reflected.copy(camera,false); reflected.layers.set(1);
+    reflected.position.y=-2-camera.position.y;
+    camera.getWorldDirection(aim); aim.y*=-1;
+    reflected.lookAt(aim.add(reflected.position));
+    reflected.updateMatrixWorld();
+    matrix.multiplyMatrices(reflected.projectionMatrix,reflected.matrixWorldInverse);
+    const old=renderer.getRenderTarget(), background=scene.background,shadow=renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate=false;
+    scene.background=sky.value;
+    renderer.setRenderTarget(reflection);
+    renderer.render(scene,reflected);
+    renderer.setRenderTarget(old);
+    renderer.shadowMap.autoUpdate=shadow;
+    scene.background=background;
+    return renderer.info.render.calls;
+  }
   mat.onBeforeCompile=sh=>{
-    Object.assign(sh.uniforms,{waterTime:clock,skyLight:sky});
-    sh.vertexShader='varying vec2 waterXZ;\n'+sh.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nwaterXZ=position.xy;');
-    sh.fragmentShader='varying vec2 waterXZ; uniform float waterTime; uniform vec3 skyLight;\n'+
-      sh.fragmentShader.replace('#include <opaque_fragment>',`
+    Object.assign(sh.uniforms,{waterTime:clock,skyLight:sky,mirrorMatrix:{value:matrix},
+      reflectedView:{value:reflection.texture},bankStrength:strength});
+    sh.vertexShader='varying vec2 waterXZ; varying vec4 projected; uniform mat4 mirrorMatrix;\n'+
+      sh.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        waterXZ=position.xy;
+        projected=mirrorMatrix*modelMatrix*vec4(position,1.);`);
+    sh.fragmentShader=`varying vec2 waterXZ; varying vec4 projected;
+      uniform sampler2D reflectedView;
+      uniform float waterTime,bankStrength; uniform vec3 skyLight;
+      float wave(vec2 v){
+        vec3 a=fract(v.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);
+      }
+      float ripple(vec2 p){
+        vec2 a=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+        return mix(mix(wave(a),wave(a+vec2(1.,0.)),f.x),
+                   mix(wave(a+vec2(0.,1.)),wave(a+1.),f.x),f.y);
+      }
+    `+sh.fragmentShader.replace('#include <opaque_fragment>',`
       vec2 p=waterXZ; float t=waterTime;
-      float r=sin(p.y*21.+sin(p.x*3.+t)+t*1.4)*sin(p.y*17.-p.x*5.-t)*sin(p.x*7.+p.y*13.+t*.6);
+      float r=ripple(p*vec2(1.8,8.)+vec2(.48,-.85)*t)
+            +.5*ripple(p*vec2(7.,21.)+vec2(-.74,.24)*t)-.75;
       float fresnel=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
-      outgoingLight=mix(outgoingLight,skyLight,.10+.38*fresnel+.09*r);
-      outgoingLight+=skyLight*(.66*smoothstep(.72,1.,r));
+      vec2 uv=.5+.5*projected.xy/projected.w;
+      vec3 bankView=texture2D(reflectedView,uv+vec2(.008,.044)*r).rgb;
+      vec3 reflected=mix(skyLight,bankView,bankStrength);
+      outgoingLight=mix(outgoingLight,reflected,.22+.53*fresnel+.11*r);
+      outgoingLight+=skyLight*(.44*smoothstep(.41,.67,r));
       #include <opaque_fragment>`);
   };
   const sheet=new T.PlaneGeometry(3200,3200,1,400);
@@ -208,5 +251,5 @@ export function water(scene) {
   lake.receiveShadow=true;scene.add(lake);
   const river=new T.Mesh(new T.PlaneGeometry(400,3300),mat);
   river.rotation.x=-Math.PI/2;river.position.set(-1490,-35,-1150);scene.add(river);
-  return {clock,time(now){sky.value.copy(now.horizonFar).lerp(now.horizonSun,.35);}};
+  return {clock,mirror,time(now){sky.value.copy(now.horizonFar).lerp(now.horizonSun,.35);}};
 }

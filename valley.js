@@ -2,7 +2,7 @@
 import * as T from 'three';
 
 export const places = {
-  farm:[0,0], mill:[0,-560], homestead:[-904,-612], orchard:[890,-466],
+  farm:[0,0], mill:[0,-560], homestead:[-904,-612], orchard:[757,-471],
   meadow:[-870,-1240], lake:[-96,-1240], creek:[920,-1210],
   forest:[-866,-1860], lookout:[-1040,-2360], falls:[480,-2040],
   hidden:[480,-2330], upper:[1080,-1880], ridge:[-295,-2500]
@@ -128,6 +128,13 @@ export function pace(s) {
 }
 export function walkable(x,z) {
   if(z>298 || x<gorge(z)+25 || x>east(z) || z<north(x)) return false;
+  // Buildings, trusses and the wheel pit are solid in either direction.
+  if(x>-20.8 && x<-7.4 && z>-581 && z<-569 ||
+     x>-18.8 && x<-11.2 && z>-570 && z<-562 ||
+     abs(abs(x)-3.43)<.64 && abs(z+560)<10.38 ||
+     abs(x+916)<5 && abs(z+620)<4.1 ||
+     abs(x-757)<1.9 && abs(z+471)<1.42 ||
+     abs(Math.hypot(x+1040,z+2360)-5)<1 && (abs(x+1040)>1.16 || z<-2360)) return false;
   if(height(x,z)<-1.58) return false;
   const dx=height(x+.7,z)-height(x-.7,z),dz=height(x,z+.7)-height(x,z-.7);
   return dx*dx+dz*dz<1.21;
@@ -159,13 +166,14 @@ export function align(group,flight) {
 }
 
 // Survey stakes. Subdivide twice with corner cutting, retaining the ends at junctions.
-const {mill,homestead,orchard,meadow:flowers,forest:pines,lookout,upper,ridge}=places;
+const orchard=[757,-467],lookout=[-1040,-2350];
+const {mill,homestead,meadow:flowers,forest:pines,upper,ridge}=places;
 export const trails=[
-  [[3,-23],[3.25,-40],[4,-56],[19,-91],[-15,-172],[-58,-260],[-22,-345],[24,-444],[0,-501],[0,-538],mill,[0,-615],[-46,-716],[-55,-856],[-96,-972]],
+  [[3,-23],[3.25,-40],[4,-56],[19,-91],[-15,-172],[-58,-260],[-22,-345],[24,-444],[0,-501],[0,-538],mill,[0,-615],[-46,-716],[-55,-856],[-96,-994],[-96,-1047]],
   [[0,-538],[-65,-528],[-192,-420],[-371,-435],[-570,millRun(-570)+67],[-570,millRun(-570)-64],[-704,-677],homestead],
   [[0,-538],[58,-503],[181,-417],[345,-397],[517,-320],[711,-375],orchard],
   [homestead,[-942,-796],[-786,-967],[-918,-1124],flowers,[-782,-1480],[-888,-1705],pines,[-1000,-2060],[-939,-2182],lookout],
-  [flowers,[-650,-1254],[-494,-1308],[-432,-1165],[-397,-1005],[-248,-918],[-96,-972]],
+  [flowers,[-650,-1254],[-494,-1308],[-432,-1165],[-397,-1005],[-248,-918],[-96,-994]],
   [[-55,-856],[95,-829],[outlet(-830)-74,-830],[outlet(-830)+82,-830],[537,-947],[710,-1043],[850,-1210],[990,-1210],[1150,-1340],[1094,-1670],upper],
   [orchard,[1010,-350],[1180,-420],[1200,-735],[1065,-901],[1097,-1107],[990,-1210]],
   [pines,[-639,-1805],[-520,-1690],[-220,-1623],[47,-1689],[inlet(-1720)-65,-1720],[inlet(-1720)+63,-1720],[503,-1857],[517,-1982],[513,-2026],[494,-2035],[486,-2036]],

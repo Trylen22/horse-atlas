@@ -954,6 +954,8 @@ sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.025; sun.shadow.radius = 3;
 scene.add(sun, sun.target);
 const hemi = new THREE.HemisphereLight(0xc4d8f0, 0x5d7038, 1.25);
 scene.add(hemi);
+// The mirrored bank uses the same sun and sky light as the world.
+hemi.layers.enable(1);sun.layers.enable(1);
 
 /* ───────────────────────────── environment ───────────────────────────── */
 const activeField = buildField(scene, mulberry, sunDir);
@@ -10000,7 +10002,7 @@ function frame(now) { const A = PLAYER.animal;
   daylight.update(rdt);
   sounds.update(rdt, soundOn, daylight.night, Math.abs(A.state.v), !A.state.gait && Math.abs(A.state.v) < 0.1, region?.waterSound(hx,hz));
   let cx = sx, cz = sz, half = daylight.reach;
-  if(region)half+=16*sstep(0,35,Math.max(Math.abs(hx)-52,Math.abs(hz)-36));
+  if(region)half+=18*sstep(0,35,Math.max(Math.abs(hx)-52,Math.abs(hz)-36));
   if (A.long.n && A.long.farShadow) {
     let x0 = hx, x1 = hx, z0 = hz, z1 = hz;
     for (const S of A.long.sections.slice(0, A.long.n)) { const p = S.group.position; x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }

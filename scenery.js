@@ -22,7 +22,7 @@ export function builder(parent,mat=paint) {
     for(const [kind,parts] of batches) {
       const mesh=new T.InstancedMesh(forms[kind],mat,parts.length);
       parts.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c);});
-      mesh.receiveShadow=true; mesh.castShadow=shadow;
+      mesh.receiveShadow=true; mesh.castShadow=shadow; mesh.layers.enable(1);
       parent.add(mesh);
     }
     batches.clear();
@@ -157,8 +157,8 @@ export function scenery(scene,random) {
     for(let k=0;k<310;k++) {
       const x=x0+r()*SIZE,z=z0+r()*SIZE;
       if(Math.abs(x)<59 && Math.abs(z)<44 || Math.abs(x)<32 && Math.abs(z+560)<36 ||
-         Math.hypot(x+904,z+612)<24 || Math.abs(x-890)<80 && Math.abs(z+466)<62 ||
-         Math.hypot(x+1040,z+2360)<17 || Math.abs(x-480)<34 && z<-1970 && z>-2190)continue;
+         Math.hypot(x+904,z+612)<24 || Math.abs(x-757)<80 && Math.abs(z+471)<62 ||
+         Math.abs(x+96)<10 && Math.abs(z+1024)<43 || Math.hypot(x+1040,z+2360)<17 || Math.abs(x-480)<34 && z<-1970 && z>-2190)continue;
       const wood=forest(x,z),field=meadow(x,z),grove=noise(x,z,46);
       const water=bank(x,z);
       const chance=(.012+.37*ramp(.46,.84,grove)+wood*.61)*(1-ramp(.12,.58,field));
@@ -170,15 +170,15 @@ export function scenery(scene,random) {
       tree(x,z,h,needle,c);
     }
     // Scattered windbreaks, fruit rows, the dry stone southern boundary.
-    for(let x=820;x<=960;x+=10)for(let z=-516;z<=-416;z+=10) {
-      if(x>=x0 && x<x0+SIZE && z>=z0 && z<z0+SIZE && trailDistance(x,z)>3 && Math.hypot(x-890,z+466)>8)
+    for(let x=687;x<=827;x+=10)for(let z=-521;z<=-421;z+=10) {
+      if(x>=x0 && x<x0+SIZE && z>=z0 && z<z0+SIZE && trailDistance(x,z)>3 && Math.hypot(x-757,z+471)>8)
         tree(x,z,5+r()*1.8,false,0x739532);
     }
     if(z0<=300 && z0+SIZE>300)for(let x=x0;x<x0+SIZE;x+=1.5)
       for(let k=0;k<4;k++) stone.box(x,ground(x,300)+k*.49,300,1.52,.52,1.6-k*.17,k%2?0x777765:0x99947d,0,r()*.09);
     for(let k=0;k<36;k++) {
       const x=x0+r()*SIZE,z=z0+r()*SIZE;
-      if(Math.abs(x-480)<60 && Math.abs(z+2040)<120 || Math.abs(x)<56 && Math.abs(z)<40 || trailDistance(x,z)<3 || inPass(x,z))continue;
+      if(Math.abs(x-757)<82 && Math.abs(z+471)<55 || Math.abs(x-480)<60 && Math.abs(z+2040)<120 || Math.abs(x)<56 && Math.abs(z)<40 || trailDistance(x,z)<3 || inPass(x,z))continue;
       const y=ground(x,z),s=.2+r()**3*(y>80?6:1.35);
       if(noise(x,z,48)<.56 && y<70 && bank(x,z)>3)continue;
       stone.part('rock',x,y,z,s*1.4,s*.85,s,0x787867,r(),r()*6);
@@ -194,7 +194,7 @@ export function scenery(scene,random) {
     for(const {x,z,y,w,h,c,needle} of trees) {
       trunk.part('pole',x,y+h*.26,z,h*.024,h*.55,h*.024,0x594331);
       for(let l=0;l<3;l++)(needle?conifer:broad).part('leaves',x,y,z,w,h,w,c,0,x+l*1.047);
-      if(!needle && Math.abs(x-890)<80 && Math.abs(z+466)<62)
+      if(!needle && Math.abs(x-757)<80 && Math.abs(z+471)<62)
         for(let l=0;l<24;l++)trunk.part('rock',x+1.9*Math.sin(l),y+2.4+r()*1.6,z+1.9*Math.cos(l),.12,.14,.12,0xca3920);
     }
     const lush=meadow(x0+48,z0+48)>.12;

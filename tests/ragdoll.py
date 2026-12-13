@@ -1,4 +1,4 @@
-"""Run with Chrome and the farm served on 8443. Pass --sheet to refresh the study."""
+"""Run with Chrome and the farm served on 8445. Pass --sheet to refresh the study."""
 import base64
 import io
 import math
@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 from playwright.sync_api import sync_playwright
 
-URL = 'http://127.0.0.1:8443/'
+URL = 'http://127.0.0.1:8445/'
 OUT = Path('docs/world/ragdoll')
 
 
@@ -24,11 +24,11 @@ def load(browser, manual=False):
         body = response.text().replace('function frame(now) {', '''
           window.field = () => {
             const {x,z}=PLAYER.animal.state;
-            ground.position.set(Math.round(x/GROUND_TILE)*GROUND_TILE,0,Math.round(z/GROUND_TILE)*GROUND_TILE);
+            ground.update(x,z);
             updateLandscape(camera,grassQ.density);
             grassU.uCenter.value.set(x,z);
             updateGrass(x,z);
-            updateField(camera,x,z,grassQ.density,sun.castShadow);
+            updateField(camera,x,z,grassQ.density,sun.castShadow,PLAYER.animal.state.time,controls.target,true);
             sun.target.position.set(x,.9,z);
             sun.position.copy(sun.target.position).addScaledVector(sunDir,40+daylight.reach);
           };

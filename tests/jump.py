@@ -27,7 +27,7 @@ def study(browser):
           window.field = () => {
             const {x,z}=PLAYER.animal.state;
             updateGrass(x,z);
-            updateField(camera,x,z,grassQ.density,sun.castShadow);
+            updateField(camera,x,z,grassQ.density,sun.castShadow,PLAYER.animal.state.time,controls.target,true);
             sun.target.position.set(x,.9,z);
             sun.position.copy(sun.target.position).addScaledVector(sunDir,43.6);
           };
