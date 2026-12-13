@@ -895,6 +895,8 @@ function drawView(A) {
   renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H); BENCH.last = BENCH.cams.over; BENCH.lastT.copy(BENCH.tgt.over);
 }
 controls.target.set(0.15, 1.12, 0);
+// Leave room for the muzzle and tail in a full-height portrait viewport.
+camera.position.sub(controls.target).multiplyScalar(Math.max(1, .69 / camera.aspect)).add(controls.target);
 controls.enableDamping = true; controls.dampingFactor = 0.08;
 controls.enablePan = false; controls.minDistance = 2.2; controls.maxDistance = 28;
 controls.maxPolarAngle = Math.PI / 2 - 0.02;
@@ -9103,6 +9105,7 @@ const menu = document.getElementById('playMenu'), menuToggle = document.getEleme
 function setMenu(open) {
   menu.hidden = !open;
   menuToggle.setAttribute('aria-expanded', String(open));
+  frameAboveSheet();
 }
 menuToggle.onclick = e => {
   setMenu(menu.hidden);
@@ -9120,15 +9123,28 @@ window.addEventListener('keydown', e => {
   menuToggle.focus({preventScroll:true});
 }, true);
 
+// Shift only the projection so the sheet leaves the horse in view without
+// changing the player's orbit, zoom or the size of the WebGL drawing buffer.
+const sheet = matchMedia('(max-width: 760px)');
+function frameAboveSheet() {
+  if (menu.hidden || !sheet.matches) {
+    if (camera.view?.enabled) camera.clearViewOffset();
+    return;
+  }
+  const w = viewEl.clientWidth, h = viewEl.clientHeight;
+  const offset = Math.max(0, (h - menu.getBoundingClientRect().top - 54) / 2);
+  camera.setViewOffset(w, h, 0, offset, w, h);
+}
+new ResizeObserver(frameAboveSheet).observe(menu);
+
 // Resize the overlay independently of the orbit camera.
 {
   const edge = document.getElementById('split');
-  const sheet = matchMedia('(max-width: 760px)');
   let start, size;
   const coordinate = e => sheet.matches ? e.clientY : e.clientX;
   edge.onpointerdown = e => {
     start = coordinate(e);
-    size = sheet.matches ? menu.offsetHeight : menu.offsetWidth;
+    size = sheet.matches ? document.getElementById("panel").offsetHeight : menu.offsetWidth;
     edge.setPointerCapture(e.pointerId);
     e.preventDefault();
   };
@@ -9304,6 +9320,7 @@ document.getElementById('pmJogReset').addEventListener('click', () => { if (PLAY
 function resizeView() { const A = PLAYER.animal;
   const w = viewEl.clientWidth || innerWidth, h = viewEl.clientHeight || innerHeight;
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  frameAboveSheet();
   drawView(A);
 }
 window.addEventListener('resize', resizeView);
@@ -9698,7 +9715,7 @@ document.getElementById('bNextV').addEventListener('click', benchNext);
 document.getElementById('bPlayV').addEventListener('click', benchPlay);
 // keys (capture, ahead of the game's own keys): . / , = next / previous frame; the arrows too while paused (they steer while playing); numpad 1 / 3 / 0 = views (1-5 are the gaits)
 window.addEventListener('keydown', e => {
-  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (e.target.matches('input:not([type=range]):not([type=checkbox]),textarea,select,[contenteditable]')) return;
   const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
   if (e.code === 'Period' || (BENCH.paused && e.code === 'ArrowRight')) { stop(); benchNext(); }
   else if (e.code === 'Comma' || (BENCH.paused && e.code === 'ArrowLeft')) { stop(); benchBack(); }
