@@ -8788,6 +8788,7 @@ function updateAnimal(A, dt) {
     A.state.sliding = null;
   }
   if (CORNER.R) reverseStep(A, dt);   // 1.7.11-Long: backing up along his own path
+  if (region && !A.wrap) region.contain(A.state);
   A.group.position.set(A.state.x + Math.cos(A.state.yaw) * CORNER.offF, CORNER.liftF, A.state.z - Math.sin(A.state.yaw) * CORNER.offF); A.group.rotation.set(0, A.state.yaw, CORNER.pitchF);   // 1.7.11-Long: + his jump over his own body
   A.group.updateMatrixWorld(true); _gqi.copy(A.group.quaternion).invert();
   A.state.skid = damp(A.state.skid, slowing(A) && A.state.v > 0.4 ? 1 : 0, slowing(A) ? 9 : target > A.state.v + 0.5 || A.state.skidEnd ? 16 : 4, dt);
@@ -9808,6 +9809,7 @@ document.getElementById('bReset').addEventListener('click', () => { benchReset()
 const speedEl = document.getElementById('speed');
 let last = performance.now(), shownKmh = -1;
 const prev = new V3();
+let followLag = 0;
 // Keep the original rig and world intact. Only run the horse while scanning.
 let atlas, exchange, studying = false, opening = false;
 const examine = document.getElementById('examine');
@@ -9898,8 +9900,13 @@ function frame(now) { const A = PLAYER.animal;
   camOff.multiplyScalar(Math.exp(-4 * dt)); camFoc.copy(_camT).add(camOff);
   pmCamFly(dt);   // Pushmi: flying over to the new leader after a 180
   }
-  if (region && !exchange && REC.pos < 0 && !BENCH.on)
-    camera.position.sub(controls.target).applyAxisAngle(YA,A.state.yaw-previousYaw).add(controls.target);
+  // Filter changes of heading without overriding the player's orbit or zoom.
+  if (region && !exchange && REC.pos < 0 && !BENCH.on) {
+    followLag += wrapPi(A.state.yaw - previousYaw);
+    const turn = followLag * (1 - Math.exp(-9 * dt));
+    followLag -= turn;
+    camera.position.sub(controls.target).applyAxisAngle(YA, turn).add(controls.target);
+  } else followLag = 0;
   _t.subVectors(camFoc, prev); camera.position.add(_t); controls.target.add(_t); if (REC.pos < 0) pmCamPull(); introOrbit(A, dt); controls.update();
   if (exchange) atlasFrame(A, now);
   const hx = benchViewOn() ? BENCH.cx : camFoc.x, hz = benchViewOn() ? BENCH.cz : camFoc.z;   // (bench: ground, grass, shadows round the crossing)

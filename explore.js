@@ -23,6 +23,13 @@ export function align(group) {
   group.quaternion.premultiply(tilt.setFromUnitVectors(up,normal));
   group.updateMatrixWorld(true);
 }
+// The steering rays handle normal approaches. Also bound forced motion
+// (a skid, reverse or pivot) before solving the feet.
+export function contain(s) {
+  const limit = extent - 1.85;
+  s.x = T.MathUtils.clamp(s.x,-limit,limit);
+  s.z = T.MathUtils.clamp(s.z,-limit,limit);
+}
 export function pace(s) {
   const grade = height(s.x+Math.cos(s.yaw),s.z-Math.sin(s.yaw))-height(s.x,s.z);
   return 1-.42*Math.max(0,grade);
@@ -147,7 +154,7 @@ function woodland(part,r,shadow) {
       part('stone',s*151,.4,a,2,.7+r()*2,2.9,0x676e62,r()-.5);
     }
   }
-  for(const [x,z] of [[-44,-43],[-62,32],[29,37],[99,81],[87,-93],[-105,-83],[-97,92],[14,117],[-22,-84]]) {
+  for(const [x,z] of [[-44,-43],[-62,32],[29,37],[99,81],[87,-93],[-105,-83],[-97,92],[14,117],[-24,-61]]) {
     for(let i=0;i<17;i++) pine(x+r()*19-10,z+r()*17-8,4+8*r());
     walls.push([x-10,x+10,z-8,z+9]);
   }
@@ -348,8 +355,9 @@ function aisle(camera,target) {
     const near=Math.max(0,Math.min(a,c),Math.min(u,v));
     if(near<1 && near<=Math.min(Math.max(a,c),Math.max(u,v))) p.lerp(target,1-near);
   }
-  if(Math.abs(p.x)<9 && Math.abs(p.z+80)<10.3 ||
-     Math.abs(target.x)<4 && Math.abs(target.z+80)<10.3) p.y=Math.min(3.94,p.y);
+  const clearance=Math.min(Math.max(Math.abs(p.x)-9,Math.abs(p.z+80)-10.3),
+    Math.max(Math.abs(target.x)-4,Math.abs(target.z+80)-10.3));
+  p.y=T.MathUtils.lerp(Math.min(3.94,p.y),p.y,T.MathUtils.smoothstep(clearance,0,5));
 }
 
 function resident(make,x,z,yaw,coat) {
