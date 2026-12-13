@@ -1,3 +1,5 @@
+import { splitHead, grainMap, boneMaterial } from './specimen.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -36,7 +38,7 @@ const layout = `
 <button id="skip">Skip transition</button>
 <dialog aria-label="About this model">
   <h2>About this model</h2>
-  <p>The 177 selectable pieces include fused bones and individual teeth. Confidence describes identification in this model.</p>
+  <p>The photographed skull is split approximately at the jaw. Choosing a tooth switches to the segmented SA Anatomy head. The 177 selectable pieces include fused bones and individual teeth. Confidence describes identification in this model.</p>
   <p>There are 17 thoracic vertebrae and 17 rib pairs (usually 18 each). The withers peak at T9 instead of T4–T6. The skull, sacrum, each hip bone and each radius–ulna are fused.</p>
   <p>Two upper incisors share one piece. Each arcade has eight cheek teeth with uncertain identities. Canines, hyoid, sternum, costal cartilages, splints, proximal sesamoids, navicular bones, separate fibulae, accessory carpals and fused first/second tarsals are absent. C2 in the carpus has a small palmar artifact.</p>
   <h2>Sources</h2>
@@ -57,7 +59,7 @@ function silhouette(meshes, region) {
     ctx.fillStyle = active ? '#87decc' : '#717980';
     for (const m of meshes) {
       if ((m.bone.region === region) !== active) continue;
-      const g = m.geometry, p = g.attributes.position;
+      const g = m.artist.geometry, p = g.attributes.position;
       const tri = [new V(), new V(), new V()];
       ctx.beginPath();
       for (let i=0; i<(g.index?.count ?? p.count); i+=3) {
@@ -81,8 +83,9 @@ function silhouette(meshes, region) {
 
 export async function createAtlas(back) {
   const loader = new GLTFLoader();
-  const [{bones}, {scene:skeleton}] = await Promise.all([
-    fetch('data/bones.json').then(r=>r.json()), loader.loadAsync('assets/skeleton-bones.glb')
+  const [{bones}, {scene:skeleton}, photo, buffer] = await Promise.all([
+    fetch('data/bones.json').then(r=>r.json()), loader.loadAsync('assets/skeleton-bones.glb'),
+    loader.loadAsync('assets/skull-photo.glb'), fetch('assets/occlusion.bin').then(r=>r.arrayBuffer())
   ]);
   const dialog = document.createElement('dialog');
   dialog.id = 'atlas';
@@ -100,19 +103,36 @@ export async function createAtlas(back) {
   orbit.maxDistance = 15;
   orbit.zoomToCursor = true;
   const ivory = new T.MeshStandardMaterial({color:0xeadac0,roughness:.68,side:T.DoubleSide});
-  const selected = ivory.clone(), hovered = ivory.clone();
-  selected.color.set(0x54d8c2); selected.emissive.set(0x07483b);
-  hovered.color.set(0xffbf62); hovered.emissive.set(0x763200);
-  scene.add(skeleton,new T.HemisphereLight(0xfffaff,0x9b8875,1.25));
-  for (const [x,y,z,power,color] of [[3,5,-4,2.3,0xfff8ea],[-2,3,4,2,0xdbeaff],[-4,1,-1,.65,0xffefdb]]) {
+  const env=new RoomEnvironment(), pmrem=new T.PMREMGenerator(renderer);
+  scene.environment=pmrem.fromScene(env,.06).texture;
+  scene.environmentIntensity=.36;
+  env.dispose(); pmrem.dispose();
+  const scan=photo.scene.getObjectByName('skull_photo');
+  const parts=splitHead(scan,bones), grain=grainMap(), plane={value:-5};
+  let offset=0;
+  function paint(m) {
+    m.material=m.base;
+    m.base.emissive.set(m===hot?0x87420c:m===choice && scope!=='bone'?0x036350:0);
+  }
+  for (const [x,y,z,power,color] of [[2,4,-3,2.65,0xfff6eb],[-2,2,3,2.9,0xe1edff],[-2,-1,-2,.48,0xffd7b2]]) {
     const light = new T.DirectionalLight(color,power);
     light.position.set(x,y,z);
     scene.add(light);
   }
-  const meshes = bones.map(bone=>{
+  scene.add(skeleton);
+  const meshes = bones.map((bone,i)=>{
     const m = skeleton.getObjectByName(bone.id);
     m.bone = bone;
-    m.material = ivory;
+    const count=m.geometry.attributes.position.count;
+    const ao=new Uint8Array(buffer,offset,count);
+    offset+=count;
+    m.artist={geometry:m.geometry,material:boneMaterial(m,ao,grain,null,plane)};
+    if(i<2) {
+      m.geometry=parts[i];
+      m.photo={geometry:m.geometry,material:boneMaterial(m,null,grain,scan.material.map,plane)};
+      bone.note='Photographed skull and mandible, separated approximately along the bite. Select a tooth to see the labeled dental model.';
+    }
+    m.base=m.material=(m.photo||m.artist).material;
     m.box = new T.Box3().setFromObject(m);
     return m;
   });
@@ -173,8 +193,7 @@ export async function createAtlas(back) {
   function clearHover() {
     tip.hidden=true;
     if (!hot) return;
-    hot.material = hot===choice && scope!=='bone' ? selected : ivory;
-    hot=null;
+    const prev=hot; hot=null; paint(prev);
     render();
   }
   const ray = new T.Raycaster();
@@ -199,7 +218,7 @@ export async function createAtlas(back) {
       clearHover();
       if (!m) return;
       hot=m;
-      m.material=hovered;
+      paint(m);
       const b=m.bone;
       tip.innerHTML=`<b>${b.name}</b><em>${b.latin}</em><small>${title(b.region)} · ${b.confidence} confidence</small><small>${b.note}</small>`;
       tip.hidden=false;
@@ -272,9 +291,15 @@ export async function createAtlas(back) {
     scope=mode;
     skeleton.visible=mode!=='head';
     if (head) head.visible=!skeleton.visible;
+    const dental=choice?.bone.region==='skull' && !choice.photo;
     for (const m of meshes) {
+      const source=dental?m.artist:m.photo||m.artist;
+      m.geometry=source.geometry;
+      m.base=source.material;
+      if(m.photo) m.box.copy(m.geometry.boundingBox || new T.Box3().setFromObject(m));
       m.visible=mode==='all' || m===choice || (mode==='region' && m.bone.region===choice.bone.region);
-      m.material=m===choice && mode!=='bone' ? selected : ivory;
+      if(!dental && m.bone.region==='skull' && !m.photo) m.visible=false;
+      paint(m);
       m.row.setAttribute('aria-pressed',m===choice);
     }
     $('#catalog').hidden=$('#labels').hidden=mode==='head';
