@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Horse Atlas · bone check</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;color:#e8e6e1;font:14px/1.4 system-ui,sans-serif;overflow:hidden}
+  #tip{position:fixed;pointer-events:none;padding:6px 10px;background:#111c;border:1px solid #333;border-radius:6px;display:none;max-width:320px}
+  #tip b{display:block;font-size:15px}#tip small{display:block;color:#9a978f}
+  #legend{position:fixed;left:14px;top:12px;font-size:12px;color:#aaa}
+  #legend span{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 6px 0 12px;vertical-align:-1px}
+  #legend b{color:#ddd;font-weight:600}
+  #count{position:fixed;right:14px;top:12px;font-size:12px;color:#888}
+</style>
+<div id="legend"><b>Bone check</b> · hover a bone</div><div id="count"></div><div id="tip"></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const COL = { 'skull':0xd8c48f, 'vertebral column':0x8fb2d8, 'thorax':0x9cc98b, 'thoracic limb':0xd99282, 'pelvic limb':0xb39ad8 };
+const conf = { high:'', medium:' (medium confidence)', low:' (low confidence)' };
+const data = await (await fetch('data/bones.json?' + Date.now())).json();
+const byId = new Map(data.bones.map(b => [b.id, b]));
+document.getElementById('legend').innerHTML += Object.entries(COL).map(([k,c]) => `<span style="background:#${c.toString(16)}"></span>${k}`).join('');
+const r = new THREE.WebGLRenderer({ antialias:true }); r.setPixelRatio(Math.min(devicePixelRatio,2)); r.setSize(innerWidth, innerHeight);
+r.toneMapping = THREE.ACESFilmicToneMapping; document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), .04).texture;
+const cam = new THREE.PerspectiveCamera(35, innerWidth/innerHeight, .01, 50); cam.position.set(0, 1.1, -4.2);
+const ctl = new OrbitControls(cam, r.domElement); ctl.target.set(0, .95, 0); ctl.enableDamping = true;
+const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(2, 4, -3); scene.add(key);
+const gltf = await new GLTFLoader().loadAsync('assets/skeleton-bones.glb?' + Date.now());
+const meshes = [];
+gltf.scene.traverse(o => {
+  if (!o.isMesh) return;
+  const id = o.name || o.parent?.name, b = byId.get(id) || byId.get(o.parent?.name);
+  o.userData.bone = b;
+  o.material = new THREE.MeshStandardMaterial({ color: COL[b?.region] ?? 0xeeeeee, roughness:.55 });
+  meshes.push(o);
+});
+scene.add(gltf.scene);
+document.getElementById('count').textContent = `${meshes.length} pieces · ${data.bones.length} named`;
+const ray = new THREE.Raycaster(), m = new THREE.Vector2(), tip = document.getElementById('tip'); let hot;
+addEventListener('pointermove', e => {
+  m.set(e.clientX/innerWidth*2-1, -e.clientY/innerHeight*2+1); ray.setFromCamera(m, cam);
+  const h = ray.intersectObjects(meshes)[0]?.object;
+  if (hot && hot !== h) hot.material.emissive.setHex(0);
+  hot = h;
+  if (!h) { tip.style.display = 'none'; return; }
+  h.material.emissive.setHex(0x333333);
+  const b = h.userData.bone || {};
+  tip.innerHTML = `<b>${b.name ?? h.name}</b>${b.latin ? `<small>${b.latin}</small>` : ''}<small>${b.region ?? ''}${conf[b.confidence] ?? ''}</small>${b.note ? `<small>${b.note}</small>` : ''}`;
+  tip.style.display = 'block'; tip.style.left = e.clientX + 14 + 'px'; tip.style.top = e.clientY + 14 + 'px';
+});
+addEventListener('resize', () => { cam.aspect = innerWidth/innerHeight; cam.updateProjectionMatrix(); r.setSize(innerWidth, innerHeight); });
+r.setAnimationLoop(() => { ctl.update(); r.render(scene, cam); });
+</script>

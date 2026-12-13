@@ -1,0 +1,11 @@
+Model Information:
+* title:	Horse Skeleton
+* source:	https://sketchfab.com/3d-models/horse-skeleton-e31cac68387d4d8e9d4eccdbc319ceab
+* author:	SA Anatomy (https://sketchfab.com/saanatomy)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Horse Skeleton" (https://sketchfab.com/3d-models/horse-skeleton-e31cac68387d4d8e9d4eccdbc319ceab) by SA Anatomy (https://sketchfab.com/saanatomy) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
