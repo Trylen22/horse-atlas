@@ -18,6 +18,9 @@
   color: #14171a;
   text-shadow: 0 1px 8px #ffffff80;
 }
+#playHeader h1 { transition: color 1.5s, text-shadow 1.5s }
+#view.night #playHeader h1 { color: var(--paper); text-shadow: 0 1px 8px #0009 }
+#panel #timeOfDay .slide { margin-top: 0 !important }
 #playHeader button, #bar, .steerF {
   pointer-events: auto;
   background: var(--pill);

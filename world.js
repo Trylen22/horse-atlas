@@ -102,7 +102,7 @@ export function buildField(scene, random, sunDir) {
   if (!FARM) {
     const texture = new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);
     texture.needsUpdate = true;
-    return {update() {}, shade:{texture,enabled:{value:false}}};
+    return {update() {}, shade:{texture,enabled:{value:false},strength:{value:1}}};
   }
   const r = random(405), cube = new T.BoxGeometry(), timber = new T.MeshLambertMaterial();
   const dummy = new T.Object3D(), fixtures = new T.Group();
@@ -113,8 +113,8 @@ export function buildField(scene, random, sunDir) {
     dummy.updateMatrix();
     parts.push([dummy.matrix.clone(),new T.Color(color)]);
   }
-  function batch(parent=fixtures, geometry=cube) {
-    const mesh = new T.InstancedMesh(geometry,timber,parts.length);
+  function batch(parent=fixtures, geometry=cube, material=timber) {
+    const mesh = new T.InstancedMesh(geometry,material,parts.length);
     parts.forEach(([m,c],i)=>{ mesh.setMatrixAt(i,m); mesh.setColorAt(i,c); });
     mesh.receiveShadow = true;
     parent.add(mesh); parts = [];
@@ -232,59 +232,71 @@ export function buildField(scene, random, sunDir) {
     box(-3.9+a*1.26,.65,1,.07,.12,1,0x99a39d);
   }
   const details = batch(stable);
-  const shade=shadeMap(fixtures,sunDir);
+  const shade=shadeMap(fixtures);
+  // Lamplight: window panes, gable louvres and the aisle bulbs warm up
+  // after dusk, and one lamp inside the doorway lights the aisle and the apron.
+  const glass=new T.MeshBasicMaterial({color:0x263332,toneMapped:false});
+  for (const s of [-1,1]) for (const z of [-2,-4.7,-7.4]) for (const a of [-1,1]) for (const b of [-1,1])
+    box(s*5.125,2.4+a*.29,z+b*.31,.02,.53,.57,0xffffff);
+  box(0,5.22,.356,1.36,1.46,.012,0xffffff);
+  for (const z of [-1.8,-5.7]) box(0,3.33,z,.24,.2,.24,0xffffff);
+  const panes=batch(stable,cube,glass);
+  panes.visible=false;
+  // Outside the stable group: hiding the barn must not change the light count.
+  const light=new T.PointLight(0xffb45e,0,26,1.7);
+  light.position.set(-9,3.1,-27.5);
+  scene.add(light);
   function update(camera,x,z,quality,shadow) {
     const dx=camera.position.x-x, dz=camera.position.z-z;
     stable.visible = hit(barn,x,z,dx,dz,0)>1;
     details.visible = camera.position.distanceTo(stable.position)<25+24*quality;
     shade.enabled.value=shadow;
   }
-  return {update,shade};
+  // What the farm does with the time of day (daynight.js onTime).
+  const dark=new T.Color(0x263332), warm=new T.Color().setRGB(1,.70,.34);
+  function time(now) {
+    shade.strength.value=now.shade;
+    shade.cast(now.renderer,now.light);
+    light.intensity=38*now.lamps;
+    panes.visible=now.lamps>0;
+    glass.color.copy(dark).lerp(warm,now.lamps);
+  }
+  return {update,shade,time};
 }
 
-// Static sun projection for distant props. The horse keeps its small, high-resolution
-// moving shadow map. Both grass and soil sample the same world-space footprint.
-function shadeMap(fixtures,sun) {
-  const cv=document.createElement('canvas');
-  cv.width=2048; cv.height=1536;
-  const g=cv.getContext('2d');
-  g.fillStyle='white';g.fillRect(0,0,cv.width,cv.height);
-  g.setTransform(16,0,0,16,1024,768);
-  g.fillStyle='#878787';
-  const m=new T.Matrix4(),v=new T.Vector3();
+// Sun or moon projection for distant props. The horse keeps its small, high-resolution
+// moving shadow map. Both grass and soil sample the same world-space footprint. The
+// fixtures are flattened along the light onto the ground in one fixed-size target, and
+// drawn again only once the light has moved a quarter of a degree.
+function shadeMap(fixtures) {
+  const target=new T.WebGLRenderTarget(2048,1536,{
+    samples:4,depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
+  const stage=new T.Scene(), camera=new T.Camera(), last=new T.Vector3();
+  const grey=new T.MeshBasicMaterial({side:T.DoubleSide,depthTest:false,toneMapped:false});
+  grey.color.setRGB(.53,.53,.53);
+  stage.background=new T.Color(1,1,1);
   fixtures.updateMatrixWorld();
   fixtures.traverse(mesh=>{
     if(!mesh.isInstancedMesh)return;
-    const radius=mesh.geometry.type==='CylinderGeometry'?1:.5;
-    for(let i=0;i<mesh.count;i++) {
-      mesh.getMatrixAt(i,m);m.premultiply(mesh.matrixWorld);
-      const points=[];
-      for(const a of [-radius,radius])for(const b of [-.5,.5])for(const c of [-radius,radius]) {
-        v.set(a,b,c).applyMatrix4(m).addScaledVector(sun,-v.y/sun.y);
-        points.push([v.x,v.z]);
-      }
-      // The convex hull of the projected corners.
-      points.sort(([a,b],[c,d])=>a-c||b-d);
-      g.beginPath();
-      for(let k=0;k<2;k++) {
-        const hull=[];
-        for(const p of points) {
-          while(hull.length>1) {
-            const a=hull.at(-2),b=hull.at(-1);
-            if((b[0]-a[0])*(p[1]-a[1])>(p[0]-a[0])*(b[1]-a[1]))break;
-            hull.pop();
-          }
-          hull.push(p);
-        }
-        for(const p of hull)g.lineTo(...p);
-        points.reverse();
-      }
-      g.fill();
-    }
+    const copy=new T.InstancedMesh(mesh.geometry,grey,mesh.count);
+    copy.instanceMatrix=mesh.instanceMatrix;
+    copy.matrixAutoUpdate=false; copy.matrix.copy(mesh.matrixWorld);
+    copy.frustumCulled=false;
+    stage.add(copy);
   });
-  const map=new T.CanvasTexture(cv);
-  map.flipY=false;
-  return {texture:map,enabled:{value:true}};
+  function cast(renderer,light) {
+    if(last.dot(light)>.99999)return;
+    last.copy(light);
+    // Shear each point down the light to y=0, then map the field to clip space.
+    const a=light.x/light.y, b=light.z/light.y;
+    camera.projectionMatrix.set(1/64,-a/64,0,0, 0,-b/48,1/48,0, 0,.01,0,-.5, 0,0,0,1);
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    const screen=renderer.getRenderTarget();
+    renderer.setRenderTarget(target);
+    renderer.render(stage,camera);
+    renderer.setRenderTarget(screen);
+  }
+  return {texture:target.texture,enabled:{value:true},strength:{value:1},cast};
 }
 
 export function receiveShade(mat, map) {
@@ -293,6 +305,7 @@ export function receiveShade(mat, map) {
     build.call(mat,shader);
     shader.uniforms.shade={value:map.texture};
     shader.uniforms.shadeOn=map.enabled;
+    shader.uniforms.shadeDepth=map.strength;
     shader.vertexShader='varying vec2 fieldUV;\n'+shader.vertexShader.replace('#include <project_vertex>',`
       #include <project_vertex>
       #ifdef USE_INSTANCING
@@ -301,11 +314,11 @@ export function receiveShade(mat, map) {
         fieldUV=(modelMatrix*vec4(transformed,1.)).xz;
       #endif
       fieldUV=fieldUV/vec2(128.,96.)+.5;`);
-    shader.fragmentShader='varying vec2 fieldUV; uniform sampler2D shade; uniform bool shadeOn;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.fragmentShader='varying vec2 fieldUV; uniform sampler2D shade; uniform bool shadeOn; uniform float shadeDepth;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec2 field=abs(fieldUV-.5)*vec2(128.,96.);
       float edge=max(field.x-${X}.0,field.y-${Z}.0);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.042,.091,.058),.88*smoothstep(1.,32.,edge));
-      if(shadeOn)diffuseColor.rgb*=texture2D(shade,fieldUV).r;`);
+      if(shadeOn)diffuseColor.rgb*=mix(1.,texture2D(shade,fieldUV).r,shadeDepth);`);
   };
 }
