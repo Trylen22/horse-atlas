@@ -233,6 +233,8 @@ document.addEventListener('pointerdown', e => {
       <button id="tK">Spook</button>
       <button id="rear" data-when="rear">Giddy up!</button>
     </div>
+    <div class="row"><button id="assist" class="pill on" aria-pressed="true">Steering assist</button></div>
+    <p class="hint">Steering assist: when you aren't driving him (the opening run, riderless after Jump off) he steers and brakes around fences, the barn and hurdles. A gait you pick, steering or a turn always wins, so you can ride him into a rail. Off: never.</p>
   </section>
   <section id="playView">
     <h2>View</h2>
@@ -3174,7 +3176,7 @@ function rfJump() { const A = PLAYER.animal;
   if (A.rider.rf.mode !== 'seated' || !A.state.ridden || !A.rider.up) return;
   if (A.state.v < 0.5) { rfToggle(); return; }
   if (A.feed.t >= 0) endFeed(A);
-  A.state.ridden = false; A.rider.rf.pendingOff = false;
+  A.state.ridden = false; A.rider.rf.pendingOff = false; A.state.userGait = false;   // riderless: he slows and steers clear himself
   A.tack.updateMatrixWorld(true); A.rider.root.localToWorld(A.rider.rf.jH.copy(A.rider.ctx.hipC));
   scene.attach(A.rider.root);
   A.rider.rf.yaw = A.state.yaw; const c = Math.cos(A.state.yaw), s = Math.sin(A.state.yaw);
@@ -7572,6 +7574,15 @@ function pickSide(A) {
 //     of the ladder (for now: clip through for 2.5 s; untangle etc. come later). Steer: he waits for the player.
 const FEN = { C: 0.8, HEAD: 1.0, STUCK: 1.5, CLIP: 2.5, SQ0: 1.7, SQ1: 2.6 }, _fp = [];
 const stopDist = v => v <= 0 ? 0 : v / 0.55 - 2.4 / 0.3025 * Math.log((2.4 + 0.55 * v) / 2.4);   // braking in updateHorse
+// Steering assist (≡ > Moves): guide() steers and brakes around rails, the barn and the hurdles only while
+// nobody drives him - the opening run, riderless after Jump off, other herd horses. A gait you picked, held
+// steering or a turn always wins, so you can ride him into a rail. Off: never, not even then.
+let ASSIST = (() => { try { return localStorage.getItem('horseAtlasAssist') !== 'off'; } catch (e) { return true; } })();
+function assisted(A) {
+  if (A !== PLAYER.animal) return true;
+  if (!ASSIST) return false;
+  return !(A.state.userGait || A.state.steer || A.state.turnTo !== null);
+}
 function vForDist(d) { if (d <= 0) return 0; let lo = 0, hi = 12; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (stopDist(m) + m * 0.2 <= d) lo = m; else hi = m; } return lo; }
 function selfAround(x, z, R, out) {
   out.length = 0; const C = CORNER.CELL, i0 = Math.floor((x - R) / C), i1 = Math.floor((x + R) / C), j0 = Math.floor((z - R) / C), j1 = Math.floor((z + R) / C);
@@ -8793,7 +8804,7 @@ function updateAnimal(A, dt) {
     if (A.state.turnTo !== null && !A.state.turnWait && A.state.gait === 0) { if (A.state.turnResume < 0) A.state.turnResume = 0; setGait(1); }
     const cap = Math.max(0, A.state.v) / CART_R; cmd = clamp(cmd, -cap, cap);
   }
-  cmd = guide(A, cmd, stopDist, vForDist, !exchange);
+  cmd = guide(A, cmd, stopDist, vForDist, !exchange, assisted(A));
   A.state.omegaF = damp(A.state.omegaF, cmd, A.state.spookT >= 0 ? 9 : 3.5, dt);
   if (A.state.steerSpot && ((CORNER.touch && CORNER.touch.k < 1) || CORNER.elbowK < 1)) A.state.omegaF = Math.sign(A.state.omegaF) === Math.sign(cmd) ? Math.min(Math.abs(A.state.omegaF), Math.abs(cmd)) * Math.sign(cmd) : A.state.omegaF;   // 1.7.12-Long: easing in against a body: no run-on
   const y0 = A.state.yaw, b0 = A.state.bend;
@@ -8982,7 +8993,7 @@ function introStop() { INTRO.gait = INTRO.orbit = -1; }
 controls.addEventListener('start', () => { INTRO.orbit = -1; });
 function introStart(A) {
   if (!window.introTap && !new URLSearchParams(location.search).has('intro')) return;
-  setGait(4); A.state.v = A.type.gaits[4].v; INTRO.gait = 4; INTRO.t = 0; INTRO.orbit = -2;
+  setGait(4); A.state.userGait = false; A.state.v = A.type.gaits[4].v; INTRO.gait = 4; INTRO.t = 0; INTRO.orbit = -2;
   for (let i = 0; i < 60; i++) updateAnimal(A, 1 / 60);   // already in his stride when the loading screen fades
   // the opening shot (user, 2026-12-08): low, side-on, a little ahead of him - azimuth 21.6 deg, elevation 1.1 deg, 7.37 m
   const az = 21.6 * Math.PI / 180, el = 1.1 * Math.PI / 180, d = 7.37, q = controls.target;
@@ -9005,6 +9016,7 @@ function introOrbit(A, dt) {   // once he has come to a standstill: one lap in 1
 }
 function setGait(i, user, noSlide) { const A = PLAYER.animal;
   if (A.state.crash) return;
+  if (user) A.state.userGait = true;
   if (DUF && DUF.on && i > 0) return;   // duffle-bag.html: no moving off while the bag is open
   if (user) introStop();
   if (user && i <= 0 && A.state.turnTo !== null && A.cart.on) { A.state.turnResume = -1; cancelTurn(A); }   // Stand always stops a cart turn
@@ -9388,6 +9400,8 @@ function xrayPmSync(A) {
   nextFrame().then(() => renderer.compileAsync(scene, camera)).catch(() => {}).then(() => toast.hide());
 }
 wireBtn.addEventListener('click', toggleWire);
+{ const b = document.getElementById('assist'), show = () => { b.classList.toggle('on', ASSIST); b.setAttribute('aria-pressed', ASSIST); };
+  show(); b.addEventListener('click', () => { ASSIST = !ASSIST; show(); try { localStorage.setItem('horseAtlasAssist', ASSIST ? 'on' : 'off'); } catch (e) {} }); }
 soundBtn.addEventListener('click', () => { soundOn = !soundOn; soundBtn.classList.toggle('on', soundOn); if (soundOn) initAudio(); });
 
 const keysDown = new Set();

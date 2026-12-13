@@ -123,7 +123,10 @@ function hurdleAhead(s) {
   return nearest;
 }
 
-export function guide(A, cmd, stopDist, vForDist, canJump) {
+// assist: steer and brake around rails and walls. The caller turns it off
+// while the player drives (a chosen gait, held steering or a turn), so he
+// can be ridden into a rail. The straight take-off at a hurdle always runs.
+export function guide(A, cmd, stopDist, vForDist, canJump, assist=true) {
   const s = A.state;
   s.fieldCap = Infinity;
   if (!s.gait && s.v < .1) return cmd;
@@ -131,7 +134,7 @@ export function guide(A, cmd, stopDist, vForDist, canJump) {
   const distance=hurdleAhead(s);
   if (Number.isFinite(distance)) {
     if (s.gait<2) {
-      s.fieldCap=vForDist(distance-2);
+      if (assist) s.fieldCap=vForDist(distance-2);
     } else if (canJump && s.v>=2.3) {
       const plan=jumpPlan(s,true);
       // On a short stride, take off closer so the hind feet clear before descent.
@@ -142,6 +145,7 @@ export function guide(A, cmd, stopDist, vForDist, canJump) {
       }
     }
   }
+  if (!assist) return cmd;
   const range = h => {
     let d = Infinity;
     const dx=Math.cos(h), dz=-Math.sin(h);
