@@ -16,6 +16,7 @@ const layout = `
     <div id="tags"></div>
     <header>
       <button id="return">← Back to horse</button>
+      <button id="fit" aria-keyshortcuts="F" title="Fit to view (F)">Fit</button>
       <button id="detail">Skull detail</button>
       <button id="labels" aria-pressed="false">Labels</button>
     </header>
@@ -156,14 +157,25 @@ export async function createAtlas(back) {
     const box = new T.Box3();
     if (scope==='head') box.setFromObject(head);
     else items.forEach(m=>box.union(m.box));
-    const center = box.getCenter(new V()), size = box.getSize(new V());
-    const [x,y,z] = views[view];
-    const width = x ? size.z : size.x, height = y ? size.z : size.y;
-    const depth = x ? size.x : y ? size.y : size.z;
-    const room = Math.max(.32,1-174/stage.clientHeight);
-    const distance = Math.max(width/(camera.aspect*.89),height/(room*(items.length===1 ? .79 : 1))) /
-      (2*Math.tan(camera.fov*Math.PI/360)) + depth*.5;
-    const end = new T.Spherical().setFromVector3(new V(x,y,z).setLength(Math.max(.06,distance)));
+    const center=box.getCenter(new V());
+    // Solve the perspective frustum at each box corner, including its depth.
+    // Fit preserves an arbitrary orbit as well as the named views.
+    const eye=view?new V(...views[view]).normalize():camera.position.clone().sub(orbit.target).normalize();
+    const right=new V().crossVectors(camera.up,eye).normalize();
+    const up=new V().crossVectors(eye,right);
+    const tan=Math.tan(camera.fov*Math.PI/360);
+    const room=Math.max(.25,1-(stage.clientWidth<600?132:192)/stage.clientHeight);
+    const dx=tan*camera.aspect*.89,dy=tan*room*(items.length===1?.86:1);
+    let distance=.06;
+    const v=new V();
+    for(const bounds of scope==='head'?[box]:items.map(m=>m.box)) {
+      for(let i=0;i<8;i++) {
+        v.set(i&1?bounds.max.x:bounds.min.x,i&2?bounds.max.y:bounds.min.y,
+          i&4?bounds.max.z:bounds.min.z).sub(center);
+        distance=Math.max(distance,v.dot(eye)+Math.max(Math.abs(v.dot(right))/dx,Math.abs(v.dot(up))/dy));
+      }
+    }
+    const end = new T.Spherical().setFromVector3(eye.setLength(distance));
     const start = new T.Spherical().setFromVector3(camera.position.clone().sub(orbit.target));
     const aim = orbit.target.clone(), time = performance.now();
     const angle = end.theta-start.theta;
@@ -182,6 +194,10 @@ export async function createAtlas(back) {
     move(time);
   }
   buttons.forEach(b=>b.onclick=()=>frame(b.textContent));
+  function fit() {
+    if(!$('main').inert && !$('dialog').open) frame(direction,choice?[choice]:visible());
+  }
+  $('#fit').onclick=fit;
   function resize() {
     if (!dialog.open || !stage.clientHeight) return;
     const w=stage.clientWidth, h=stage.clientHeight;
@@ -379,7 +395,7 @@ export async function createAtlas(back) {
     render();
   }
   return {
-    reduced,
+    reduced, fit,
     open(){dialog.showModal();resize();reset();},
     transition(skip,A,quick){
       $('main').inert=true;

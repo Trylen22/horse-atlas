@@ -71,3 +71,6 @@
 #atlas.scanning main canvas {position:fixed;inset:0}
 #atlas.scanning aside {position:relative;opacity:var(--catalog)}
 #atlas.scanning :is(header,footer) {opacity:var(--panels)}
+@media(max-width:380px){
+  #atlas header button {padding:5px 6px;font-size:11px}
+}
