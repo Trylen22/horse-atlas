@@ -328,7 +328,7 @@ export async function createStudy({ source, back }) {
   // ------------------------------------------------------------------------------------------------ catalogue
   const search = $('input'), regions = $('#regions'), rows = new Map(), layerButtons = new Map();
   const placedCount = app.terms.filter(t => app.placed(t.id)).length;
-  $('#count').textContent = `Labrador retriever · ${app.terms.length - body.terms.length} head terms as written in the list · ${app.built} structures on a CT skull · ${body.terms.length} body bones`;
+  $('#count').textContent = `Labrador retriever · ${app.terms.length - body.terms.length} head terms as written in the list · ${app.built} structures on a CT skull · ${body.parts.filter(p => p.kind === 'bone').length} body bones modelled`;
   for (const k of LAYERS) {
     const b = document.createElement('button'); b.dataset.layer = k; b.title = LAYER_LONG[k];
     b.innerHTML = `<i style="background:${LAYER_SWATCH[k]}"></i>`; b.append(LAYER_NAME[k]);

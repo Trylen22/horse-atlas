@@ -295,7 +295,7 @@ buildBody.LAYOUT = {
   fore: {
     shoulder: [0, 0, 0.013], scapTop: [-0.012, 0.005, -0.035], scapGirth: 1,
     elbowOut: 0, elbowUp: 0.004, elbowFwd: 0.42, girth: 1,
-    mcp: [0.057, 0.037], manusGirth: 1,
+    mcp: [0.057, 0.037], manusGirth: 0.88,
     digits: {
       inner: { mcp: [0.0095, 0, 0], pip: [0.002, -0.02, 0.042], dip: [0, -0.012, 0.027], tip: [0, -0.016, 0.024], girth: [1.7, 1.15, 1.2, 1] },
       outer: { mcp: [0.027, -0.004, -0.014], pip: [0.006, -0.018, 0.036], dip: [0, -0.011, 0.022], tip: [0, -0.014, 0.02], girth: [1.6, 1.15, 1.2, 1] },

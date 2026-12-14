@@ -65,6 +65,19 @@ def run(browser, mobile):
     select("Auriculopalpebral", "nv_sup", "nerve")
     select("Masseter m", "ms_sup", "muscle")
     select("Lingual a", "nv_deep", "deep-artery")
+    # the body skeleton: bones of each new section, selected from the catalog like any head term
+    sections = page.evaluate("[...new Set(dog.study().app.terms.filter(t => t.body).map(t => t.section))]")
+    assert sections == ["Vertebral column", "Ribs and sternum", "Thoracic limb", "Pelvic limb"], sections
+    counts = page.evaluate("""() => { const s = dog.study(), n = re => s.body.parts.filter(p => re.test(p.id)).length;
+        return { c: n(/^c\\d$/), t: n(/^t\\d+$/), l: n(/^l\\d$/), cd: n(/^cd\\d+$/), ribs: n(/^rib/), sternebrae: n(/^st\\d/), carpals: n(/^carpal-/), tarsals: n(/^tarsal-/) }; }""")
+    assert counts == dict(c=7, t=13, l=7, cd=20, ribs=26, sternebrae=8, carpals=14, tarsals=14), counts
+    for term, name in [("Thoracic vertebra 11", "body-vertebra"), ("Left rib 6", "body-rib"), ("Left femur", "body-femur"), ("Left accessory carpal", "body-carpal")]:
+        select(term, "bone", name)
+        assert page.evaluate("dog.study().app.byId.get(dog.study().selected).body && document.querySelector('#labStudy .tag.sel') !== null"), term
+    page.fill("#labStudy input[type=search]", "humerus")
+    assert page.evaluate("[...document.querySelectorAll('#labStudy #regions button:not([hidden])')].map(b => b.textContent)") == ["Left humerus", "Right humerus"]
+    if not mobile:
+        page.click("#labStudy nav button:text-is('Whole dog')"); shot("body-whole-dog")
     page.fill("#labStudy input[type=search]", "")
     link = page.evaluate("(() => { const a = document.querySelector('#labStudy #more a'); return [a.href, a.target]; })()")
     assert "canine-head-atlas" in link[0] and link[1] == "_blank"

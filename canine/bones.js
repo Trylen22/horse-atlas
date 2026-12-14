@@ -89,7 +89,7 @@ const limb = {
   },
   // A metacarpal or metatarsal: base at the origin end (y = 0), head at y = -100.
   metapodial() {
-    const base = union(2, box([0, -5, -0.5], [7.4, 5, 7.6], 3), ell([0, -4, -6.5], [4.6, 4.6, 3.2]));
+    const base = union(2, box([0, -5, -0.5], [6.6, 5, 7.2], 3), ell([0, -4, -6.5], [4.4, 4.6, 3.2]));
     const shaft = oval([[0, -8, 0], [0, -45, 1.4], [0, -86, 0]], [5.6, 4.9, 5.8], 1.06, 0.84, 2);
     const head = union(1.2, rod([-4.6, -95.5, 0], [4.6, -95.5, 0], 5.6), ell([0, -96, -1.2], [1.7, 6.3, 6.2]));     // with its sagittal ridge
     return { field: union(2.6, base, shaft, head), cell: 2.3, p: [0, 0, 0], d: [0, -100, 0] };
@@ -127,7 +127,7 @@ const limb = {
     f = cut(1.5, f, rod([7.5, -103, -9.5], [7.5, -91, -8.5], 2.9),                      // intercondylar fossa
       ell([8.6, 2, -4.2], [2.6, 4, 2.6]),                                              // trochanteric fossa
       rod([7.5, -83, 11.4], [7.5, -101, 9.6], 2.7));                                   // groove of the trochlea
-    return { field: f, cell: 1.45, p: [0, 0, 0], d: [7.5, -100, -2], patella: [7.5, -90.5, 10.8] };
+    return { field: f, cell: 1.45, p: [0, 0, 0], d: [7.5, -100, -2], patella: [7.5, -90.5, 9.2] };
   },
   // Stifle at the origin, tarsocrural joint at y = -100.
   tibia() {
