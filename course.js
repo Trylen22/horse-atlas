@@ -49,39 +49,14 @@ export function deck(x, z) {
   return y;
 }
 
-// Collision footprints: every deck sliced into pieces at most 1 m long along
-// its slope, each tagged with its lowest and highest top. A piece is a wall
-// only to a horse standing more than STEP below its lowest edge, so he can ride
-// up a ramp from its foot, along a beam, and off any edge; from the ground the
-// sides are solid.
-export const STEP = .45;
-export function pieces() {
-  const out = [];
-  for (const d of decks) {
-    const len = d.axis === 'x' ? d.x1 - d.x0 : d.z1 - d.z0, n = d.a === d.b ? 1 : Math.ceil(len - 1e-6);
-    for (let i = 0; i < n; i++) {
-      const u0 = i / n, u1 = (i + 1) / n;
-      const [x0, x1, z0, z1] = d.axis === 'x' ?
-        [d.x0 + len * u0, d.x0 + len * u1, d.z0, d.z1] : [d.x0, d.x1, d.z0 + len * u0, d.z0 + len * u1];
-      const ha = d.a + (d.b - d.a) * u0, hb = d.a + (d.b - d.a) * u1;
-      out.push({ x0, x1, z0, z1, lo: Math.min(ha, hb), hi: Math.max(ha, hb), deck: d });
-    }
-  }
-  return out;
-}
-// A course box blocks a horse whose feet are at height y, standing at x, z,
-// when its lowest edge is more than a step above both him and the surface
-// just outside the face he would come in by. So the stairs, the plank and
-// the next deck along open up as he rides on, and from the ground the sides
-// are solid. Boxes without a course tag always block.
+// Test the nearest edge of the actual slope. A horse can enter at the
+// foot or from a connecting deck even while his nose is ahead of his feet.
 export function blocks(box, y, x, z) {
-  const c = box.course;
-  if (!c) return true;
-  if (c.lo <= y + STEP) return false;
-  if (x === undefined) return true;
-  const cx = Math.min(box[1], Math.max(box[0], x)), cz = Math.min(box[3], Math.max(box[2], z));
-  if (cx === x && cz === z) return false;   // already over it
-  const dx = x - cx, dz = z - cz, k = .15 / Math.hypot(dx, dz);
-  const h = deck(cx + dx * k, cz + dz * k);
-  return c.lo > Math.max(y, h) + STEP;
+  const d = box.course;
+  if (!d) return true;
+  const cx = Math.min(d.x1, Math.max(d.x0, x)), cz = Math.min(d.z1, Math.max(d.z0, z));
+  const dx = x - cx, dz = z - cz, distance = Math.hypot(dx, dz);
+  if (!distance) return false;
+  const approach = deck(cx + .15 * dx / distance, cz + .15 * dz / distance);
+  return top(d, cx, cz) > Math.max(y, approach) + .45;
 }

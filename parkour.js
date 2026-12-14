@@ -5,7 +5,7 @@
 import * as T from 'three';
 import { builder } from './scenery.js';
 import { solid, ground } from './valley.js';
-import { decks, pieces, trough, sign } from './course.js';
+import { decks, trough, sign } from './course.js';
 
 const { atan, cos, sin, PI, hypot } = Math;
 const hay = [0xd79f3e, 0xcf9a3c, 0xdcaa4a, 0xc89236], string = 0x735026;
@@ -126,14 +126,14 @@ export function parkour(scene, random) {
     }
     // corrugated tin, a few sheets rusted, top at the deck line
     const a = atan((d.b - d.a) / w);
-    for (let z = d.z0 - .2; z < d.z1 + .2; z += .9) {
+    for (let z = d.z0 - .15; z < d.z1; z += .9) {
       const tint = r() < .3 ? rust : grey;
-      if (d.a === d.b) box(cx, d.a - .04, z + .45, w + .5, .08, .88, tint);
-      else box(cx, (d.a + d.b) / 2 - .04, z + .45, (w + .5) / cos(a), .08, .88, tint, a);
+      if (d.a === d.b) box(cx, d.a - .04, z + .45, w + .08, .08, .88, tint);
+      else box(cx, (d.a + d.b) / 2 - .04, z + .45, (w + .08) / cos(a), .08, .88, tint, a);
       for (let k = 0; k < 6; k++) {
         const zz = z + .1 + k * .14;
-        if (d.a === d.b) box(cx, d.a + .005, zz, w + .5, .02, .03, 0x6a7577);
-        else box(cx, (d.a + d.b) / 2 + .005, zz, (w + .5) / cos(a), .02, .03, 0x6a7577, a);
+        if (d.a === d.b) box(cx, d.a + .005, zz, w + .08, .02, .03, 0x6a7577);
+        else box(cx, (d.a + d.b) / 2 + .005, zz, (w + .08) / cos(a), .02, .03, 0x6a7577, a);
       }
     }
     // a door nobody uses
@@ -181,10 +181,10 @@ export function parkour(scene, random) {
   /* 9. The water trough, where the canter lands. */
   {
     const t = trough, cx = (t.x0 + t.x1) / 2, cz = (t.z0 + t.z1) / 2, base = g(cx, cz);
-    box(cx, base + t.top / 2, cz, t.x1 - t.x0, t.top, t.z1 - t.z0, 0x59625d);
+    box(cx, base + (t.top - .1) / 2, cz, t.x1 - t.x0, t.top - .1, t.z1 - t.z0, 0x59625d);
     box(cx, base + t.top - .08, cz, t.x1 - t.x0 - .1, .02, t.z1 - t.z0 - .1, 0x60999b);
-    for (const z of [t.z0, t.z1]) box(cx, base + t.top + .01, z, t.x1 - t.x0 + .05, .05, .06, 0x99a39d);
-    for (const x of [t.x0, t.x1]) box(x, base + t.top + .01, cz, .06, .05, t.z1 - t.z0 + .05, 0x99a39d);
+    for (const z of [t.z0, t.z1]) box(cx, base + t.top - .04, z, t.x1 - t.x0 + .05, .12, .06, 0x99a39d);
+    for (const x of [t.x0, t.x1]) box(x, base + t.top - .04, cz, .06, .12, t.z1 - t.z0 + .05, 0x99a39d);
   }
   /* 10. The sign. */
   {
@@ -192,33 +192,31 @@ export function parkour(scene, random) {
     for (const s of [-1, 1]) box(x + s * .8 * cos(yaw), b0 + .75, z - s * .8 * sin(yaw), .12, 1.5, .12, post, 0, yaw);
   }
   finish(true);
-  site.add(signBoard());
+  site.add(signBoard(r));
 
-  // Side walls: each deck piece, tagged with its lowest and highest top.
-  for (const p of pieces()) {
-    solid(site, (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2, p.x1 - p.x0, p.z1 - p.z0);
-    tag(p);
+  // The same rectangle defines the visible deck, walkable top and solid sides.
+  for (const p of decks) {
+    solid(site, (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2, p.x1 - p.x0, p.z1 - p.z0).course = p;
   }
   {
     const t = trough;
     solid(site, (t.x0 + t.x1) / 2, (t.z0 + t.z1) / 2, t.x1 - t.x0, t.z1 - t.z0, t.top);
     solid(site, sign.x, sign.z, .5, .5);
   }
-  function tag(p) { site.userData.contacts.at(-1)[1].course = { lo: p.lo, hi: p.hi, deck: p.deck }; }
   return site;
 }
 
 // Plywood, spray paint.
-function signBoard() {
+function signBoard(r) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 288;
   const x = c.getContext('2d');
   x.fillStyle = '#d9c9a3'; x.fillRect(0, 0, 512, 288);
-  for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(120,90,50,${.04 + Math.random() * .06})`; x.fillRect(0, Math.random() * 288, 512, 1 + Math.random() * 3); }
+  for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(120,90,50,${.04 + r() * .06})`; x.fillRect(0, r() * 288, 512, 1 + r() * 3); }
   x.fillStyle = '#1d1b19'; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.font = 'bold 64px Impact, "Arial Narrow", sans-serif';
-  x.fillText("DALE'S COURSE.", 256, 100);
+  x.fillText("DALE'S COURSE.", 256, 100, 474);
   x.fillStyle = '#9e1c14';
-  x.fillText('NOT INSPECTED.', 256, 190);
+  x.fillText('NOT INSPECTED.', 256, 190, 474);
   x.globalAlpha = .5; x.fillRect(388, 214, 3, 26); x.fillRect(150, 140, 2, 18);   // drips
   const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
   const m = new T.Mesh(new T.BoxGeometry(1.9, 1.07, .04), [

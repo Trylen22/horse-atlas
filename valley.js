@@ -71,7 +71,7 @@ export const inBridge=(x,z)=>abs(x)<3.6 && abs(z+560)<13;
 export function passage(z) {return 486+7*sin((z+2040)*.052);}
 export const inPass=(x,z)=>z<-2034 && z>-2200 && abs(x-passage(z))<4;
 
-// Bare terrain and the walkable surface differ only under the bridge and jetty.
+// Bare terrain and the walkable surface differ only under the bridge, jetty and course.
 export function ground(x,z) {
   const apron=max(abs(x)-55,abs(z)-39);
   if(apron<=0) return 0;
@@ -170,6 +170,7 @@ export function contain(s,oldX,oldZ,blocked) {
 // Rise over 1 m along (dx,dz). Across a ledge (a step of over .45 m in half
 // a metre) only the side he stands on counts, so he doesn't tilt over an edge.
 function slope(x,z,dx,dz) {
+  if(!onCourse(x,z,1)) return height(x+dx,z+dz)-height(x-dx,z-dz);
   const c=height(x,z),a=c-height(x-dx,z-dz),b=height(x+dx,z+dz)-c;
   if(abs(a)>.45) return abs(b)>.45 ? 0 : 2*b;
   if(abs(b)>.45) return 2*a;
@@ -260,6 +261,7 @@ export function solid(owner,x,z,w,d,top=Infinity,bottom=0) {
       solids.get(id).add(box);
       (owner.userData.contacts??=[]).push([id,box]);
     }
+  return box;
 }
 export function release(owner) {
   for(const [id,box] of owner.userData.contacts??[]) {
