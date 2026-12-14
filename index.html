@@ -199,7 +199,7 @@
   "./canine/tissue.js": "./canine/tissue.js?v=20261213a",
   "./specimen.js": "./specimen.js?v=20261213c",
   "./world.js": "./world.js?v=20261213w",
-  "./xray.js": "./xray.js?v=20261214x2"
+  "./xray.js": "./xray.js?v=20261214c"
 } }
 </script>
 </head>
@@ -10069,6 +10069,13 @@ const vetBills = createBills({ openAtlas: bone => openAtlas(bone), sound: playEf
 const barnBills = FARM ? createWall(scene) : null;
 var wrecks = createWrecks({ scene, region, camera, controls, sound: playEffect, bills: vetBills, wall: barnBills,
   night: () => !!daylight.night, rec: { REC, BENCH, recGo } });
+// At the wreck's worst frame the X-ray shows what broke; skipping the replay cuts it short.
+wrecks.onPeak = (A, injuries, { signal }) => {
+  signal.addEventListener('abort', () => XRAY.fx?.hide());
+  // Only what broke: bruises stay on the bill unless they're all there is; three callouts at most.
+  const broke = injuries.filter(i => i.kind !== 'contusion');
+  return XRAY.show(A, (broke.length ? broke : injuries).slice(0, 3));
+};
 { const b = document.getElementById('wrecks');
   const show = () => { b.classList.toggle('on', WRECKS); b.setAttribute('aria-pressed', WRECKS); b.textContent = 'Wrecks: ' + (WRECKS ? 'on' : 'off'); };
   show(); b.addEventListener('click', () => { WRECKS = !WRECKS; show(); try { localStorage.setItem('horseAtlasWrecks', WRECKS ? 'on' : 'off'); } catch (e) {} });
