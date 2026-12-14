@@ -1,0 +1,27 @@
+/* The Lab's study view. The dialog takes the horse's atlas.css (re-addressed to #labStudy by canine/study.js); these are the rules it adds. */
+#labStudy #layers {display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}
+#labStudy #layers button {min-height:38px;padding:6px 12px;font-size:13px;font-weight:500;background:var(--pill);color:var(--soft);border:1px solid var(--line);border-radius:999px;display:inline-flex;align-items:center;gap:8px;white-space:normal;text-align:left}
+#labStudy #layers button[aria-pressed=true] {background:#232a2c;color:#f1f3f4;border-color:var(--mint)}
+#labStudy #layers i,#labStudy details button i {flex:none;display:inline-block;width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 1px #0006}
+#labStudy #layers button[aria-pressed=false] i {opacity:.45}
+#labStudy summary {min-height:52px;line-height:1.3;padding:6px 0}
+#labStudy summary small {padding-left:10px}
+#labStudy details button {display:flex;align-items:baseline;gap:10px;padding:9px 10px;min-height:40px;line-height:1.35}
+#labStudy details button i {transform:translateY(-1px)}
+#labStudy details button.heading {font-weight:600}
+#labStudy details button.unplaced {color:var(--soft)}
+#labStudy details button small {margin-left:auto;font-size:11px;white-space:nowrap}
+#labStudy #facts em {font-size:15px}
+#labStudy #facts small {display:block}
+#labStudy .tag.sel {background:#ff9d2e;color:#1a0f00;border-color:#ffc27a;font-weight:600;z-index:1;white-space:normal;text-align:center;max-width:min(260px,70vw)}
+#labStudy output b {display:block}
+#labStudy #more {margin:20px 0 0}
+#labStudy #more a {display:block;font-weight:600;text-decoration:none}
+#labStudy #more a:hover {text-decoration:underline}
+#labStudy #more small {display:block}
+#labStudy #credits small {font-size:12px;line-height:1.45;display:block}
+#labStudy #credits {margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+@media(max-width:850px){
+  #labStudy #layers button {min-height:34px;padding:5px 10px;font-size:12px}
+  #labStudy footer nav button {padding:6px 7px;font-size:clamp(10px,3vw,14px)}
+}
