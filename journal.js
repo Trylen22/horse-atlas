@@ -70,6 +70,9 @@ export function journal(field,camera,canvas,closeMenu,examine,sound) {
     if(e.key==='Escape' && !reader.hidden){close();e.stopImmediatePropagation();}
   },true);
 
+  function find(id) {
+    if(!story.clues.has(id)){story.clues.add(id);saveStory();}
+  }
   function collect(name) {
     if(story.pages.has(name))return;
     story.pages.add(name);
@@ -92,6 +95,7 @@ export function journal(field,camera,canvas,closeMenu,examine,sound) {
     for(const [name,{page,notice}] of field.sites) {
       if(page?.visible && ray.intersectObject(page).length)return collect(name);
       if(notice && ray.intersectObject(notice).length) {
+        find(({homestead:'letter',forest:'board'})[name]??name);
         open(pages.find(p=>p.site===name).title);
         const img=document.createElement('img');
         img.src=notice.material.map.image.toDataURL();
@@ -109,9 +113,6 @@ export function journal(field,camera,canvas,closeMenu,examine,sound) {
       if(dx*dx+dz*dz<16)collect(name);
     }
     if(!playing)return;
-    function find(id) {
-      if(!story.clues.has(id)){story.clues.add(id);saveStory();}
-    }
     for(const [id,[x,z]] of Object.entries(points)) {
       if(id==='lake' && !dawn(t) || id==='farm' && story.ended)continue;
       if((x-s.x)**2+(z-s.z)**2<36)find(id);

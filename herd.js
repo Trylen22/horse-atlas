@@ -79,7 +79,8 @@ export function encounter(create,pose,stop,sound,book) {
       if(phase==='fleeing') {
         if(horses.every(h=>h.speed<.1) && age>2)change('wary');
       } else if(d<38 && fast) {
-        far=!far;
+        far=s.z>mare.z;
+        if(Math.abs(mare.z+2330)>41)far=mare.z>-2330;
         change('fleeing');sound('snort',.88);
       } else if(d>33)change('grazing');
       else if(!slow || s.crash || s.flight || s.rear>=0)change('wary');
@@ -99,10 +100,12 @@ export function encounter(create,pose,stop,sound,book) {
       if(phase==='fleeing' && age>.47) {
         // Fan out to clear the old tree on the way up the hollow.
         u=[484,489,466,496][i];v=(far?-2398:-2265)+[0,3,-5,-2][i];pace=7.6;
+        if(i===2 && far && h.z>-2341) {u=468;v=-2343;}
       } else if(greeting && age>.78 && i===0) {
-        const x=nose.x-.014*cos(s.yaw),z=nose.z+.014*sin(s.yaw);
+        const x=nose.x,z=nose.z;
         turn=atan2(h.z-z,x-h.x);
-        u=x-1.59*cos(turn);v=z+1.59*sin(turn);
+        const reach=h.reach??1.63;
+        u=x-reach*cos(turn);v=z+reach*sin(turn);
         pace=1.48;
       } else if(greeting && age>1.22 && i===1) {
         u=mare.x+1.66*sin(-mare.yaw)-1.42*cos(mare.yaw);
@@ -114,7 +117,7 @@ export function encounter(create,pose,stop,sound,book) {
       const rate=phase==='fleeing'?2.5:1.6;
       const step=T.MathUtils.clamp(delta,-dt*rate,dt*rate);
       h.yaw+=step;
-      const backing=greeting && !i && gap>.001 && (u-h.x)*cos(h.yaw)-(v-h.z)*sin(h.yaw)<0;
+      const backing=greeting && !i && (u-h.x)*cos(h.yaw)-(v-h.z)*sin(h.yaw)<0;
       const goal=(backing?-1:1)*min(pace,Math.sqrt(6*gap),gap*4)*max(0,cos(delta));
       h.speed+=T.MathUtils.clamp(goal-h.speed,-dt*5,dt*3.8);
       const dx=cos(h.yaw)*h.speed*dt,dz=-sin(h.yaw)*h.speed*dt;
@@ -144,8 +147,11 @@ export function encounter(create,pose,stop,sound,book) {
         b.neck1.rotation.z+=blend*T.MathUtils.clamp((nose.y-other.y)*.96,-.42,.42);
         a.wrap.updateMatrixWorld(true);
         const separation=muzzle(a,other).distanceTo(nose);
+        // Ground tilt and head angle change the horizontal reach by several
+        // centimetres. Keep a slight overlap at the soft ends of the noses.
+        h.reach=hypot(other.x-h.x,other.z-h.z)-.046;
         if(phase==='approach') {
-          touch=separation<.068 && s.v<.13 ? touch+dt : 0;
+          touch=separation<.078 && s.v<.13 ? touch+dt : 0;
           if(touch>1.15) {
             change('met');book.collect('hidden');
           }

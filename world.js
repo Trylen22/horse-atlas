@@ -366,10 +366,10 @@ export function buildField(scene, random, sunDir) {
     }
   }
   repaired.visible=false;
-  const shade=shadeMap(fixtures);
+  const shade=shadeMap(fixtures,broken,repaired);
   shade.grid=survey();
-  const sites=landmarks(scene,random),woods=scenery(scene,random),stream=water(scene),eye=new T.Vector3();
-  sites.sites.set('farm',{group:fixtures,page:loosePage(fixtures,'farm')});
+  const stops=landmarks(scene,random),woods=scenery(scene,random),stream=water(scene),eye=new T.Vector3();
+  stops.sites.set('farm',{group:fixtures,page:loosePage(fixtures,'farm')});
   // Lamplight: window panes, gable louvres and the aisle bulbs warm up
   // after dusk, and one lamp inside the doorway lights the aisle and the apron.
   const glass=new T.MeshBasicMaterial({color:0x263332,toneMapped:false});
@@ -403,7 +403,7 @@ export function buildField(scene, random, sunDir) {
   function update(camera,x,z,quality,shadow,t,target,examining) {
     atFarm=Math.abs(x)<108 && Math.abs(z)<92;
     fixtures.visible=Math.hypot(x,z)<470;
-    sites.update(x,z,t);
+    stops.update(x,z,t);
     woods.update(x,z,t);
     stream.clock.value=t;
     for(const burst of bursts) {
@@ -449,7 +449,7 @@ export function buildField(scene, random, sunDir) {
   // What the farm does with the time of day (daynight.js onTime).
   const dark=new T.Color(0x263332), warm=new T.Color().setRGB(1,.70,.34);
   function time(now) {
-    sites.time(now);
+    stops.time(now);
     woods.time(now);
     stream.time(now);
     fieldRenderer=now.renderer;
@@ -459,7 +459,7 @@ export function buildField(scene, random, sunDir) {
     panes.visible=now.lamps>0;
     glass.color.copy(dark).lerp(warm,now.lamps);
   }
-  return {update,shade,time,woods,splash,stats,fence,sites:sites.sites,restore(camera,target){
+  return {update,shade,time,woods,splash,stats,fence,sites:stops.sites,restore(camera,target){
     camera.position.copy(eye);camera.lookAt(target);
   }};
 }
@@ -468,7 +468,7 @@ export function buildField(scene, random, sunDir) {
 // moving shadow map. Both grass and soil sample the same world-space footprint. The
 // fixtures are flattened along the light onto the ground in one fixed-size target, and
 // drawn again only once the light has moved a quarter of a degree.
-function shadeMap(fixtures, halfX=64, halfZ=48, elevation=null) {
+function shadeMap(fixtures, broken, repaired, halfX=64, halfZ=48, elevation=null) {
   const target=new T.WebGLRenderTarget(2048,elevation ? 2048 : 1536,{
     samples:4,depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
   const stage=new T.Scene(), camera=new T.Camera(), last=new T.Vector3();
@@ -489,14 +489,13 @@ function shadeMap(fixtures, halfX=64, halfZ=48, elevation=null) {
     }
     copy.matrixAutoUpdate=false; copy.matrix.copy(mesh.matrixWorld);
     copy.frustumCulled=false;
-    projections.push([mesh,copy]);
+    if(mesh.parent===broken || mesh.parent===repaired)projections.push([mesh,copy]);
     stage.add(copy);
   });
   function cast(renderer,light,force=false) {
     if(!force && last.dot(light)>.99999)return;
     last.copy(light);
     for(const [mesh,copy] of projections) {
-      if(mesh.parent===fixtures)continue;
       mesh.updateWorldMatrix(true,false);
       copy.visible=mesh.parent.visible;
       copy.matrix.copy(mesh.matrixWorld);
