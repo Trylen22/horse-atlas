@@ -212,6 +212,14 @@ for(const path of trails) for(let i=1;i<path.length;i++) {
       grid.get(key).push([x,z,dx,dz,1/(dx*dx+dz*dz)]);
     }
 }
+export const ring={radius:8};
+export const marshTrail=x=>-1026.9+.36*(x+96);
+export function wear(x,z) {
+  if(abs(x+870)<13 && abs(z+1240)<13)
+    return abs(Math.hypot(x+870,z+1240)-ring.radius)*1.72;
+  if(x>=-110 && x<=-99)return abs(z-marshTrail(x))*1.6;
+  return 12;
+}
 export function trailDistance(x,z) {
   const lines=grid.get(Math.floor(x/64)+256*Math.floor(z/64));
   if(!lines)return 12;

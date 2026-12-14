@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {SIZE} from './terrain.js';
-import {solid,release,ground,noise,ramp,bank,forest,meadow,trailDistance,inPass,trails} from './valley.js';
+import {wear,solid,release,ground,noise,ramp,bank,forest,meadow,trailDistance,inPass,trails} from './valley.js';
 
 // All chunks borrow these shapes. Release instance buffers on eviction, never
 // dispose the shared geometries, textures or shader programs with a chunk.
@@ -244,6 +244,7 @@ export function scenery(scene,random) {
     }
     // Scattered windbreaks, fruit rows, the dry stone southern boundary.
     for(let x=687;x<=827;x+=10)for(let z=-521;z<=-421;z+=10) {
+      if(x===747 && z===-471)continue; // The bitten tree has its own trunk and crown.
       if(x>=x0 && x<x0+SIZE && z>=z0 && z<z0+SIZE && trailDistance(x,z)>3 && Math.hypot(x-757,z+471)>8)
         tree(x,z,5+r()*1.8,false,0x739532);
     }
@@ -349,7 +350,7 @@ export function scenery(scene,random) {
     for(let k=0;k<(lush?8200:1100);k++) {
       if(k%560===559)yield;
       const x=x0+r()*SIZE,z=z0+r()*SIZE;
-      if(Math.abs(x)<53 && Math.abs(z)<36 || trailDistance(x,z)<1.9 || bank(x,z)<.1 || inPass(x,z))continue;
+      if(Math.abs(x)<53 && Math.abs(z)<36 || trailDistance(x,z)<1.9 || wear(x,z)<1.95 || bank(x,z)<.1 || inPass(x,z))continue;
       const drift=noise(x+12,z-7,8);
       if(drift<.36 || forest(x,z)>.74) continue;
       const tint=noise(x+3*Math.sin(z*.23),z,13)+.18*(r()-.5),h=.28+r()*.41;
