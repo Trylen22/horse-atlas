@@ -5,11 +5,48 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const FILE = 'assets/dog/labrador.glb?v=1', ATLAS = 'https://trylen22.github.io/canine-head-atlas/';
+const FILE = 'assets/dog/labrador.glb?v=3', ATLAS = 'https://trylen22.github.io/canine-head-atlas/';
 const SCALE = 0.6;                                   // the model stands 0.95 m at the withers; a Lab is about 0.57 m
 const NATURAL = { Walk: 0.98 * SCALE, Trot: 3.43 * SCALE, Gallop: 4.14 * SCALE };   // ground speed each loop was animated for
 const GAITS = [0, 0.8, 2.2, 3.4, 4.8], NAMES = ['Stand', 'Walk', 'Trot', 'Canter', 'Gallop'];
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+// His coat is painted the way the horse's is: smooth colour laid over the body by position (gold, darker along the
+// back and on the ears, cream underneath and down the legs) with the horse's coat finish. The model's photo texture
+// is kept only for the small dark features (nose, eye rims, lips, pads, nails), so the two animals share one style.
+function paintCoat(mesh, photo) {
+  const g = mesh.geometry, P = g.attributes.position, I = g.attributes.skinIndex, W = g.attributes.skinWeight;
+  const bones = mesh.skeleton.bones.map(b => b.name), coat = new Float32Array(P.count * 3);
+  const C = (r, gr, b) => new THREE.Color().setRGB(r, gr, b, THREE.SRGBColorSpace);
+  const gold = C(0.80, 0.60, 0.33), deep = C(0.62, 0.40, 0.20), cream = C(0.93, 0.82, 0.62), c = new THREE.Color();
+  const ramp = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (let i = 0; i < P.count; i++) {
+    const y = P.getY(i), z = P.getZ(i), x = Math.abs(P.getX(i));
+    let ear = 0, leg = 0;
+    for (let k = 0; k < 4; k++) {
+      const name = bones[I.getComponent(i, k)] || '', w = W.getComponent(i, k);
+      if (name.startsWith('ear')) ear += w;
+      if (/^(forearm|hand|frontpaw|shin|foot|hindpaw)/.test(name)) leg += w;
+    }
+    c.copy(gold).lerp(deep, 0.5 * ramp(0.62, 0.98, y) * ramp(0.62, 0.2, z) * ramp(0.2, 0.05, x));   // saddle along the back
+    c.lerp(cream, 0.5 * ramp(0.62, 0.3, y) * (1 - 0.5 * leg));                                       // chest and belly
+    c.lerp(cream, 0.5 * leg * ramp(0.5, 0.1, y));                                                      // down the legs
+    c.lerp(cream, 0.3 * ramp(0.62, 0.9, z) * ramp(1.05, 0.9, y));                                      // muzzle
+    c.lerp(deep, 0.9 * Math.min(1, ear * 2.2));                                                       // ears
+    coat[i * 3] = c.r; coat[i * 3 + 1] = c.g; coat[i * 3 + 2] = c.b;
+  }
+  g.setAttribute('coat', new THREE.BufferAttribute(coat, 3));
+  const m = new THREE.MeshPhysicalMaterial({ map: photo, roughness: 0.58, metalness: 0, sheen: 0.5, sheenRoughness: 0.45, sheenColor: new THREE.Color(0xc9a06a) });
+  m.customProgramCacheKey = () => 'lab-coat';
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = 'attribute vec3 coat; varying vec3 vCoat;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCoat = coat;');
+    sh.fragmentShader = 'varying vec3 vCoat;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+      vec3 photo = texture2D(map, vMapUv).rgb;
+      float feature = smoothstep(0.085, 0.03, dot(photo, vec3(0.3, 0.59, 0.11)));
+      diffuseColor.rgb = mix(vCoat, photo, feature);`);
+  };
+  return m;
+}
 
 export function createDog({ scene, camera, controls, canvas, region, obstacles, horse, standHorse, gaitButtons, examine, host, quiet, wake }) {
   const state = { x: region ? -4.5 : 3, z: region ? -21.5 : -5, yaw: -Math.PI / 2, v: 0, gait: 0, time: 0 };
@@ -24,9 +61,8 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
     model.traverse(o => {
       if (!o.isMesh) return;
       o.castShadow = o.receiveShadow = true; o.frustumCulled = false;
-      const m = o.material;                                        // sit in the horse's world: matte short coat, no gloss
-      m.metalness = 0; m.envMapIntensity = 0.3;
-      if (m.name === 'Labrador_Mat') { m.roughness = 0.78; m.color.setRGB(1.04, 0.98, 0.9); }
+      const m = o.material; m.metalness = 0;
+      if (m.name === 'Labrador_Mat') o.material = paintCoat(o, m.map); else m.envMapIntensity = 0.4;
     });
     mixer = new THREE.AnimationMixer(model);
     for (const clip of gltf.animations) {
