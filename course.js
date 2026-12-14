@@ -64,11 +64,24 @@ export function pieces() {
       const [x0, x1, z0, z1] = d.axis === 'x' ?
         [d.x0 + len * u0, d.x0 + len * u1, d.z0, d.z1] : [d.x0, d.x1, d.z0 + len * u0, d.z0 + len * u1];
       const ha = d.a + (d.b - d.a) * u0, hb = d.a + (d.b - d.a) * u1;
-      out.push({ x0, x1, z0, z1, lo: Math.min(ha, hb), hi: Math.max(ha, hb), deck: d.name });
+      out.push({ x0, x1, z0, z1, lo: Math.min(ha, hb), hi: Math.max(ha, hb), deck: d });
     }
   }
   return out;
 }
-// A course box blocks a horse whose feet are at height y when its lowest
-// edge is above a step he can take. Boxes without a course tag always block.
-export const blocks = (box, y) => !box.course || box.course.lo > y + STEP;
+// A course box blocks a horse whose feet are at height y, standing at x, z,
+// when its lowest edge is more than a step above both him and the surface
+// just outside the face he would come in by. So the stairs, the plank and
+// the next deck along open up as he rides on, and from the ground the sides
+// are solid. Boxes without a course tag always block.
+export function blocks(box, y, x, z) {
+  const c = box.course;
+  if (!c) return true;
+  if (c.lo <= y + STEP) return false;
+  if (x === undefined) return true;
+  const cx = Math.min(box[1], Math.max(box[0], x)), cz = Math.min(box[3], Math.max(box[2], z));
+  if (cx === x && cz === z) return false;   // already over it
+  const dx = x - cx, dz = z - cz, k = .15 / Math.hypot(dx, dz);
+  const h = deck(cx + dx * k, cz + dz * k);
+  return c.lo > Math.max(y, h) + STEP;
+}

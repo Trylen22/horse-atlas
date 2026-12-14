@@ -40,6 +40,9 @@ function note(b, best) {
   if (b.items.some(i => i.grave)) return "I'm legally required to say we'd normally have a conversation here.";
   if (kinds.has('open fracture')) return 'He tried to stand on it before I had the splint on. Keep him in.';
   if (b.mill) return b.millBefore ? 'Gus called before you did.' : 'Please stop riding into the mill.';
+  if (b.trough) return 'The trough is for drinking out of.';
+  if (b.fall >= 6) return "Dale says the course isn't finished. I told him I could tell.";
+  if (b.fall >= 2.5) return `He came down ${b.fall} m. They aren't built for that.`;
   if (best > 0 && b.total > best) return "This one I'm framing.";
   if (b.total > 15000) return "I've started a payment plan for you.";
   if (b.jump) return 'The rail is there so he goes over it. Look at it first.';
@@ -66,7 +69,7 @@ function summary(list) {
 }
 
 export function price(wreck, saved = load()) {
-  const { injuries, night, mill, millPart, jump, impact } = wreck;
+  const { injuries, night, mill, millPart, jump, impact, fall, trough } = wreck;
   // Five findings at most get their own line, worst first; the rest are one.
   const main = injuries.slice(0, 5), minor = injuries.slice(5);
   const items = main.map(i => {
@@ -85,6 +88,7 @@ export function price(wreck, saved = load()) {
   const b = {
     id: Date.now().toString(36), no: 4100 + (saved.count || 0) + 17, date: new Date().toISOString(),
     items, fees, subtotal, mill: !!mill, millBefore: !!saved.mill, jump: !!jump, night: !!night,
+    fall: Math.round((fall || 0) * 10) / 10, trough: !!trough,
     damage: mill ? ['Gus Varga, property damage', damage, millPart || 'Mill'] : null,
     total: subtotal + damage,
   };

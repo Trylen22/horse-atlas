@@ -149,7 +149,7 @@ export function guide(A, cmd, stopDist, vForDist, canJump, assist=true) {
   }
   if (!assist) return cmd;
   // Dale's course: a deck's side is a barrier only from below it.
-  const barriers=region ? region.nearby(s.x,s.z,40,walls.slice()).filter(b=>blocks(b,s.supY??region.height(s.x,s.z))) : walls;
+  const barriers=region ? region.nearby(s.x,s.z,40,walls.slice()).filter(b=>blocks(b,s.supY??region.height(s.x,s.z),s.x,s.z)) : walls;
   const range = h => {
     let d = Infinity;
     const dx=Math.cos(h), dz=-Math.sin(h);

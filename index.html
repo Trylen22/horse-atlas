@@ -170,18 +170,18 @@
   "./pages.js": "./pages.js?v=20261213r",
   "./atlas.js": "./atlas.js?v=20261214b",
   "./daynight.js": "./daynight.js?v=20261213c",
-  "./valley.js": "./valley.js?v=20261213h",
+  "./valley.js": "./valley.js?v=20261214p1",
   "./effects.js": "./effects.js?v=20261213g",
   "./cascade.js": "./cascade.js?v=20261213g",
   "./terrain.js": "./terrain.js?v=20261213h",
-  "./scenery.js": "./scenery.js?v=20261213j",
+  "./scenery.js": "./scenery.js?v=20261214p1",
   "./landmarks.js": "./landmarks.js?v=20261213m",
-  "./jump.js": "./jump.js?v=20261213g",
+  "./jump.js": "./jump.js?v=20261214p1",
   "./landscape.js": "./landscape.js?v=20261213m",
-  "./ragdoll.js": "./ragdoll.js?v=20261214b",
-  "./injuries.js": "./injuries.js?v=20261214b",
-  "./vetbill.js": "./vetbill.js?v=20261214b",
-  "./wreck.js": "./wreck.js?v=20261214b",
+  "./ragdoll.js": "./ragdoll.js?v=20261214p1",
+  "./injuries.js": "./injuries.js?v=20261214p1",
+  "./vetbill.js": "./vetbill.js?v=20261214p1",
+  "./wreck.js": "./wreck.js?v=20261214p1",
   "./registration.js": "./registration.js?v=20261213c",
   "./sound.js": "./sound.js?v=20261213u",
   "./minimap.js": "./minimap.js?v=20261213m",
@@ -198,8 +198,11 @@
   "./canine/materials.js": "./canine/materials.js?v=20261213a",
   "./canine/tissue.js": "./canine/tissue.js?v=20261213a",
   "./specimen.js": "./specimen.js?v=20261213c",
-  "./world.js": "./world.js?v=20261213w",
-  "./xray.js": "./xray.js?v=20261214c"
+  "./world.js": "./world.js?v=20261214p1",
+  "./xray.js": "./xray.js?v=20261214c",
+  "./course.js": "./course.js?v=20261214p1",
+  "./parkour.js": "./parkour.js?v=20261214p1",
+  "./fall.js": "./fall.js?v=20261214p1"
 } }
 </script>
 </head>
@@ -581,7 +584,9 @@ document.addEventListener('pointerdown', e => {
 </aside>
 
 <script type="module">
-import { rigImpact, crash, tumble } from './ragdoll.js';
+import { rigImpact, crash, tumble, fallCrash } from './ragdoll.js';
+import { FALL_MIN, startFall, stepFall, contact as fallContact, nudge as fallNudge, pointSpeed, upright, motion as fallMotion, tilt as fallTilt } from './fall.js';
+import { blocks, trough as TROUGH } from './course.js';
 import { createWrecks } from './wreck.js';
 import { createBills, createWall } from './vetbill.js';
 import { advanceJump, jumpLeg, jumpPose } from './jump.js';
@@ -8839,6 +8844,67 @@ function standAfterCrash(A, dt, t, side, stride) {
   A.idle=idle;
 }
 
+// Falls (fall.js). Only the horse you ride falls; the others keep to the ground.
+function leaveLedge(A) {
+  const s=A.state, h=region.height(s.x,s.z);
+  let f=s.flight;
+  const sup=Math.hypot(s.x-(s.supX ?? s.x),s.z-(s.supZ ?? s.z))<1.5 ? s.supY ?? h : h;   // (not across a relocation)
+  s.supX=s.x; s.supZ=s.z;
+  const can=A===PLAYER.animal && !A.long.n && !A.pm.on && !A.cart.on && REC.pos<0;
+  if (can && f && f.t<0 && sup-h>FALL_MIN) {   // gathering for a jump, and the edge came first
+    s.flight=null; s.v=f.speed;
+  }
+  if (can && !s.flight && sup-h>FALL_MIN) {
+    // the surface he leaves: its rise along his line sets his pitch and his upward speed
+    const c=Math.cos(s.yaw), n=-Math.sin(s.yaw), back=region.height(s.x-c*1.2,s.z-n*1.2), here=region.height(s.x-c*.4,s.z-n*.4);
+    const grade=Math.abs(here-sup)<.3 && Math.abs(back-here)<.6 ? (here-back)/.8 : 0;
+    startFall(A,{y:sup,vy:grade*s.v,pitch:Math.atan(grade),fid:REC.fid});
+  } else if (can && (f=s.flight) && f.t>=0 && f.land<f.launch-FALL_MIN) {
+    // a jump off the edge: the same arc, now all the way down
+    A.group.position.y=0;
+    startFall(A,{y:f.launch,vy:f.push-9.81*f.t,pitch:0,fid:REC.fid});
+    s.flight=null;
+  } else s.supY=(f=s.flight) ? Math.max(f.launch,f.land) : h;
+}
+const _fw=new V3(), _fv=new V3();
+function fallTick(A, dt) {
+  const s=A.state;
+  s.time+=dt;
+  tailSample(A);
+  stepFall(A,dt,A===PLAYER.animal ? s.steer : 0);
+  const c=fallContact(A,region.height);
+  if (c.pen>=0) fallLand(A,c,dt);
+  updateTack(A,dt);
+}
+// First touch. Up to ~1.3 m on his feet he lands and goes on; to ~2.6 m on his
+// feet he stumbles and stands; past that, or on anything but his feet, he goes
+// down: a wreck with Wrecks on (replay, X-ray, bill), the gentle fall without.
+function fallLand(A,c,dt) {
+  const s=A.state, F=s.fall;
+  fallNudge(A,c.pen);
+  const vImp=pointSpeed(A,c.p), up=upright(F), feet=/hoof/.test(c.name);
+  const base=region.height(F.com.x,F.com.z), drop=Math.max(0,F.from-region.height(c.p.x,c.p.z));
+  if (feet && up>.95 && vImp<5) {
+    s.fall=null;
+    for (const L of [...F.legs,...F.neck]) L.b.quaternion.copy(L.q);
+    A.group.position.set(s.x,0,s.z); A.group.rotation.set(0,s.yaw,0); A.group.updateMatrixWorld(true);
+    for (const L of A.legs) { L.stance=true; L.over=L.over0=L.u=L.sw=0; homeWorld(A,L,L.lock); L.p0.copy(L.lock); }
+    s.v=F.v*.8; s.supY=region.height(s.x,s.z);
+    region.align(A.group);
+    hoofSound(.9);
+    return;
+  }
+  const wild=WRECKS && A===PLAYER.animal;
+  const mode=feet && up>.75 && vImp<7.2 || vImp<4 ? 'stumble' : wild ? 'wreck' : 'down';
+  const boxes=region.nearby(F.com.x,F.com.z,9,obstacles.slice()).filter(b=>blocks(b,base,F.com.x,F.com.z));
+  const hit=Object.assign([c.p.x-.3,c.p.x+.3,c.p.z-.3,c.p.z+.3,0],{drop});
+  fallMotion(A,_fw,_fv);
+  fallCrash(A,boxes,{base,floor:region.height,v:_fv,w:_fw,com:F.com.clone(),impact:vImp,part:c.name,hit,mode,
+    tilt:mode==='stumble' ? fallTilt(F) : null});
+  if (mode==='wreck') wrecks?.begin(A,{hit,part:c.name,speed:vImp,drop,fid0:F.fid},boxes);
+  if (A===PLAYER.animal) { introStop(); showGait(0); turnUI(A); hoofSound(.84); }
+}
+
 function updateAnimal(A, dt) {
   if (A===PLAYER.animal) tickRails(A,dt);
   if (A.state.crash) {
@@ -8851,10 +8917,14 @@ function updateAnimal(A, dt) {
       A.group.updateMatrixWorld(true);
     }
     tumble(A,dt,standAfterCrash);
-    if(region)region.align(A.group);
+    const base=A.state.crash?.base;   // a fall: the doll's level frame is the landing height
+    if (base!=null) { A.group.position.y+=base; A.group.updateMatrixWorld(true); }
+    else if(region)region.align(A.group);
+    if (region && !A.state.crash) A.state.supY=region.height(A.state.x,A.state.z);
     updateTack(A,dt);
     return;
   }
+  if (A.state.fall) { fallTick(A, dt); return; }
   if (!A.pm.on) pmIdleTick(A, dt);   // 1.8.39-Anim: one-head horse idles (the pushmi-pullyu's tick runs in pmUpdate)
   tailSample(A);    // 1.7.9-Wind: where his hips (the tail head) really ended up last frame, before they go back under him
   restoreHips(A);   // long horse: his hindquarters go back under him while the legs are solved
@@ -8993,7 +9063,8 @@ function updateAnimal(A, dt) {
     A.B.body.position.y -= Math.max(oF,oH)*1.15;
     A.group.updateMatrixWorld(true); solveAllLegs(A);
   } else if (oF > 0 || oH > 0) { poseTrunk(A); A.group.updateMatrixWorld(true); solveAllLegs(A); }
-  const contacts=region ? region.nearby(A.state.x,A.state.z,9,obstacles.slice()) : obstacles;
+  // Dale's course: a deck's side is solid only from below it (course.js)
+  const contacts=region ? region.nearby(A.state.x,A.state.z,9,obstacles.slice()).filter(b=>blocks(b,A.state.supY ?? region.height(A.state.x,A.state.z),A.state.x,A.state.z)) : obstacles;
   const impact=rigImpact(A,contacts);
   if (impact?.bump) {   // walked into it: stop against the timber
     A.state.v = 0; A.state.gait = 0; A.state.slidePend = A.state.sliding = null;
@@ -9012,8 +9083,10 @@ function updateAnimal(A, dt) {
   pmDecideTick(A);   // 1.8.39-Pushmi: before the rider is posed
   pmFlipWait(A);
   hIdleRoll(A); hIdleTail(A);   // 1.8.39-Anim: one-head horse Roll; the tail under gravity / above the grass
+  // Off a ledge: from here he falls (fall.js) instead of following the ground down.
+  if (region && !A.wrap && !A.state.crash) leaveLedge(A);
   // Keep IK and jump contacts in their level simulation frame, then place the rig on the tangent plane.
-  if (region && !A.wrap) region.align(A.group,A.state.flight);
+  if (region && !A.wrap && !A.state.fall) region.align(A.group,A.state.flight);
   updateTack(A, dt);
   if (!A.long.n) { pmUpdate(A, dt); pmReinsAfter(A); }   // 1.8.8-Pushmi (with body sections: at the end of updateLong, after his hindquarters are placed); 1.8.23-Pushmi: reins redrawn once the back head is posed / after a lead flip
 }
@@ -9114,6 +9187,7 @@ function introOrbit(A, dt) {   // once he has come to a standstill: one lap in 1
   const x = p.x - q.x, z = p.z - q.z; p.x = q.x + x * c + z * s; p.z = q.z + z * c - x * s;
 }
 function setGait(i, user, noSlide) { const A = PLAYER.animal;
+  if (A.state.fall) { if (user) A.state.fall.kick += i > A.state.gait ? -1.6 : 1.6; return; }   // in the air: up tips the nose down, down lifts it
   if (A.state.crash) return;
   if (user && BOLT.t > 0) return;   // Gus: a salted horse doesn't take requests
   if (user) A.state.userGait = true;
@@ -9147,7 +9221,7 @@ const Q = Math.PI / 2, turnBtns = { '1': 'tL', '-1': 'tR', '2': 'tU', '3': 'tK' 
 // Like Mixmo: every turn lands on one of the four main directions (exact 90/180 when square on,
 // otherwise the nearest main direction that way).
 function turnBy(dir) { const A = PLAYER.animal;          // 1 = left 90, -1 = right 90, 2 = turn around
-  if (A.state.flight || A.state.crash) return;
+  if (A.state.flight || A.state.crash || A.state.fall) return;
   if (A.state.rear >= 0 || A.state.pendingRear) return;
   if (dir === 2 && A.pm.on) {   // 1.8.8-Pushmi P2 (user): 180 hands the lead to the other head
     // 1.8.39-Pushmi (user, 2026-12-11): moving, he first skids to a stand (the 180's scrape, from whatever speed), then
@@ -9187,7 +9261,7 @@ function setBusy(el, on) {
   el.animate([from, end], { duration: 700, easing: 'cubic-bezier(.2,.7,.4,1)', id: 'busyFade' });
 }
 function spook() { const A = PLAYER.animal;             // startle: whip round 180 on the haunches, then trot off if he was standing
-  if (A.state.flight || A.state.crash) return;
+  if (A.state.flight || A.state.crash || A.state.fall) return;
   if (A.state.rear >= 0 || A.state.pendingRear || A.state.spookT >= 0 || (CORNER.H && CORNER.H.spook)) return;
   if (cornerWanted()) { if (CORNER.H) endCorner(A, 'cancel'); startCorner(A, true); return; }   // 1.7.10-Long
   if (A.state.v > 2 || A.cart.on) { turnBy(2); return; }   // at speed (or in the shafts) a spook is just the 180
@@ -9423,7 +9497,7 @@ document.getElementById('mountF').addEventListener('click', () => { rfToggle(); 
 })();
 bendBtn.addEventListener('click', () => { PLAYER.animal.state.bendOn = !PLAYER.animal.state.bendOn; bendBtn.classList.toggle('on', PLAYER.animal.state.bendOn); });
 function rearUp() { const A = PLAYER.animal;
-  if (A.state.flight || A.state.crash) return;
+  if (A.state.flight || A.state.crash || A.state.fall) return;
   if (A.state.rear >= 0 || A.state.pendingRear || !AVAIL.rear()) return;   // no rearing in the shafts (1.8.3: unless the cart is behind his body sections)
   if (A.state.gait !== 0) { const g = A.state.gait; setGait(0); A.state.resume = g; }
   A.state.pendingRear = true;
@@ -10059,7 +10133,7 @@ function playEffect(...args) { if(soundOn)sounds.play(...args); }
 // and steering input, then come back to a trot.
 const sayEl = document.getElementById('say'); let sayTimer = 0;
 function say(who, text, secs) { sayEl.innerHTML = `<b>${who}</b> ${text}`; sayEl.hidden = false; clearTimeout(sayTimer); sayTimer = setTimeout(() => { sayEl.hidden = true; }, secs * 1000); }
-function bolt(yaw, secs) { const A = PLAYER.animal; if (A.state.crash || A.state.flight) return; cancelTurn(A); BOLT.t = secs; BOLT.yaw = yaw; setGait(4); }
+function bolt(yaw, secs) { const A = PLAYER.animal; if (A.state.crash || A.state.flight || A.state.fall) return; cancelTurn(A); BOLT.t = secs; BOLT.yaw = yaw; setGait(4); }
 function tickBolt(A, dt) {
   if (BOLT.t <= 0) return;
   BOLT.t -= dt;
@@ -10083,7 +10157,8 @@ let WRECKS = (() => { try { return localStorage.getItem('horseAtlasWrecks') !== 
 const vetBills = createBills({ openAtlas: bone => openAtlas(bone), sound: playEffect });
 const barnBills = FARM ? createWall(scene) : null;
 var wrecks = createWrecks({ scene, region, camera, controls, sound: playEffect, bills: vetBills, wall: barnBills,
-  night: () => !!daylight.night, rec: { REC, BENCH, recGo } });
+  night: () => !!daylight.night, rec: { REC, BENCH, recGo },
+  trough: (x, z) => x > TROUGH.x0 - .6 && x < TROUGH.x1 + .6 && z > TROUGH.z0 - .6 && z < TROUGH.z1 + .6 });
 // At the wreck's worst frame the X-ray shows what broke; skipping the replay cuts it short.
 wrecks.onPeak = (A, injuries, { signal }) => {
   signal.addEventListener('abort', () => XRAY.fx?.hide());
@@ -10104,7 +10179,7 @@ async function openAtlas(focus) {
   examine.textContent = 'Loading bones…';
   try {
     atlas ??= await (await import('./atlas.js')).createAtlas(() => swapAtlas(false));
-    while (PLAYER.animal.state.flight || PLAYER.animal.state.crash) await new Promise(requestAnimationFrame);
+    while (PLAYER.animal.state.flight || PLAYER.animal.state.crash || PLAYER.animal.state.fall) await new Promise(requestAnimationFrame);
     swapAtlas(true,focus);
   } catch (error) {
     console.error(error);

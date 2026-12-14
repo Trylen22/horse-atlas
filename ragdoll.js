@@ -299,7 +299,7 @@ export function fallCrash(A,boxes,{base,floor,v,w,com,impact,part,hit,mode,tilt}
   d.hind=false; d.carry=0;
   d.normal.set(0,0,0);
   d.sign=Math.sign(w.x*Math.cos(s.yaw)-w.z*Math.sin(s.yaw))||1;
-  d.base=base; d.floor=(x,z)=>floor(x,z)-base; d.drop=true;
+  d.base=base; d.floor=(x,z)=>floor(x,z)-base; d.drop=true; d.first=null;
   d.camera.set(com.x,(com.y-base-1.28)*.55,com.z);
   d.land=.2;
   for (const n of d.nodes) {
@@ -488,6 +488,9 @@ function wild(d) {
     if (onGround && !n.grounded) dv=Math.max(0,-n.v0.y);
     if (n.wall && n.wall!==n.wallPrev && dir) dv=Math.max(dv,-n.v0.dot(dir));
     n.grounded=onGround; n.wallPrev=n.wall;
+    // A fall: what lands first takes the full blow; the rest of him comes down
+    // on a body that has already given some of its speed to the first contact.
+    if (d.drop && dv>2.2) { d.first ??= d.time; if (d.time>d.first+.1) dv*=.6; }
     if (dv>2.2 && (d.time>.02 || d.drop)) {
       d.hits.push({name:n.key,node:n,dv,t:d.time,ground:!n.wall,box:n.wall,p:n.p.clone(),
         n:n.hitV.clone().normalize(),right:right.clone(),fall:!!d.drop});

@@ -240,8 +240,9 @@ export function createWrecks(o) {
     const w = box[1] - box[0], dd = box[3] - box[2];
     const millPart = !mill ? '' : Math.max(w, dd) > 15 ? 'Bridge railing, two sections' : w > 9 ? 'Brick wall, mill house, repointing' : 'Wheel house siding';
     cleanCoat();
-    api.state = { phase: d.fall && d.violence ? 'down' : 'stumble', A, d, seen: 0, worst: -1, peakFid: -1, startFid: rec.REC.fid,
-      mill, millPart, jump: !!box[5], night: night(), impact: impact.speed, deform: '', injuries: [], t: 0, snap: 0 };
+    api.state = { phase: d.fall && d.violence ? 'down' : 'stumble', A, d, seen: 0, worst: -1, peakFid: -1, startFid: impact.fid0 ?? rec.REC.fid,
+      mill, millPart, jump: !!box[5], night: night(), impact: impact.speed, deform: '', injuries: [], t: 0, snap: 0,
+      fall: box.drop || 0, trough: !!(box.drop && o.trough?.(cx, cz)) };
     api.active = api.state.phase === 'down';
     if (api.active) { d.hold = true; rec.REC.hold = true; sound('grunt', .8, .82); }
     else sound('grunt', .35, 1.1);
@@ -362,7 +363,7 @@ export function createWrecks(o) {
   async function toBill(s) {
     s.phase = 'bill';
     if (s.pool) markGround(s.pool.p.x, s.pool.p.z, .9, 'pool', true);
-    const b = price({ injuries: s.injuries, night: s.night, mill: s.mill, millPart: s.millPart, jump: s.jump, impact: s.impact });
+    const b = price({ injuries: s.injuries, night: s.night, mill: s.mill, millPart: s.millPart, jump: s.jump, impact: s.impact, fall: s.fall, trough: s.trough });
     const kept = keep(b);
     wall?.update(kept.bills);
     api.last = { bill: b, injuries: forXray(s.injuries) };
@@ -389,7 +390,7 @@ export function createWrecks(o) {
     const s = api.state;
     // At a canter or faster the recording keeps going through scenery
     // streaming in and out, so a wreck has its run-up to replay.
-    if (!api.active) rec.REC.hold = A.state.v > 5 || !!A.state.flight;
+    if (!api.active) rec.REC.hold = A.state.v > 5 || !!A.state.flight || !!A.state.fall;
     if (!s) return;
     const { REC } = rec;
     if (s.phase === 'down' || s.phase === 'stumble') {
