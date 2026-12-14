@@ -88,8 +88,10 @@ function ranges(scene,noise) {
         const u=j/rows,d=Math.abs(u-spine),bend=u*4+sample(5,u);
         const radius=R*(.59+.56*u+.065*sample(8,u*3));
         let h=.34+.55*sample(5,bend*.36);
-        for(let f=10;f<=320;f*=2)
-          h+=Math.pow(10/f,.86)*(.53-Math.abs(sample(f,bend*f*.082)-.48)*1.62)*.62;
+        // Octaves the mesh cannot hold (1152 columns, 34 rows) alias into shards, so the fold stops at 40
+        // and each octave's radial rate stays under two cycles a row.
+        for(let f=10;f<=40;f*=2)
+          h+=Math.pow(10/f,.86)*(.53-Math.abs(sample(f,bend*Math.min(f,20)*.05)-.48)*1.62)*.62;
         const y=height*(h-(d*1.68)**.82*1.04-.23);
         const idx=pos.length/3;
         pos.push(radius*c,y,radius*s);
