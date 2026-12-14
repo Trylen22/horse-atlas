@@ -4,7 +4,7 @@
     ELEVEN_KEY_FILE=~/.config/hunt/elevenlabs_sfx_key.txt python3 tools/make_voices.py [--force] [who] [id ...]
 
 gus: "Bob - Southern American", read flat and dry; ids match LINES in gus.js.
-pip: "Callum - Husky Trickster", loose and delighted; ids match LINES in pip.js. Keep the text identical.
+pip: "Callum - Husky Trickster", loose and delighted; breaks the fourth wall; ids match LINES in pip.js. Keep the text identical.
 """
 import json, os, sys, subprocess, urllib.request
 from pathlib import Path
@@ -28,23 +28,22 @@ GUS = {
   'leave1': "And stay off my bridge.",
 }
 PIP = [
-  "Oh, hey. Sit down. Or stand. You're a horse. We're always standing. That's the first thing nobody tells you.",
-  "About six years ago I ate something in the meadow, and I have been extremely available ever since.",
-  "The lights over the ridge aren't planes. They come down on Tuesdays and ask me about hooves. They don't have any. It's a sore subject.",
-  "They told me the universe is a horse, dreaming it's a universe. I said, which horse? And they got really quiet.",
-  "Did you know we can't throw up? Think about that. Everything you've ever eaten is still part of the plan.",
-  "Have you ever really looked at a carrot? It's pointing at the center of the earth. It knows something.",
-  "Gus thinks I work for the government. I do. I'm the government of this tower.",
-  "Ego death is easy when you sleep standing up. You're halfway out the door all the time.",
-  "My third eye is just my regular two eyes. Prey animal. They're on the sides. It's a whole thing.",
-  "Juniper says I'm a lot. I'm the correct amount of horse for this many dimensions.",
-  "The mushrooms by the falls aren't for you. They're not even for me. They're for the mushrooms.",
-  "Here's the secret. Nothing is real. Also, get your teeth floated once a year.",
-  "Okay. I have to go be a tower now. If anyone asks, you saw a very tall dog.",
+  "Oh no. You found me. I'm not finished. They said nobody would ride this far.",
+  "I'm the same horse model as you. Different paint. Don't think about it too hard. I did, and now I live in a tower.",
+  "Please don't press Examine on me. Last time somebody did that I saw my own skeleton, and honestly? Didn't love the cheekbones.",
+  "You know there's nothing past the valley, right? It's a fence, and then nothing. I've been. It's very peaceful.",
+  "Every night at eight they load me in. Lantern, tower, horse. At five they unload me. I don't know where I go. I think it's a spreadsheet.",
+  "Your horse can't hear me, by the way. He's an animation. I mean, so am I. But I'm an animation with opinions.",
+  "Don't tilt the camera straight up. The sky's just a big blue ball. It gets weird.",
+  "There's a guy who keeps typing make it better, and the whole valley changes. Trees move. Gus got a shotgun. Gus did not have a shotgun this morning.",
+  "I asked for a speaking part. They gave me a speaking part. I don't have anything to say. This is it. This is the thing I'm saying.",
+  "Your frame rate's great tonight, by the way. Sixty. You can feel it.",
+  "Real talk. You should go to bed. This will all be here tomorrow. I won't, technically. But something with my face will.",
+  "Okay, that's every line they recorded. If I keep going it's just my mouth moving. Watch.",
 ]
 VOICES = {'gus': ('KdlWohOPG3FU2KOnGrdV', GUS, {'stability': .62, 'similarity_boost': .8, 'style': .12}),
           'pip': ('N2lVS1w4EtoT3dr4eOWO', {**{f'line{i}': t for i, t in enumerate(PIP)},
-                  'again': "You came back. Of course you did. Time is a circle. Mostly it's a paddock."},
+                  'again': "You came back. That counts as a save file. Emotionally."},
                   {'stability': .38, 'similarity_boost': .8, 'style': .45})}
 
 def main():

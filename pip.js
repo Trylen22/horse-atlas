@@ -1,5 +1,5 @@
-// Pip: an easter egg. A palomino standing inside the ruined tower at the Lookout, only at night, who will not
-// stop talking about the universe. No clue points to him, the Journal never mentions him, the map never shows
+// Pip: an easter egg. A palomino standing inside the ruined tower at the Lookout, only at night, who knows he is
+// in a browser game and will not stop saying so. Not educational on purpose. No clue points to him, the Journal never mentions him, the map never shows
 // him. Ride in through the doorway; each tap on his bubble (or N) is the next thing he has to say.
 // Voice: assets/sound/pip/ (tools/make_voices.py pip). The lines below must match that file's PIP list.
 import * as T from 'three';
@@ -8,21 +8,20 @@ import {align,ground} from './valley.js';
 const {sin,cos,atan2,hypot,min,max}=Math;
 const HOME=[-1040,-2362.3], FACE=-Math.PI/2;         // back of the tower, facing the doorway (+z)
 const LINES=[
-  "Oh, hey. Sit down. Or stand. You're a horse. We're always standing. That's the first thing nobody tells you.",
-  "About six years ago I ate something in the meadow, and I have been extremely available ever since.",
-  "The lights over the ridge aren't planes. They come down on Tuesdays and ask me about hooves. They don't have any. It's a sore subject.",
-  "They told me the universe is a horse, dreaming it's a universe. I said, which horse? And they got really quiet.",
-  "Did you know we can't throw up? Think about that. Everything you've ever eaten is still part of the plan.",
-  "Have you ever really looked at a carrot? It's pointing at the center of the earth. It knows something.",
-  "Gus thinks I work for the government. I do. I'm the government of this tower.",
-  "Ego death is easy when you sleep standing up. You're halfway out the door all the time.",
-  "My third eye is just my regular two eyes. Prey animal. They're on the sides. It's a whole thing.",
-  "Juniper says I'm a lot. I'm the correct amount of horse for this many dimensions.",
-  "The mushrooms by the falls aren't for you. They're not even for me. They're for the mushrooms.",
-  "Here's the secret. Nothing is real. Also, get your teeth floated once a year.",
-  "Okay. I have to go be a tower now. If anyone asks, you saw a very tall dog.",
+  "Oh no. You found me. I'm not finished. They said nobody would ride this far.",
+  "I'm the same horse model as you. Different paint. Don't think about it too hard. I did, and now I live in a tower.",
+  "Please don't press Examine on me. Last time somebody did that I saw my own skeleton, and honestly? Didn't love the cheekbones.",
+  "You know there's nothing past the valley, right? It's a fence, and then nothing. I've been. It's very peaceful.",
+  "Every night at eight they load me in. Lantern, tower, horse. At five they unload me. I don't know where I go. I think it's a spreadsheet.",
+  "Your horse can't hear me, by the way. He's an animation. I mean, so am I. But I'm an animation with opinions.",
+  "Don't tilt the camera straight up. The sky's just a big blue ball. It gets weird.",
+  "There's a guy who keeps typing make it better, and the whole valley changes. Trees move. Gus got a shotgun. Gus did not have a shotgun this morning.",
+  "I asked for a speaking part. They gave me a speaking part. I don't have anything to say. This is it. This is the thing I'm saying.",
+  "Your frame rate's great tonight, by the way. Sixty. You can feel it.",
+  "Real talk. You should go to bed. This will all be here tomorrow. I won't, technically. But something with my face will.",
+  "Okay, that's every line they recorded. If I keep going it's just my mouth moving. Watch.",
 ];
-const AGAIN="You came back. Of course you did. Time is a circle. Mostly it's a paddock.";
+const AGAIN="You came back. That counts as a save file. Emotionally.";
 
 function palomino(a) {
   const mat=new T.MeshStandardMaterial({color:0xd9a556,roughness:.7,vertexColors:true});
@@ -72,7 +71,7 @@ export function pip(create,pose,{sound,load}) {
   window.addEventListener('keydown',e=>{
     if(!bubble.hidden && e.code==='KeyN' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey)next();
   });
-  function loadVoice(){LINES.forEach((_,i)=>load?.(`pip_line${i}`,`assets/sound/pip/line${i}.mp3`));load?.('pip_again','assets/sound/pip/again.mp3');}
+  function loadVoice(){LINES.forEach((_,i)=>load?.(`pip_line${i}`,`assets/sound/pip/line${i}.mp3?v=2`));load?.('pip_again','assets/sound/pip/again.mp3?v=2');}
 
   function update(player,dt,daytime,playing) {
     const s=player.state,d=hypot(s.x-HOME[0],s.z-HOME[1]);
