@@ -272,3 +272,44 @@ export function clues(site,name,r) {
   b.finish(true);
 }
 export const dawn=t=>t>=5/24 && t<7/24;
+
+// All readable text comes from the same paragraphs as the reader.
+export function leaf(page) {
+  const g=canvas(384,506);
+  let i=0;
+  sheet(g,()=>.5+.49*sin(++i*745.74));
+  let y=65,line='';
+  for(const para of page.lines) {
+    for(const w of para.replace(/^> |\*\*|~~/g,'').split(' ')) {
+      if(line.length+w.length>33) {
+        write(g,line,y,23);y+=26;line='';
+      }
+      line+=w+' ';
+    }
+    write(g,line,y,23);line='';y+=43;
+  }
+  g.fillStyle='#a73520';
+  g.fillRect(31,9,21,68);
+  g.fillStyle='#ebd49e';g.fillRect(32,62,18,4);
+  return g.canvas;
+}
+
+export function loosePage(site,name) {
+  const page=pages.find(p=>p.site===name);
+  if(!page || name==='hidden')return;
+  const at=(x,z)=>ground(site.position.x+x,site.position.z+z);
+  const placements={
+    farm:[.18,.95,-35.865,.38,.17],
+    mill:[-9.18,1.21,-9.46,.46,.14],
+    homestead:[7.23,at(6,2)+1.66,2.12,.41,-.12],
+    orchard:[-1.12,at(0,0)+.951,.03,.48,-.24],
+    meadow:[0,at(0,6.9)+.59,7.37,.43,-.23],
+    lake:[1.78,.68,216.19,.45,.09],
+    forest:[7.1,at(8,-6)+1.12,-3.1,.45,-.18],
+    lookout:[1.68,at(0,0)+1.42,5.57,.44,.09]
+  };
+  const m=surface(site,'page',leaf(page),...placements[name],.41);
+  if(name==='orchard')m.rotation.x=-PI/2;
+  if(name==='meadow')m.rotation.x=-.45;
+  return m;
+}

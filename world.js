@@ -1,3 +1,4 @@
+import {loosePage} from './clues.js';
 import {motes} from './effects.js';
 import {storm,landmarks} from "./landmarks.js";
 import {scenery} from "./scenery.js";
@@ -324,6 +325,7 @@ export function buildField(scene, random, sunDir) {
   const shade=shadeMap(fixtures);
   shade.grid=survey();
   const sites=landmarks(scene,random),woods=scenery(scene,random),stream=water(scene),eye=new T.Vector3();
+  sites.sites.set('farm',{group:fixtures,page:loosePage(fixtures,'farm')});
   // Lamplight: window panes, gable louvres and the aisle bulbs warm up
   // after dusk, and one lamp inside the doorway lights the aisle and the apron.
   const glass=new T.MeshBasicMaterial({color:0x263332,toneMapped:false});
@@ -413,7 +415,7 @@ export function buildField(scene, random, sunDir) {
     panes.visible=now.lamps>0;
     glass.color.copy(dark).lerp(warm,now.lamps);
   }
-  return {update,shade,time,woods,splash,stats,restore(camera,target){
+  return {update,shade,time,woods,splash,stats,sites:sites.sites,restore(camera,target){
     camera.position.copy(eye);camera.lookAt(target);
   }};
 }
@@ -467,10 +469,30 @@ export function receiveShade(mat, map) {
 // an impact or a temporary camera/recorder transform.
 const checkpoint='horseAtlasValley1';
 let resetting=false;
+function readCheckpoint() {
+  try {return JSON.parse(localStorage.getItem(checkpoint))||{};} catch {return {};}
+}
+const savedStory=readCheckpoint().story;
+export const story={
+  pages:new Set(Array.isArray(savedStory?.pages)?savedStory.pages:[]),
+  clues:new Set(Array.isArray(savedStory?.clues)?savedStory.clues:[]),
+  ended:savedStory?.ended===true
+};
+function write(pose) {
+  const data={...pose,story:{pages:[...story.pages],clues:[...story.clues],ended:story.ended}};
+  try {localStorage.setItem(checkpoint,JSON.stringify(data));} catch {}
+}
+export function saveStory() {
+  if(!resetting)write(readCheckpoint());
+}
+export function resetStory() {
+  story.pages.clear();story.clues.clear();story.ended=false;
+  home();
+}
 export function resume(s) {
   if(!region)return false;
   try {
-    const {x,z,yaw}=JSON.parse(localStorage.getItem(checkpoint))||{};
+    const {x,z,yaw}=readCheckpoint();
     if([x,z,yaw].every(Number.isFinite) && region.walkable(x,z)) {
       Object.assign(s,{x,z,yaw,headF:yaw});
       return true;
@@ -481,11 +503,11 @@ export function resume(s) {
 export function save(s) {
   if(!region || resetting || s.flight || s.crash || !region.walkable(s.x,s.z))return;
   const {x,z,yaw}=s;
-  try {localStorage.setItem(checkpoint,JSON.stringify({x,z,yaw}));} catch {}
+  write({x,z,yaw});
 }
 export function home() {
   resetting=true;
-  try {localStorage.removeItem(checkpoint);} catch {}
+  write({});
   const url=new URL(location.href);
   url.searchParams.delete('map');
   url.searchParams.delete('intro');

@@ -1,4 +1,4 @@
-import {clues} from './clues.js';
+import {clues,loosePage} from './clues.js';
 import {motes} from './effects.js';
 import {falls} from './cascade.js';
 import * as T from 'three';
@@ -256,7 +256,8 @@ export function landmarks(scene,random) {
       if(distance<reach && !sites.has(name)) {
         const group=new T.Group();group.position.set(u,0,v);
         const animate=make(group,random(937));scene.add(group);
-        sites.set(name,{group,animate,evidence:clues(group,name,random(408))});
+        const evidence=clues(group,name,random(408));
+        sites.set(name,{group,animate,evidence,page:loosePage(group,name),notice:group.getObjectByName('notice')});
       }
       const site=sites.get(name);
       if(!site) continue;

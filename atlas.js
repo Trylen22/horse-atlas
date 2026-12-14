@@ -349,6 +349,23 @@ export async function createAtlas(back) {
     show(fly?'all':scope);
     if (fly) frame(m.bone.side==='right'?'Right':'Left',[m]);
   }
+  function storyView(focus) {
+    const id={
+      'Skull, orbit':'skull', 'Thoracic limb':'radius_ulna_l',
+      'Skull, cheek teeth':'cheek_upper_l_4', 'Vertebral column, caudal vertebrae':'cd06'
+    }[focus];
+    if(!id)return;
+    choice=meshes.find(m=>m.bone.id===id);
+    show('region');
+    choice.row.parentElement.open=true;
+    let items=visible();
+    // The orbit is part of the fused skull. Frame its lateral window on
+    // the photographic mesh, without inventing a separate selectable bone.
+    if(id==='skull')items=[{box:new T.Box3(new V(1.00,1.49,-.13),new V(1.31,1.81,.01))}];
+    if(id==='cd06')items=items.filter(m=>m.bone.group==='caudal vertebrae');
+    if(id==='cheek_upper_l_4')items=items.filter(m=>m.bone.id.startsWith('cheek_'));
+    frame('Left',items,true);
+  }
   function reset(instant=true) {
     choice=null;
     search.value=''; search.oninput();
@@ -451,7 +468,7 @@ export async function createAtlas(back) {
         (h-T.MathUtils.lerp(viewport.height,stage.clientHeight,settle))/2,w,h);
       renderer.render(scene,scanCamera);
     },
-    ready(){normalLayout();$('main').inert=false;$('#skip').hidden=true;$('#return').focus();},
+    ready(focus){normalLayout();storyView(focus);$('main').inert=false;$('#skip').hidden=true;$('#return').focus();},
     close(){dialog.close();normalLayout();}
   };
 }

@@ -154,28 +154,29 @@
   #loader > div { width: 73.2%; white-space: nowrap; letter-spacing: .08em; line-height: 1.2; overflow-wrap: break-word; }
   #loader small { display: block; white-space: normal; font-size: .8em; opacity: .6; margin-top: .5em; letter-spacing: .02em; }
 </style>
-<link rel="stylesheet" href="play.css?v=20261213c">
+<link rel="stylesheet" href="play.css?v=20261213i">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-  "./clues.js": "./clues.js?v=20261213h",
+  "./journal.js": "./journal.js?v=20261213i",
+  "./clues.js": "./clues.js?v=20261213i",
   "./pages.js": "./pages.js?v=20261213h",
-  "./atlas.js": "./atlas.js?v=20261213c",
+  "./atlas.js": "./atlas.js?v=20261213i",
   "./daynight.js": "./daynight.js?v=20261213c",
   "./valley.js": "./valley.js?v=20261213h",
   "./effects.js": "./effects.js?v=20261213g",
   "./cascade.js": "./cascade.js?v=20261213g",
   "./terrain.js": "./terrain.js?v=20261213h",
   "./scenery.js": "./scenery.js?v=20261213h",
-  "./landmarks.js": "./landmarks.js?v=20261213h",
+  "./landmarks.js": "./landmarks.js?v=20261213i",
   "./jump.js": "./jump.js?v=20261213g",
   "./landscape.js": "./landscape.js?v=20261213g",
   "./ragdoll.js": "./ragdoll.js?v=20261213c",
   "./registration.js": "./registration.js?v=20261213c",
-  "./sound.js": "./sound.js?v=20261213g",
+  "./sound.js": "./sound.js?v=20261213i",
   "./specimen.js": "./specimen.js?v=20261213c",
-  "./world.js": "./world.js?v=20261213g"
+  "./world.js": "./world.js?v=20261213i"
 } }
 </script>
 </head>
@@ -238,6 +239,11 @@ document.addEventListener('pointerdown', e => {
     <button data-g="4" data-when="fastGaits">Gallop</button>
   </div>
 </div>
+<aside id="journal" hidden aria-labelledby="paperTitle">
+  <header><button id="paperBack">‹ Journal</button><button id="paperClose" aria-label="Close journal">×</button></header>
+  <h2 id="paperTitle" aria-live="polite"></h2>
+  <div id="paperBody"></div>
+</aside>
 <aside id="playMenu" hidden aria-label="Play controls">
 <div id="split" role="separator" aria-label="Drag to resize controls"></div>
 <div id="panel">
@@ -253,6 +259,7 @@ document.addEventListener('pointerdown', e => {
     <div class="row"><button id="assist" class="pill on" aria-pressed="true">Steering assist</button></div>
     <p class="hint">Steering assist: when you aren't driving him (the opening run, riderless after Jump off) he steers and brakes around fences, the barn and hurdles. A gait you pick, steering or a turn always wins, so you can ride him into a rail. Off: never.</p>
   </section>
+  <section id="storyRow"><button id="openJournal">Journal</button><button id="resetStory">Reset story</button></section>
   <section id="playView">
     <h2>View</h2>
     <div class="row">
@@ -550,6 +557,7 @@ document.addEventListener('pointerdown', e => {
 <script type="module">
 import { rigImpact, crash, tumble } from './ragdoll.js';
 import { advanceJump, jumpLeg, jumpPose } from './jump.js';
+import { journal } from "./journal.js";
 import { dislodge, tickRails, obstacles, buildField, receiveShade, pivotRoom, guide, manualJump, resume, save, home, region, FARM } from './world.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -9273,6 +9281,7 @@ document.getElementById('autoQ').addEventListener('click', e => { PERF.auto = !P
 // Non-modal controls. Leave the canvas and gait buttons live during dismissal.
 const menu = document.getElementById('playMenu'), menuToggle = document.getElementById('menuToggle');
 function setMenu(open) {
+  if(open)book?.close();
   menu.hidden = !open;
   menuToggle.setAttribute('aria-expanded', String(open));
   frameAboveSheet();
@@ -9942,16 +9951,21 @@ let followLag = 0;
 // Keep the original rig and world intact. Only run the horse while scanning.
 let atlas, exchange, studying = false, opening = false;
 const examine = document.getElementById('examine');
-examine.onclick = async () => {
+function playEffect(...args) { if(soundOn)sounds.play(...args); }
+const book=region ? journal(activeField,camera,canvas,()=>setMenu(false),openAtlas,playEffect) : null;
+if(!region)document.getElementById('storyRow').hidden=true;
+examine.onclick = () => openAtlas();
+async function openAtlas(focus) {
   if (opening || studying || exchange || !Number.isFinite(window.introDone)) return;
   setMenu(false);
+  book?.close();
   opening = true;
   const label = examine.innerHTML;
   examine.textContent = 'Loading bones…';
   try {
     atlas ??= await (await import('./atlas.js')).createAtlas(() => swapAtlas(false));
     while (PLAYER.animal.state.flight || PLAYER.animal.state.crash) await new Promise(requestAnimationFrame);
-    swapAtlas(true);
+    swapAtlas(true,focus);
   } catch (error) {
     console.error(error);
     examine.textContent = 'Could not load bones · Retry';
@@ -9960,7 +9974,7 @@ examine.onclick = async () => {
   examine.innerHTML = label;
 };
 let savedOrbit, savedAim;
-function swapAtlas(enter) {
+function swapAtlas(enter,focus) {
   if (exchange) return;
   const A = PLAYER.animal;
   if (enter) {
@@ -9973,13 +9987,13 @@ function swapAtlas(enter) {
   }
   studying = false;
   const quick = atlas.reduced();
-  exchange = { enter, speed: A.state.v, skip: false, quick };
+  exchange = { enter, focus, speed: A.state.v, skip: false, quick };
   const delay = atlas.transition(() => { exchange.skip = true; }, A, quick, enter);
   if (!delay) atlas.sweep(enter ? 0 : 1, quick);
   exchange.start = performance.now() + delay;
 }
 function atlasFrame(A, now) {
-  const { enter, start, skip, quick } = exchange;
+  const { enter, start, skip, quick, focus } = exchange;
   if (!skip && now < start) return;
   const t = skip ? 1 : clamp((now - start) / (quick ? 150 : 2500), 0, 1);
   const k = enter ? t : 1 - t;
@@ -9993,7 +10007,7 @@ function atlasFrame(A, now) {
   if (t === 1) {
     exchange = null;
     studying = enter;
-    if (enter) { A.state.v = 0; atlas.ready(); }
+    if (enter) { A.state.v = 0; atlas.ready(focus); }
     else { atlas.close(); controls.enabled = true; examine.focus(); }
   }
 }
@@ -10060,6 +10074,7 @@ function frame(now) { const A = PLAYER.animal;
   else ground.position.set(Math.round(hx / GROUND_TILE) * GROUND_TILE, 0, Math.round(hz / GROUND_TILE) * GROUND_TILE);
   updateLandscape(camera,grassQ.density);
   updateField(camera,hx,hz,grassQ.density,sun.castShadow,A.state.time,controls.target,exchange || studying);
+  book?.update(A.state,daylight.t,!exchange && !studying && REC.pos<0 && !BENCH.on);
   updateGrass(hx, hz);
   grassU.uTime.value = A.state.time; grassU.uCenter.value.set(hx, hz);
   if(now-lastSave>2500 && REC.pos<0 && !BENCH.on) {
