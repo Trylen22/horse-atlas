@@ -114,6 +114,58 @@ def photos(prefix):
         place(*args)
         p.screenshot(path=OUT/(prefix+name+'.jpg'),quality=92)
 
+def ride():
+    # One fixed simulation tick at a time, like bigworld. No relocation during a run.
+    def instrument(route):
+        response=route.fetch()
+        body=response.text().replace('function frame(now) {','''window.stepRide=()=>{
+          const s=horse.state;
+          updateAnimal(PLAYER.animal,1/60);
+          rideLanes(s,1/60);
+        };
+        window.hop=()=>manualJump(PLAYER.animal);
+        function frame(now) { if(window.freeze)return;''')
+        route.fulfill(response=response,body=body)
+    p.route(URL,instrument)
+    p.goto(URL)
+    ready()
+    for lane,reverse in [('barrels',False),('timber',False),('timber',True),('barrels',True)]:
+        east=lane=='timber'
+        place(*(((-722 if reverse else -860),-1215,3.14159265 if reverse else 0) if east else
+                (32,(-215 if reverse else -89),-1.570796 if reverse else 1.570796)))
+        result=p.evaluate("""([name,reverse])=>{
+          window.freeze=true;
+          const {region:r,state:s}=horse;
+          const lane=r.lanes.find(l=>l.id===name),east=name==='timber',dir=reverse?-1:1;
+          const from=reverse?lane.length:0;
+          horse.setGait(3,true,true);
+          let jumps=0;
+          for(let i=0;i<3000;i++){
+            const d=east?s.x-lane.x:lane.z-s.z;
+            if(dir*(d-from)>lane.length+2 || s.crash)break;
+            if(east) {
+              const to=30*(jumps+1)-dir*(d-from);
+              if(jumps<3 && to<4.55 && !s.flight){hop();jumps++;}
+            } else {
+              const goal=lane.x+r.lineAt(lane,d+5*dir);
+              const err=Math.atan2(dir*5,goal-s.x)-s.headF;
+              s.steer=Math.max(-1,Math.min(1,Math.atan2(Math.sin(err),Math.cos(err))*4));
+            }
+            stepRide();
+          }
+          const score=localStorage['horseAtlasTime1.'+name];
+          horse.setGait(0,true,true);
+          s.steer=0;
+          window.freeze=false;
+          return {name,reverse,x:s.x,z:s.z,jumps,score,crash:s.crash?.part};
+        }""",[lane,reverse])
+        print(result,flush=True)
+        assert result.get('score') and not result.get('crash')
+        p.wait_for_function('horse.state.v===0')
+        p.evaluate("lane=>localStorage.removeItem('horseAtlasTime1.'+lane)",lane)
+        p.reload()
+        ready()
+
 if __name__=='__main__':
     with sync_playwright() as pw:
         browser=pw.chromium.launch(channel="chrome",args=["--use-angle=gl","--enable-gpu"])
@@ -130,5 +182,7 @@ if __name__=='__main__':
             photos('before-' if 'before' in sys.argv else '')
         if 'benchmark' in sys.argv:
             benchmark()
+        if 'ride' in sys.argv:
+            ride()
         assert not errors,errors
         browser.close()

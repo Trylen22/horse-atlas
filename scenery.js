@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {SIZE} from './terrain.js';
-import {wear,solid,release,ground,noise,ramp,bank,forest,meadow,trailDistance,inPass,trails} from './valley.js';
+import {laneDistance,wear,solid,release,ground,noise,ramp,bank,forest,meadow,trailDistance,inPass,trails} from './valley.js';
 
 // All chunks borrow these shapes. Release instance buffers on eviction, never
 // dispose the shared geometries, textures or shader programs with a chunk.
@@ -205,7 +205,7 @@ export function scenery(scene,random) {
       stretch+=d;
       if(!d || stretch<235)continue;
       const x=u+4.9*(b-v)/d,z=v+4.9*(u-a)/d;
-      if(bank(x,z)<10 || trailDistance(x,z)<4 || Math.hypot(x,z)<90)continue;
+      if(laneDistance(x,z)<9 || bank(x,z)<10 || trailDistance(x,z)<4 || Math.hypot(x,z)<90)continue;
       markers.push([x,z,Math.atan2(b-v,u-a)]);stretch=0;
     }
   }
@@ -217,6 +217,7 @@ export function scenery(scene,random) {
   function survey(i,j,add) {
     const x0=i*SIZE,z0=j*SIZE,r=random((i+87)*7919+j*1301);
     function tree(x,z,h,needle,c) {
+      if(laneDistance(x,z)<12)return;
       add(x,z,ground(x,z)-.24,h,c,needle);
     }
     for(let k=0;k<310;k++) {
@@ -259,13 +260,14 @@ export function scenery(scene,random) {
       const y=ground(x,z),s=.2+r()**3*(y>80?3.6:1.35);
       if(y>202 || Math.abs(ground(x+2,z)-y)>1.8 || Math.abs(ground(x,z+2)-y)>1.8)continue;
       if(noise(x,z,48)<.56 && y<70 && bank(x,z)>3)continue;
+      if(laneDistance(x,z)<11)continue;
       if(s>.42 && y>-1.4)solid(group,x,z,1.95*s,1.54*s,s*.86);
       stone.part('rock',x,y,z,s*1.4,s*.85,s,0x787867,r(),r()*6);
     }
     if(z0>-551 && z0<-70 && Math.abs(x0)<1180 && r()<.53) {
       for(let k=0;k<6;k++) {
         const x=x0+9+r()*78,z=z0+9+r()*78;
-        if(trailDistance(x,z)<5 || bank(x,z)<6 || forest(x,z)>.3 || noise(x,z,46)>.52)continue;
+        if(laneDistance(x,z)<11 || trailDistance(x,z)<5 || bank(x,z)<6 || forest(x,z)>.3 || noise(x,z,46)>.52)continue;
         const y=ground(x,z);
         solid(group,x,z,1.6,1.48,1.48);
         stone.part('disc',x,y+.7,z,.83,1.59,.83,0xd49a46,Math.PI/2);
@@ -283,7 +285,7 @@ export function scenery(scene,random) {
       let prior;
       for(let l=0;l<25;l++) {
         const x=cx+(across?l*3-36:0),z=cz+(across?0:l*3-36),y=ground(x,z);
-        if(bank(x,z)<11 || trailDistance(x,z)<6 || noise(x,z,46)>.56 || r()<.08) {
+        if(laneDistance(x,z)<13 || bank(x,z)<11 || trailDistance(x,z)<6 || noise(x,z,46)>.56 || r()<.08) {
           prior=null;continue;
         }
         if(!wall)stone.box(x,y+.63,z,.17,1.39,.17,0x845735,r()*.15-.075);

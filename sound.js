@@ -33,6 +33,13 @@ export function createSounds() {
         (Math.exp(-(((t-.069)*26)**2))+.65*Math.exp(-(((t-.205)*18)**2)));
       prev=n;
     }
+    // The small brass bell at the field lanes.
+    const bell=buf.bell=actx.createBuffer(1,actx.sampleRate*.84,actx.sampleRate);
+    const chime=bell.getChannelData(0);
+    for(let i=0;i<chime.length;i++) {
+      const t=i/actx.sampleRate,a=t*2*Math.PI*712;
+      chime[i]=Math.min(1,t*600)*Math.exp(-6*t)*(.55*Math.sin(a)+.26*Math.sin(2.65*a)+.11*Math.sin(4.1*a));
+    }
     synthMill(actx, buf);
     for (const name of FILES) {
       fetch(`assets/sound/${name}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))

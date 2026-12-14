@@ -218,7 +218,7 @@ export function wear(x,z) {
   if(abs(x+870)<13 && abs(z+1240)<13)
     return abs(Math.hypot(x+870,z+1240)-ring.radius)*1.72;
   if(x>=-110 && x<=-99)return abs(z-marshTrail(x))*1.6;
-  return 12;
+  return min(12,laneDistance(x,z)*1.35);
 }
 export function trailDistance(x,z) {
   const lines=grid.get(Math.floor(x/64)+256*Math.floor(z/64));
@@ -260,4 +260,25 @@ export function nearby(x,z,r,out) {
       for(const b of cell)if(b[0]<x+r && b[1]>x-r && b[2]<z+r && b[3]>z-r && !out.includes(b))out.push(b);
     }
   return out;
+}
+
+// The field lanes use metres along the course and metres to the rider's
+// right. Both ends work as a start. Keep the main bridle paths clear.
+export const lanes=[
+  {id:'barrels',x:32,z:-98,length:108,marks:[0,18,36,54,72,90,108]},
+  {id:'timber',x:-851,z:-1215,length:120,marks:[0,30,60,90,120]}
+];
+export function lineAt(lane,d) {
+  return lane.id==='barrels'?4*Math.cos(Math.PI*d/18)*ramp(0,18,d)*ramp(lane.length,lane.length-18,d):0;
+}
+export function laneDistance(x,z) {
+  let best=99;
+  for(const lane of lanes) {
+    const east=lane.id==='timber',dx=x-lane.x,dz=z-lane.z;
+    const d=east?dx:-dz,side=east?dz:dx;
+    if(d< -25 || d>lane.length+25 || Math.abs(side)>25)continue;
+    const u=Math.max(0,Math.min(lane.length,d));
+    best=Math.min(best,Math.hypot(d-u,side-lineAt(lane,u)));
+  }
+  return best;
 }
