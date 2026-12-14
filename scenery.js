@@ -51,7 +51,8 @@ function fade(mat,start,end,wind=false) {
       #include <project_vertex>`);
     sh.fragmentShader='varying float depthFade;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>',`
       #include <clipping_planes_fragment>
-      if(depthFade<fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))))discard;`);
+      if(depthFade<fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))))discard;`).replace('#include <fog_fragment>',`
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*vec3(.69,.77,.84),.7*smoothstep(30.,375.,vFogDepth));`);
   };
   return mat;
 }
@@ -145,7 +146,8 @@ function canopy(random,pine) {
         gl_Position=projectionMatrix*mvPosition;`);
       sh.fragmentShader='varying float alphaLOD;\n'+sh.fragmentShader.replace('#include <alphatest_fragment>',`
         if(alphaLOD<fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))))discard;
-        #include <alphatest_fragment>`);
+        #include <alphatest_fragment>`).replace('#include <fog_fragment>',`
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*vec3(.59,.72,.84),.77*smoothstep(30.,410.,vFogDepth));`);
     };
     return mat;
   }
@@ -153,7 +155,42 @@ function canopy(random,pine) {
 }
 const sinPi=k=>Math.sin(Math.PI*k);
 forms.leaves=new T.PlaneGeometry().translate(0,.5,0);
+// At survey scale, break the far shore and the lower ridges into stands of
+// spruce. Anchor the skirts below the coarsest triangle, clear of open water.
+function treeLine(scene,random) {
+  const p=[],shade=[],r=random(815);
+  for(let i=0;i<55000;i++) {
+    const x=r()*3100-1550,z=370-r()*3200;
+    if(noise(x,z,82)<.61 && forest(x,z)<.45)continue;
+    const y=ground(x,z);
+    if(y<2 || y>170 || meadow(x,z)>.24)continue;
+    for(let j=0;j<5;j++) {
+      const u=x+r()*22-11,v=z+r()*22-11;
+      const base=ground(u,v),h=9+r()*13;
+      if(base<1 || Math.abs(y-base)>6)continue;
+      for(const k of [-1,0,1]) {
+        p.push(u,base,v);shade.push(k,h);
+      }
+    }
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+  g.setAttribute('twig',new T.Float32BufferAttribute(shade,2));
+  const mat=new T.MeshBasicMaterial({side:T.DoubleSide});
+  mat.onBeforeCompile=sh=>{
+    sh.vertexShader='attribute vec2 twig;varying float tip;\n'+sh.vertexShader.replace('#include <project_vertex>',`
+      vec4 mvPosition=modelViewMatrix*vec4(position,1.);
+      float h=twig.y*smoothstep(212.,328.,length(mvPosition));
+      tip=1.-abs(twig.x);
+      mvPosition.xy+=vec2(twig.x*h*.32,tip*h-5.);
+      gl_Position=projectionMatrix*mvPosition;`);
+    sh.fragmentShader='varying float tip;\n'+sh.fragmentShader.replace('#include <fog_fragment>',`
+      gl_FragColor.rgb=fogColor*mix(vec3(.24,.38,.34),vec3(.66,.77,.84),smoothstep(220.,1580.,vFogDepth))*(.84+.14*tip);`);
+  };
+  scene.add(new T.Mesh(g,mat));
+}
 export function scenery(scene,random) {
+  treeLine(scene,random);
   const pine=canopy(random,true),oak=canopy(random,false);
   const cells=new Map();
   function stands(i,j) {
@@ -191,6 +228,7 @@ export function scenery(scene,random) {
       const x=x0+r()*SIZE,z=z0+r()*SIZE;
       if(Math.abs(x-757)<82 && Math.abs(z+471)<55 || Math.abs(x-480)<60 && Math.abs(z+2040)<120 || Math.abs(x)<56 && Math.abs(z)<40 || trailDistance(x,z)<3 || inPass(x,z))continue;
       const y=ground(x,z),s=.2+r()**3*(y>80?3.6:1.35);
+      if(y>202 || Math.abs(ground(x+2,z)-y)>1.8 || Math.abs(ground(x,z+2)-y)>1.8)continue;
       if(noise(x,z,48)<.56 && y<70 && bank(x,z)>3)continue;
       if(s>.42 && y>-1.4)solid(group,x,z,1.95*s,1.54*s,s*.86);
       stone.part('rock',x,y,z,s*1.4,s*.85,s,0x787867,r(),r()*6);

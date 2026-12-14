@@ -1,3 +1,4 @@
+import {falls} from './cascade.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {builder} from './scenery.js';
@@ -265,6 +266,7 @@ export function landmarks(scene,random) {
         release(site.group);scene.remove(site.group);
         site.group.traverse(m=>{if(m.isInstancedMesh)m.dispose();});
         site.group.userData.dispose?.();
+        for(const res of site.group.userData.owned??[])res.dispose();
         sites.delete(name);
       } else site.animate?.(t,now,x,z);
     }
@@ -386,46 +388,6 @@ function creek(site,r) {
     }
   }
   finish(true);
-}
-function falls(site,r) {
-  const {part,finish}=builder(site);
-  for(let j=1;j<50;j++) {
-    const z=-j*3.05,x=passage(z-2040)-480;
-    const y=ground(x+480,z-2040);
-    part('rock',x,y+10,z,12,4+r()*.71,6,0x5b5b54,0,r());
-  }
-  for(const s of [-1,1])for(let i=0;i<50;i++) {
-    const x=5+s*(14+r()*42),z=-1+r()*4;
-    part('rock',x,14+r()*8,z,4+r()*4,29+r()*19,4+r()*3,0x77766a,r()*.13,r()*2);
-  }
-  finish(true);
-  const mat=new T.MeshLambertMaterial({transparent:true,opacity:.78,depthWrite:false});
-  const flow={value:0};
-  mat.onBeforeCompile=sh=>{
-    sh.uniforms.flow=flow;
-    sh.vertexShader='varying vec3 sheet;\n'+sh.vertexShader.replace('#include <project_vertex>', `
-      sheet=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
-      #include <project_vertex>`);
-    sh.fragmentShader='varying vec3 sheet; uniform float flow;\n'+sh.fragmentShader.replace('#include <opaque_fragment>', `
-      float band=sin(sheet.x*22.+sheet.z*7.+sin(sheet.y*.31+flow*3.));
-      float streak=sin(sheet.y*1.32+flow*14.+sheet.x*4.+band);
-      outgoingLight=mix(outgoingLight,vec3(.62,.83,.91)*max(.04,outgoingLight.g*1.6),.54+.25*streak);
-      diffuseColor.a*=.77+.13*band+.1*streak;
-      #include <opaque_fragment>`);
-  };
-  const water=builder(site,mat),spray=new T.Group();site.add(spray);
-  const mist=builder(spray,mat);
-  for(let i=0;i<46;i++) {
-    const x=-6+r()*21,h=60+r()*14;
-    water.part('pole',x,h/2,8+r()*2,.35+r()*.62,h+2,.46,i%3?0xc5e7f1:0x77bccc,0,0,-.024);
-  }
-  for(let i=0;i<125;i++)mist.part('rock',r()*24-7,r()*1.6,10+r()*4,.3+r(),1.1,.75,0xe4f3ff);
-  water.finish();mist.finish();
-  site.userData.dispose=()=>mat.dispose();
-  return (t,now,x,z)=>{
-    flow.value=t;
-    mat.opacity=.78*Math.min(1,Math.max(0,Math.hypot(x-486,z+2034)/10-.21));
-    spray.position.y=.65*sin(t*4.7);spray.position.x=sin(t*3);};
 }
 function hidden(site,r) {
   const {part,finish}=builder(site);

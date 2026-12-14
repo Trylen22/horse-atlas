@@ -76,73 +76,70 @@ function atmosphere(scene, sun, noise) {
 }
 
 function ranges(scene,noise) {
-  const pos=[], colors=[], indices=[];
-  const n=1200;
-  // Sloping spurs catch light on one face and dissolve into valley mist below.
-  for (const [k,R,base,height,ink,haze] of [
-    [3,1280,.125,.205,0x849eb5,0xe4e2d6],
-    [2,760,.075,.165,0x607e95,0xc7d4d8],
-  ]) {
-    const start=pos.length/3, mist=new T.Color(haze);
-    function profile(a) {
-      let value=0;
-      for(let f=4;f<=256;f*=2)
-        value+=(noise(Math.cos(a)*f,Math.sin(a)*f,k*9)-.43)*Math.pow(4/f,.85);
-      return base+height*(.45+value);
-    }
+  // Closed, overlapping sweeps of folded terrain. The summit wanders radially
+  // too, so a shoulder can hide its neighbour and the sun can rake across it.
+  const pos=[],color=[],indices=[],n=1152,rows=34;
+  for(const [seed,R,height] of [[17,5160,1190],[3,3320,527],[8,2190,214]]) {
     for(let i=0;i<=n;i++) {
-      const a=tau*i/n, h=profile(a);
-      for(let j=0;j<=5;j++) {
-        const t=j/5, b=a+(1-t)*.115, radius=R*(.78+t*.22);
-        const slope = profile(b+.022)-profile(b-.022);
-        const light = slope*.58+.026*(noise(38*Math.cos(b),38*Math.sin(b),j*.45)-.5);
-        const y=t===1?h:t*(h*.56+profile(b)*.44)-.04*(1-t);
-        pos.push(radius*Math.cos(a+.065*(1-t)),R*y*.60,radius*Math.sin(a+.065*(1-t)));
-        const c=new T.Color(ink).multiplyScalar(1+Math.max(-.18,Math.min(.3,light*7)));
-        c.lerp(mist,.14+.78*(1-t)**2);
-        colors.push(c.r,c.g,c.b);
-        if(i<n && j<5) {
-          const p=start+i*6+j;
-          indices.push(p,p+1,p+6,p+6,p+1,p+7);
-        }
+      const a=i*tau/n,c=Math.cos(a),s=Math.sin(a);
+      const sample=(f,d)=>noise(c*f,s*f,seed+d);
+      const spine=.54+.25*sample(6,0);
+      for(let j=0;j<=rows;j++) {
+        const u=j/rows,d=Math.abs(u-spine),bend=u*4+sample(5,u);
+        const radius=R*(.59+.56*u+.065*sample(8,u*3));
+        let h=.34+.55*sample(5,bend*.36);
+        for(let f=10;f<=320;f*=2)
+          h+=Math.pow(10/f,.86)*(.53-Math.abs(sample(f,bend*f*.082)-.48)*1.62)*.62;
+        const y=height*(h-(d*1.68)**.82*1.04-.23);
+        const idx=pos.length/3;
+        pos.push(radius*c,y,radius*s);
+        color.push(y/height,sample(145,bend*9),R/5160);
+        if(i<n && j<rows)indices.push(idx,idx+1,idx+rows+1,idx+1,idx+rows+2,idx+rows+1);
       }
     }
   }
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
-  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-  g.setIndex(indices);
-  // The baked haze is a daytime colour. Scale it toward the sky behind each ridge.
-  const tint={tintSun:{value:new T.Color(1,1,1)},tintFar:{value:new T.Color(1,1,1)},tintToward:{value:new T.Vector2(1,0)}};
-  const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false,toneMapped:false});
+  g.setAttribute('color',new T.Float32BufferAttribute(color,3));g.setIndex(indices);
+  g.computeVertexNormals();
+  const tint={sunHaze:{value:new T.Color()},farHaze:{value:new T.Color()},toward:{value:new T.Vector2()}};
+  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,fog:false,flatShading:true});
   mat.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,tint);
-    sh.vertexShader='uniform vec3 tintSun,tintFar; uniform vec2 tintToward;\n'+sh.vertexShader.replace('#include <color_vertex>',`
-      #include <color_vertex>
-      float facing=.5+.5*dot(normalize(position.xz),tintToward);
-      vColor.rgb*=mix(tintFar,tintSun,facing*facing);`);
+    // Keep this distant relief behind the survey even across the diagonal
+    // of the valley. Preserve depth between peaks in the last strip of sky.
+    sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>',`
+      #include <project_vertex>
+      gl_Position.z=gl_Position.w*(.999982+.000000002*length(position));`);
+    sh.fragmentShader='uniform vec3 sunHaze,farHaze; uniform vec2 toward;\n'+sh.fragmentShader
+      .replace('#include <color_fragment>',`
+        vec3 p=-(vec4(vViewPosition,0.)*viewMatrix).xyz;
+        float distanceBand=vColor.b;
+        vec3 slope=normalize(cross(dFdx(p),dFdy(p)));
+        float grain=fract(sin(dot(floor(p.xz*.46+p.y*.09),vec2(41.6,54.1)))*487.2);
+        float altitude=vColor.r+.17*vColor.g+.065*grain;
+        float snow=smoothstep(.78,.92,altitude+abs(slope.y)*.37-.21*(1.-distanceBand));
+        vec3 rock=mix(vec3(.041,.085,.076),vec3(.18,.175,.185),smoothstep(.19,.49,altitude));
+        diffuseColor.rgb=mix(rock,vec3(.84,.9,1.),snow)*(.7+.35*grain);
+      `).replace('#include <tonemapping_fragment>',`
+        float face=.5+.5*dot(normalize(p.xz),toward);
+        vec3 air=mix(farHaze,sunHaze,face*face)*vec3(.59,.72,.89);
+        float haze=clamp(.23+.35*distanceBand+.48*(1.-smoothstep(-.05,.64,vColor.r)),0.,.96);
+        #include <tonemapping_fragment>
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,air,haze);`);
   };
-  const mesh=new T.Mesh(g,mat);
-  mesh.frustumCulled=false;
-  scene.add(mesh);
-  // Hue follows only part of the way: the rock keeps some of its own colour.
-  const haze=new T.Color().setRGB(.91,.90,.81,T.SRGBColorSpace);   // the horizon these were painted for
-  function match(out,sky) {
-    const r=sky.r/haze.r, g=sky.g/haze.g, b=sky.b/haze.b, grey=.3*r+.5*g+.2*b;
-    out.setRGB(Math.min(1.5,grey+.6*(r-grey)),Math.min(1.5,grey+.6*(g-grey)),Math.min(1.5,grey+.6*(b-grey)));
-  }
+  const mesh=new T.Mesh(g,mat);mesh.frustumCulled=false;mesh.renderOrder=90;scene.add(mesh);
   const time=now=>{
-    match(tint.tintSun.value,now.horizonSun); match(tint.tintFar.value,now.horizonFar);
-    tint.tintToward.value.copy(now.toward);
+    tint.sunHaze.value.copy(now.horizonSun);tint.farHaze.value.copy(now.horizonFar);
+    tint.toward.value.copy(now.toward);
   };
   time.mesh=mesh;
   return time;
 }
-
 export function landscape(scene,sun,noise) {
   const dome=atmosphere(scene,sun,noise);
   const ridge=ranges(scene,noise);
-  ridge.mesh.scale.setScalar(4);
+
   function update(camera) {
     dome.position.copy(camera.position);
     ridge.mesh.position.copy(camera.position);

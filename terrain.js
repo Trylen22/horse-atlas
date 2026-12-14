@@ -93,7 +93,7 @@ export function survey() {
       const u=a+j,v=b+i;
       data[k]=ground(u,v);
       data[k+1]=trailDistance(u,v);
-      data[k+2]=ramp(0,2,bank(u,v));
+      data[k+2]=ramp(0,2,bank(u,v))*(v<-2031 && v>-2190 && Math.abs(u-485)<13?0:1);
       data[k+3]=forest(u,v);
     }
     texture.needsUpdate=true;
@@ -203,21 +203,32 @@ export function surfaceShader(mat,shade) {
       float grain(vec2 p) {
         vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);
       }
+      float mottled(vec2 p) {
+        vec2 a=floor(p),b=fract(p);b=b*b*(3.-2.*b);
+        return mix(mix(grain(a),grain(a+vec2(1,0)),b.x),mix(grain(a+vec2(0,1)),grain(a+1.),b.x),b.y);
+      }
     `+sh.fragmentShader.replace('#include <color_fragment>',`
       #ifdef USE_MAP
         vec2 p=fieldXZ;
         float fleck=grain(floor(p*54.));
         float t=vColor.b;
         float country=smoothstep(0.,34.,max(abs(p.x)-53.,abs(p.y)-37.));
-        float mountain=smoothstep(60.,160.,cameraPosition.y-(vec4(vViewPosition,0.)*viewMatrix).y);
+        float altitude=cameraPosition.y-(vec4(vViewPosition,0.)*viewMatrix).y;
+        float mountain=smoothstep(96.,211.,altitude);
+        float grade=(vec4(normalize(vNormal),0.)*viewMatrix).y;
         float crag=max(mountain,1.-smoothstep(.57,.89,(vec4(normalize(vNormal),0.)*viewMatrix).y));
         vec3 greens=mix(vec3(.26,.30,.32),vec3(1.46,1.,.85),smoothstep(.0,.85,t));
         diffuseColor.rgb*=mix(vec3(1.),greens,country);
         vec3 stone=vec3(.232,.23,.208)*(.58+1.9*diffuseColor.g+.16*fleck);
         diffuseColor.rgb=mix(diffuseColor.rgb,stone,crag);
         // Blue-grey scree in the shade, bands of snow on the high shoulders.
-        float altitude=cameraPosition.y-(vec4(vViewPosition,0.)*viewMatrix).y;
-        float snow=smoothstep(193.,253.,altitude+8.*sin(p.x*.06)+5.*sin(p.y*.18));
+        vec2 faceUV=p+altitude*vec2(.69,.36);
+        float chips=mottled(faceUV*.37)+mottled(faceUV*.084)+.54*mottled(faceUV*.029);
+        grade=mix(grade,abs(normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)))*mat3(viewMatrix)).y,.56);
+        float snow=smoothstep(242.,274.,altitude+chips*32.+145.*(grade-.92)+12.*sin(p.x*.06)+7.*sin(p.y*.18));
+        diffuseColor.rgb*=mix(1.,.36+.38*chips,crag);
+        float stand=smoothstep(130.,300.,vFogDepth)*(1.-smoothstep(88.,181.,altitude));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.046,.103,.063)*(.45+chips*.44),stand*.81);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.81,.88,.92),snow);
         float grit=.72+fleck*.33+.23*grain(floor(p*6.));
         float wear=smoothstep(.54,.85,vColor.r+.12*(fleck-.5)+.1*sin(p.x*4.+p.y*3.));
@@ -232,9 +243,9 @@ export function surfaceShader(mat,shade) {
         diffuseColor.rgb*=mix(1.,texture2D(shade,fieldUV).r,shadeDepth);`);
     // Extend aerial perspective on high ground so the actual relief reads through the haze.
     if(mat.map) sh.fragmentShader=sh.fragmentShader.replace('#include <fog_fragment>',`
-      float veil=1.-exp(-.0034*max(0.,vFogDepth-30.));
-      vec3 haze=mix(fogColor,fogColor*vec3(.57,.69,.80),mountain);
-      gl_FragColor.rgb=mix(gl_FragColor.rgb,haze,veil*(1.-.18*mountain)*.94);`);
+      float veil=1.-exp(-.00225*max(0.,vFogDepth-30.));
+      vec3 haze=fogColor*mix(vec3(.82,.90,.97),vec3(.56,.72,.89),mountain);
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,haze,veil*(1.-.3*mountain)*.88);`);
   };
 }
 
@@ -274,7 +285,7 @@ export function water(scene) {
     sh.vertexShader='varying vec2 waterXZ; varying vec4 projected; uniform mat4 mirrorMatrix;\n'+
       sh.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
-        waterXZ=position.xy;
+        waterXZ=(modelMatrix*vec4(position,1.)).xz;
         projected=mirrorMatrix*modelMatrix*vec4(position,1.);`);
     sh.fragmentShader=`varying vec2 waterXZ; varying vec4 projected;
       uniform sampler2D reflectedView;
@@ -294,9 +305,19 @@ export function water(scene) {
       float fresnel=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
       vec2 uv=.5+.5*projected.xy/projected.w;
       vec3 bankView=texture2D(reflectedView,uv+vec2(.008,.044)*r).rgb;
-      vec3 reflected=mix(skyLight,bankView,bankStrength*(1.-smoothstep(46.,125.,length(vViewPosition))));
+      vec3 reflected=mix(skyLight*vec3(.42,.63,.76),bankView*vec3(.73,.92,.98),bankStrength*(1.-smoothstep(46.,125.,length(vViewPosition))));
       outgoingLight=mix(outgoingLight,reflected,.22+.53*fresnel+.11*r);
       outgoingLight+=skyLight*(.44*smoothstep(.41,.67,r));
+      vec2 pool=p-vec2(485.,-2025.);
+      if(dot(pool,pool)<900.) {
+        float l=length(vec2(max(abs(pool.x)-6.,0.),pool.y));
+        float boil=ripple(p*1.86+vec2(t,-t))+r*.5;
+        float foam=1.-smoothstep(1.2,6.5,l+boil*3.);
+        float front=sin(l*4.-t*4.+boil*2.);
+        foam+=smoothstep(.75,1.,front)*(.25+boil*.63)*(1.-smoothstep(3.,18.,l));
+        outgoingLight=mix(outgoingLight,skyLight*vec3(.12,.61,.64),.61*(1.-smoothstep(6.,26.,l)));
+        outgoingLight=mix(outgoingLight,skyLight*1.72,clamp(foam,0.,1.));
+      }
       #include <opaque_fragment>`);
   };
   const sheet=new T.PlaneGeometry(3200,3200,1,400);

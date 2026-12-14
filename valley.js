@@ -76,18 +76,20 @@ export function ground(x,z) {
   const wall=max(x-east(z),north(x)-z);
   const rock=noise(x,z,109)*.59+noise(x,z,42)*.28+noise(x,z,15)*.13;
   const highland=ramp(-1770,-2540,z);
+  const folds=wall>-183?Math.abs(noise(x,z,71)-.5)+.52*Math.abs(noise(x,z,29)-.5):0;
   let y=2+23*noise(x,z,220)+6*noise(x,z,85)+1.3*noise(x,z,24)
     +.26*noise(x,z,7)+17*sin(x*.009)*sin(z*.007)*noise(x,z,410);
   y*=1-.86*meadow(x,z);
   y+=56*hill(x,z,890,-466,392,340)+31*hill(x,z,-550,-220,397,215)
     +19*hill(x,z,190,-294,147,238)+highland*(55+32*noise(x,z,175)+9*rock)
     +95*hill(x,z,-1040,-2360,440,346)+72*hill(x,z,-295,-2500,540,204)
-    +ramp(-183,193,wall)*(123+362*rock)+ramp(300,730,z)*(80+160*rock);
+    +ramp(-183,193,wall)*(56+365*rock-158*folds)+ramp(300,730,z)*(80+160*rock);
   // Ring of granite around the hanging pasture. A winding cleft is roofed with stone.
   if(z<-1980 && abs(x-480)<410) {
     const rim=Math.hypot((x-480)*1.05,(z+2330)*.86);
     const floor=4+5*noise(x,z,110)+.4*noise(x,z,12);
-    const ridge=76+rock*84;
+    const notch=ramp(119,54,abs(x-485))*ramp(-2130,-2050,z);
+    const ridge=mix(76+rock*84,38+rock*17,notch);
     y=mix(y,mix(floor,ridge,ramp(127,208,rim)),ramp(366,240,rim)*ramp(-2027,-2042,z));
     if(z>-2200) y=mix(y,mix(0,floor,ramp(-2070,-2180,z)),ramp(8,3,abs(x-passage(z))));
   }
@@ -108,7 +110,7 @@ export function ground(x,z) {
   }
   const w=x-gorge(z);
   y=mix(-45+6*rock,y,ramp(0,28,w));
-  if(w<-46) y+=ramp(-46,-130,w)*(135+160*rock);
+  if(w<-46) y+=ramp(-46,-184,w)*(55+196*rock);
   return y;
 }
 export const onPier=(x,z)=>abs(x+96)<1.9 && z>=-1052 && z<=-972;
