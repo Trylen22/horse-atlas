@@ -159,6 +159,7 @@
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "./herd.js": "./herd.js?v=20261213j",
   "./journal.js": "./journal.js?v=20261213i",
   "./clues.js": "./clues.js?v=20261213i",
   "./pages.js": "./pages.js?v=20261213h",
@@ -168,7 +169,7 @@
   "./effects.js": "./effects.js?v=20261213g",
   "./cascade.js": "./cascade.js?v=20261213g",
   "./terrain.js": "./terrain.js?v=20261213h",
-  "./scenery.js": "./scenery.js?v=20261213h",
+  "./scenery.js": "./scenery.js?v=20261213j",
   "./landmarks.js": "./landmarks.js?v=20261213i",
   "./jump.js": "./jump.js?v=20261213g",
   "./landscape.js": "./landscape.js?v=20261213g",
@@ -176,7 +177,7 @@
   "./registration.js": "./registration.js?v=20261213c",
   "./sound.js": "./sound.js?v=20261213i",
   "./specimen.js": "./specimen.js?v=20261213c",
-  "./world.js": "./world.js?v=20261213i"
+  "./world.js": "./world.js?v=20261213j"
 } }
 </script>
 </head>
@@ -557,6 +558,7 @@ document.addEventListener('pointerdown', e => {
 <script type="module">
 import { rigImpact, crash, tumble } from './ragdoll.js';
 import { advanceJump, jumpLeg, jumpPose } from './jump.js';
+import { encounter } from "./herd.js";
 import { journal } from "./journal.js";
 import { dislodge, tickRails, obstacles, buildField, receiveShade, pivotRoom, guide, manualJump, resume, save, home, region, FARM } from './world.js';
 import * as THREE from 'three';
@@ -1979,7 +1981,7 @@ function updateLegStates(A, dt, moving) {
         if (mt && mt.stance && frac(A.state.phase - mt.off) < pmin) L.sw = 0.999; }
       if (L.sw >= 1) { L.stance = true; L.sw = 0; L.u = 0; L.off = frac(A.state.phase); L.p = 0;
         homeWorld(A, L, L.lock, 0, A.state.v * A.G.duty * A.G.T * 0.5);
-        if (!A.state.flight && !(A.pm.on && (!L.front || (L.shr ?? 1) < 0.5))) {
+        if (!A.wild && !A.state.flight && !(A.pm.on && (!L.front || (L.shr ?? 1) < 0.5))) {
           hoofSound(0.25 + 0.75 * clamp(A.state.v / 9, 0, 1) * L.stepScale + (moving ? 0 : -0.1));
           if (region && A===PLAYER.animal && region.wet(L.lock.x,L.lock.z)) activeField.splash(L.lock,A.state.time);
         } }   // (user: on two legs, 2 beats, not doubled) pushmi: his hidden hind legs and a folded pair are silent
@@ -2143,7 +2145,7 @@ function poseSecondary(A, dt) {
       if (q < 0.3) { A.state.wy = 0; A.state.wp = 0; } else if (q < 0.6) { A.state.wy = sd * 0.8; A.state.wp = -0.2 - Math.random() * 0.25; } else { A.state.wy = sd * 1.1; A.state.wp = Math.random() * 0.2; } }
     const k = 1 - 0.75 * sstep(1, 8, A.state.v); ty = (A.state.wy || 0) * k; tp = (A.state.wp || 0) * k;
   }
-  if (A.idle.id) { ty = 0; tp = 0; }   // 1.8.39-Anim: during an idle the heads don't follow the pointer (user, 2026-12-12)
+  if (A.wild || A.meeting || A.idle.id) { ty = 0; tp = 0; }   // 1.8.39-Anim: during an idle the heads don't follow the pointer (user, 2026-12-12)
   A.state.lookYaw = damp(A.state.lookYaw, ty, 4, dt); A.state.lookPitch = damp(A.state.lookPitch, tp, 4, dt);
   A.state.rein = damp(A.state.rein || 0, A.state.ridden ? 1 : 0, 3, dt);
   A.state.flex = damp(A.state.flex || 0, A.state.ridden ? clamp(A.state.omegaF / 0.7, -1, 1) : 0, 4, dt);   // rider asks for the head toward the turn
@@ -4291,7 +4293,7 @@ function makeDuplicate(A, D, opt = {}) {
 // standing where he is put. Inside it his own code runs exactly as for a full-size horse (same gaits, strides, leg IK,
 // hair), so everything is the full horse shrunk around that spot: legs, gait speeds and hair scale together and his
 // hooves can't slide any more than a full-size horse's (geometric scaling: world speed x scale, same stride timing).
-function makeAnimal(src, x, z, yaw = 0, scale = 1) {
+function makeAnimal(src, x, z, yaw = 0, scale = 1, wild = false) {
   const N = { name: 'horse ' + (ANIMALS.filter(c => c.free).length + 2), type: src.type, duplicateOf: src, free: true, B: {},
     REST: src.REST, boneIndex: src.boneIndex, hipsRest: src.hipsRest, scapLoc: src.scapLoc, coatMat: src.coatMat, hairU: [], eyeMeshes: [] };
   for (const k of Object.keys(FRESH)) { const p = k.split('.'); let o = N; for (let i = 0; i < p.length - 1; i++) o = o[p[i]]; o[p[p.length - 1]] = FRESH[k](N); }
@@ -4304,13 +4306,33 @@ function makeAnimal(src, x, z, yaw = 0, scale = 1) {
   const hg = new Set(src.hoofMeshes.map(m => m.geometry)); N.hoofMeshes = []; N.group.traverse(o => { if (o.isMesh && hg.has(o.geometry)) N.hoofMeshes.push(o); });
   N.legs.push(makeLeg(N, 0, true, -1), makeLeg(N, 1, true, 1), makeLeg(N, 2, false, -1), makeLeg(N, 3, false, 1));
   N.scale = scale;
-  if (scale !== 1) {   // M5: the wrapper stands at (x, z); inside it he starts at its origin, in full-size units
+  if (wild || scale !== 1) {   // M5: the wrapper stands at (x, z); inside it he starts at its origin, in full-size units
     N.wrap = new THREE.Group(); N.wrap.position.set(x, 0, z); N.wrap.scale.setScalar(scale); scene.add(N.wrap); N.wrap.add(N.group); x = 0; z = 0;
   }
   Object.assign(N.state, { x, z, yaw });
   N.group.position.set(x, 0, z); N.group.rotation.set(0, yaw, 0); N.group.updateMatrixWorld(true);
   for (const L of N.legs) { homeWorld(N, L, L.lock); L.gNow.copy(L.lock); }
+  if(wild){N.wild=true;return N;}
   ANIMALS.push(N); herdUI(); refreshAvail(); return N;
+}
+// Free-standing actors share the stride clock, four hoof locks and IK, but
+// use the herd's movement instead of rider input, stunts or farm guidance.
+function poseHerd(a,dt,yaw,omega,dx,dz,speed) {
+  const s=a.state;
+  for(const leg of a.legs)for(const p of [leg.lock,leg.p0]){p.x-=dx;p.z-=dz;}
+  s.time+=dt;s.yaw=s.headF=yaw;s.omega=omega;s.v=speed;
+  s.act=sstep(.1,1,s.v);s.wind=s.v/11;
+  s.windV={x:-s.v,z:.3};
+  a.group.rotation.set(0,yaw,0);a.wrap.updateMatrixWorld(true);
+  _gqi.copy(a.group.quaternion).invert();
+  sampleGait(a,s.v);
+  const moving=s.v>.025 || Math.abs(omega)>.02;
+  if(moving || !s.idle)s.phase=frac(s.phase+dt/a.G.T);
+  updateLegStates(a,dt,moving);
+  poseTrunk(a);poseSecondary(a,dt);
+  a.group.updateMatrixWorld(true);
+  solveAllLegs(a);
+  for(const u of a.hairU){u.uTime.value=s.time;u.uWind.value=s.wind;}
 }
 function addHorse(scale = HERD.size) {   // Dev > Herd > + Add horse: a free horse a few metres to his side (Size: M5)
   const A = ANIMALS[0], n = ANIMALS.filter(c => c.free).length, sd = 3.2 * (n + 1);
@@ -5994,7 +6016,7 @@ function pmIdleOk(A = PLAYER.animal) {   // pose set A can play: short two-heade
     && (A.idle.xLie || (!PMX.style && A.pm.Q < 1e-4)) && !A.pm.decide && A.state.rearR <= 0 && pmStill(A) && A.state.idle;   // 1.8.40-Anim: a transition while lying keeps the pose
 }
 function hIdleOk(A = PLAYER.animal) {   // one-head horse: standing still, no rider (saddle), no cart, no body sections, nothing else going on
-  return !A.pm.on && !A.long.n && !longBusy && !A.cart.on && !A.riderAdded && !A.state.ridden && (!PMX.style || A.idle.xLie) && A.state.rearR <= 0 && pmStill(A) && A.state.idle;
+  return !A.meeting && !A.pm.on && !A.long.n && !longBusy && !A.cart.on && !A.riderAdded && !A.state.ridden && (!PMX.style || A.idle.xLie) && A.state.rearR <= 0 && pmStill(A) && A.state.idle;
 }
 // Pushmi-pullyu transitions while lying (1.8.40-Anim, user 2026-12-12): Pop / Squeeze and Magic play lying down - he stays
 // down and lies on as the other horse (pmSet maps Lie down 15 <-> 4, fully down). Only from the plain lying pose.
@@ -9953,6 +9975,8 @@ let atlas, exchange, studying = false, opening = false;
 const examine = document.getElementById('examine');
 function playEffect(...args) { if(soundOn)sounds.play(...args); }
 const book=region ? journal(activeField,camera,canvas,()=>setMenu(false),openAtlas,playEffect) : null;
+if(region)activeField.herd=encounter((...args)=>makeAnimal(ANIMALS[0],...args,true),
+  poseHerd,()=>setGait(0,true,true),playEffect,book);
 if(!region)document.getElementById('storyRow').hidden=true;
 examine.onclick = () => openAtlas();
 async function openAtlas(focus) {
@@ -10034,6 +10058,7 @@ function frame(now) { const A = PLAYER.animal;
   const dt = benchDt(rdt);   // Crossing: 0 while paused
   prev.copy(camFoc);
   const previousYaw = A.state.yaw;
+  activeField.fence?.(A.state,dt);
   if (dt > 0) { introTick(A, dt); benchTick(A, dt); updateAnimal(A, dt); for (const C of ANIMALS) if ((C === ANIMALS[0] || C.free) && C !== A) updateAnimal(C, dt); herdHairLod(); }
   // the world follows whoever you steer (the horse, or the rider on foot): camera, light, ground, grass, hills
   if (REC.pos < 0) {   // Crossing: on a recorded frame the camera is locked on him in recFrame instead
@@ -10074,6 +10099,7 @@ function frame(now) { const A = PLAYER.animal;
   else ground.position.set(Math.round(hx / GROUND_TILE) * GROUND_TILE, 0, Math.round(hz / GROUND_TILE) * GROUND_TILE);
   updateLandscape(camera,grassQ.density);
   updateField(camera,hx,hz,grassQ.density,sun.castShadow,A.state.time,controls.target,exchange || studying);
+  if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on)activeField.herd?.update(A,dt,daylight.t);
   book?.update(A.state,daylight.t,!exchange && !studying && REC.pos<0 && !BENCH.on);
   updateGrass(hx, hz);
   grassU.uTime.value = A.state.time; grassU.uCenter.value.set(hx, hz);

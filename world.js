@@ -321,7 +321,51 @@ export function buildField(scene, random, sunDir) {
     box(-3.9+a*1.26,.65,1,.07,.12,1,0x99a39d);
   }
   const details = batch(stable);
-  storm(fixtures,random);
+  const broken=new T.Group(),repaired=new T.Group();
+  broken.name='Storm gap';repaired.name='North rail';
+  fixtures.add(broken,repaired);
+  storm(broken,random);
+  for(const x of [0,6.5]) {
+    box(x,.74,-36,.18,1.48,.18,0x805838);
+    box(x,1.48,-36,.21,.047,.21,oak);
+  }
+  batch(repaired);
+  // The new rail slides behind the west fence for a walking horse. Fast
+  // approaches meet the closed gate. Never close it through the rider.
+  for(const y of [.42,.86,1.3])box(3.25,y,-36.16,6.49,.118,.075,oak);
+  for(const x of [.16,3.25,6.34]) {
+    box(x,.86,-36.16,.14,1.18,.113,oak);
+    for(const y of [.42,1.3])box(x,y,-36.097,.18,.093,.025,iron);
+  }
+  const gate=batch(repaired);
+  const panel=[0,6.5,-36.25,-36.07],contact=Object.assign([...panel,1.45],{perimeter:true});
+  let closed=true;
+  function fence(s,dt) {
+    if(broken.visible===story.ended) {
+      broken.visible=!story.ended;repaired.visible=story.ended;
+      if(story.ended) {
+        walls.push(panel);obstacles.push(contact);
+        // A checkpoint can fall in the open doorway.
+        if(Math.hypot(s.x-3.25,s.z+36)<4) {
+          closed=false;gate.position.x=-6.55;
+          panel[0]=contact[0]=-6.55;panel[1]=contact[1]=-.05;
+        }
+      }
+      shadeDirty=true;
+    }
+    if(!story.ended)return;
+    const distance=Math.hypot(s.x-3.25,s.z+36);
+    if(distance>8)closed=true;
+    else if(s.gait===1 && s.v<2 && distance<7)closed=false;
+    const target=closed?0:-6.55;
+    if(gate.position.x!==target) {
+      gate.position.x=T.MathUtils.clamp(target,gate.position.x-dt*4,gate.position.x+dt*4);
+      panel[0]=contact[0]=gate.position.x;
+      panel[1]=contact[1]=6.5+gate.position.x;
+      shadeDirty=true;
+    }
+  }
+  repaired.visible=false;
   const shade=shadeMap(fixtures);
   shade.grid=survey();
   const sites=landmarks(scene,random),woods=scenery(scene,random),stream=water(scene),eye=new T.Vector3();
@@ -415,7 +459,7 @@ export function buildField(scene, random, sunDir) {
     panes.visible=now.lamps>0;
     glass.color.copy(dark).lerp(warm,now.lamps);
   }
-  return {update,shade,time,woods,splash,stats,sites:sites.sites,restore(camera,target){
+  return {update,shade,time,woods,splash,stats,fence,sites:sites.sites,restore(camera,target){
     camera.position.copy(eye);camera.lookAt(target);
   }};
 }
@@ -431,6 +475,7 @@ function shadeMap(fixtures, halfX=64, halfZ=48, elevation=null) {
   const grey=new T.MeshBasicMaterial({side:T.DoubleSide,depthTest:false,toneMapped:false});
   grey.color.setRGB(.53,.53,.53);
   stage.background=new T.Color(1,1,1);
+  const projections=[];
   fixtures.updateMatrixWorld();
   fixtures.traverse(mesh=>{
     if(!mesh.isInstancedMesh)return;
@@ -444,11 +489,18 @@ function shadeMap(fixtures, halfX=64, halfZ=48, elevation=null) {
     }
     copy.matrixAutoUpdate=false; copy.matrix.copy(mesh.matrixWorld);
     copy.frustumCulled=false;
+    projections.push([mesh,copy]);
     stage.add(copy);
   });
   function cast(renderer,light,force=false) {
     if(!force && last.dot(light)>.99999)return;
     last.copy(light);
+    for(const [mesh,copy] of projections) {
+      if(mesh.parent===fixtures)continue;
+      mesh.updateWorldMatrix(true,false);
+      copy.visible=mesh.parent.visible;
+      copy.matrix.copy(mesh.matrixWorld);
+    }
     // Shear each point down the light to y=0, then map the field to clip space.
     const a=light.x/light.y, b=light.z/light.y;
     camera.projectionMatrix.set(1/halfX,-a/halfX,0,0, 0,-b/halfZ,1/halfZ,0, 0,.01,0,-.5, 0,0,0,1);

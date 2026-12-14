@@ -217,6 +217,11 @@ export function scenery(scene,random) {
       markers.push([x,z,Math.atan2(b-v,u-a)]);stretch=0;
     }
   }
+  // Keep the herd's run between the two ends of the glade free of
+  // scattered boulders and trunks. The flowering tree stands to the west.
+  function herdRun(x,z) {
+    return Math.abs(x-480)<22 && Math.abs(z+2330)<78;
+  }
   function stands(i,j) {
     const group=new T.Group(), trees=[],r=random((i+87)*7919+j*1301);
     const conifer=builder(group,pine.bill),broad=builder(group,oak.bill),stone=builder(group,far);
@@ -233,7 +238,7 @@ export function scenery(scene,random) {
          Math.abs(x+96)<10 && Math.abs(z+1024)<43 || Math.hypot(x+1040,z+2360)<17 || Math.abs(x-480)<34 && z<-1970 && z>-2190)continue;
       const wood=forest(x,z),field=meadow(x,z),grove=noise(x,z,46);
       const water=bank(x,z);
-      if(Math.hypot(x-480,z+2330)<37 || Math.abs(x-480)<7 && z<-2180 && z>-2240)continue;
+      if(herdRun(x,z) || Math.hypot(x-480,z+2330)<37 || Math.abs(x-480)<7 && z<-2180 && z>-2240)continue;
       const chance=(.012+.37*ramp(.46,.84,grove)+wood*.61)*(1-ramp(.12,.58,field));
       if(water<.9||r()>chance || trailDistance(x,z)<4.9 || ground(x,z)>152)continue;
       const needle=r()<.49+wood*.61;
@@ -252,7 +257,7 @@ export function scenery(scene,random) {
       for(let k=0;k<4;k++) stone.box(x,ground(x,300)+k*.49,300,1.52,.52,1.6-k*.17,k%2?0x777765:0x99947d,0,r()*.09);
     for(let k=0;k<36;k++) {
       const x=x0+r()*SIZE,z=z0+r()*SIZE;
-      if(Math.abs(x-757)<82 && Math.abs(z+471)<55 || Math.abs(x-480)<60 && Math.abs(z+2040)<120 || Math.abs(x)<56 && Math.abs(z)<40 || trailDistance(x,z)<3 || inPass(x,z))continue;
+      if(herdRun(x,z) || Math.abs(x-757)<82 && Math.abs(z+471)<55 || Math.abs(x-480)<60 && Math.abs(z+2040)<120 || Math.abs(x)<56 && Math.abs(z)<40 || trailDistance(x,z)<3 || inPass(x,z))continue;
       const y=ground(x,z),s=.2+r()**3*(y>80?3.6:1.35);
       if(y>202 || Math.abs(ground(x+2,z)-y)>1.8 || Math.abs(ground(x,z+2)-y)>1.8)continue;
       if(noise(x,z,48)<.56 && y<70 && bank(x,z)>3)continue;
