@@ -28,6 +28,9 @@ SFX = {
     "owl":       ("a single distant owl hooting twice at night, natural, nothing else", 3.0),
     "shotgun":   ("one double-barrel shotgun blast outdoors in a wide river valley, sharp crack then a long rolling echo off the hills, nothing else", 3.0),
     "gunbreak":  ("an old double-barrel shotgun being broken open, two spent shells pulled out, two shells loaded, action snapped shut, close, dry", 2.4),
+    "crack":     ("one sharp loud bone fracture snap, a thick bone breaking, dry crack with a short wet crunch, close, nothing else", 0.6),
+    "thud_a":    ("a very heavy body slamming into hard ground, deep dull thud with a grunt of air knocked out, close, nothing else", 0.9),
+    "thud_b":    ("a five hundred kilogram animal crashing down onto packed earth, one deep heavy impact thump with a little rattle, close", 0.9),
     "door":      ("an old heavy wooden mill door creaking open slowly on iron hinges, close, nothing else", 2.0),
 }
 

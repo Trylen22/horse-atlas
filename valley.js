@@ -149,7 +149,6 @@ export function walkable(x,z) {
      x>-18.8 && x<-11.2 && z>-570 && z<-562 ||
      abs(abs(x)-3.43)<.64 && abs(z+560)<10.38 ||
      abs(x+916)<5 && abs(z+620)<4.1 ||
-     abs(x-757)<1.9 && abs(z+471)<1.42 ||
      abs(Math.hypot(x+1040,z+2360)-5)<1 && (abs(x+1040)>1.16 || z<-2360)) return false;
   if(height(x,z)<-1.58) return false;
   // On the course an edge is a drop he can take (or a side the boxes hold), not a slope.
@@ -234,7 +233,7 @@ export function wear(x,z) {
   if(abs(x+870)<13 && abs(z+1240)<13)
     return abs(Math.hypot(x+870,z+1240)-ring.radius)*1.72;
   if(x>=-110 && x<=-99)return abs(z-marshTrail(x))*1.6;
-  return 12;
+  return min(12,laneDistance(x,z)*1.35);
 }
 export function trailDistance(x,z) {
   const lines=grid.get(Math.floor(x/64)+256*Math.floor(z/64));
@@ -250,9 +249,10 @@ export function trailDistance(x,z) {
 // Stream contact shapes with their owner. Coordinates are local to the site,
 // tops measured above the surface for the level-space hoof and ragdoll solves.
 const solids=new Map();
-export function solid(owner,x,z,w,d,top=Infinity) {
+export function solid(owner,x,z,w,d,top=Infinity,bottom=0) {
   x+=owner.position.x; z+=owner.position.z;
   const box=[x-w/2,x+w/2,z-d/2,z+d/2,top];
+  if(bottom)box.bottom=bottom;
   for(let i=Math.floor(box[0]/32);i<=Math.floor(box[1]/32);i++)
     for(let j=Math.floor(box[2]/32);j<=Math.floor(box[3]/32);j++) {
       const id=i+j*256;
@@ -276,4 +276,25 @@ export function nearby(x,z,r,out) {
       for(const b of cell)if(b[0]<x+r && b[1]>x-r && b[2]<z+r && b[3]>z-r && !out.includes(b))out.push(b);
     }
   return out;
+}
+
+// The field lanes use metres along the course and metres to the rider's
+// right. Both ends work as a start. Keep the main bridle paths clear.
+export const lanes=[
+  {id:'barrels',x:32,z:-98,length:108,marks:[0,18,36,54,72,90,108]},
+  {id:'timber',x:-851,z:-1215,length:120,marks:[0,30,60,90,120]}
+];
+export function lineAt(lane,d) {
+  return lane.id==='barrels'?4*Math.cos(Math.PI*d/18)*ramp(0,18,d)*ramp(lane.length,lane.length-18,d):0;
+}
+export function laneDistance(x,z) {
+  let best=99;
+  for(const lane of lanes) {
+    const east=lane.id==='timber',dx=x-lane.x,dz=z-lane.z;
+    const d=east?dx:-dz,side=east?dz:dx;
+    if(d< -25 || d>lane.length+25 || Math.abs(side)>25)continue;
+    const u=Math.max(0,Math.min(lane.length,d));
+    best=Math.min(best,Math.hypot(d-u,side-lineAt(lane,u)));
+  }
+  return best;
 }

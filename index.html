@@ -170,20 +170,23 @@
   "./pages.js": "./pages.js?v=20261213r",
   "./atlas.js": "./atlas.js?v=20261214b",
   "./daynight.js": "./daynight.js?v=20261213c",
-  "./valley.js": "./valley.js?v=20261214p1",
+  "./valley.js": "./valley.js?v=20261214k1",
   "./effects.js": "./effects.js?v=20261213g",
   "./cascade.js": "./cascade.js?v=20261213g",
-  "./terrain.js": "./terrain.js?v=20261213h",
-  "./scenery.js": "./scenery.js?v=20261214p1",
-  "./landmarks.js": "./landmarks.js?v=20261213m",
-  "./jump.js": "./jump.js?v=20261214p1",
-  "./landscape.js": "./landscape.js?v=20261213m",
-  "./ragdoll.js": "./ragdoll.js?v=20261214p1",
-  "./injuries.js": "./injuries.js?v=20261214p1",
-  "./vetbill.js": "./vetbill.js?v=20261214p1",
-  "./wreck.js": "./wreck.js?v=20261214p1",
+  "./terrain.js": "./terrain.js?v=20261214r1",
+  "./scenery.js": "./scenery.js?v=20261214k1",
+  "./horizon.js": "./horizon.js?v=20261214r1",
+  "./rides.js": "./rides.js?v=20261214t2",
+  "./landmarks.js": "./landmarks.js?v=20261214t2",
+  "./herons.js": "./herons.js?v=20261214r1",
+  "./jump.js": "./jump.js?v=20261214k1",
+  "./landscape.js": "./landscape.js?v=20261214r1",
+  "./ragdoll.js": "./ragdoll.js?v=20261214k1",
+  "./injuries.js": "./injuries.js?v=20261214k1",
+  "./vetbill.js": "./vetbill.js?v=20261214k1",
+  "./wreck.js": "./wreck.js?v=20261214k1",
   "./registration.js": "./registration.js?v=20261213c",
-  "./sound.js": "./sound.js?v=20261213u",
+  "./sound.js": "./sound.js?v=20261214m1",
   "./minimap.js": "./minimap.js?v=20261213m",
   "./dog.js": "./dog.js?v=20261213r",
   "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js",
@@ -198,11 +201,11 @@
   "./canine/materials.js": "./canine/materials.js?v=20261213a",
   "./canine/tissue.js": "./canine/tissue.js?v=20261213a",
   "./specimen.js": "./specimen.js?v=20261213c",
-  "./world.js": "./world.js?v=20261214p1",
-  "./xray.js": "./xray.js?v=20261214c",
-  "./course.js": "./course.js?v=20261214p1",
-  "./parkour.js": "./parkour.js?v=20261214p1",
-  "./fall.js": "./fall.js?v=20261214p1"
+  "./world.js": "./world.js?v=20261214k1",
+  "./xray.js": "./xray.js?v=20261214d",
+  "./course.js": "./course.js?v=20261214k1",
+  "./parkour.js": "./parkour.js?v=20261214k1",
+  "./fall.js": "./fall.js?v=20261214k1"
 } }
 </script>
 </head>
@@ -594,6 +597,7 @@ import { encounter } from "./herd.js";
 import { journal } from "./journal.js";
 import { gus } from "./gus.js";
 import { pip } from "./pip.js";
+import {rides} from "./rides.js";
 import { dislodge, tickRails, obstacles, buildField, receiveShade, pivotRoom, guide, manualJump, resume, save, home, region, FARM } from './world.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -993,7 +997,7 @@ controls.maxPolarAngle = Math.PI / 2 - 0.02;
 controls.update();
 
 const FOG = new THREE.Color(0xc9d6e2);
-scene.fog = new THREE.Fog(FOG, 30, region ? 386 : 520);
+scene.fog = new THREE.Fog(FOG, 30, region ? 840 : 520);
 
 const sunDir = new V3(-0.5, 0.5, 0.72).normalize();
 const sky = new Sky();
@@ -9046,7 +9050,10 @@ function updateAnimal(A, dt) {
   if (A.state.flight) {
     const f = A.state.flight;
     if (!f.voiced) { f.voiced = true; if (soundOn) sounds.play('grunt', 0.45); }
-    advanceJump(A,dt,vol => { hoofSound(vol); if (vol >= 0.7 && !f.landed) { f.landed = true; if (soundOn) sounds.play('land', 0.7 * f.power); } });
+    advanceJump(A,dt,(vol,foot) => {
+      hoofSound(vol);
+      if (foot && A===PLAYER.animal) wrecks.touchdown(A,f,foot);
+    });
   }
   updateLegStates(A, dt, moving);
 
@@ -9065,7 +9072,7 @@ function updateAnimal(A, dt) {
   } else if (oF > 0 || oH > 0) { poseTrunk(A); A.group.updateMatrixWorld(true); solveAllLegs(A); }
   // Dale's course: a deck's side is solid only from below it (course.js)
   const contacts=region ? region.nearby(A.state.x,A.state.z,9,obstacles.slice()).filter(b=>blocks(b,A.state.supY ?? region.height(A.state.x,A.state.z),A.state.x,A.state.z)) : obstacles;
-  const impact=rigImpact(A,contacts);
+  const impact=rigImpact(A,contacts,WRECKS && A===PLAYER.animal);
   if (impact?.bump) {   // walked into it: stop against the timber
     A.state.v = 0; A.state.gait = 0; A.state.slidePend = A.state.sliding = null;
     if (A===PLAYER.animal) { introStop(); showGait(0); hoofSound(.5); }
@@ -9745,7 +9752,10 @@ crunch = (...a) => { if (!sndReplay) sndPend.push(['crunch', a]); return SND.cru
 function recSounds(f) { if (!f || !f.snd || !f.snd.length) return; sndReplay = true; try { for (const [k, a] of f.snd) SND[k](...a); } finally { sndReplay = false; } }
 function recClear() { sndPend.length = 0; REC.spare.push(...REC.frames); REC.frames.length = 0; REC.pos = -1; REC.acc = 0; REC.live = null; REC.rt = REC.simAcc = 0; REC.capF = -1; }
 function recCapture(A, dt) {
-  const cap = recCap(); if (!cap) { if (REC.frames.length) recClear(); return; }
+  let cap = recCap(); if (!cap) { if (REC.frames.length) recClear(); return; }
+  // A five-second tumble at 60 Hz fills the default 300 slots. Keep
+  // the approach and first contact until the wreck replay takes over.
+  if (wrecks?.state?.phase === 'down') cap = Math.max(cap, 340);
   const L = recList();
   const N = L.length, uu = recUniforms(A);
   while (REC.frames.length >= cap) REC.spare.push(REC.frames.shift());
@@ -10143,6 +10153,7 @@ function tickBolt(A, dt) {
   if (A.state.gait < 4) setGait(4);
   if (BOLT.t <= 0) { setGait(2); syncSteer(); }
 }
+const rideLanes=region ? rides(scene,playEffect) : null;
 const book=region ? journal(activeField,camera,canvas,()=>setMenu(false),openAtlas,playEffect) : null;
 if(region)activeField.herd=encounter((...args)=>makeAnimal(ANIMALS[0],...args,true),
   poseHerd,()=>setGait(0,true,true),playEffect,book);
@@ -10157,14 +10168,14 @@ let WRECKS = (() => { try { return localStorage.getItem('horseAtlasWrecks') !== 
 const vetBills = createBills({ openAtlas: bone => openAtlas(bone), sound: playEffect });
 const barnBills = FARM ? createWall(scene) : null;
 var wrecks = createWrecks({ scene, region, camera, controls, sound: playEffect, bills: vetBills, wall: barnBills,
-  night: () => !!daylight.night, rec: { REC, BENCH, recGo },
+  night: () => !!daylight.night, rec: { REC, BENCH, recGo, camFoc },
   trough: (x, z) => x > TROUGH.x0 - .6 && x < TROUGH.x1 + .6 && z > TROUGH.z0 - .6 && z < TROUGH.z1 + .6 });
 // At the wreck's worst frame the X-ray shows what broke; skipping the replay cuts it short.
 wrecks.onPeak = (A, injuries, { signal }) => {
   signal.addEventListener('abort', () => XRAY.fx?.hide());
   // Only what broke: bruises stay on the bill unless they're all there is; three callouts at most.
   const broke = injuries.filter(i => i.kind !== 'contusion');
-  return XRAY.show(A, (broke.length ? broke : injuries).slice(0, 3));
+  return XRAY.show(A, (broke.length ? broke : injuries).slice(0, 3), { onBreak: inj => playEffect('crack', 1, inj.kind === 'contusion' ? 1.3 : .95) });
 };
 { const b = document.getElementById('wrecks');
   const show = () => { b.classList.toggle('on', WRECKS); b.setAttribute('aria-pressed', WRECKS); b.textContent = 'Wrecks: ' + (WRECKS ? 'on' : 'off'); };
@@ -10301,6 +10312,7 @@ function frame(now) { const A = PLAYER.animal;
   updateLandscape(camera,grassQ.density);
   updateField(camera,hx,hz,grassQ.density,sun.castShadow,A.state.time,controls.target,exchange || studying);
   if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on)activeField.herd?.update(A,dt,daylight.t);
+  if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on && !dog.following())rideLanes?.(A.state,dt);
   book?.update(A.state,daylight.t,!exchange && !studying && REC.pos<0 && !BENCH.on);
   if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on){ tickBolt(A,dt); miller?.update(A,dt,daylight.t); pipEgg?.update(A,dt,daylight.t,true); }
   updateGrass(hx, hz);
@@ -10316,8 +10328,12 @@ function frame(now) { const A = PLAYER.animal;
   wrecks?.update(A, rdt);   // the Vet Bill: marks, replay, bill (before the recorder keeps the frame)
   if (REC.pos < 0) pmPlanes(A);   // 1.8.16-Recorder: the cuts as they will be drawn, before the recorder keeps them
   recFrame(A, dt, rdt);   // Crossing recorder: keep this frame, or show a recorded one
+  const replayShot = wrecks?.frameReplay(rdt);
+  const eyeY = camera.position.y;
+  if (REC.pos < 0) camera.position.y -= wrecks.landingDip(rdt);
   drawView(A);
-  activeField.restore?.(camera,controls.target);
+  camera.position.y = eyeY;
+  if (!replayShot) activeField.restore?.(camera,controls.target);
   benchHud(A);
   updatePerf(A, rdt);
   if ((availTick = (availTick + 1) % 12) === 0) refreshAvail();   // catches state changes nobody announced (e.g. cart in reach)

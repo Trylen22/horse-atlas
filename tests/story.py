@@ -229,7 +229,9 @@ def meet():
     assert p.locator('.see').bounding_box()['y']<790
     p.set_viewport_size(dict(width=1600,height=960))
     p.click('#paperClose')
-    p.keyboard.press('4')
+    # The repaired gate opens below 6.5 m/s. Allow a run-up to a gallop.
+    ride(3.25,-10)
+    p.keyboard.press('5')
     p.wait_for_function('horse.state.crash?.hit?.perimeter')
     p.wait_for_function('!horse.state.crash')
     assert p.evaluate('horse.state.z > -36')

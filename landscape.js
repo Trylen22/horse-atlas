@@ -130,7 +130,28 @@ function ranges(scene,noise) {
         #include <tonemapping_fragment>
         gl_FragColor.rgb=mix(gl_FragColor.rgb,air,haze);`);
   };
-  const mesh=new T.Mesh(g,mat);mesh.frustumCulled=false;mesh.renderOrder=90;scene.add(mesh);
+  // Cull the folded ranges by azimuth. Share all vertex attributes, and
+  // use exact bounds per sweep so a downward view can reject every peak.
+  const mesh=new T.Group(),sectors=12;
+  for(let k=0;k<sectors;k++) {
+    const sector=new T.BufferGeometry(),span=n*rows*6/sectors;
+    for(const [name,attr] of Object.entries(g.attributes))sector.setAttribute(name,attr);
+    const index=new Uint32Array(3*span),bounds=new T.Box3(),p=new T.Vector3();
+    for(let band=0;band<3;band++) {
+      const start=(band*sectors+k)*span;
+      index.set(g.index.array.subarray(start,start+span),band*span);
+    }
+    for(const i of index)bounds.expandByPoint(p.fromBufferAttribute(g.attributes.position,i));
+    sector.setIndex(new T.BufferAttribute(index,1));
+    const ball=sector.boundingSphere=bounds.getBoundingSphere(new T.Sphere());
+    let radius2=0;
+    for(const i of index)radius2=Math.max(radius2,p.fromBufferAttribute(g.attributes.position,i).distanceToSquared(ball.center));
+    ball.radius=Math.sqrt(radius2);
+    const sweep=new T.Mesh(sector,mat);
+    sweep.renderOrder=90;
+    mesh.add(sweep);
+  }
+  scene.add(mesh);
   const time=now=>{
     tint.sunHaze.value.copy(now.horizonSun);tint.farHaze.value.copy(now.horizonFar);
     tint.toward.value.copy(now.toward);

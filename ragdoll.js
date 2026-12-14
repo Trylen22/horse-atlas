@@ -21,6 +21,7 @@ function project(p,r,box,normal) {
 
 // The same samples protect locomotion, flight and the fitted ragdoll.
 // Sample the long bones between joints too, including the swept toe.
+const low = box => !box.perimeter && box[4]<=1.23;
 const probes=[
   ['head',.115,.46,-.42], ['head',.15,.26,-.19], ['head',.15],
   ['neck3',.18], ['neck2',.22], ['neck1',.25], ['chest',.36,.08,-.08],
@@ -75,7 +76,9 @@ function sweep(n,box,prior) {
   // The farm boundary always holds the barrel. Neck and knees can
   // overhang the top only while they actually clear it.
   const top=n.name==='body' && box.perimeter ? Infinity : box[4]??Infinity;
-  if (q.y+Math.min(near*dy,far*dy)-r>top) return;
+  const bottom=box.bottom??0;
+  if (q.y+Math.min(near*dy,far*dy)-r>top || q.y+Math.max(near*dy,far*dy)+r<bottom) return;
+  if (dy>0) return Math.max(near,(bottom-r-q.y)/dy);
   return dy<0 ? Math.max(near,(top+r-q.y)/dy) : near;
 }
 
@@ -94,7 +97,7 @@ function translate(A,dx,dz) {
   A.group.updateMatrixWorld(true);
 }
 
-export function rigImpact(A,boxes) {
+export function rigImpact(A,boxes,wild=false) {
   if (!boxes.length || A.wrap || A.long.n || A.pm.on) return;
   const s=A.state, close=nearby(A,boxes);
   if (!close.length) { A.tracking=false; return; }
@@ -129,19 +132,20 @@ export function rigImpact(A,boxes) {
     return;
   }
   A.tracking=false;
-  // Walking into it: shoulder the timber and stop. No stumble, no pole knocked.
-  if (!s.flight && speed<2) {
+  // Walking into a wall is a stop. A low catch can still stumble.
+  if (!s.flight && speed<2 && !(wild && low(hit))) {
     confine(A,close);
     return {hit,part:part.name,speed:Math.abs(speed),bump:true};
   }
   return {hit,part:part.name,speed:Math.abs(speed)};
 }
 
-function confine(A,boxes) {
+function confine(A,boxes,over=false) {
   delta.set(0,0,0);
   for (const n of samples(A)) {
     x.copy(n.offset).applyMatrix4(n.bone.matrixWorld).add(delta);
     for (const box of boxes) {
+      if (over && low(box)) continue;
       const r=clearance(x,n.r,box,n.name==='body');
       if (r===null) continue;
       y.copy(x);
@@ -155,13 +159,22 @@ function confine(A,boxes) {
 // As the neck comes down, start drawing the muzzle back before it
 // reaches rail height. This bevel keeps the full radius at the timber.
 function clearance(p,r,box,barrel) {
+  if (p.y+r<box.bottom) return null;
   if (box.perimeter) return barrel ? r : r-1.4*Math.max(0,p.y-r-box[4]);
   return p.y-r>box[4] ? null : r;
 }
 
 function contact(p,n,box,d) {
   const r=clearance(p,n.r,box,n===d.byName.body);
-  if (r!==null) project(p,r,box,box===d.hit ? d.normal:null);
+  if (r===null) return;
+  // Once a joint clears the lip it can land on top or drop down the
+  // far side. Never project that joint back to the original strike face.
+  if (d.trip && low(box)) {
+    const side=Math.min(p.x-box[0],box[1]-p.x,p.z-box[2],box[3]-p.z);
+    if (side<=-r) return;
+    if (box[4]-p.y<=side) p.y=box[4]+r;
+    else project(p,r,box);
+  } else project(p,r,box,box===d.hit ? d.normal:null);
 }
 
 function build(A) {
@@ -224,7 +237,9 @@ export function crash(A,boxes,{hit,part,speed:impact},wild=false) {
   d.wild=wild; d.yaw0=s.yaw; d.hits=[]; d.hold=false; d.down=1.85; d.deform=null; d.impact=impact;
   d.speed=s.v;
   d.offset.copy(A.B.body.position).setY(0);
-  d.boxes=boxes.filter(box=>box[5]?.down==null && !(box===hit && hit[5]));
+  // Cull distant fence posts before the six solver passes per substep.
+  d.boxes=boxes.filter(box=>box[5]?.down==null && !(hit[5] && box[5]===hit[5]) &&
+    s.x>box[0]-18 && s.x<box[1]+18 && s.z>box[2]-18 && s.z<box[3]+18);
   d.hit=hit; d.part=part;
   d.base=d.floor=null; d.drop=false;
   for (const n of d.nodes) n.fl=0;
@@ -232,6 +247,8 @@ export function crash(A,boxes,{hit,part,speed:impact},wild=false) {
   // Wrecks: a canter into anything fixed goes down, and a front leg that
   // catches a rail in the air takes the horse over it.
   if (wild) d.fall=hit[5] ? !!f && impact>5.2 && !/^(hhoof|hpas|hcan|tib|fem)/.test(part) : impact>5;
+  if (wild && low(hit) && !f && impact>5) d.fall=true;
+  d.trip=wild && d.fall && low(hit);
   d.violence=wild && d.fall ? MathUtils.clamp((impact-4.2)/6.5,0,1) : 0;
   d.severity=MathUtils.clamp(impact/7,.16,1);
   d.hind=/^(hhoof|hpas|hcan|tib|fem)/.test(part);
@@ -371,6 +388,16 @@ function launch(A,d,speed,vy,impact) {
     // Loose limbs and the neck whip a little past the trunk.
     if (!/^(body|chest|loin|hips)$/.test(n.bone.name) && n.w>=.65)
       x.addScaledVector(run,.12*v).y+=.8*v*Math.random();
+    if (d.trip) {
+      // The forelegs check against the obstacle while the mass above
+      // them carries on. Rotate about the barrel and let contact hold
+      // the feet until the knees fold over the edge.
+      x.copy(run).multiplyScalar(.82);
+      x.y=vy+1.4+1.25*v;
+      x.add(spin.copy(axis).multiplyScalar(2.8+1.8*v).cross(arm));
+      x.add(spin.set(c,0,-sn).multiplyScalar(roll*.55).cross(arm));
+      if (n.key===d.part) x.addScaledVector(run,-.52);
+    }
     n.old.copy(n.p).addScaledVector(x,-dt);
   }
   // Into a wall at speed a horse leads with his chest and knees as often as
@@ -464,9 +491,9 @@ function wild(d) {
       before.copy(n.p);
       n.p.y=Math.max(n.r+lift(n),n.p.y);
       for (const box of d.boxes) {
-        const px=n.p.x, pz=n.p.z;
+        const px=n.p.x, py=n.p.y, pz=n.p.z;
         contact(n.p,n,box,d);
-        if (px!==n.p.x || pz!==n.p.z) n.wall=box;
+        if (px!==n.p.x || py!==n.p.y || pz!==n.p.z) n.wall=box;
       }
       n.hitV.add(before.subVectors(n.p,before));
     }
@@ -586,10 +613,11 @@ function contain(A,d) {
   A.group.position.x=A.state.x+=delta.x;
   A.group.position.z=A.state.z+=delta.z;
   A.group.updateMatrixWorld(true);
-  confine(A,d.boxes);
+  confine(A,d.boxes,d.trip);
 }
 
 function gather(A,d) {
+  d.trip=false;
   confine(A,d.boxes);
   d.start.copy(A.group.position);
   d.goal.copy(d.start);

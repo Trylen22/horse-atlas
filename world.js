@@ -1,5 +1,6 @@
 import {loosePage} from './clues.js';
 import {motes} from './effects.js';
+import {horizon} from "./horizon.js";
 import {storm,landmarks} from "./landmarks.js";
 import {scenery} from "./scenery.js";
 import {parkour} from './parkour.js';
@@ -20,7 +21,7 @@ if(selection==='explore') {
 export const FARM=selection!=='roam';
 export const region=FARM ? valley : null;
 export const X=FARM?52:1e6,Z=FARM?36:1e6;
-const barn=[-15,-3,-36,-24];
+const barn=[-14.1,-3.9,-35.55,-25.6];
 // Thin fences have two working faces. Outside approaches must meet the same rails.
 const walls=FARM ? [[-52,-52,-36,36],[52,52,-36,36],[-52,52,36,36],
   [-52,0,-36,-36],[6.5,52,-36,-36],barn] : [];
@@ -39,22 +40,37 @@ function hit([l,r,b,f], x,z, dx,dz, pad) {
   return near <= Math.min(Math.max(a,c),Math.max(u,v)) ? near : Infinity;
 }
 
+const bales = [[-1.3,.3,-2],[-1.4,.88,-2.1],[3.5,.3,1],[4.9,.3,1],[4.1,.89,1]];
 const jumps = (FARM ? [
   [20,0,0x983d2b], [-23,-10,0x235e60], [3,16,0x36537b]
 ] : []).map(([x,z,color])=>({x,z,color}));
 
 // [west, east, back, front, top, optional breakaway hurdle]. Include
 // the post caps, gate hardware, standards, wings and low bracing feet.
-export const obstacles = walls.map(w=>w===barn ? w :
-  Object.assign([w[0]-.14,w[1]+.14,w[2]-.14,w[3]+.14,1.52],{perimeter:true}));
+export const obstacles = walls.filter(w=>w!==barn).map(w=>
+  Object.assign([w[0]-.05,w[1]+.05,w[2]-.05,w[3]+.05,1.36],{perimeter:true}));
+// Leave the aisle open and the bales and trough in front of the doors
+// reachable. The wider footprint above is only for steering assist.
+if (FARM) {
+  obstacles.push([-14,-4,-35.53,-35.37],[-14.2,-11.6,-25.52,-24.48,.71]);
+  for (const s of [-1,1]) {
+    const x=-9+s*4.94, door=-9+s*3.52, stall=-9+s*2;
+    obstacles.push([x-.1,x+.1,-35.5,-25.9],[door-1.52,door+1.52,-26.1,-25.61],
+      [stall-.13,stall+.13,-34.75,-26.66,1.4]);
+  }
+  for (const [x,y,z] of bales) obstacles.push([x-9.68,x-8.32,z-26.38,z-25.62,y+.3]);
+}
 for (const j of jumps) {
   const {x,z}=j;
   for (const sign of [-1,1]) {
     const end=z+sign*2.22;
-    obstacles.push([x-.11,x+.11,end-(sign<0 ? .58 : .18),end+(sign>0 ? .58 : .18),1.64],
-                   [x-.5,x+.5,end-.13,end+.13,.62]);
+    const wing=end+sign*.34;
+    obstacles.push([x-.095,x+.095,end-.16,end+.16,1.635],
+                   [x-.05,x+.05,wing-.23,wing+.23,1.19],
+                   [x-.5,x+.5,end-.125,end+.125,.175],
+                   [x-.32,x+.32,end-.06,end+.06,.54]);
   }
-  obstacles.push([x-.055,x+.055,z-2.12,z+2.12,.945,j]);
+  for (const h of [.47,.89]) obstacles.push(Object.assign([x-.055,x+.055,z-2.115,z+2.115,h+.055,j],{bottom:h-.055}));
 }
 
 // Both poles spill from their cups. Unequal end velocities tip the pole,
@@ -209,6 +225,8 @@ export function buildField(scene, random, sunDir) {
           if(along && side===-1 && t>=0 && t<=6.5) {
             if(t<6.5) {r();r();r();continue;}
           } else {
+            const px=along?t:X*side, pz=along?Z*side:t;
+            obstacles.push(Object.assign([px-.09,px+.09,pz-.09,pz+.09,height+.023],{perimeter:true}));
             rail(t,height/2,.17,height,.17,0x805838);
             rail(t,height,.18,.045,.18,oak);
           }
@@ -311,7 +329,7 @@ export function buildField(scene, random, sunDir) {
     box(0,3.34,z,.21,.17,.21,0xffd28c);
   }
   batch(stable);
-  for (const [x,y,z] of [[-1.3,.3,-2],[-1.4,.88,-2.1],[3.5,.3,1],[4.9,.3,1],[4.1,.89,1]]) {
+  for (const [x,y,z] of bales) {
     box(x,y,z,1.36,.58,.75,0xd79f3e);
     for (const a of [-.42,.42]) box(x+a,y,z,.032,.61,.77,0x735026);
     for (let i=0;i<40;i++) box(x+r()*1.14-.57,y+r()*.54-.27,z+.38,.18,.013,.02,r()<.5?0xf2ce72:0xb48330,r()*.25);
@@ -373,7 +391,7 @@ export function buildField(scene, random, sunDir) {
   repaired.visible=false;
   const shade=shadeMap(fixtures,broken,repaired);
   shade.grid=survey();
-  const stops=landmarks(scene,random),woods=scenery(scene,random),stream=water(scene),eye=new T.Vector3();
+  const skyline=horizon(scene),stops=landmarks(scene,random),woods=scenery(scene,random),stream=water(scene),eye=new T.Vector3();
   parkour(scene,random);
   stops.sites.set('farm',{group:fixtures,page:loosePage(fixtures,'farm')});
   // Lamplight: window panes, gable louvres and the aisle bulbs warm up
@@ -408,9 +426,9 @@ export function buildField(scene, random, sunDir) {
   let fieldRenderer,atFarm=true;
   function update(camera,x,z,quality,shadow,t,target,examining) {
     atFarm=Math.abs(x)<108 && Math.abs(z)<92;
-    fixtures.visible=Math.hypot(x,z)<470;
     stops.update(x,z,t);
-    woods.update(x,z,t);
+    skyline(x,z,stops.sites);
+    woods.update(x,z,t,camera.position);
     stream.clock.value=t;
     for(const burst of bursts) {
       const age=(t-burst.start)*1.8;

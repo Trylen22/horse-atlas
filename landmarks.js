@@ -1,9 +1,10 @@
+import {herons} from './herons.js';
 import {clues,loosePage} from './clues.js';
 import {motes} from './effects.js';
 import {falls} from './cascade.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {builder} from './scenery.js';
+import {builder,rockContact} from './scenery.js';
 import {solid,release,ground,bank,ramp,places,trailDistance,wear} from './valley.js';
 
 const {sin,cos,PI}=Math;
@@ -247,7 +248,7 @@ function mill(site,r) {
 
 export function landmarks(scene,random) {
   const sites=new Map();
-  const build={mill,homestead,orchard,forest,lookout,lake,creek,falls,hidden,meadow,upper:meadow,westFord:creek,southFord:creek,northFord:creek};
+  const build={ridge,mill,homestead,orchard,forest,lookout,lake,creek,falls,hidden,meadow,upper:meadow,westFord:creek,southFord:creek,northFord:creek};
   let now;
   function update(x,z,t) {
     for(const [name,make] of Object.entries(build)) {
@@ -367,10 +368,12 @@ function homestead(site,r) {
   for(let i=0;i<=10;i++) {
     const x=3+i*2,z=-4,h=at(x,z);
     box(x,h+.65,z,.17,1.43,.17,wood(),i>4?r()*.27:0);
+    solid(site,x,z,.17,.17,1.365);
     if(i===10 || i===6)continue;
+    for(const v of [.51,1.14])solid(site,x+1,z,2.13,.107,v+.074,v-.074);
     for(const v of [.51,1.14])box(x+1,at(x+1,z)+v,z,2.13,.147,.107,wood(),i===5?-.31:-.04);
   }
-  solid(site,8,-4,10,.22,1.34);solid(site,20,-4,6,.22,1.32);
+  solid(site,6,-4,1.3,.68,1.48,.89);
   const seat=at(6,-4)+1.23;
   part('sphere',6,seat,-4,.68,.18,.33,0x663421);
   for(const s of [-1,1]) {
@@ -405,7 +408,7 @@ function homestead(site,r) {
   finish(true);
 }
 function orchard(site,r) {
-  solid(site,0,0,3.1,2,.94);
+  solid(site,0,0,3.1,1.95,.93);
   const {box,part,finish}=builder(site),y=ground(757,-471);
   for(const s of [-1,1]) {
     for(const a of [-1,1])box(s*1,y+.34,a*.48,.15,1.04,.13,oak,0,0,-a*.66);
@@ -441,7 +444,7 @@ function forest(site,r) {
     if(trailDistance(x-866,z-1860)<2.5)continue;
     const y=ground(x-866,z-1860);
     part('pole',x,y+.24,z,.47,.57,.46,chestnut);
-    solid(site,x,z,.69,.69,.56);
+    solid(site,x,z,.85,.84,.56);
     for(let j=0;j<5;j++)part('disc',x,y+.54+j*.003,z,.349-.065*j,.04,.349-.065*j,j%2?0xbc8950:0xe2b479);
   }
   for(let i=0;i<210;i++) {
@@ -513,8 +516,8 @@ function lookout(site,r) {
     const x=r()*24-12,z=r()*21-12;
     if(Math.hypot(x,z)<6 || z>0 && Math.abs(x)<3)continue;
     const s=.16+r()**2*.86;
-    part('rock',x,ground(x-1040,z-2360),z,s,s*.86,s,stone(),r(),r());
-    if(s>.49)solid(site,x,z,s*1.43,s*1.39,s*.86);
+    const rock=part('rock',x,ground(x-1040,z-2360),z,s,s*.86,s,stone(),r(),r());
+    if(s>.49)rockContact(site,rock);
   }
   finish(true);
 }
@@ -594,18 +597,7 @@ function lake(site,r) {
       if(i%7===1)for(let j=0;j<8;j++)part('sphere',x+.065*cos(j*2.4),-.929,z+.065*sin(j*2.4),.041,.056,.084,0xffeada,.3,j*2.4);
     }
   }
-  for(const [x,z] of [[-4.6,209], [9,204],[-13,207]]) {
-    const y=-.39;
-    for(const s of [-1,1])part('pole',x+s*.078,y-.39,z,.022,.86,.024,0x725438,.082*s);
-    part('sphere',x,y,z,.39,.225,.194,0xafbabb,.26);
-    part('sphere',x-.097,y+.02,z,.354,.177,.209,0x566975,.28);
-    part('pole',x+.198,y+.235,z,.09,.47,.083,0xede9da,.21);
-    part('pole',x+.253,y+.52,z,.065,.32,.061,0xede9da,-.73);
-    part('sphere',x+.38,y+.636,z,.162,.088,.077,0xf8f4e8);
-    part('pole',x+.208,y+.668,z,.039,.36,.043,iron,1.46);
-    part('pole',x+.642,y+.602,z,.041,.33,.036,0xe9a339,-1.64);
-    for(const s of [-1,1])part('sphere',x+.44,y+.658,z+s*.068,.019,.019,.019,iron);
-  }
+  const fish=herons(site);
   const flock=new T.Group();site.add(flock);
   const ducks=builder(flock);
   for(const [x,z] of [[-6,204],[-4.2,202],[-6.5,201],[5,197],[6,198]]) {
@@ -623,7 +615,8 @@ function lake(site,r) {
     seeds.push([d*302*cos(a),.1+r()*1.7,d*232*sin(a),10+r()*19,1.3+r()*3,r()*6]);
   }
   const fog=motes(site,seeds,'p.x+=sin(k+t*.074)*9.;opacity*=.65+.32*cos(k+t*.12);','f*f');
-  return (t,now)=>{
+  return (t,now,x,z)=>{
+    fish(t,x,z);
     fog(t,.32*ramp(.204,.258,now.t)*ramp(.342,.272,now.t),now.horizonSun);
     flock.position.set(.93*sin(t*.18),.021*sin(t*3),.69*cos(t*.27));
     boat.position.y=.033*sin(t*1.67);boat.rotation.z=.032*cos(t*1.23);
@@ -638,8 +631,8 @@ function creek(site,r) {
     const x=cross?d:a,z=cross?a:d,u=x+site.position.x,v=z+site.position.z;
     const y=ground(u,v),k=.09+r()**3*.64;
     if(y<-1.49 || bank(u,v)>3)continue;
-    part('rock',x,y,z,k*1.27,k*.61,k,[0x63594b,0x8a806d,0x948c7d][i%3],r()*.42,r()*6);
-    if(k>.5)solid(site,x,z,k*1.88,k*1.45,k*.6);
+    const rock=part('rock',x,y,z,k*1.27,k*.61,k,[0x63594b,0x8a806d,0x948c7d][i%3],r()*.42,r()*6);
+    if(k>.5)rockContact(site,rock);
     if(y>-.99 && i%5===1)rush(b,r,x,y,z,1+r()*.81);
     if(y<-1 && k>.4)for(let j=0;j<8;j++)
       part('rock',x+k*sin(j),-.98,z+.71*k*cos(j),.12,.038,.057,0xdbf3eb,0,j);
@@ -714,4 +707,93 @@ function meadow(site,r) {
     scale.x*=.3+.7*abs(sin(t*16.+k));
   `,'f*smoothstep(0.,.45,abs(q.x))');
   return (t,now)=>flight(t,now.day,0xffc042);
+}
+
+// Beyond the last painted arrow on Granite Ridge. The crew's missing hard
+// hat is still up here, but something else is using it now.
+function ridge(site,r) {
+  const {box,part,finish}=builder(site);
+  const at=(x,z)=>ground(site.position.x+x,site.position.z+z);
+  for(const [x,z] of [[-13,15],[6,23],[25,19],[42,14],[60,12]]) {
+    const y=at(x,z);
+    for(let i=0;i<5;i++){
+      const a=.71-.102*i;
+      part('rock',x+.12*sin(i*4),y+.13+i*.29,z,a,.23,a*.9,
+        [0x685b4d,0x978876,0x726d67,0xc5ac85,0xe6cd99][i],.045,r()*6);
+    }
+    solid(site,x,z,1.1,1.07,1.45);
+  }
+  const x=69,z=17,y=at(x,z);
+  solid(site,x,z,1.18,1.13,1.48);
+  part('rock',x,y+.31,z,.89,.91,.8,0x695e53);
+  part('rock',x,y+.98,z,.71,.29,.59,0x968678);
+  const h=y+1.19;
+  const shell=new T.MeshLambertMaterial({color:0xffb609,side:T.DoubleSide});
+  const bowl=new T.SphereGeometry(.257,24,10,0,2*PI,PI/2,PI/2);
+  const m=new T.Mesh(bowl,shell);
+  m.scale.set(1.11,.89,1);
+  m.position.set(x,h+.21,z);site.add(m);
+  (site.userData.owned??=[]).push(bowl,shell);
+  part('disc',x-.045,h+.222,z,.376,.029,.304,0xffbe1b);
+  // Four letters in black marker, upside down on the near lip.
+  const cv=document.createElement('canvas');
+  cv.width=256;cv.height=96;
+  const g=cv.getContext('2d');
+  g.fillStyle='#efd798';g.fillRect(0,0,256,96);
+  g.font='bold 78px monospace';g.fillStyle='#33281c';g.fillText('DALE',32,74);
+  const map=new T.CanvasTexture(cv);
+  map.colorSpace=T.SRGBColorSpace;
+  const label=new T.Mesh(new T.PlaneGeometry(.19,.069),new T.MeshLambertMaterial({map}));
+  label.position.set(x,h+.15,z+.25);
+  label.rotation.set(.31,0,PI+.055);
+  site.add(label);site.userData.owned.push(label.geometry,label.material,map);
+  for(let i=0;i<94;i++) {
+    const a=i*2.4,d=.167+.072*r();
+    box(x+d*cos(a),h+.24+r()*.077,z+d*sin(a),.12+r()*.145,.017,.016,
+      [oak,honey,cream,chestnut][i%4],r()*.42-.21,PI/2-a);
+  }
+  for(let i=0;i<3;i++) {
+    const a=i*2*PI/3;
+    part('sphere',x+.073*cos(a),h+.29,z+.073*sin(a),.057,.076,.057,0x80c9c8,.32,a);
+  }
+  finish(true);
+  const perch=new T.Group();site.add(perch);
+  const bird=builder(perch);
+  bird.part('sphere',0,0,0,.158,.109,.092,0x4e473d,.27);
+  bird.part('sphere',.047,-.021,0,.114,.092,.089,0xc56630,.31);
+  bird.part('sphere',.106,.102,0,.082,.083,.078,0x39332d);
+  bird.part('pole',.211,.092,0,.014,.104,.021,0xe9a128,-1.72);
+  for(const s of [-1,1]) {
+    bird.part('sphere',-.046,.019,s*.067,.122,.071,.035,0x635d55,.29);
+    bird.part('sphere',.141,.112,s*.065,.013,.013,.013,0xe3cb9e);
+    bird.part('sphere',.144,.112,s*.07,.01,.01,.01,0x141311);
+    bird.box(-.19,-.034,s*.026,.18,.022,.052,0x453d34,.18);
+    bird.box(0,-.126,s*.036,.013,.083,.014,0x472e1b);
+  }
+  bird.finish(true);
+  const wings=[-1,1].map(side=>{
+    const hinge=new T.Group(),wing=builder(hinge);
+    hinge.position.set(0,.06,side*.061);
+    perch.add(hinge);
+    wing.part('sphere',-.06,0,side*.13,.108,.025,.17,0x4a413b);
+    wing.part('sphere',-.105,0,side*.29,.082,.016,.144,0x36312c);
+    wing.finish();
+    return hinge;
+  });
+  let still=0,prev=0,lastX,lastZ,k=0;
+  return (t,now,u,v)=>{
+    const dt=Math.min(.1,Math.max(0,t-prev));
+    const watching=Math.hypot(u-x-site.position.x,v-z-site.position.z)<12;
+    if(watching && Math.hypot(u-lastX,v-lastZ)<.004 && now.day>.25)still+=dt;
+    else still=0;
+    lastX=u;lastZ=v;prev=t;
+    k=T.MathUtils.clamp(k+(still>2?dt:-dt*2),0,1);
+    perch.visible=k>0;
+    for(const [i,wing] of wings.entries()) {
+      wing.visible=k<1;
+      wing.rotation.x=(i?1:-1)*sin(57*t);
+    }
+    perch.position.set(x-.37-5*(1-k),h+.41+7*(1-k)**2+.017*sin(t*9),z-2*(1-k));
+    perch.rotation.y=k<1 && still<=2?PI:.42*sin(t*3);
+  };
 }
