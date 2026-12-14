@@ -61,6 +61,7 @@ export function bank(x,z) {
   if(z<-1080) d=min(d,max(abs(x-inlet(z))-5,-2031-z,z+1240),Math.hypot(x-480,z+2014)-23);
   return min(d,max(abs(x-willow(z))-8,-1580-z,z-millRun(x)),Math.hypot(x-willow(-1580),z+1580)-16);
 }
+Object.assign(places,{westFord:[-570,millRun(-570)],southFord:[outlet(-830),-830],northFord:[inlet(-1720),-1720]});
 export function ford(x,z) {
   return max(hill(x,z,920,-1210,45,25),hill(x,z,-570,millRun(-570),30,60),
     hill(x,z,outlet(-830),-830,55,22),hill(x,z,inlet(-1720),-1720,52,21));

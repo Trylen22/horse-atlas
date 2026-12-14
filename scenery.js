@@ -157,41 +157,45 @@ const sinPi=k=>Math.sin(Math.PI*k);
 forms.leaves=new T.PlaneGeometry().translate(0,.5,0);
 // At survey scale, break the far shore and the lower ridges into stands of
 // spruce. Anchor the skirts below the coarsest triangle, clear of open water.
-function treeLine(scene,random) {
-  const p=[],shade=[],r=random(815);
+function treeLine(scene,random,map) {
+  const p=[],shade=[],uv=[],idx=[],r=random(815);
   for(let i=0;i<55000;i++) {
     const x=r()*3100-1550,z=370-r()*3200;
-    if(noise(x,z,82)<.61 && forest(x,z)<.45)continue;
+    if(noise(x,z,82)+r()*.19<.705 && forest(x,z)<.45)continue;
     const y=ground(x,z);
     if(y<2 || y>170 || meadow(x,z)>.24)continue;
     for(let j=0;j<5;j++) {
       const u=x+r()*22-11,v=z+r()*22-11;
       const base=ground(u,v),h=9+r()*13;
       if(base<1 || Math.abs(y-base)>6)continue;
-      for(const k of [-1,0,1]) {
-        p.push(u,base,v);shade.push(k,h);
+      const o=p.length/3;
+      idx.push(o,o+1,o+2,o+2,o+1,o+3);
+      for(let k=0;k<4;k++) {
+        p.push(u,base,v);shade.push(k%2*2-1,h);uv.push(k%2,k>>1);
       }
     }
   }
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+  g.setIndex(idx);
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   g.setAttribute('twig',new T.Float32BufferAttribute(shade,2));
-  const mat=new T.MeshBasicMaterial({side:T.DoubleSide});
+  const mat=new T.MeshBasicMaterial({side:T.DoubleSide,map,alphaTest:.28});
   mat.onBeforeCompile=sh=>{
     sh.vertexShader='attribute vec2 twig;varying float tip;\n'+sh.vertexShader.replace('#include <project_vertex>',`
       vec4 mvPosition=modelViewMatrix*vec4(position,1.);
       float h=twig.y*smoothstep(212.,328.,length(mvPosition));
-      tip=1.-abs(twig.x);
-      mvPosition.xy+=vec2(twig.x*h*.32,tip*h-5.);
+      tip=uv.y;
+      mvPosition.xy+=vec2(twig.x*h*.31,tip*h*1.2-2.);
       gl_Position=projectionMatrix*mvPosition;`);
     sh.fragmentShader='varying float tip;\n'+sh.fragmentShader.replace('#include <fog_fragment>',`
-      gl_FragColor.rgb=fogColor*mix(vec3(.24,.38,.34),vec3(.66,.77,.84),smoothstep(220.,1580.,vFogDepth))*(.84+.14*tip);`);
+      gl_FragColor.rgb=fogColor*mix(vec3(.21,.32,.31),vec3(.66,.77,.84),smoothstep(220.,1580.,vFogDepth))*(.78+.14*tip+.19*diffuseColor.g);`);
   };
   scene.add(new T.Mesh(g,mat));
 }
 export function scenery(scene,random) {
-  treeLine(scene,random);
   const pine=canopy(random,true),oak=canopy(random,false);
+  treeLine(scene,random,pine.bill.map);
   const cells=new Map();
   function stands(i,j) {
     const group=new T.Group(), trees=[],r=random((i+87)*7919+j*1301);

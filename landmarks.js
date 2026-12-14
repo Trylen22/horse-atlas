@@ -1,8 +1,9 @@
+import {motes} from './effects.js';
 import {falls} from './cascade.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {builder} from './scenery.js';
-import {solid,release,ground,bank,passage,places,trailDistance} from './valley.js';
+import {solid,release,ground,bank,ramp,places,trailDistance} from './valley.js';
 
 const {sin,cos,PI}=Math;
 const iron=0x393631,honey=0xbc8550,chestnut=0x774126,oak=0x925a36,cream=0xf7d697,slate=0x354748;
@@ -250,19 +251,20 @@ function mill(site,r) {
 
 export function landmarks(scene,random) {
   const sites=new Map();
-  const build={mill,homestead,orchard,forest,lookout,lake,creek,falls,hidden};
+  const build={mill,homestead,orchard,forest,lookout,lake,creek,falls,hidden,westFord:creek,southFord:creek,northFord:creek};
   let now;
   function update(x,z,t) {
     for(const [name,make] of Object.entries(build)) {
       const [u,v]=places[name],distance=Math.hypot(u-x,v-z);
-      if(distance<430 && !sites.has(name)) {
+      const reach=name==='lake'?625:430;
+      if(distance<reach && !sites.has(name)) {
         const group=new T.Group();group.position.set(u,0,v);
         const animate=make(group,random(937));scene.add(group);
         sites.set(name,{group,animate});
       }
       const site=sites.get(name);
       if(!site) continue;
-      if(distance>460) {
+      if(distance>reach+30) {
         release(site.group);scene.remove(site.group);
         site.group.traverse(m=>{if(m.isInstancedMesh)m.dispose();});
         site.group.userData.dispose?.();
@@ -355,39 +357,147 @@ function lookout(site,r) {
   }
   finish(true);
 }
-function lake(site,r) {
-  const {box,part,finish}=builder(site);
-  for(let k=0;k<72;k++)box(0,-.18,188+k*.4,3.81,.18,.391,k%2?oak:honey);
-  for(let k=0;k<=7;k++)for(const s of [-1,1])
-    box(s*1.79,-1.04,188+k*4,.16,3.52,.16,oak);
-  for(let i=0;i<15000;i++) {
-    const a=r()*PI*2,d=.82+r()*.4,x=302*d*cos(a),z=232*d*sin(a);
-    const u=x-96,v=z-1240;
-    if(Math.abs(bank(u,v))>2 || Math.abs(x)<2)continue;
-    const y=ground(u,v);
-    for(let k=0;k<5;k++) {
-      const h=1+r()*1.6,w=x+r(),p=z+r();
-      part('pole',w,y+h*.5,p,.043,h,.04,0x758033,r()*.17);
-      if(k===0)part('pole',w,y+h,p,.083,.42,.08,0x763f21);
-    }
+// Sedge fans grow both below the waterline and on the mud above it.
+function rush(b,r,x,y,z,h) {
+  for(let i=0;i<10;i++) {
+    const a=i*2.4,l=h*(.35+r()*.54),w=.12+r()*.35;
+    b.part('pole',x+w*cos(a),y+l*.36,z-w*sin(a),.048,l,.024,
+      [0x89933b,0x525f28,0xc0af4f,0x708738][i%4],-.15-r()*.46,a);
   }
-  finish(true);
+  for(let i=0;i<3;i++) {
+    const u=x+r()*.44-.22,v=z+r()*.44-.22,l=h*(.79+r()*.3);
+    b.part('pole',u,y+l*.46,v,.018,l*1.22,.018,0x808338);
+    b.part('pole',u,y+l*.93,v,.052,.284,.052,0x652e18);
+    b.part('pole',u,y+l*1.07+.06,v,.013,.15,.013,0xdfbe75);
+  }
 }
-function creek(site,r) {
-  const {part,finish}=builder(site);
-  for(const s of [-1,1])for(let k=0;k<15;k++) {
-    const x=k*1.4-10,z=s*(6+r()*1.9);
-    part('rock',x,-1.34,z,r()*.61+.21,.54,.5,0x8b8d85,r());
+
+function lake(site,r) {
+  const b=builder(site),{box,part}=b;
+  const plank=()=>[0xab764f,0x926244,0x997553,0x865736][Math.floor(4*r())];
+  for(let k=0;k<72;k++) {
+    const z=188+k*.4;
+    box(0,-.18,z,3.81,.18,.391,plank());
+    for(const s of [-1,1]) {
+      box(s*1.55,-.089,z,.052,.012,.052,iron);
+      box(s*(.7+r()),-.089,z+r()*.2,.35+r()*.72,.005,.013,0x775035);
+    }
   }
   for(const s of [-1,1]) {
-    const x=s*14,z=s*9,y=ground(920+x,-1210+z);
-    part('pole',x,y+2.3,z,.65,4.8,.61,0x604331);
-    for(let k=0;k<90;k++) {
-      const a=k*2.4,d=r()*4.3,h=r()*4;
-      part('rock',x+d*cos(a),y+5-h*.5,z+d*sin(a),1,h+1,.95,k%2?0x697d33:0x89a54c);
+    const x=s*1.78;
+    solid(site,x,202,.22,28.3,1.13);
+    box(x,-.36,202,.27,.27,28.4,chestnut);
+    box(x,.05,202,.15,.17,28.4,oak);
+    for(let k=0;k<=7;k++){
+      const z=188+4*k;
+      part('disc',x,-.83,z,.146,3.66,.146,plank());
+      part('disc',x,1,z,.119,.012,.119,honey);
+      for(let j=0;j<5;j++)part('disc',x,.71+.042*j,z,.167,.038,.167,j%2?0xc79a64:0xe1bc80);
+      if(k===7)continue;
+      // Paired catenaries, spliced around each pile.
+      for(let i=0;i<12;i++)for(const level of [.83,.55]) {
+        const f=(i+.5)/12;
+        box(x,level-f*(1-f)*.86,z+4*f,.041,.043,.35,0xe5bf85,0,0,(1-2*f)*.215);
+      }
     }
   }
-  finish(true);
+  // An old clinker dinghy tied up at the outside post.
+  const boat=new T.Group();site.add(boat);
+  const hull=builder(boat);
+  for(let i=-12;i<=12;i++) {
+    const z=i*.18,w=.83-.0049*i*i;
+    hull.box(0,-.91,z,w*2,.15,.184,chestnut);
+    for(const s of [-1,1])for(let j=0;j<4;j++)
+      hull.box(s*(w+.027*j),-.89+j*.094+.00065*i*i,z,.08,.112,.207,j===3?cream:0x33655e,0,-s*i*.054);
+    if(i%7===0)hull.box(0,-.64,z,w*2,.067,.32,honey);
+  }
+  hull.finish(true);boat.position.set(3.07,0,194);
+  for(let i=0;i<3200;i++) {
+    const a=r()*PI*2,d=.86+r()*.26;
+    const x=302*d*cos(a),z=232*d*sin(a),u=x-96,v=z-1240;
+    if(Math.abs(bank(u,v))>2.6 || Math.abs(x)<3)continue;
+    rush(b,r,x,ground(u,v),z,1.25+r()*1.3);
+  }
+  // Follow the actual undulating edge at the landing, with a channel left
+  // open around the posts. Lily pads, iris flowers and rounded gravel.
+  for(let i=0;i<850;i++) {
+    const x=(i%2?1:-1)*(2.5+r()**2*40),z=198+r()*29;
+    const d=bank(x-96,z-1240),y=ground(x-96,z-1240);
+    if(d>4)continue;
+    if(d>-2.2) {
+      const k=.08+r()*.37;
+      part('rock',x,y,z,k,k*.55,k*.91,i%2?0x82776a:0x605f52,r()*.42,r()*6);
+      if(i%3===0)rush(b,r,x,y,z,1.1+r()*1.35);
+    } else if(d>-8 && i%3 && Math.sin(x*1.1+z*.54)>.15) {
+      part('disc',x,-.98,z,.19,.024,.16,0x496930);
+      if(i%7===1)for(let j=0;j<8;j++)part('sphere',x+.065*cos(j*2.4),-.929,z+.065*sin(j*2.4),.041,.056,.084,0xffeada,.3,j*2.4);
+    }
+  }
+  for(const [x,z] of [[-4.6,209], [9,204],[-13,207]]) {
+    const y=-.39;
+    for(const s of [-1,1])part('pole',x+s*.078,y-.39,z,.022,.86,.024,0x725438,.082*s);
+    part('sphere',x,y,z,.39,.225,.194,0xafbabb,.26);
+    part('sphere',x-.097,y+.02,z,.354,.177,.209,0x566975,.28);
+    part('pole',x+.198,y+.235,z,.09,.47,.083,0xede9da,.21);
+    part('pole',x+.253,y+.52,z,.065,.32,.061,0xede9da,-.73);
+    part('sphere',x+.38,y+.636,z,.162,.088,.077,0xf8f4e8);
+    part('pole',x+.208,y+.668,z,.039,.36,.043,iron,1.46);
+    part('pole',x+.642,y+.602,z,.041,.33,.036,0xe9a339,-1.64);
+    for(const s of [-1,1])part('sphere',x+.44,y+.658,z+s*.068,.019,.019,.019,iron);
+  }
+  const flock=new T.Group();site.add(flock);
+  const ducks=builder(flock);
+  for(const [x,z] of [[-6,204],[-4.2,202],[-6.5,201],[5,197],[6,198]]) {
+    ducks.part('sphere',x,-.92,z,.367,.153,.21,0x997455);
+    ducks.part('sphere',x+.07,-.823,z,.295,.115,.188,0x635c52);
+    ducks.part('disc',x-.23,-.778,z,.108,.109,.108,cream);
+    ducks.part('sphere',x-.25,-.636,z,.158,.171,.154,0x175447);
+    ducks.box(x-.45,-.659,z,.18,.048,.131,0xffb43c);
+    for(const s of [-1,1])ducks.part('sphere',x-.31,-.602,z+s*.134,.027,.027,.027,iron);
+  }
+  ducks.finish();b.finish(true);
+  const seeds=[];
+  for(let i=0;i<430;i++) {
+    const a=i*2.4,d=.66+r()*.28;
+    seeds.push([d*302*cos(a),.1+r()*1.7,d*232*sin(a),10+r()*19,1.3+r()*3,r()*6]);
+  }
+  const fog=motes(site,seeds,'p.x+=sin(k+t*.074)*9.;opacity*=.65+.32*cos(k+t*.12);','f*f');
+  return (t,now)=>{
+    fog(t,.32*ramp(.204,.258,now.t)*ramp(.342,.272,now.t),now.horizonSun);
+    flock.position.set(.93*sin(t*.18),.021*sin(t*3),.69*cos(t*.27));
+    boat.position.y=.033*sin(t*1.67);boat.rotation.z=.032*cos(t*1.23);
+  };
+}
+
+function creek(site,r) {
+  const b=builder(site),{part}=b;
+  const cross=site.position.x!==920 && site.position.z>-710;
+  for(const side of [-1,1])for(let i=0;i<320;i++) {
+    const a=r()*29-14.5,d=side*(3.9+r()**1.6*16);
+    const x=cross?d:a,z=cross?a:d,u=x+site.position.x,v=z+site.position.z;
+    const y=ground(u,v),k=.09+r()**3*.64;
+    if(y<-1.49 || bank(u,v)>3)continue;
+    part('rock',x,y,z,k*1.27,k*.61,k,[0x63594b,0x8a806d,0x948c7d][i%3],r()*.42,r()*6);
+    if(k>.5)solid(site,x,z,k*1.88,k*1.45,k*.6);
+    if(y>-.99 && i%5===1)rush(b,r,x,y,z,1+r()*.81);
+    if(y<-1 && k>.4)for(let j=0;j<8;j++)
+      part('rock',x+k*sin(j),-.98,z+.71*k*cos(j),.12,.038,.057,0xdbf3eb,0,j);
+  }
+  for(const s of [-1,1]) {
+    const x=s*13,z=s*10,y=ground(site.position.x+x,site.position.z+z);
+    solid(site,x,z,1,1);
+    part('pole',x,y+2.3,z,.65,4.8,.61,0x604331);
+    for(let k=0;k<11;k++) {
+      const a=k*2.4;
+      part('pole',x+1.4*cos(a),y+4,z-1.4*sin(a),.24,3.9,.24,0x5a4836,-.88,a);
+      for(let j=0;j<10;j++){
+        const u=x+3*cos(a)+r()*2-1,v=z-3*sin(a)+r()*2-1,h=2+r()*3;
+        part('rock',u,y+5.25,v,1,.85,1,j%2?0x80993a:0x69793b,0,j);
+        for(let l=0;l<4;l++)part('pole',u+r()*.82,y+5.28-h*.5,v+r()*.63,.079,h,.047,l%2?0x819635:0x628335,.12*sin(j));
+      }
+    }
+  }
+  b.finish(true);
 }
 function hidden(site,r) {
   const {part,finish}=builder(site);

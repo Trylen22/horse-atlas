@@ -1,3 +1,4 @@
+import {motes} from './effects.js';
 import {storm,landmarks} from "./landmarks.js";
 import {scenery} from "./scenery.js";
 import {jumpPlan,startJump} from './jump.js';
@@ -336,6 +337,21 @@ export function buildField(scene, random, sunDir) {
   const light=new T.PointLight(0xffb45e,0,26,1.7);
   light.position.set(-9,3.1,-27.5);
   scene.add(light);
+  // Reuse eight short-lived bursts. Hoof landings also trigger the sound,
+  // but muted players still see the splash.
+  const drops=Array.from({length:34},()=>[0,0,0,.012+r()*.024,.023+r()*.035,r()*31]);
+  const bursts=Array.from({length:8},()=>{
+    const g=new T.Group();scene.add(g);g.visible=false;
+    const draw=motes(g,drops,`
+      p+=vec3(sin(k)*t,.5*t*(1.-t)*(2.2+sin(k)),cos(k)*t)*(.63+.35*sin(k*3.));
+    `,'f');
+    return {g,draw,start:-1};
+  });
+  let next=0;
+  function splash(p,t) {
+    const burst=bursts[next++%bursts.length];
+    burst.start=t;burst.g.position.set(p.x,-.98,p.z);
+  }
   const stats={reflectionCalls:0};
   let fieldRenderer,atFarm=true;
   function update(camera,x,z,quality,shadow,t,target,examining) {
@@ -344,6 +360,11 @@ export function buildField(scene, random, sunDir) {
     sites.update(x,z,t);
     woods.update(x,z,t);
     stream.clock.value=t;
+    for(const burst of bursts) {
+      const age=(t-burst.start)*1.8;
+      burst.g.visible=age>=0 && age<1;
+      if(burst.g.visible)burst.draw(age,1-age,0xe5ffff);
+    }
     shade.grid.refresh(x,z);
     eye.copy(camera.position);
     if(!examining && target) {
@@ -392,7 +413,7 @@ export function buildField(scene, random, sunDir) {
     panes.visible=now.lamps>0;
     glass.color.copy(dark).lerp(warm,now.lamps);
   }
-  return {update,shade,time,woods,stats,restore(camera,target){
+  return {update,shade,time,woods,splash,stats,restore(camera,target){
     camera.position.copy(eye);camera.lookAt(target);
   }};
 }

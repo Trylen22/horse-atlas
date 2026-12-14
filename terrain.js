@@ -318,7 +318,8 @@ export function water(scene) {
         outgoingLight=mix(outgoingLight,skyLight*vec3(.12,.61,.64),.61*(1.-smoothstep(6.,26.,l)));
         outgoingLight=mix(outgoingLight,skyLight*1.72,clamp(foam,0.,1.));
       }
-      #include <opaque_fragment>`);
+      #include <opaque_fragment>`).replace('#include <fog_fragment>',`
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*vec3(.68,.79,.85),.63*smoothstep(58.,540.,vFogDepth));`);
   };
   const sheet=new T.PlaneGeometry(3200,3200,1,400);
   const edge=sheet.attributes.position;

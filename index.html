@@ -161,19 +161,19 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
   "./atlas.js": "./atlas.js?v=20261213c",
   "./daynight.js": "./daynight.js?v=20261213c",
-  "./valley.js": "./valley.js?v=20261213e",
-  "./effects.js": "./effects.js?v=20261213e",
-  "./cascade.js": "./cascade.js?v=20261213e",
-  "./terrain.js": "./terrain.js?v=20261213e",
-  "./scenery.js": "./scenery.js?v=20261213e",
-  "./landmarks.js": "./landmarks.js?v=20261213e",
-  "./jump.js": "./jump.js?v=20261213e",
-  "./landscape.js": "./landscape.js?v=20261213e",
+  "./valley.js": "./valley.js?v=20261213f",
+  "./effects.js": "./effects.js?v=20261213f",
+  "./cascade.js": "./cascade.js?v=20261213f",
+  "./terrain.js": "./terrain.js?v=20261213f",
+  "./scenery.js": "./scenery.js?v=20261213f",
+  "./landmarks.js": "./landmarks.js?v=20261213f",
+  "./jump.js": "./jump.js?v=20261213f",
+  "./landscape.js": "./landscape.js?v=20261213f",
   "./ragdoll.js": "./ragdoll.js?v=20261213c",
   "./registration.js": "./registration.js?v=20261213c",
-  "./sound.js": "./sound.js?v=20261213e",
+  "./sound.js": "./sound.js?v=20261213f",
   "./specimen.js": "./specimen.js?v=20261213c",
-  "./world.js": "./world.js?v=20261213e"
+  "./world.js": "./world.js?v=20261213f"
 } }
 </script>
 </head>
@@ -1969,7 +1969,10 @@ function updateLegStates(A, dt, moving) {
         if (mt && mt.stance && frac(A.state.phase - mt.off) < pmin) L.sw = 0.999; }
       if (L.sw >= 1) { L.stance = true; L.sw = 0; L.u = 0; L.off = frac(A.state.phase); L.p = 0;
         homeWorld(A, L, L.lock, 0, A.state.v * A.G.duty * A.G.T * 0.5);
-        if (!A.state.flight && !(A.pm.on && (!L.front || (L.shr ?? 1) < 0.5))) hoofSound(0.25 + 0.75 * clamp(A.state.v / 9, 0, 1) * L.stepScale + (moving ? 0 : -0.1)); }   // (user: on two legs, 2 beats, not doubled) pushmi: his hidden hind legs and a folded pair are silent
+        if (!A.state.flight && !(A.pm.on && (!L.front || (L.shr ?? 1) < 0.5))) {
+          hoofSound(0.25 + 0.75 * clamp(A.state.v / 9, 0, 1) * L.stepScale + (moving ? 0 : -0.1));
+          if (region && A===PLAYER.animal && region.wet(L.lock.x,L.lock.z)) activeField.splash(L.lock,A.state.time);
+        } }   // (user: on two legs, 2 beats, not doubled) pushmi: his hidden hind legs and a folded pair are silent
     }
     if (!L.stance) allDown = false;
   }
