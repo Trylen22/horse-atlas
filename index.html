@@ -154,16 +154,18 @@
   #loader > div { width: 73.2%; white-space: nowrap; letter-spacing: .08em; line-height: 1.2; overflow-wrap: break-word; }
   #loader small { display: block; white-space: normal; font-size: .8em; opacity: .6; margin-top: .5em; letter-spacing: .02em; }
 </style>
-<link rel="stylesheet" href="play.css?v=20261213i">
+<link rel="stylesheet" href="play.css?v=20261213r">
+<link rel="stylesheet" href="minimap.css?v=20261213m">
+<link rel="stylesheet" href="dog.css?v=20261213n">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
   "./herd.js": "./herd.js?v=20261213m",
-  "./gus.js": "./gus.js?v=20261213m",
-  "./journal.js": "./journal.js?v=20261213m",
+  "./gus.js": "./gus.js?v=20261213r",
+  "./journal.js": "./journal.js?v=20261213r",
   "./clues.js": "./clues.js?v=20261213m",
-  "./pages.js": "./pages.js?v=20261213m",
+  "./pages.js": "./pages.js?v=20261213r",
   "./atlas.js": "./atlas.js?v=20261213i",
   "./daynight.js": "./daynight.js?v=20261213c",
   "./valley.js": "./valley.js?v=20261213h",
@@ -173,10 +175,12 @@
   "./scenery.js": "./scenery.js?v=20261213j",
   "./landmarks.js": "./landmarks.js?v=20261213m",
   "./jump.js": "./jump.js?v=20261213g",
-  "./landscape.js": "./landscape.js?v=20261213g",
+  "./landscape.js": "./landscape.js?v=20261213m",
   "./ragdoll.js": "./ragdoll.js?v=20261213c",
   "./registration.js": "./registration.js?v=20261213c",
-  "./sound.js": "./sound.js?v=20261213m",
+  "./sound.js": "./sound.js?v=20261213r",
+  "./minimap.js": "./minimap.js?v=20261213m",
+  "./dog.js": "./dog.js?v=20261213q",
   "./specimen.js": "./specimen.js?v=20261213c",
   "./world.js": "./world.js?v=20261213m"
 } }
@@ -268,6 +272,7 @@ document.addEventListener('pointerdown', e => {
     <div class="row">
       <button id="wire" class="pill">X-ray</button>
       <button id="sound" class="pill on">Sound</button>
+      <button id="music" class="pill on">Music</button>
     </div>
     <div class="row" id="mapRow">
       <button id="homeFarm" class="pill">Start at the farm</button>
@@ -569,6 +574,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { terrain } from './terrain.js';
 import { landscape } from './landscape.js';
 import { createSounds } from './sound.js';
+import { createMinimap } from './minimap.js';
+import { createDog } from './dog.js';
+let dog = null;   // the Lab (dog.js), made once the page's controls exist
 import { Sky } from 'three/addons/objects/Sky.js';
 import { dayNight } from './daynight.js';
 // Multi-horse rewrite (M1): everything that belongs to one animal lives on its object. Today there is one,
@@ -8990,6 +8998,7 @@ function updateAnimal(A, dt) {
 /* ───────────────────────────── sound ───────────────────────────── */
 let actx = null, noiseBuf = null, master = null, soundOn = true;
 const sounds = createSounds();
+const minimap = createMinimap(region, document.getElementById('view'));
 function initAudio() {
   if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -9396,13 +9405,13 @@ function rearUp() { const A = PLAYER.animal;
   if (A.state.gait !== 0) { const g = A.state.gait; setGait(0); A.state.resume = g; }
   A.state.pendingRear = true;
 }
-gaitButtons.forEach(b => b.addEventListener('click', () => { initAudio(); setGait(+b.dataset.g, true); }));
+gaitButtons.forEach(b => b.addEventListener('click', () => { initAudio(); if (dog?.active) { dog.setGait(+b.dataset.g); return; } setGait(+b.dataset.g, true); }));
 document.getElementById('slower').addEventListener('click', () => { initAudio(); setGait(PLAYER.animal.state.gait - 1, true); });
 document.getElementById('faster').addEventListener('click', () => { initAudio(); setGait(PLAYER.animal.state.gait + 1, true); });
 document.getElementById('rear').addEventListener('click', () => { initAudio(); rearUp(); });
 const hold = (id, dir) => { const el = document.getElementById(id);
-  el.addEventListener('pointerdown', e => { initAudio(); cancelTurn(PLAYER.animal); PLAYER.animal.state.steer = dir; el.setPointerCapture(e.pointerId); });
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, () => { if (PLAYER.animal.state.steer === dir) PLAYER.animal.state.steer = 0; }); };
+  el.addEventListener('pointerdown', e => { initAudio(); if (dog?.active) { dog.steer = dir; el.setPointerCapture(e.pointerId); return; } cancelTurn(PLAYER.animal); PLAYER.animal.state.steer = dir; el.setPointerCapture(e.pointerId); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, () => { if (dog && dog.steer === dir) dog.steer = 0; if (PLAYER.animal.state.steer === dir) PLAYER.animal.state.steer = 0; }); };
 hold('left', 1); hold('right', -1); hold('steerL', 1); hold('steerR', -1);   // 1.8.7: floating ◀ ▶ on the viewer too
 const wireBtn = document.getElementById('wire'), soundBtn = document.getElementById('sound');
 const pasture=document.querySelector('[data-map="roam"]');
@@ -9472,12 +9481,20 @@ wireBtn.addEventListener('click', toggleWire);
 { const b = document.getElementById('assist'), show = () => { b.classList.toggle('on', ASSIST); b.setAttribute('aria-pressed', ASSIST); };
   show(); b.addEventListener('click', () => { ASSIST = !ASSIST; show(); try { localStorage.setItem('horseAtlasAssist', ASSIST ? 'on' : 'off'); } catch (e) {} }); }
 soundBtn.addEventListener('click', () => { soundOn = !soundOn; soundBtn.classList.toggle('on', soundOn); if (soundOn) initAudio(); });
+{ // Music: the soft score under the ambience, remembered between visits
+  const b = document.getElementById('music'); let on = true;
+  try { on = localStorage.getItem('horseAtlasMusic') !== 'off'; } catch (e) {}
+  const set = v => { on = v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); sounds.music(on); };
+  set(on);
+  b.addEventListener('click', () => { set(!on); try { localStorage.setItem('horseAtlasMusic', on ? 'on' : 'off'); } catch (e) {} if (on) initAudio(); });
+}
 
 const keysDown = new Set();
 const syncSteer = () => { if (BOLT.t > 0) return; PLAYER.animal.state.steer = (keysDown.has('KeyA') || keysDown.has('ArrowLeft') ? 1 : 0) - (keysDown.has('KeyD') || keysDown.has('ArrowRight') ? 1 : 0); };
 window.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   initAudio();
+  if (dog?.key(e, true)) return;   // playing as the Lab
   if (e.code.startsWith('Arrow')) e.preventDefault();
   if (rfKey(PLAYER.animal.rider, e)) return;
   if (e.code.startsWith('Digit')) { const n = +e.code.slice(5); if (n >= 1 && n <= 5 && canUse(gaitButtons[n - 1])) setGait(n - 1, true); return; }
@@ -9494,7 +9511,7 @@ window.addEventListener('keydown', e => {
   else if (e.code === 'KeyC') toggleCart();
   else { keysDown.add(e.code); if (/^(KeyA|KeyD|ArrowLeft|ArrowRight)$/.test(e.code)) cancelTurn(PLAYER.animal); syncSteer(); }
 });
-window.addEventListener('keyup', e => { keysDown.delete(e.code); PLAYER.animal.rider.rf.keys.delete(e.code); syncSteer(); });
+window.addEventListener('keyup', e => { if (dog?.key(e, false)) return; keysDown.delete(e.code); PLAYER.animal.rider.rf.keys.delete(e.code); syncSteer(); });
 window.addEventListener('blur', () => { keysDown.clear(); PLAYER.animal.rider.rf.keys.clear(); syncSteer(); });
 
 const PICK = [['head', 0.12, -0.12, 0.2], ['neck2', 0, 0, 0.24], ['chest', 0.05, -0.12, 0.42], ['body', 0, -0.05, 0.4], ['hips', 0, -0.1, 0.42]];
@@ -9513,7 +9530,10 @@ canvas.addEventListener('pointermove', e => { setPointer(e); if (e.pointerType =
 canvas.addEventListener('pointerdown', e => { initAudio(); setPointer(e); downAt = [e.clientX, e.clientY]; });
 canvas.addEventListener('pointerup', e => {
   if (!downAt) return; const moved = Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]); downAt = null;
-  if (moved < 6) { setPointer(e); if (overHorse(PLAYER.animal)) rearUp(); }
+  if (moved < 6) { setPointer(e);
+    if (dog?.active && overHorse(ANIMALS[0])) { dog.control(false); return; }   // tap the horse to ride again
+    if (dog?.tap(e)) return;                                                     // tap the Lab to play as him
+    if (!dog?.active && overHorse(PLAYER.animal)) rearUp(); }
 });
 // 1.8.8-Pushmi: Squeeze / stretch jog (user, 2026-12-09: in the drawer, not dragging him in the view - that clashed
 // with tapping him for Giddy up!). Held off the middle, the waist moves at a speed set by how far; let go = back to the
@@ -9999,7 +10019,7 @@ if(region)activeField.herd=encounter((...args)=>makeAnimal(ANIMALS[0],...args,tr
 const miller = region ? gus(scene, { sound: playEffect, say, spook, bolt, book }) : null;
 window.gus = miller;
 if(!region)document.getElementById('storyRow').hidden=true;
-examine.onclick = () => openAtlas();
+examine.onclick = () => dog?.active ? dog.examine() : openAtlas();
 async function openAtlas(focus) {
   if (opening || studying || exchange || !Number.isFinite(window.introDone)) return;
   setMenu(false);
@@ -10067,25 +10087,34 @@ window.addEventListener('keydown', e => {
     if (exchange && ['Escape','Space','KeyE'].includes(e.code)) { e.preventDefault(); exchange.skip = true; }
     return;
   }
+  if ((e.code === 'KeyM' || (e.code === 'Escape' && minimap.open)) && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.matches('input:not([type=range]):not([type=checkbox]),textarea,[contenteditable]')) {
+    e.stopImmediatePropagation();   // M opens and closes the valley map; Escape closes it
+    if (!e.repeat) minimap.toggle(e.code === 'KeyM' ? undefined : false);
+    return;
+  }
   if (e.code === 'KeyE' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.matches('input:not([type=range]):not([type=checkbox]),textarea,[contenteditable]')) {
     e.stopImmediatePropagation();
     if (!e.repeat) examine.click();
   }
 }, true);
 
+dog = createDog({ scene, camera, controls, canvas, region, obstacles, horse: ANIMALS[0], standHorse: () => { if (PLAYER.animal === ANIMALS[0]) setGait(0, true, true); },
+  gaitButtons, examine, host: document.body, quiet: () => sounds.quiet(), wake: () => introStop() });
+window.dog = dog;
 function frame(now) { const A = PLAYER.animal;
-  if (studying) { sounds.quiet(); last = now; requestAnimationFrame(frame); return; }
+  if (studying || dog.open) { minimap.hide(); sounds.quiet(); last = now; requestAnimationFrame(frame); return; }
   const rdt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now;
   const dt = benchDt(rdt);   // Crossing: 0 while paused
   prev.copy(camFoc);
   const previousYaw = A.state.yaw;
   activeField.fence?.(A.state,dt);
-  if (dt > 0) { introTick(A, dt); benchTick(A, dt); updateAnimal(A, dt); for (const C of ANIMALS) if ((C === ANIMALS[0] || C.free) && C !== A) updateAnimal(C, dt); herdHairLod(); }
+  if (dt > 0) { introTick(A, dt); benchTick(A, dt); updateAnimal(A, dt); for (const C of ANIMALS) if ((C === ANIMALS[0] || C.free) && C !== A) updateAnimal(C, dt); herdHairLod(); dog.update(dt); }
   // the world follows whoever you steer (the horse, or the rider on foot): camera, light, ground, grass, hills
   if (REC.pos < 0) {   // Crossing: on a recorded frame the camera is locked on him in recFrame instead
   const key0 = camKey; camTarget(A, _camT);
   if (A.state.crash && camKey === 'horse') _camT.copy(A.state.crash.camera).setY(A.state.crash.camera.y+A.group.position.y);
   if (A.state.flight && camKey === 'horse') _camT.set(A.state.x, (region ? A.group.position.y : 0) + Math.max(0,A.state.flight.lift)*.38, A.state.z);
+  if (dog.following()) dog.camTarget(_camT);   // the camera goes to the Lab while he is played, and eases back
   if (camKey !== key0) camOff.subVectors(camFoc, _camT);
   camOff.multiplyScalar(Math.exp(-4 * dt)); camFoc.copy(_camT).add(camOff);
   pmCamFly(dt);   // Pushmi: flying over to the new leader after a 180
@@ -10105,6 +10134,7 @@ function frame(now) { const A = PLAYER.animal;
   // far shadows on a long horse: widen the shadow area to cover the whole body, not just the 3.6 m around the head
   // CX = Center X, CZ = Center Z, SX = Shadow X, SZ = Shadow Z, XZ = horse head position in XZ coords world
   daylight.update(rdt);
+  minimap.update(rdt, dog.active ? dog.state : A.state);
   sounds.update(rdt, soundOn, daylight.night, Math.abs(A.state.v), !A.state.gait && Math.abs(A.state.v) < 0.1, region?.waterSound(hx,hz));
   let cx = sx, cz = sz, half = daylight.reach;
   if(region)half+=18*sstep(0,35,Math.max(Math.abs(hx)-52,Math.abs(hz)-36));
@@ -10128,7 +10158,7 @@ function frame(now) { const A = PLAYER.animal;
   if(now-lastSave>2500 && REC.pos<0 && !BENCH.on) {
     save(ANIMALS[0].state);lastSave=now;
   }
-  const kmh = Math.round(A.state.v * 3.6);
+  const kmh = Math.round((dog.active ? dog.state.v : A.state.v) * 3.6);
   if (kmh !== shownKmh) { shownKmh = kmh; speedEl.textContent = kmh + ' km/h'; }
   if (dt > 0) { updateLong(dt); updateCart(dt); }
   if (dt > 0) pmxUpdate(dt);   // Pushmi transitions (Dev)

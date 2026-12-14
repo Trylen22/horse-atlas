@@ -2,13 +2,13 @@
 // hoofbeats on grass, and the horse's voice. Files are in assets/sound/ (made by tools/make_sounds.py and
 // tools/trim_sounds.py). Until a file has loaded, play() and hoof() return false and the page's synthesized
 // sound is used instead.
-const FILES = ['amb_day','amb_night','wind','whinny','nicker','snort','grunt','hoof_a','hoof_b','hoof_c','land','owl'];
+const FILES = ['amb_day','wind','whinny','nicker','snort','grunt','hoof_a','hoof_b','hoof_c','land','owl','music'];
 const HOOVES = ['hoof_a','hoof_b','hoof_c'];
 
 export function createSounds() {
   let actx = null, out = null;
   const buf = {}, loops = {};
-  let lastHoof = '', idleIn = 14, owlIn = 25;
+  let lastHoof = '', idleIn = 14, owlIn = 25, musicOn = true;
 
   function init(context, master) {
     if (actx) return;
@@ -49,7 +49,11 @@ export function createSounds() {
     if(name==='water') {
       g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+.18);
     }
-    src.connect(g).connect(out); src.start();
+    if (name.startsWith('hoof')) {   // hooves are a low thud: nothing bright or metallic gets through
+      const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; lp.Q.value = 0.5;
+      src.connect(lp).connect(g).connect(out);
+    } else src.connect(g).connect(out);
+    src.start();
     if(name==='water')src.stop(actx.currentTime+.19);
     return true;
   }
@@ -94,7 +98,8 @@ export function createSounds() {
     const k = on ? 1 : 0;
     level('water',k*water*.63);
     level('amb_day', k * 1.5 * (1 - night));
-    level('amb_night', k * 1.4 * night);
+    // Night is left quiet (wind, the owl and the score): the generated cricket bed was a shrill metallic hum.
+    level('music', k * (musicOn ? 0.45 : 0));
     level('wind', k * 0.8 * Math.min(1, Math.max(0, (speed - 3) / 9)) ** 1.5);
     if (!on) return;
     if (standing) {
@@ -107,7 +112,7 @@ export function createSounds() {
     }
   }
 
-  return { init, play, hoof, update, quiet: () => update(0, false, 0, 0, false) };
+  return { init, play, hoof, update, music: on => { musicOn = on; }, quiet: () => update(0, false, 0, 0, false) };
 }
 
 // Gus's door and shotgun, synthesized (no recorded takes): a muzzle crack over a low thump, then the valley
