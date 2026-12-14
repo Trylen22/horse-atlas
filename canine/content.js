@@ -7,7 +7,7 @@ import { kindOf } from './materials.js';
 import { V, buildTube, buildBelly, buildMuscle, buildSheet, buildBlob } from './builders.js';
 import { buildModel, tracheaParts } from './models.js';
 
-const VERSION = '20261213a';
+const VERSION = '20261213b';
 const MIRROR = new THREE.Matrix4().makeScale(1, 1, -1);
 const json = name => fetch(`data/canine/${name}.json?v=${VERSION}`).then(r => { if (!r.ok) throw new Error(name + '.json: ' + r.status); return r.json(); });
 const breathe = () => new Promise(requestAnimationFrame);
@@ -167,17 +167,22 @@ export async function loadHead(stage) {
   };
   app.placed = id => app.anchors.has(id) || app.ownParts(id).size > 0;
   app.setEyecut = on => { app.eyecut = on; stage.setTagHidden('eye:cut', !on); stage.setTagHidden('eye:whole', on); };
-  // Does a pin ride on the mandible (so it moves with the dog's jaw)?
-  const mandible = stage.parts.find(p => p.name === 'mandible'), _cp = {}, _lp = new THREE.Vector3(), jawCache = new Map();
+  // What swings with the mandible when the dog's jaw is open: the bone itself, and the soft parts that lie on it
+  // (closer to it than to the cranium). Muscles that span the joint stay with the bone their bulk is on.
+  const mandible = stage.parts.find(p => p.name === 'mandible'), _cp = {}, jawCache = new Map();
+  const nearer = (point, soft) => {
+    let dm = Infinity, dc = Infinity;
+    for (const p of stage.parts) { if (p.tag !== 'skull') continue; const h = p.geometry.boundsTree.closestPointToPoint(point, _cp); if (!h) continue; if (p === mandible) dm = Math.min(dm, h.distance); else dc = Math.min(dc, h.distance); }
+    return dm < dc * (soft ? 0.55 : 1);                                       // soft parts ride only when they are clearly the mandible's
+  };
+  app.jawParts = new Set(mandible ? [mandible] : []);
+  if (mandible) for (const p of stage.parts) if (p.tag !== 'skull' && p.layer !== 'bone' && nearer(p.sphere.center, true)) app.jawParts.add(p);
+  for (const p of stage.parts) p.base = p.matrix.clone();
   app.onMandible = id => {
     if (jawCache.has(id)) return jawCache.get(id);
-    const t = app.byId.get(id), a = (app.anchors.get(id) || [])[0]; let r = false;
-    if (t && t.layer === 'bone' && t.section !== 'Hyoid bones' && a && mandible) {
-      if ([...app.ownParts(id)].length) r = app.ownParts(id).has(mandible);
-      else { let dm = Infinity, dc = Infinity;
-        for (const p of stage.parts) { if (p.tag !== 'skull') continue; const h = p.geometry.boundsTree.closestPointToPoint(_lp.copy(a.pos), _cp); if (!h) continue; if (p === mandible) dm = Math.min(dm, h.distance); else dc = Math.min(dc, h.distance); }
-        r = dm < dc; }
-    }
+    const a = (app.anchors.get(id) || [])[0], own = [...app.ownParts(id)]; let r = false;
+    if (mandible && own.length) r = own.some(p => app.jawParts.has(p));
+    else if (mandible && a && app.byId.get(id).section !== 'Hyoid bones') r = nearer(a.pos);
     jawCache.set(id, r); return r;
   };
   app.mandible = mandible;

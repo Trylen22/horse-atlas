@@ -10,7 +10,7 @@ import { Parts, LAYERS } from './stage.js';
 import { loadHead } from './content.js';
 import { LAYER_SWATCH } from './materials.js';
 
-const VERSION = '20261213a', FULL = 'https://trylen22.github.io/canine-head-atlas/';
+const VERSION = '20261213b', FULL = 'https://trylen22.github.io/canine-head-atlas/';
 const V = T.Vector3, M = T.Matrix4, ss = T.MathUtils.smoothstep, lerp = T.MathUtils.lerp, clamp = T.MathUtils.clamp;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const LAYER_NAME = { bone: 'Bone', nv_sup: 'Nerves & vessels · superficial', nv_deep: 'Nerves & vessels · deep', ms_sup: 'Muscles & other · superficial', ms_deep: 'Muscles & other · deep' };
@@ -21,13 +21,18 @@ const LAYER_LONG = { bone: '1. Bone', nv_sup: '2a. Nerves & blood vessels, super
 // bone. The head mesh is not square to that bone, so the frame below is the mesh's own: its plane of symmetry
 // (fitted to the head vertices) gives `right`, the bone's long axis squared to it gives `fwd`. `at` is where the
 // atlas origin (between the orbits, at the level of the hard palate) sits in the bone; `unit` is bone units per
-// atlas unit; `wide` and `tall` stretch the skull to this model's broad, deep head; `pitch` tips the nose up (rad).
-// Numbers are in the model's own units (he is drawn at 0.6 of them).
+// atlas unit; `wide` and `tall` stretch the skull to this model's broad, deep head; `pitch` tips the nose up (rad);
+// `gape` is how far the model's mouth already hangs open in its rest pose (rad), which the mandible has to match.
+// Numbers are in the model's own units (he is drawn at 0.6 of them). They were found by fitting the skull inside
+// the head mesh with the orbits on his eyes, the incisive bone just behind his nose leather, the
+// skull roof and zygomatic arches about 7 mm under the skin and the mandible in his lower jaw, then checked from
+// the side, front and top with the coat half see-through (docs/world/lab-study).
 export const FIT = {
-  right: [0.984, 0.1711, 0.0503], fwd: [-0.1709, 0.9853, -0.0087], up: [-0.051, 0, 0.9987],
-  at: [0.003, 0.1277, 0.0403], unit: 0.167, wide: 1, tall: 1, pitch: 0,
+  right: [0.9778, 0.2024, 0.0535], fwd: [-0.2021, 0.9793, -0.0103], up: [-0.0544, -0.0007, 0.9985],
+  at: [-0.0056, 0.165, 0.007], unit: 0.142, wide: 1.23, tall: 1.25, pitch: -0.10, gape: 0.26,
 };
-// The mandible swings with the dog's `jaw` bone, about the skull's own jaw joint (the condylar processes).
+// The mandible, and the soft parts lying on it, swing with the dog's `jaw` bone about the skull's own jaw joint
+// (the condylar processes).
 const TMJ = new V(-0.4436, -0.1474, 0);
 
 function fitMatrix(f = FIT) {
@@ -160,10 +165,11 @@ export async function createStudy({ source, back }) {
     const r = new V(...FIT.right).normalize();
     jawAngle = 2 * Math.atan2(q.x * r.x + q.y * r.y + q.z * r.z, q.w);
     jawAngle = Math.atan2(Math.sin(jawAngle), Math.cos(jawAngle));
-    if (app.mandible) stage.setMatrix(app.mandible, jawMatrix());
+    jawM.copy(jawMatrix());
+    for (const p of app.jawParts) stage.setMatrix(p, tmp.multiplyMatrices(jawM, p.base));
   }
-  const jawMatrix = () => new M().makeTranslation(TMJ.x, TMJ.y, 0).multiply(new M().makeRotationZ(jawAngle)).multiply(new M().makeTranslation(-TMJ.x, -TMJ.y, 0));
-  const toWorld = (v, onJaw) => { if (onJaw && app.mandible) v.applyMatrix4(app.mandible.matrix); return v.applyMatrix4(stage.group.matrixWorld); };
+  const jawM = new M(), jawMatrix = () => new M().makeTranslation(TMJ.x, TMJ.y, 0).multiply(new M().makeRotationZ(jawAngle - FIT.gape)).multiply(new M().makeTranslation(-TMJ.x, -TMJ.y, 0));
+  const toWorld = (v, onJaw) => { if (onJaw) v.applyMatrix4(jawM); return v.applyMatrix4(stage.group.matrixWorld); };
   const dirWorld = v => v.transformDirection(stage.group.matrixWorld);
 
   // ------------------------------------------------------------------------------------------------ camera
@@ -357,7 +363,7 @@ export async function createStudy({ source, back }) {
     mode ??= a && a.inside ? 'xray' : 'all';
     stage.isolate(mode === 'only' ? parts : null); stage.setXray(mode === 'xray');
     stage.setSelected(parts);
-    stage.setMarker(a && !parts.length ? { pos: a.pos, normal: a.normal, r: a.ring || 0.02, matrix: app.onMandible(id) ? app.mandible.matrix : null } : null);
+    stage.setMarker(a && !parts.length ? { pos: a.pos, normal: a.normal, r: a.ring || 0.02, matrix: app.onMandible(id) ? jawM : null } : null);
     facts.replaceChildren();
     const h = document.createElement('h2'), em = document.createElement('em'), sm = document.createElement('small');
     h.textContent = t.term; em.textContent = LAYER_LONG[t.layer]; sm.textContent = t.section;
