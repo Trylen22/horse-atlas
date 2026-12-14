@@ -198,7 +198,8 @@
   "./canine/materials.js": "./canine/materials.js?v=20261213a",
   "./canine/tissue.js": "./canine/tissue.js?v=20261213a",
   "./specimen.js": "./specimen.js?v=20261213c",
-  "./world.js": "./world.js?v=20261213w"
+  "./world.js": "./world.js?v=20261213w",
+  "./xray.js": "./xray.js?v=20261214x2"
 } }
 </script>
 </head>
@@ -10014,6 +10015,22 @@ document.getElementById('bReset').addEventListener('click', () => { benchReset()
   viewEl.addEventListener('wheel', e => { if (!mine(e)) return; e.stopPropagation(); e.preventDefault(); const k = paneAt(e), o = k && BENCH.orb[k]; if (o) { o.rh = clamp(o.rh * Math.exp(e.deltaY * 0.001), 1.5, 40); if (BENCH.paused) drawView(PLAYER.animal); } }, { capture: true, passive: false });
 }
 /* ───────────────────────────── main loop ───────────────────────────── */
+// X-ray break moment (xray.js). The wreck replay calls XRAY.show(A, injuries); it slows the game through XRAY.slow.
+// Dev test: open with ?xraytest and press K (X is the wireframe toggle) to run it on the current pose.
+const XRAY = { slow: 1, fx: null,
+  async show(A, injuries, opts = {}) {
+    XRAY.fx ??= (await import('./xray.js')).createXray(scene, camera, renderer);
+    return XRAY.fx.show(A, injuries, { ...opts, timeScale: s => { XRAY.slow = s; opts.timeScale?.(s); } });
+  } };
+window.XRAY = XRAY;
+if (new URLSearchParams(location.search).has('xraytest')) window.addEventListener('keydown', e => {
+  if (e.code !== 'KeyK' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input,textarea,select,[contenteditable]')) return;
+  XRAY.show(PLAYER.animal, [
+    { bone: 'Third metacarpal bone', kind: 'fracture', side: 'left' },
+    { bone: 'scapula_r', kind: 'fissure', side: 'right' },
+    { bone: 'rib_l_07', kind: 'fracture', side: 'left' }
+  ]).catch(console.error);
+});
 const BOLT = { t: 0, yaw: 0 };
 const speedEl = document.getElementById('speed');
 let last = performance.now(), shownKmh = -1;
@@ -10140,7 +10157,7 @@ window.dog = dog;
 function frame(now) { const A = PLAYER.animal;
   if (studying || dog.open) { minimap.hide(); sounds.quiet(); last = now; requestAnimationFrame(frame); return; }
   const rdt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now;
-  const dt = benchDt(rdt);   // Crossing: 0 while paused
+  const dt = benchDt(rdt) * XRAY.slow;   // Crossing: 0 while paused. X-ray break moment: slowed while it plays
   prev.copy(camFoc);
   const previousYaw = A.state.yaw;
   activeField.fence?.(A.state,dt);
