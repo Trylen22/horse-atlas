@@ -8,16 +8,16 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const FILE = 'assets/dog/labrador.glb?v=1', ATLAS = 'https://trylen22.github.io/canine-head-atlas/';
 const SCALE = 0.6;                                   // the model stands 0.95 m at the withers; a Lab is about 0.57 m
 const NATURAL = { Walk: 0.98 * SCALE, Trot: 3.43 * SCALE, Gallop: 4.14 * SCALE };   // ground speed each loop was animated for
-const GAITS = [0, 0.9, 2.4, 4.2, 6.6], NAMES = ['Stand', 'Walk', 'Trot', 'Canter', 'Gallop'];
+const GAITS = [0, 0.8, 2.2, 3.4, 4.8], NAMES = ['Stand', 'Walk', 'Trot', 'Canter', 'Gallop'];
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function createDog({ scene, camera, controls, canvas, region, obstacles, horse, standHorse, gaitButtons, examine, host, quiet, wake }) {
   const state = { x: region ? -4.5 : 3, z: region ? -21.5 : -5, yaw: -Math.PI / 2, v: 0, gait: 0, time: 0 };
   const api = { state, active: false, open: false, steer: 0, ready: false };
-  const group = new THREE.Group(); group.visible = false; scene.add(group);
+  const group = new THREE.Group(); group.visible = false; group.rotation.order = 'YXZ'; scene.add(group);
   let mixer = null, current = null, once = null, mode = 'home', still = 0, blocked = 0, blend = 1;
   const act = {}, jump = { on: false, t: 0, d: 0, clip: null, track: null, last: 0 };
-  const boxes = []; let boxIn = 0;
+  const boxes = []; let boxIn = 0, band = 0;
 
   new GLTFLoader().load(FILE, gltf => {
     const model = gltf.scene; model.scale.setScalar(SCALE); group.add(model);
@@ -35,17 +35,23 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
         const i = clip.tracks.findIndex(t => /^root\.position$/.test(t.name));
         if (i >= 0) { const tr = clip.tracks[i]; clip.userData = { times: tr.times, values: tr.values }; clip.tracks.splice(i, 1); }
       }
+      const loops = ['Idle', 'Walk', 'Trot', 'Gallop', 'Sit_Idle', 'Lie_Idle'].includes(clip.name);
+      if (loops) clip.duration -= 1 / 30;                            // loops carry a copy of the first frame at the end: drop it or every cycle hitches
       const a = act[clip.name] = mixer.clipAction(clip);
-      if (!['Idle', 'Walk', 'Trot', 'Gallop', 'Sit_Idle', 'Lie_Idle'].includes(clip.name)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
+      if (!loops) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
     }
     play('Idle', 0); group.visible = true; api.ready = true; place();
     document.getElementById('playAs').hidden = false;
   });
 
+  const STRIDE = { Walk: 1, Trot: 1, Gallop: 1 };
   function play(name, fade = 0.25) {
     const next = act[name]; if (!next || next === current) return next;
+    const from = current?.getClip();
     next.reset().setEffectiveWeight(1).play();
-    if (current) current.crossFadeTo(next, fade, false); else next.fadeIn(fade);
+    // between gaits, pick the new stride up where the old one was so the legs do not jump
+    if (from && STRIDE[from.name] && STRIDE[name]) next.time = (current.time / from.duration % 1) * next.getClip().duration;
+    if (current) current.crossFadeTo(next, fade, false);             // always from a pose he is in, never from the rest pose
     current = next; return next;
   }
   const ground = (x, z) => region ? Math.max(region.height(x, z), -0.25) : 0;
@@ -82,23 +88,27 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
       const move = now - jump.last; jump.last = now;
       const nx = state.x + Math.cos(state.yaw) * move, nz = state.z - Math.sin(state.yaw) * move;
       if (free(nx, nz)) { state.x = nx; state.z = nz; }
-      if (jump.t >= jump.clip.duration - 0.05) { jump.on = false; state.v = Math.min(state.v, GAITS[2]); current = null; play(state.gait ? 'Trot' : 'Idle', 0.18); }
+      if (jump.t >= jump.clip.duration - 0.05) { jump.on = false; state.v = Math.min(state.v, GAITS[2]); band = state.gait ? 2 : 0; play(state.gait ? 'Trot' : 'Idle', 0.3); }
       place(); return;
     }
     const rate = 2.6 - 1.1 * Math.min(1, state.v / 6);
     if (wantYaw !== null) { const d = wrap(wantYaw - state.yaw); state.yaw += Math.sign(d) * Math.min(Math.abs(d), rate * dt); }
     else state.yaw += turn * rate * dt;
-    state.v += Math.sign(target - state.v) * Math.min(Math.abs(target - state.v), (target > state.v ? 4.5 : 7) * dt);
+    state.v += Math.sign(target - state.v) * Math.min(Math.abs(target - state.v), (target > state.v ? 3 : 5) * dt);
     if (state.v > 0.02) {
       const nx = state.x + Math.cos(state.yaw) * state.v * dt, nz = state.z - Math.sin(state.yaw) * state.v * dt;
       if (free(nx, nz)) { state.x = nx; state.z = nz; blocked = 0; }
       else { state.v = 0; blocked += dt; }
     }
     if (!once) {
-      const v = state.v, name = v < 0.08 ? 'Idle' : v < 1.5 ? 'Walk' : v < 3.1 ? 'Trot' : 'Gallop';
+      const v = state.v;                                              // which loop, with a margin so it does not flicker at a boundary
+      if (v < 0.08) band = 0; else if (band === 0) band = 1;
+      if (band === 1 && v > 1.55) band = 2; else if (band === 2 && v < 1.25) band = 1;
+      if (band === 2 && v > 2.9) band = 3; else if (band === 3 && v < 2.55) band = 2;
+      const name = ['Idle', 'Walk', 'Trot', 'Gallop'][band];
       if (!(name === 'Idle' && current && ['Sit', 'Sit_Idle'].includes(current.getClip().name) && mode !== 'player' && target === 0))
         play(name, name === 'Idle' ? 0.3 : 0.22);
-      if (NATURAL[name]) current.timeScale = Math.min(2.7, Math.max(0.7, v / NATURAL[name])); else if (current) current.timeScale = 1;
+      if (NATURAL[name]) current.timeScale = Math.min(2.0, Math.max(0.75, v / NATURAL[name])); else if (current) current.timeScale = 1;
     }
     place();
     // lean into the slope a little so he does not float or sink on hills
@@ -106,12 +116,11 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
       const f = 0.45, rise = ground(state.x + Math.cos(state.yaw) * f, state.z - Math.sin(state.yaw) * f) - ground(state.x - Math.cos(state.yaw) * f, state.z + Math.sin(state.yaw) * f);
       group.rotation.x = -Math.atan2(rise, 2 * f) * 0.8;
     } else group.rotation.x *= 0.9;
-    group.rotation.order = 'YXZ';
   }
   function action(name, then) {                                     // a one-off (bark, shake, sit...) that returns to standing
     if (once || jump.on || !act[name]) return;
     once = name; const a = play(name, 0.2); a.timeScale = 1;
-    const done = e => { if (e.action !== a) return; mixer.removeEventListener('finished', done); once = null; if (then) play(then, 0.01); else { current = null; play('Idle', 0.3); } };
+    const done = e => { if (e.action !== a) return; mixer.removeEventListener('finished', done); if (once !== name) return; once = null; band = 0; play(then || 'Idle', then ? 0.05 : 0.35); };
     mixer.addEventListener('finished', done);
   }
 
@@ -126,7 +135,7 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
       still = 0;
       let yaw = Math.atan2(-(tz - state.z), tx - state.x);
       if (blocked > 0.25) yaw += 1.2;                                  // nose along the rail until there is a way round
-      const want = d > 16 ? GAITS[4] : d > 7 ? Math.max(GAITS[3], hv) : d > 2.6 ? Math.max(GAITS[2], Math.min(hv, GAITS[3])) : GAITS[1];
+      const want = d > 12 ? GAITS[4] : d > 6 ? GAITS[3] : d > 2.6 ? GAITS[2] : GAITS[1];
       step(dt, yaw, 0, d < 0.5 ? 0 : want);
     } else { rest(dt); step(dt, null, 0, 0); }
   }
@@ -161,7 +170,7 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
   };
   function player(dt) {
     const turn = api.steer || ((held.has('KeyA') || held.has('ArrowLeft') ? 1 : 0) - (held.has('KeyD') || held.has('ArrowRight') ? 1 : 0));
-    if (once && (state.gait || turn)) { once = null; current = null; }
+    if (once && (state.gait || turn)) once = null;
     step(dt, null, turn, GAITS[state.gait]);
   }
 
@@ -179,7 +188,7 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
     if (on) { off0.copy(camera.position).sub(controls.target); aim0.copy(controls.target).sub(aim.set(horse.state.x, horse.group.position.y, horse.state.z)); }
     for (const b of pills.children) { const me = (b.dataset.as === 'lab') === on; b.classList.toggle('on', me); b.setAttribute('aria-pressed', me); }
     examine.innerHTML = on ? 'Examine head <kbd>E</kbd>' : label;
-    if (on) { standHorse(); mode = 'player'; if (once) { once = null; current = null; play('Idle', 0.3); } api.setGait(0); }
+    if (on) { standHorse(); mode = 'player'; if (once) { once = null; band = 0; play('Idle', 0.35); } api.setGait(0); }
     else { mode = 'follow'; state.gait = 0; standHorse(); }
   };
   const aim = new THREE.Vector3(), aim0 = new THREE.Vector3();
