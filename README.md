@@ -18,3 +18,7 @@ The [Pass 1 field notes](docs/bigworld/PASS1.md) include a labelled map, locatio
 - Photo skull asset: “Lebka koně – Horse skull” by matousekfoto, Sketchfab, CC BY 4.0.
 
 See [Horse Atlas plan](HORSE_ATLAS_PLAN.md) for controls and alignment. With the site served on port 8440, run `python3 tests/atlas.py` to refresh the [Chrome screenshots](docs/atlas/).
+
+## The Lab
+
+The Labrador is "Realistic Labrador - Rigged & Animated" by FeralMotion (Fab), free to use in projects; its files may not be redistributed by themselves. `assets/dog/labrador.glb` is that model with textures reduced for the web. With the Lab selected, Examine opens the [Canine Head Atlas](https://trylen22.github.io/canine-head-atlas/).
