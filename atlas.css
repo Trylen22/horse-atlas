@@ -67,3 +67,25 @@
 @media(max-width:380px){
   #atlas header button {padding:5px 6px;font-size:11px}
 }
+
+/* Quiz */
+#atlas #quizbox {display:flex;flex-direction:column;gap:10px}
+#atlas #quizbox .qtop {display:flex;align-items:center;justify-content:space-between}
+#atlas #quizbox h2 {margin:0}
+#atlas #quizbox .qmodes {display:flex;gap:6px}
+#atlas #quizbox .qmodes button,#atlas #quizbox .qtop button {padding:8px 12px;font-size:13px}
+#atlas #quizbox select {min-height:40px;border-radius:10px;background:#1b1f22;color:inherit;border:1px solid var(--line);padding:0 10px;font:inherit}
+#atlas #quizbox .qscore {opacity:.7}
+#atlas #quizbox .qask {margin:10px 0 0;text-transform:uppercase;letter-spacing:.08em;font-size:12px;opacity:.65}
+#atlas #quizbox .qname {margin:0;font:600 22px/1.25 Georgia,serif}
+#atlas #quizbox .qhint {margin:0;opacity:.6;font-size:13px}
+#atlas #quizbox .qopts {display:flex;flex-direction:column;gap:6px}
+#atlas #quizbox .qopts button {text-align:left;white-space:normal;background:#22272b;font-weight:400;padding:10px 12px}
+#atlas #quizbox .qopts button.right {background:#0b6b3a;color:#fff}
+#atlas #quizbox .qopts button.wrong {background:#6b1f17;color:#fff}
+#atlas #quizbox .qresult {border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:4px}
+#atlas #quizbox .qresult.ok p {color:#7fe0a8}
+#atlas #quizbox .qresult.no p {color:#f0b07a}
+#atlas #quizbox .qresult p {margin:0}
+#atlas #quizbox .qresult small {opacity:.65}
+#atlas #quizbox .qresult button {align-self:flex-start;margin-top:6px;padding:8px 16px}

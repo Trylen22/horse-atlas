@@ -19,6 +19,7 @@ const layout = `
       <button id="fit" aria-keyshortcuts="F" title="Fit to view (F)">Fit</button>
       <button id="detail">Skull detail</button>
       <button id="labels" aria-pressed="false">Labels</button>
+      <button id="quiz" aria-pressed="false">Quiz</button>
     </header>
     <footer>
       <nav aria-label="Camera view">${Object.keys(views).map(v=>`<button>${v}</button>`).join('')}</nav>
@@ -27,6 +28,7 @@ const layout = `
     <output hidden></output>
   </article>
   <aside>
+    <div id="quizbox" hidden aria-live="polite"></div>
     <div id="facts" hidden></div>
     <div id="catalog">
       <h1>Horse Atlas</h1>
@@ -115,7 +117,7 @@ export async function createAtlas(back) {
   let offset=0;
   function paint(m) {
     m.material=m.base;
-    m.base.emissive.set(m===hot?0x87420c:m===choice && scope!=='bone'?0x036350:0);
+    m.base.emissive.set(m===mark?(markGood?0x19c46a:0xff8a00):m===hot?0x87420c:m===choice && scope!=='bone'?0x036350:0);
   }
   for (const [x,y,z,power,color] of [[2,4,-3,2.65,0xfff6eb],[-2,2,3,2.9,0xe1edff],[-2,-1,-2,.48,0xffd7b2]]) {
     const light = new T.DirectionalLight(color,power);
@@ -139,6 +141,7 @@ export async function createAtlas(back) {
     m.box = new T.Box3().setFromObject(m);
     return m;
   });
+  let mark=null, markGood=false, quiz=null;
   let choice, hot, scope = 'all', head, flight, direction = 'Left', labels = false;
   const visible = () => meshes.filter(m=>m.visible);
   const buttons = [...dialog.querySelectorAll('nav button')];
@@ -227,11 +230,12 @@ export async function createAtlas(back) {
   canvas.addEventListener('pointerup',e=>{
     if (!press || Math.hypot(e.clientX-press.clientX,e.clientY-press.clientY)>5) return;
     const m=pick(e);
+    if (quiz) { if (m) quiz.click(m); return; }
     if (m) choose(m,false);
   });
   canvas.addEventListener('pointerleave',clearHover);
   canvas.addEventListener('pointermove',e=>{
-    if (e.buttons || flight || e.pointerType==='touch') return;
+    if (e.buttons || flight || e.pointerType==='touch' || quiz) return;
     const m=pick(e);
     if (hot!==m) {
       clearHover();
@@ -406,6 +410,102 @@ export async function createAtlas(back) {
       button.textContent='Retry CT';
     } finally { button.disabled=false; }
   };
+
+  // ── Quiz ── Find it: a bone is named, click it. Name it: a bone is lit, pick its name from four from the same
+  // region (the mirror-image bone is often one of them, so laterality counts). Only bones visible in the normal
+  // skeleton view are asked (the separate dental and skull-part models are not).
+  const box=$('#quizbox'), REGIONS=['all','skull','vertebral column','thorax','thoracic limb','pelvic limb'];
+  const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+  function startQuiz(mode='find',region='all') {
+    if (scope==='head') reset(true);
+    choice=null; if (labels) $('#labels').click();
+    show('all');
+    const pool=visible().filter(m=>region==='all'||m.bone.region===region);
+    quiz={mode,region,pool,deck:shuffle(pool.slice()),score:0,asked:0,streak:0,target:null,answered:false,click:quizClick};
+    $('#quiz').setAttribute('aria-pressed','true');
+    $('#catalog').hidden=true; facts.hidden=true; box.hidden=false;
+    nextQuestion();
+  }
+  function stopQuiz() {
+    quiz=null; mark=null; ghost(false); box.hidden=true; box.innerHTML='';
+    $('#quiz').setAttribute('aria-pressed','false'); $('#catalog').hidden=false;
+    for (const m of meshes) paint(m);
+    reset(false);
+  }
+  // Name it: everything but the lit bone goes translucent, so a bone behind the scapula or inside the ribcage
+  // still shows. ghost(false) puts every material back.
+  function ghost(on,keep) {
+    for (const m of meshes) for (const mat of new Set([m.material,m.base])) {
+      if (!mat) continue;
+      const g=on && m!==keep;
+      if (mat.userData.op===undefined) mat.userData.op=[mat.transparent,mat.opacity,mat.depthWrite];
+      const [tr,op,dw]=mat.userData.op;
+      mat.transparent=g||tr; mat.opacity=g?.22:op; mat.depthWrite=g?false:dw; mat.needsUpdate=true;
+    }
+  }
+  function setMark(m,good=false) { const prev=mark; mark=m; markGood=good; if(prev)paint(prev); if(m)paint(m); render(); }
+  function head2() {
+    const r=quiz.region==='all'?'All regions':title(quiz.region);
+    return `<div class="qtop"><h2>Quiz</h2><button data-q="stop">Done</button></div>
+      <div class="qmodes"><button data-q="find" aria-pressed="${quiz.mode==='find'}">Find it</button><button data-q="name" aria-pressed="${quiz.mode==='name'}">Name it</button></div>
+      <select aria-label="Region">${REGIONS.map(x=>`<option value="${x}"${x===quiz.region?' selected':''}>${x==='all'?'All regions':title(x)}</option>`).join('')}</select>
+      <small class="qscore">${quiz.score} / ${quiz.asked}${quiz.streak>2?` · streak ${quiz.streak}`:''} · ${r}</small>`;
+  }
+  function wire() {
+    box.querySelector('[data-q=stop]').onclick=stopQuiz;
+    for (const b of box.querySelectorAll('[data-q=find],[data-q=name]')) b.onclick=()=>startQuiz(b.dataset.q,quiz.region);
+    box.querySelector('select').onchange=e=>startQuiz(quiz.mode,e.target.value);
+    const nx=box.querySelector('[data-q=next]'); if (nx) nx.onclick=nextQuestion;
+  }
+  function nextQuestion() {
+    if (!quiz.deck.length) quiz.deck=shuffle(quiz.pool.slice());
+    const t=quiz.target=quiz.deck.pop(); quiz.answered=false;
+    if (quiz.mode==='find') {
+      setMark(null); ghost(false);
+      box.innerHTML=head2()+`<p class="qask">Find</p><p class="qname">${t.bone.name}</p><p class="qhint">Click it on the skeleton. Orbit and zoom as needed.</p>`;
+      frame(direction||'Left',undefined);
+    } else {
+      setMark(t); ghost(true,t);
+      const same=quiz.pool.filter(m=>m!==t && m.bone.region===t.bone.region);
+      const mirror=same.filter(m=>m.bone.group===t.bone.group && m.bone.side!==t.bone.side);
+      const pickFrom=shuffle(same.filter(m=>!mirror.includes(m)));
+      const opts=shuffle([t,...mirror.slice(0,1),...pickFrom].filter((m,i,a)=>a.indexOf(m)===i).slice(0,4));
+      while (opts.length<4) { const o=quiz.pool[Math.floor(Math.random()*quiz.pool.length)]; if(!opts.includes(o)) opts.push(o); }
+      box.innerHTML=head2()+`<p class="qask">Name the lit bone</p><div class="qopts">${opts.map(o=>`<button data-id="${o.bone.id}">${o.bone.name}</button>`).join('')}</div>`;
+      for (const b of box.querySelectorAll('.qopts button')) b.onclick=()=>answer(meshes.find(m=>m.bone.id===b.dataset.id),b);
+      frame(t.bone.side==='right'?'Right':'Left',near(t));
+    }
+    wire();
+  }
+  // The bone with its neighbours: close enough to see it, wide enough to know where it is.
+  function near(t) {
+    const c=new T.Vector3(),o=new T.Vector3(); t.box.getCenter(c);
+    const r=Math.max(.32,t.box.getSize(o).length()*1.6);
+    return quiz.pool.filter(m=>m===t || m.box.getCenter(o).distanceTo(c)<r);
+  }
+  function quizClick(m) { if (quiz.mode==='find' && !quiz.answered) answer(m); }
+  function answer(m,btn) {
+    const t=quiz.target; quiz.answered=true; quiz.asked++;
+    const right=m===t;
+    if (right) { quiz.score++; quiz.streak++; } else quiz.streak=0;
+    setMark(t,right);
+    let msg;
+    if (quiz.mode==='find') msg=right?'Correct.':`That's the <b>${m.bone.name}</b>. The ${t.bone.name.toLowerCase()} is lit.`;
+    else {
+      for (const b of box.querySelectorAll('.qopts button')) { b.disabled=true; if (b.dataset.id===t.bone.id) b.classList.add('right'); }
+      if (!right && btn) btn.classList.add('wrong');
+      msg=right?'Correct.':`It's the <b>${t.bone.name}</b>.`;
+    }
+    const old=box.querySelector('.qresult'); old?.remove();
+    box.querySelector('.qscore').outerHTML=`<small class="qscore">${quiz.score} / ${quiz.asked}${quiz.streak>2?` · streak ${quiz.streak}`:''} · ${quiz.region==='all'?'All regions':title(quiz.region)}</small>`;
+    box.insertAdjacentHTML('beforeend',`<div class="qresult ${right?'ok':'no'}"><p>${msg}</p><em>${t.bone.latin}</em><small>${title(t.bone.region)}${t.bone.note?` · ${t.bone.note}`:''}</small><button data-q="next">Next</button></div>`);
+    wire();
+    box.querySelector('[data-q=next]').focus({preventScroll:true});
+    if (quiz.mode==='find' && !right) frame(t.bone.side==='right'?'Right':'Left',near(t));
+  }
+  $('#quiz').onclick=()=>quiz?stopQuiz():startQuiz();
+  dialog.quizState=()=>quiz && {mode:quiz.mode,target:quiz.target?.bone.id,score:quiz.score,asked:quiz.asked};   // tests
+  dialog.addEventListener('keydown',e=>{ if (quiz?.answered && (e.key==='Enter'||e.key===' ') && !e.target.closest('select')) { e.preventDefault(); nextQuestion(); } });
   $('#about').onclick=()=>$('dialog').showModal();
   $('#return').onclick=back;
   dialog.oncancel=e=>{e.preventDefault();if ($('main').inert) $('#skip').click(); else back();};
