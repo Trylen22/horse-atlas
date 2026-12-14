@@ -511,6 +511,9 @@ export function createXray(scene, camera, renderer) {
       if (!layer) return;
       const rect = renderer.domElement.getBoundingClientRect(), W = innerWidth, H = innerHeight;
       const items = [];
+      // labels go out from the body: to the side of the anchor away from the horse's centre on screen
+      A.group.localToWorld(tmp.set(-.1, 1.1, 0)).project(camera);
+      const middle = rect.left + (tmp.x * .5 + .5) * rect.width;
       for (const inj of r.injured) {
         if (!inj.label) continue;
         tmp.copy(inj.anchor).project(camera);
@@ -523,7 +526,7 @@ export function createXray(scene, camera, renderer) {
       items.sort((a, b) => a.y - b.y);
       let floor = 58;
       for (const it of items) {
-        const right = it.x < W * .56;
+        const right = it.x >= middle ? it.x + 46 + it.w < W - 8 : it.x - 46 - it.w < 8;
         let lx = right ? it.x + 46 : it.x - 46 - it.w;
         lx = T.MathUtils.clamp(lx, 8, W - it.w - 8);
         let ly = Math.max(floor, it.y - it.h - 22);
