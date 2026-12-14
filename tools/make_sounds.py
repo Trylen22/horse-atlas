@@ -5,7 +5,8 @@
     python3 tools/make_sounds.py --force    # remake everything
 
 Raw takes go to assets/sound/raw/ (git-ignored); tools/trim_sounds.sh turns them into the files the page loads.
-The key is read from the file named in ELEVEN_KEY_FILE, else ~/.config/hunt/elevenlabs_api_key.txt (never printed). The prompts describe sounds only.
+The key is read from the file named in ELEVEN_KEY_FILE, else ~/.config/hunt/elevenlabs_api_key.txt (never printed).
+That key cannot make sound effects; Gus's sounds were made with ELEVEN_KEY_FILE=~/.config/hunt/elevenlabs_sfx_key.txt. The prompts describe sounds only.
 """
 import json, sys, urllib.request
 from pathlib import Path
@@ -25,6 +26,9 @@ SFX = {
     "land":      ("a heavy horse landing on grass after a jump, two quick deep thuds and a huff of breath", 1.2),
     "music":     ("very soft warm ambient music, slow gentle pad swells with a few sparse felt piano notes, peaceful open countryside mood, no drums, no vocals, quiet background score", 22.0),
     "owl":       ("a single distant owl hooting twice at night, natural, nothing else", 3.0),
+    "shotgun":   ("one double-barrel shotgun blast outdoors in a wide river valley, sharp crack then a long rolling echo off the hills, nothing else", 3.0),
+    "gunbreak":  ("an old double-barrel shotgun being broken open, two spent shells pulled out, two shells loaded, action snapped shut, close, dry", 2.4),
+    "door":      ("an old heavy wooden mill door creaking open slowly on iron hinges, close, nothing else", 2.0),
 }
 
 def key() -> str:
