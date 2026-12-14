@@ -248,7 +248,7 @@ function mill(site,r) {
 
 export function landmarks(scene,random) {
   const sites=new Map();
-  const build={mill,homestead,orchard,forest,lookout,lake,creek,falls,hidden,meadow,upper:meadow,westFord:creek,southFord:creek,northFord:creek};
+  const build={ridge,mill,homestead,orchard,forest,lookout,lake,creek,falls,hidden,meadow,upper:meadow,westFord:creek,southFord:creek,northFord:creek};
   let now;
   function update(x,z,t) {
     for(const [name,make] of Object.entries(build)) {
@@ -705,4 +705,93 @@ function meadow(site,r) {
     scale.x*=.3+.7*abs(sin(t*16.+k));
   `,'f*smoothstep(0.,.45,abs(q.x))');
   return (t,now)=>flight(t,now.day,0xffc042);
+}
+
+// Beyond the last painted arrow on Granite Ridge. The crew's missing hard
+// hat is still up here, but something else is using it now.
+function ridge(site,r) {
+  const {box,part,finish}=builder(site);
+  const at=(x,z)=>ground(site.position.x+x,site.position.z+z);
+  for(const [x,z] of [[-13,15],[6,23],[25,19],[42,14],[60,12]]) {
+    const y=at(x,z);
+    for(let i=0;i<5;i++){
+      const a=.71-.102*i;
+      part('rock',x+.12*sin(i*4),y+.13+i*.29,z,a,.23,a*.9,
+        [0x685b4d,0x978876,0x726d67,0xc5ac85,0xe6cd99][i],.045,r()*6);
+    }
+    solid(site,x,z,1.1,1.07,1.45);
+  }
+  const x=69,z=17,y=at(x,z);
+  solid(site,x,z,1.18,1.13,1.48);
+  part('rock',x,y+.31,z,.89,.91,.8,0x695e53);
+  part('rock',x,y+.98,z,.71,.29,.59,0x968678);
+  const h=y+1.19;
+  const shell=new T.MeshLambertMaterial({color:0xffb609,side:T.DoubleSide});
+  const bowl=new T.SphereGeometry(.257,24,10,0,2*PI,PI/2,PI/2);
+  const m=new T.Mesh(bowl,shell);
+  m.scale.set(1.11,.89,1);
+  m.position.set(x,h+.21,z);site.add(m);
+  (site.userData.owned??=[]).push(bowl,shell);
+  part('disc',x-.045,h+.222,z,.376,.029,.304,0xffbe1b);
+  // Four letters in black marker, upside down on the near lip.
+  const cv=document.createElement('canvas');
+  cv.width=256;cv.height=96;
+  const g=cv.getContext('2d');
+  g.fillStyle='#efd798';g.fillRect(0,0,256,96);
+  g.font='bold 78px monospace';g.fillStyle='#33281c';g.fillText('DALE',32,74);
+  const map=new T.CanvasTexture(cv);
+  map.colorSpace=T.SRGBColorSpace;
+  const label=new T.Mesh(new T.PlaneGeometry(.19,.069),new T.MeshLambertMaterial({map}));
+  label.position.set(x,h+.15,z+.25);
+  label.rotation.set(.31,0,PI+.055);
+  site.add(label);site.userData.owned.push(label.geometry,label.material,map);
+  for(let i=0;i<94;i++) {
+    const a=i*2.4,d=.167+.072*r();
+    box(x+d*cos(a),h+.24+r()*.077,z+d*sin(a),.12+r()*.145,.017,.016,
+      [oak,honey,cream,chestnut][i%4],r()*.42-.21,PI/2-a);
+  }
+  for(let i=0;i<3;i++) {
+    const a=i*2*PI/3;
+    part('sphere',x+.073*cos(a),h+.29,z+.073*sin(a),.057,.076,.057,0x80c9c8,.32,a);
+  }
+  finish(true);
+  const perch=new T.Group();site.add(perch);
+  const bird=builder(perch);
+  bird.part('sphere',0,0,0,.158,.109,.092,0x4e473d,.27);
+  bird.part('sphere',.047,-.021,0,.114,.092,.089,0xc56630,.31);
+  bird.part('sphere',.106,.102,0,.082,.083,.078,0x39332d);
+  bird.part('pole',.211,.092,0,.014,.104,.021,0xe9a128,-1.72);
+  for(const s of [-1,1]) {
+    bird.part('sphere',-.046,.019,s*.067,.122,.071,.035,0x635d55,.29);
+    bird.part('sphere',.141,.112,s*.065,.013,.013,.013,0xe3cb9e);
+    bird.part('sphere',.144,.112,s*.07,.01,.01,.01,0x141311);
+    bird.box(-.19,-.034,s*.026,.18,.022,.052,0x453d34,.18);
+    bird.box(0,-.126,s*.036,.013,.083,.014,0x472e1b);
+  }
+  bird.finish(true);
+  const wings=[-1,1].map(side=>{
+    const hinge=new T.Group(),wing=builder(hinge);
+    hinge.position.set(0,.06,side*.061);
+    perch.add(hinge);
+    wing.part('sphere',-.06,0,side*.13,.108,.025,.17,0x4a413b);
+    wing.part('sphere',-.105,0,side*.29,.082,.016,.144,0x36312c);
+    wing.finish();
+    return hinge;
+  });
+  let still=0,prev=0,lastX,lastZ,k=0;
+  return (t,now,u,v)=>{
+    const dt=Math.min(.1,Math.max(0,t-prev));
+    const watching=Math.hypot(u-x-site.position.x,v-z-site.position.z)<12;
+    if(watching && Math.hypot(u-lastX,v-lastZ)<.004 && now.day>.25)still+=dt;
+    else still=0;
+    lastX=u;lastZ=v;prev=t;
+    k=T.MathUtils.clamp(k+(still>2?dt:-dt*2),0,1);
+    perch.visible=k>0;
+    for(const [i,wing] of wings.entries()) {
+      wing.visible=k<1;
+      wing.rotation.x=(i?1:-1)*sin(57*t);
+    }
+    perch.position.set(x-.37-5*(1-k),h+.41+7*(1-k)**2+.017*sin(t*9),z-2*(1-k));
+    perch.rotation.y=k<1 && still<=2?PI:.42*sin(t*3);
+  };
 }
