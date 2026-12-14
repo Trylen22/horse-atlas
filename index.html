@@ -157,6 +157,7 @@
 <link rel="stylesheet" href="play.css?v=20261213r">
 <link rel="stylesheet" href="minimap.css?v=20261213m">
 <link rel="stylesheet" href="dog.css?v=20261213o">
+<link rel="stylesheet" href="vetbill.css?v=20261214b">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -167,7 +168,7 @@
   "./journal.js": "./journal.js?v=20261213r",
   "./clues.js": "./clues.js?v=20261213m",
   "./pages.js": "./pages.js?v=20261213r",
-  "./atlas.js": "./atlas.js?v=20261213i",
+  "./atlas.js": "./atlas.js?v=20261214b",
   "./daynight.js": "./daynight.js?v=20261213c",
   "./valley.js": "./valley.js?v=20261214r1",
   "./effects.js": "./effects.js?v=20261213g",
@@ -180,9 +181,12 @@
   "./herons.js": "./herons.js?v=20261214r1",
   "./jump.js": "./jump.js?v=20261213g",
   "./landscape.js": "./landscape.js?v=20261214r1",
-  "./ragdoll.js": "./ragdoll.js?v=20261213c",
+  "./ragdoll.js": "./ragdoll.js?v=20261214b",
+  "./injuries.js": "./injuries.js?v=20261214b",
+  "./vetbill.js": "./vetbill.js?v=20261214b",
+  "./wreck.js": "./wreck.js?v=20261214c",
   "./registration.js": "./registration.js?v=20261213c",
-  "./sound.js": "./sound.js?v=20261214r1",
+  "./sound.js": "./sound.js?v=20261214m1",
   "./minimap.js": "./minimap.js?v=20261213m",
   "./dog.js": "./dog.js?v=20261213r",
   "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js",
@@ -197,7 +201,8 @@
   "./canine/materials.js": "./canine/materials.js?v=20261213a",
   "./canine/tissue.js": "./canine/tissue.js?v=20261213a",
   "./specimen.js": "./specimen.js?v=20261213c",
-  "./world.js": "./world.js?v=20261214r1"
+  "./world.js": "./world.js?v=20261214m1",
+  "./xray.js": "./xray.js?v=20261214d"
 } }
 </script>
 </head>
@@ -278,8 +283,9 @@ document.addEventListener('pointerdown', e => {
       <button id="tK">Spook</button>
       <button id="rear" data-when="rear">Giddy up!</button>
     </div>
-    <div class="row"><button id="assist" class="pill on" aria-pressed="true">Steering assist</button></div>
+    <div class="row"><button id="assist" class="pill on" aria-pressed="true">Steering assist</button><button id="wrecks" class="pill on" aria-pressed="true">Wrecks: on</button><button id="vetBills" class="pill">Vet bills</button></div>
     <p class="hint">Steering assist: when you aren't driving him (the opening run, riderless after Jump off) he steers and brakes around fences, the barn and hurdles. A gait you pick, steering or a turn always wins, so you can ride him into a rail. Off: never.</p>
+    <p class="hint">Wrecks: a hard fall at a canter or faster goes down for real, is replayed in slow motion and billed. Tap a line on the bill to see the bone. Off: he stumbles and carries on.</p>
   </section>
   <section id="storyRow"><button id="openJournal">Journal</button><button id="resetStory">Reset story</button></section>
   <section id="playView">
@@ -579,6 +585,8 @@ document.addEventListener('pointerdown', e => {
 
 <script type="module">
 import { rigImpact, crash, tumble } from './ragdoll.js';
+import { createWrecks } from './wreck.js';
+import { createBills, createWall } from './vetbill.js';
 import { advanceJump, jumpLeg, jumpPose } from './jump.js';
 import { encounter } from "./herd.js";
 import { journal } from "./journal.js";
@@ -8997,8 +9005,10 @@ function updateAnimal(A, dt) {
   } else if (impact) {
     const rail=impact.hit[5], s=A.state;
     const speed=s.v*Math.cos(s.yaw);
-    crash(A,contacts,impact);
+    const wild = WRECKS && A === PLAYER.animal;
+    crash(A,contacts,impact,wild);
     if (rail) dislodge(rail,speed,s.z-rail.z,s.crash.hind);
+    if (wild) wrecks?.begin(A,impact,contacts);
     if (A===PLAYER.animal) { introStop(); showGait(0); turnUI(A); hoofSound(.84); }
   }
   for (const u of A.hairU) { u.uTime.value = A.state.time; u.uWind.value = A.state.wind; u.uStrand.value = HAIR.on ? HAIR.strand : 0; u.uGust.value = HAIR.gust; }
@@ -9648,6 +9658,7 @@ function benchDt(rdt) {
 const REC = { puffs: true, fid: 0, secs: 10, rt: 0, simAcc: 0, capF: -1, list: null, frames: [], spare: [], pos: -1, acc: 0, scaled: new Set(), manual: new Set(), par: [], mv: new Map() };
 const REC_FPS = 30;   // frames kept per second of watching
 const recCap = () => Math.round(REC.secs * REC_FPS);
+const recRate = () => REC.hold ? 60 : REC_FPS;   // Vet Bill: full rate at canter+ and through a wreck, so its slow-mo has real frames
 function recUniforms(A) {   // [u objects], [Vector3 arrays] whose values move each frame
   const U = A.hairU.slice(); if (A.rider.tail.u && !U.includes(A.rider.tail.u)) U.push(A.rider.tail.u);
   const Aloc = []; for (const u of U) { const a = u.uClump && u.uClump.value; if (Array.isArray(a) && !Aloc.includes(a)) Aloc.push(a); }
@@ -9684,7 +9695,9 @@ function recList() {
   if (!REC.idx) REC.idx = new Map();
   const n0 = REC.list ? REC.list.length : 0; let seen = 0;
   if (REC.list) scene.traverse(o => { if (REC.idx.has(o)) seen++; else { REC.idx.set(o, REC.list.length); REC.list.push(o); } });
-  if (!REC.list || seen < n0) {   // first frame, or something left the scene: start over
+  // REC.hold (a wreck being kept for its replay): streamed scenery that leaves doesn't restart the recording; it stays
+  // in the list, posed but out of the scene, until the next start over
+  if (!REC.list || seen < n0 && !REC.hold) {   // first frame, or something left the scene: start over
     recClear(); REC.spare.length = 0; REC.scaled.clear(); REC.manual.clear(); REC.par = []; REC.mv = new Map();
     REC.list = []; REC.idx.clear(); scene.traverse(o => { REC.idx.set(o, REC.list.length); REC.list.push(o); });
   }
@@ -9766,7 +9779,10 @@ function recFill(A, f, L, uu, exact) {   // exact: full precision (the live fram
   for (const a of uu.A) for (const v of a) { f.u[k++] = v.x; f.u[k++] = v.y; f.u[k++] = v.z; }
   return f;
 }
-function recApplyObj(f) {   // 1.8.16-Recorder: a frame's objects only (positions, rotations, visibility, scales, set matrices)
+const _recQ = new THREE.Quaternion();
+function recApplyObj(f, g, u) {   // 1.8.16-Recorder: a frame's objects only (positions, rotations, visibility, scales, set matrices)
+  // g, u (Vet Bill slow-mo): blend toward the next kept frame g by u (0..1), so slow replay moves every screen frame
+  // instead of holding each kept frame for several and then jumping. Visibility, scales and set matrices come from f.
   const L = REC.list, N = Math.min(L.length, f.v.length);
   if (REC.mv.size) {   // 1.8.21-Duffle b: back on the parent it had (add keeps the local pose put back below); never out of the scene
     const P = new Map(REC.mv); if (f.pa) for (let n = 0; n < f.pa.length; n += 2) P.set(f.pa[n], f.pa[n + 1]);
@@ -9779,12 +9795,22 @@ function recApplyObj(f) {   // 1.8.16-Recorder: a frame's objects only (position
     if (f.exact) o.quaternion.set(f.q[q], f.q[q + 1], f.q[q + 2], f.q[q + 3]); else o.quaternion.set(f.q[q] / 32767, f.q[q + 1] / 32767, f.q[q + 2] / 32767, f.q[q + 3] / 32767).normalize();
     o.visible = f.v[i] === 1;
   }
+  if (g && u > 0 && g !== f) {
+    const M = Math.min(N, g.v.length), gs = g.exact ? 1 : 1 / 32767;
+    for (let i = 0; i < M; i++) {
+      if (f.v[i] !== 1 || g.v[i] !== 1) continue;
+      const o = L[i], j = i * 3, q = i * 4;
+      o.position.set(o.position.x + (g.p[j] - o.position.x) * u, o.position.y + (g.p[j + 1] - o.position.y) * u, o.position.z + (g.p[j + 2] - o.position.z) * u);
+      _recQ.set(g.q[q] * gs, g.q[q + 1] * gs, g.q[q + 2] * gs, g.q[q + 3] * gs).normalize();
+      o.quaternion.slerp(_recQ, u);
+    }
+  }
   for (let i = N; i < L.length; i++) L[i].visible = false;   // 1.8.16-Recorder: not there yet in this frame
   for (let n = 0; n < f.sc.length; n += 4) L[f.sc[n]].scale.set(f.sc[n + 1], f.sc[n + 2], f.sc[n + 3]);
   for (let n = 0; n < f.m.length; n += 17) { const o = L[f.m[n]]; o.matrix.fromArray(f.m, n + 1); o.matrixWorldNeedsUpdate = true; }
 }
-function recApply(A, f) {
-  recApplyObj(f);
+function recApply(A, f, g, u) {
+  recApplyObj(f, g, u);
   const PU = recPmU(A);   // the pushmi-pullyu's shader values (before it was built: what it was built with)
   if (PU.length) { const a = f.pu && f.pu.length === REC.pmU.k ? f.pu : REC.puDef; if (a && a.length === REC.pmU.k) recPuLoad(PU, a); }
   recShowHooks(f);   // (after the objects: hooks may draw round him as he was)
@@ -9831,13 +9857,14 @@ const recIdleBusy = () => PLAYER.animal.idle.id > 0 || PLAYER.animal.idle.wDirty
 const recDufBusy = () => !!(DUF && (DUF.on || REC.dufEnd));
 function recFrame(A, dt, rdt) {
   if (REC.pos >= 0) {   // every frame: the game's own per-frame code can't creep in
-    recApply(A, REC.frames[REC.pos]); scene.updateMatrixWorld(); fadeCuts(A);   // (skin cut discs from this frame, not the one before)
-    { const f = REC.frames[REC.pos]; if (f.cf) _camT.fromArray(f.cf); else camTarget(A, _camT); _t.subVectors(_camT, camFoc); camFoc.copy(_camT); camOff.set(0, 0, 0); camera.position.add(_t); controls.target.add(_t); if (f.cz) pmCamZoom(f.cz); controls.update(); }   // locked on him (on the recorded camera point, so a 180's fly-over replays too)
+    const nx = !BENCH.paused && REC.pos + 1 < REC.frames.length - 1 ? REC.frames[REC.pos + 1] : null, nu = nx ? clamp(REC.acc / Math.max(nx.dt, 1e-4), 0, 1) : 0;
+    recApply(A, REC.frames[REC.pos], nx, nu); scene.updateMatrixWorld(); fadeCuts(A);   // (skin cut discs from this frame, not the one before)
+    { const f = REC.frames[REC.pos]; if (f.cf) { _camT.fromArray(f.cf); if (nx && nx.cf) _camT.lerp(_t.fromArray(nx.cf), nu); } else camTarget(A, _camT); _t.subVectors(_camT, camFoc); camFoc.copy(_camT); camOff.set(0, 0, 0); camera.position.add(_t); controls.target.add(_t); if (f.cz) pmCamZoom(f.cz); controls.update(); }   // locked on him (on the recorded camera point, so a 180's fly-over replays too)
   }
   else if (dt > 0) {   // keep 30 a second of watching (each stepped frame always); dt = his time since the last kept one
     REC.simAcc += dt; REC.rt += rdt;
-    if ((BENCH.paused || REC.rt >= 1 / REC_FPS - 1e-4) && !recLegsMoved(A) && !recPmxBusy() && !recIdleBusy() && !recDufBusy()) { REC.simAcc = 0; REC.rt = 0; REC.idle = true; sndPend.length = 0; }   // no leg moving: keep nothing (the still time is cut out)
-    else if (BENCH.paused || REC.rt >= 1 / REC_FPS - 1e-4) { REC.idle = false; recCapture(A, REC.simAcc); REC.simAcc = 0; REC.rt = Math.min(REC.rt - 1 / REC_FPS, 1 / REC_FPS); if (REC.rt < 0) REC.rt = 0; REC.capF = BENCH.frame; }
+    if ((BENCH.paused || REC.rt >= 1 / recRate() - 1e-4) && !recLegsMoved(A) && !recPmxBusy() && !recIdleBusy() && !recDufBusy()) { REC.simAcc = 0; REC.rt = 0; REC.idle = true; sndPend.length = 0; }   // no leg moving: keep nothing (the still time is cut out)
+    else if (BENCH.paused || REC.rt >= 1 / recRate() - 1e-4) { REC.idle = false; recCapture(A, REC.simAcc); REC.simAcc = 0; REC.rt = Math.min(REC.rt - 1 / recRate(), 1 / recRate()); if (REC.rt < 0) REC.rt = 0; REC.capF = BENCH.frame; }
   }
   recBar();
 }
@@ -10007,6 +10034,22 @@ document.getElementById('bReset').addEventListener('click', () => { benchReset()
   viewEl.addEventListener('wheel', e => { if (!mine(e)) return; e.stopPropagation(); e.preventDefault(); const k = paneAt(e), o = k && BENCH.orb[k]; if (o) { o.rh = clamp(o.rh * Math.exp(e.deltaY * 0.001), 1.5, 40); if (BENCH.paused) drawView(PLAYER.animal); } }, { capture: true, passive: false });
 }
 /* ───────────────────────────── main loop ───────────────────────────── */
+// X-ray break moment (xray.js). The wreck replay calls XRAY.show(A, injuries); it slows the game through XRAY.slow.
+// Dev test: open with ?xraytest and press K (X is the wireframe toggle) to run it on the current pose.
+const XRAY = { slow: 1, fx: null,
+  async show(A, injuries, opts = {}) {
+    XRAY.fx ??= (await import('./xray.js')).createXray(scene, camera, renderer);
+    return XRAY.fx.show(A, injuries, { ...opts, timeScale: s => { XRAY.slow = s; opts.timeScale?.(s); } });
+  } };
+window.XRAY = XRAY;
+if (new URLSearchParams(location.search).has('xraytest')) window.addEventListener('keydown', e => {
+  if (e.code !== 'KeyK' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input,textarea,select,[contenteditable]')) return;
+  XRAY.show(PLAYER.animal, [
+    { bone: 'Third metacarpal bone', kind: 'fracture', side: 'left' },
+    { bone: 'scapula_r', kind: 'fissure', side: 'right' },
+    { bone: 'rib_l_07', kind: 'fracture', side: 'left' }
+  ]).catch(console.error);
+});
 const BOLT = { t: 0, yaw: 0 };
 const speedEl = document.getElementById('speed');
 let last = performance.now(), shownKmh = -1;
@@ -10040,6 +10083,23 @@ const pipEgg = region ? pip((...args) => makeAnimal(ANIMALS[0], ...args, true), 
 window.pip = pipEgg;
 if(!region)document.getElementById('storyRow').hidden=true;
 examine.onclick = () => dog?.active ? dog.examine() : openAtlas();
+// The Vet Bill (wreck.js, vetbill.js). Wrecks: on by default; off keeps the old stumble.
+let WRECKS = (() => { try { return localStorage.getItem('horseAtlasWrecks') !== 'off'; } catch (e) { return true; } })();
+const vetBills = createBills({ openAtlas: bone => openAtlas(bone), sound: playEffect });
+const barnBills = FARM ? createWall(scene) : null;
+var wrecks = createWrecks({ scene, region, camera, controls, sound: playEffect, bills: vetBills, wall: barnBills,
+  night: () => !!daylight.night, rec: { REC, BENCH, recGo } });
+// At the wreck's worst frame the X-ray shows what broke; skipping the replay cuts it short.
+wrecks.onPeak = (A, injuries, { signal }) => {
+  signal.addEventListener('abort', () => XRAY.fx?.hide());
+  // Only what broke: bruises stay on the bill unless they're all there is; three callouts at most.
+  const broke = injuries.filter(i => i.kind !== 'contusion');
+  return XRAY.show(A, (broke.length ? broke : injuries).slice(0, 3), { onBreak: inj => playEffect('crack', 1, inj.kind === 'contusion' ? 1.3 : .95) });
+};
+{ const b = document.getElementById('wrecks');
+  const show = () => { b.classList.toggle('on', WRECKS); b.setAttribute('aria-pressed', WRECKS); b.textContent = 'Wrecks: ' + (WRECKS ? 'on' : 'off'); };
+  show(); b.addEventListener('click', () => { WRECKS = !WRECKS; show(); try { localStorage.setItem('horseAtlasWrecks', WRECKS ? 'on' : 'off'); } catch (e) {} });
+  document.getElementById('vetBills').addEventListener('click', () => { setMenu(false); vetBills.list(); }); }
 async function openAtlas(focus) {
   if (opening || studying || exchange || !Number.isFinite(window.introDone)) return;
   setMenu(false);
@@ -10124,7 +10184,7 @@ window.dog = dog;
 function frame(now) { const A = PLAYER.animal;
   if (studying || dog.open) { minimap.hide(); sounds.quiet(); last = now; requestAnimationFrame(frame); return; }
   const rdt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now;
-  const dt = benchDt(rdt);   // Crossing: 0 while paused
+  const dt = benchDt(rdt) * XRAY.slow;   // Crossing: 0 while paused. X-ray break moment: slowed while it plays
   prev.copy(camFoc);
   const previousYaw = A.state.yaw;
   activeField.fence?.(A.state,dt);
@@ -10184,6 +10244,7 @@ function frame(now) { const A = PLAYER.animal;
   if (dt > 0) { updateLong(dt); updateCart(dt); }
   if (dt > 0) pmxUpdate(dt);   // Pushmi transitions (Dev)
   camClose(dt);
+  wrecks?.update(A, rdt);   // the Vet Bill: marks, replay, bill (before the recorder keeps the frame)
   if (REC.pos < 0) pmPlanes(A);   // 1.8.16-Recorder: the cuts as they will be drawn, before the recorder keeps them
   recFrame(A, dt, rdt);   // Crossing recorder: keep this frame, or show a recorded one
   drawView(A);
@@ -10225,6 +10286,7 @@ setTimeout(() => {
     for (const t of ['click', 'keydown', 'pointerup']) window.addEventListener(t, () => setTimeout(refreshAvail, 0));
     window.horse.BENCH = BENCH; window.horse.REC = REC; window.horse.recGo = recGo; window.horse.benchStart = benchStart; window.horse.benchSnap = benchSnap;
     window.horse.INTRO = INTRO; window.introAudio = initAudio;
+    window.horse.wrecks = wrecks; window.horse.vetBills = vetBills; window.horse.barnBills = barnBills;
     // a moment for taps made while the build had the page busy to arrive, then start
     setTimeout(() => { introStart(PLAYER.animal); document.getElementById('loader').classList.add('done');
       window.introLate = () => { if (INTRO.gait < 0 && INTRO.orbit === -1) introStart(PLAYER.animal); };

@@ -1,0 +1,245 @@
+{
+ "fps": {
+  "gallop": [
+   59.8,
+   59.5,
+   240
+  ],
+  "trot-bump": [
+   60.0,
+   59.5,
+   195
+  ],
+  "fence": [
+   59.9,
+   59.5,
+   1605
+  ],
+  "clipped-jump": [
+   59.6,
+   59.5,
+   1296
+  ],
+  "mill": [
+   59.5,
+   59.5,
+   1575
+  ]
+ },
+ "trot-bump": {
+  "crash": {
+   "fall": false,
+   "violence": 0,
+   "part": "head",
+   "impact": 3.4
+  },
+  "bill": null
+ },
+ "fence": {
+  "crash": {
+   "fall": true,
+   "violence": 1,
+   "part": "head",
+   "impact": 11
+  },
+  "injuries": [
+   {
+    "bone": "Skull (cranium and facial bones)",
+    "kind": "fissure",
+    "side": null
+   },
+   {
+    "bone": "Proximal phalanx (P1, long pastern bone), hindlimb, right",
+    "kind": "contusion",
+    "side": "right"
+   },
+   {
+    "bone": "Proximal phalanx (P1, long pastern bone), forelimb, left",
+    "kind": "contusion",
+    "side": "left"
+   },
+   {
+    "bone": "Distal phalanx (P3, coffin bone), hindlimb, right",
+    "kind": "contusion",
+    "side": "right"
+   }
+  ],
+  "lines": [
+   [
+    "Fissure fracture, skull (facial crest and maxilla)",
+    860
+   ],
+   [
+    "Contusion, right proximal phalanx (P1), hindlimb",
+    110
+   ],
+   [
+    "Contusion, left proximal phalanx (P1), forelimb",
+    110
+   ],
+   [
+    "Contusion, right distal phalanx (P3, coffin bone), hindlimb",
+    110
+   ]
+  ],
+  "total": 2142,
+  "note": "Hand-walk him ten minutes a day. You, I would keep off him."
+ },
+ "onPeak": {
+  "rig": true,
+  "replayFrame": 53,
+  "injuries": [
+   {
+    "bone": "Skull (cranium and facial bones)",
+    "kind": "fissure",
+    "side": null
+   },
+   {
+    "bone": "Proximal phalanx (P1, long pastern bone), hindlimb, right",
+    "kind": "contusion",
+    "side": "right"
+   },
+   {
+    "bone": "Proximal phalanx (P1, long pastern bone), forelimb, left",
+    "kind": "contusion",
+    "side": "left"
+   },
+   {
+    "bone": "Distal phalanx (P3, coffin bone), hindlimb, right",
+    "kind": "contusion",
+    "side": "right"
+   }
+  ],
+  "signal": true
+ },
+ "clipped-jump": {
+  "crash": {
+   "fall": true,
+   "violence": 0.9446153846153845,
+   "part": "canR",
+   "impact": 10.34
+  },
+  "injuries": [
+   {
+    "bone": "Third metacarpal bone (cannon bone), right",
+    "kind": "comminuted",
+    "side": "right"
+   },
+   {
+    "bone": "Middle phalanx (P2, short pastern bone), forelimb, left",
+    "kind": "luxation",
+    "side": "left"
+   },
+   {
+    "bone": "Distal phalanx (P3, coffin bone), forelimb, left",
+    "kind": "fissure",
+    "side": "left"
+   },
+   {
+    "bone": "Third metacarpal bone (cannon bone), left",
+    "kind": "contusion",
+    "side": "left"
+   },
+   {
+    "bone": "Skull (cranium and facial bones)",
+    "kind": "contusion",
+    "side": null
+   }
+  ],
+  "lines": [
+   [
+    "Comminuted fracture, right third metacarpal bone (cannon)",
+    9360
+   ],
+   [
+    "Luxation, left proximal interphalangeal joint (pastern)",
+    2450
+   ],
+   [
+    "Fissure fracture, left distal phalanx (P3, coffin bone), forelimb",
+    860
+   ],
+   [
+    "Contusion, left third metacarpal bone (cannon)",
+    110
+   ],
+   [
+    "Contusion, skull (facial crest and maxilla)",
+    140
+   ]
+  ],
+  "total": 14640,
+  "note": "This one I'm framing."
+ },
+ "mill": {
+  "crash": {
+   "fall": true,
+   "violence": 1,
+   "part": "head",
+   "impact": 10.999999999961272
+  },
+  "injuries": [
+   {
+    "bone": "Skull (cranium and facial bones)",
+    "kind": "fissure",
+    "side": null
+   },
+   {
+    "bone": "Proximal phalanx (P1, long pastern bone), hindlimb, right",
+    "kind": "fissure",
+    "side": "right"
+   },
+   {
+    "bone": "Distal phalanx (P3, coffin bone), hindlimb, right",
+    "kind": "contusion",
+    "side": "right"
+   },
+   {
+    "bone": "Proximal phalanx (P1, long pastern bone), forelimb, right",
+    "kind": "contusion",
+    "side": "right"
+   },
+   {
+    "bone": "Third metatarsal bone (cannon bone), right",
+    "kind": "contusion",
+    "side": "right"
+   },
+   {
+    "bone": "Third metatarsal bone (cannon bone), left",
+    "kind": "contusion",
+    "side": "left"
+   }
+  ],
+  "lines": [
+   [
+    "Fissure fracture, skull (facial crest and maxilla)",
+    860
+   ],
+   [
+    "Fissure fracture, right proximal phalanx (P1), hindlimb",
+    860
+   ],
+   [
+    "Contusion, right distal phalanx (P3, coffin bone), hindlimb",
+    110
+   ],
+   [
+    "Contusion, right proximal phalanx (P1), forelimb",
+    110
+   ],
+   [
+    "Contusion, right third metatarsal bone (cannon)",
+    110
+   ],
+   [
+    "Contusion, left third metatarsal bone (cannon)",
+    110
+   ]
+  ],
+  "total": 5352,
+  "note": "Please stop riding into the mill."
+ },
+ "skip": "ok",
+ "examine": "Third metacarpal bone (cannon bone), right",
+ "errors": []
+}

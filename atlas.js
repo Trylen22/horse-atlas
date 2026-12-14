@@ -354,7 +354,17 @@ export async function createAtlas(back) {
       'Skull, orbit':'skull', 'Thoracic limb':'radius_ulna_l',
       'Skull, cheek teeth':'cheek_upper_l_4', 'Vertebral column, caudal vertebrae':'cd06'
     }[focus];
-    if(!id)return;
+    if(!id) {
+      // A bone by its name or id (the vet bill's lines): select it and frame it.
+      const m=focus && meshes.find(m=>m.bone.name===focus || m.bone.id===focus);
+      if(!m)return;
+      choice=m;
+      show('region');
+      m.row.parentElement.open=true;
+      m.row.scrollIntoView({block:'center'});
+      frame(m.bone.side==='right'?'Right':'Left',[m],true);
+      return;
+    }
     choice=meshes.find(m=>m.bone.id===id);
     show('region');
     choice.row.parentElement.open=true;

@@ -167,7 +167,7 @@ function contact(p,n,box,d) {
 function build(A) {
   const nodes=[], links=[], byName={};
   function add(name,bone,r,w,limit,offset) {
-    const n={bone,r,w,limit,offset,p:new V(),old:new V(),q:new Q(),pos:new V(),
+    const n={key:name,bone,r,w,limit,offset,p:new V(),old:new V(),q:new Q(),pos:new V(),
       rest:new Q(),axis:new V(),world:new Q(),joint:new V()};
     nodes.push(n);
     return byName[name]=n;
@@ -218,14 +218,19 @@ function build(A) {
   return {nodes,links,byName,offset:new V(),normal:new V(),goal:new V(),start:new V(),camera:new V()};
 }
 
-export function crash(A,boxes,{hit,part,speed:impact}) {
+export function crash(A,boxes,{hit,part,speed:impact},wild=false) {
   const s=A.state, f=s.flight, d=A.doll ??= build(A);
   d.time=d.acc=0;
+  d.wild=wild; d.yaw0=s.yaw; d.hits=[]; d.hold=false; d.down=1.85; d.deform=null; d.impact=impact;
   d.speed=s.v;
   d.offset.copy(A.B.body.position).setY(0);
   d.boxes=boxes.filter(box=>box[5]?.down==null && !(box===hit && hit[5]));
   d.hit=hit; d.part=part;
   d.fall=!hit[5] && impact>8.5;
+  // Wrecks: a canter into anything fixed goes down, and a front leg that
+  // catches a rail in the air takes the horse over it.
+  if (wild) d.fall=hit[5] ? !!f && impact>5.2 && !/^(hhoof|hpas|hcan|tib|fem)/.test(part) : impact>5;
+  d.violence=wild && d.fall ? MathUtils.clamp((impact-4.2)/6.5,0,1) : 0;
   d.severity=MathUtils.clamp(impact/7,.16,1);
   d.hind=/^(hhoof|hpas|hcan|tib|fem)/.test(part);
   face(A.group.position,hit,d.normal);
@@ -259,6 +264,7 @@ export function crash(A,boxes,{hit,part,speed:impact}) {
     n.old.z-=dt*(.35*(-speed*sn+impact*d.normal.z)+1.45*d.normal.z+lateral*c);
     n.old.y-=dt*(vy-roll*side);
   }
+  if (d.violence) launch(A,d,speed,vy,impact);
   for (const link of d.links) link.length=link.a.p.distanceTo(link.b.p);
   s.skid=s.spook=0;
   s.sliding=s.slidePend=s.turnTo=null;
@@ -270,7 +276,51 @@ export function crash(A,boxes,{hit,part,speed:impact}) {
   s.wind=0;
 }
 
+// Total 500 kg spread by inverse mass. Each particle keeps the whole
+// running velocity; the ones at the struck face lose their normal component
+// (restitution .15). The difference turns into pitch about the contact and
+// roll toward the struck side, both scaled by impact energy.
+const MASS=500, up=new V(0,1,0), axis=new V(), arm=new V(), spin=new V();
+function launch(A,d,speed,vy,impact) {
+  const s=A.state, c=Math.cos(s.yaw), sn=Math.sin(s.yaw), v=d.violence;
+  let inverse=0;
+  for (const n of d.nodes) inverse+=1/n.w;
+  for (const n of d.nodes) { n.m=MASS/(n.w*inverse); n.peak=0; n.scrape=0; n.scrapeN=null; n.rashed=false; n.grounded=n.p.y<=n.r+.01; n.wallPrev=null; }
+  const hit=d.hit, pivot=d.byName[d.part]?.p ?? d.byName.chest.p;
+  const run=new V(c,0,-sn).multiplyScalar(speed);
+  axis.crossVectors(d.normal,up).normalize();
+  // Pitch about the contact, roll toward the struck side, and a yaw that
+  // swings the hindquarters round (a jackknife), all growing with energy.
+  const pitch=(.3+.7*v)*(d.hind ? -.6 : 1), roll=d.sign*(1.6+3*v), yaw=d.sign*(.8+1.6*v);
+  const centre=d.byName.body.p;
+  for (const n of d.nodes) {
+    x.copy(run); x.y=vy+1.1*v;
+    // Distance in front of the struck face, along its outward normal. The
+    // struck end rebounds; the rest keeps a third of its speed into the
+    // obstacle (soft tissue and timber take the remainder).
+    const gap=(n.p.x-(d.normal.x>0?hit[1]:hit[0]))*d.normal.x+(n.p.z-(d.normal.z>0?hit[3]:hit[2]))*d.normal.z;
+    const vn=x.dot(d.normal);
+    if (vn<0) x.addScaledVector(d.normal,-vn*(gap<.75 ? 1.15 : .65));
+    arm.subVectors(n.p,pivot);
+    x.add(spin.copy(axis).multiplyScalar(pitch).cross(arm));
+    y.set(c,0,-sn);
+    arm.subVectors(n.p,centre);
+    x.add(spin.copy(y).multiplyScalar(roll).cross(arm));
+    x.add(spin.set(0,yaw,0).cross(arm));
+    // Loose limbs and the neck whip a little past the trunk.
+    if (!/^(body|chest|loin|hips)$/.test(n.bone.name) && n.w>=.65)
+      x.addScaledVector(run,.12*v).y+=.8*v*Math.random();
+    n.old.copy(n.p).addScaledVector(x,-dt);
+  }
+  const struck=d.byName[d.part];
+  if (struck) d.hits.push({name:d.part,node:struck,dv:impact,t:0,ground:false,box:hit,
+    p:struck.p.clone(),n:d.normal.clone(),
+    right:new V().subVectors(d.byName.scapR.p,d.byName.scapL.p).normalize()});
+}
+
+const MU=.85, before=new V();
 function step(d) {
+  if (d.violence) return wild(d);
   for (const n of d.nodes) {
     delta.subVectors(n.p,n.old).clampLength(0,dt*13);
     n.old.copy(n.p);
@@ -292,6 +342,73 @@ function step(d) {
       n.p.y=Math.max(n.r,n.p.y);
       for (const box of d.boxes) contact(n.p,n,box,d);
     }
+  }
+}
+
+// The wreck integrator: Coulomb friction on the turf instead of a flat
+// per-step damping, so momentum carries the body through a roll or a slide.
+// Contact corrections per step are the velocity change each particle takes
+// from the ground or a wall; the peaks feed the injury model.
+function wild(d) {
+  for (const n of d.nodes) {
+    delta.subVectors(n.p,n.old).clampLength(0,dt*14);
+    (n.v0 ??= new V()).copy(delta).divideScalar(dt);
+    n.old.copy(n.p);
+    if (n.p.y<=n.r+.004) {
+      const h=Math.hypot(delta.x,delta.z), lose=MU*9.81*dt*dt;
+      const k=h>lose ? (h-lose)/h : 0;
+      delta.x*=k; delta.z*=k;
+      if (h/dt>2.2) { n.scrape+=h; n.scrapeN=n.p.clone(); }
+    } else delta.multiplyScalar(.997);
+    n.p.add(delta);
+    n.p.y-=9.81*dt*dt;
+    n.hitV ??= new V(); n.hitV.set(0,0,0);
+    n.wall=null;
+  }
+  for (let pass=0;pass<6;pass++) {
+    for (const link of d.links) {
+      const {a,b,k,length,bend}=link;
+      delta.subVectors(b.p,a.p);
+      const len=delta.length()||1e-6;
+      const error=bend ? len-MathUtils.clamp(len,length*.72,length*1.22) : len-length;
+      delta.multiplyScalar(k*error/(len*(a.w+b.w)));
+      a.p.addScaledVector(delta,a.w);
+      b.p.addScaledVector(delta,-b.w);
+    }
+    for (const n of d.nodes) {
+      before.copy(n.p);
+      n.p.y=Math.max(n.r,n.p.y);
+      for (const box of d.boxes) {
+        const px=n.p.x, pz=n.p.z;
+        contact(n.p,n,box,d);
+        if (px!==n.p.x || pz!==n.p.z) n.wall=box;
+      }
+      n.hitV.add(before.subVectors(n.p,before));
+    }
+  }
+  // A horse can't rest on his back: the legs' weight takes him over onto a
+  // side. Once he has slowed, tip the dorsal marker off the vertical.
+  const {up:top,body}=d.byName, dorsal=top.p.y-body.p.y;
+  if (d.time>.9 && dorsal<-.1) {
+    x.set(top.p.x-body.p.x,0,top.p.z-body.p.z);
+    if (x.lengthSq()<1e-6) x.set(d.normal.z,0,-d.normal.x);
+    top.p.addScaledVector(x.normalize(),.0011);
+  }
+  const right=z.subVectors(d.byName.scapR.p,d.byName.scapL.p).normalize();
+  for (const n of d.nodes) {
+    // Impact speed: the approach velocity into the surface at first touch,
+    // not the solver's corrections (those also carry the joint constraints).
+    const onGround=n.p.y<=n.r+.004, dir=n.hitV.lengthSq()>1e-12 ? x.copy(n.hitV).normalize() : null;
+    let dv=0;
+    if (onGround && !n.grounded) dv=Math.max(0,-n.v0.y);
+    if (n.wall && n.wall!==n.wallPrev && dir) dv=Math.max(dv,-n.v0.dot(dir));
+    n.grounded=onGround; n.wallPrev=n.wall;
+    if (dv>2.2 && d.time>.02) {
+      d.hits.push({name:n.key,node:n,dv,t:d.time,ground:!n.wall,box:n.wall,p:n.p.clone(),
+        n:n.hitV.clone().normalize(),right:right.clone()});
+      if (d.hits.length>160) d.hits.splice(1,1);
+    }
+    n.peak=Math.max(n.peak,dv);
   }
 }
 
@@ -325,7 +442,7 @@ function fit(A,d,elapsed) {
       if (angle>n.limit) swing.slerp(identity,1-n.limit/angle);
       q.premultiply(swing);
     }
-    if (n.relaxed) q.slerp(n.relaxed,.84*ease(d.time,.12,.69));
+    if (n.relaxed) q.slerp(n.relaxed,d.violence ? .84*ease(d.time,d.down-.9,d.down) : .84*ease(d.time,.12,.69));
     q.copy(n.q.rotateTowards(q,elapsed*13));
     n.world.multiplyQuaternions(n.parent.world,q);
     if (n.child && n.w>=.65) {
@@ -351,6 +468,16 @@ function fit(A,d,elapsed) {
   A.B.ribs.scale.set(1-squash,1+squash,1+squash);
 }
 const identity=new Q();
+export function settled(d) {
+  const back=d.violence && d.byName.up.p.y-d.byName.body.p.y<-.1;
+  return d.time>1.85 && (d.time>5 || !moving(d) && !back);
+}
+function moving(d) {
+  if (d.time<1.85) return true;
+  let fast=0;
+  for (const n of d.nodes) fast=Math.max(fast,n.p.distanceTo(n.old)/dt);
+  return fast>.35;
+}
 
 // The skin follows rigid-length bones, so check the fitted pose too,
 // including during the transition back to folded IK legs.
@@ -358,7 +485,7 @@ function contain(A,d) {
   A.group.updateMatrixWorld(true);
   delta.set(0,0,0);
   for (const n of d.nodes) {
-    if (n===d.byName.tip && d.time>=1.85) continue; // get-up tail has its own ground solve
+    if (n===d.byName.tip && d.time>=d.down) continue; // get-up tail has its own ground solve
     if (n.offset) x.copy(n.offset).applyMatrix4(n.bone.matrixWorld);
     else x.setFromMatrixPosition(n.bone.matrixWorld);
     x.add(delta);
@@ -384,12 +511,21 @@ function gather(A,d) {
   }
 }
 
+// A fractured limb hangs at a wrong angle until the bill is closed:
+// extra rotation on the segment below the break, in the bone's frame.
+function deform(d) {
+  if (!d.deform) return;
+  for (const {bone,q} of d.deform) bone.quaternion.multiply(q);
+}
+
 export function tumble(A,elapsed,standPose) {
   const s=A.state, d=s.crash;
   const was=d.time;
   d.time+=elapsed;
-
-  const t=d.time-1.85;
+  // A wreck lies still until it has stopped moving and, while the bill is
+  // open (d.hold), for as long as it takes.
+  if (d.violence && d.fall && d.time>=d.down && (d.hold || d.time<5 && moving(d))) d.down=d.time+elapsed;
+  const t=d.time-d.down;
   if (!d.fall) {
     const u=d.time-d.land;
     const w=ease(d.time,0,d.land);
@@ -408,9 +544,10 @@ export function tumble(A,elapsed,standPose) {
     d.acc+=elapsed;
     while (d.acc>=dt) { step(d); d.acc-=dt; }
     fit(A,d,elapsed);
+    deform(d);
     contain(A,d);
   } else {
-    if (was<1.85) gather(A,d);
+    if (was<d.down) gather(A,d);
     const w=ease(t,0,.85);
     A.group.position.lerpVectors(d.start,d.goal,w);
     s.x=A.group.position.x; s.z=A.group.position.z;

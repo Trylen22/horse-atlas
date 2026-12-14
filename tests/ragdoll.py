@@ -38,6 +38,8 @@ def load(browser, manual=False):
         ''')
         route.fulfill(response=response, body=body)
 
+    # The gentle collisions (Wrecks: off); tests/vetbill.py covers the wrecks.
+    page.add_init_script("localStorage.setItem('horseAtlasWrecks','off')")
     if manual:
         page.route(URL, instrument)
     page.goto(URL)
