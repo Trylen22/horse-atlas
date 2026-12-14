@@ -386,6 +386,14 @@ function wild(d) {
       n.hitV.add(before.subVectors(n.p,before));
     }
   }
+  // A horse can't rest on his back: the legs' weight takes him over onto a
+  // side. Once he has slowed, tip the dorsal marker off the vertical.
+  const {up:top,body}=d.byName, dorsal=top.p.y-body.p.y;
+  if (d.time>.9 && dorsal<-.1) {
+    x.set(top.p.x-body.p.x,0,top.p.z-body.p.z);
+    if (x.lengthSq()<1e-6) x.set(d.normal.z,0,-d.normal.x);
+    top.p.addScaledVector(x.normalize(),.0011);
+  }
   const right=z.subVectors(d.byName.scapR.p,d.byName.scapL.p).normalize();
   for (const n of d.nodes) {
     // Impact speed: the approach velocity into the surface at first touch,
@@ -460,7 +468,10 @@ function fit(A,d,elapsed) {
   A.B.ribs.scale.set(1-squash,1+squash,1+squash);
 }
 const identity=new Q();
-export function settled(d) { return d.time>1.85 && (d.time>5 || !moving(d)); }
+export function settled(d) {
+  const back=d.violence && d.byName.up.p.y-d.byName.body.p.y<-.1;
+  return d.time>1.85 && (d.time>5 || !moving(d) && !back);
+}
 function moving(d) {
   if (d.time<1.85) return true;
   let fast=0;

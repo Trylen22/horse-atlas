@@ -34,26 +34,26 @@ function textures() {
   TEX.splat = canvasTex((g, w, h) => {
     g.translate(w / 2, h / 2);
     for (let i = 0; i < 26; i++) { const a = rnd() * 7, r = rnd() * 34;
-      g.fillStyle = `rgba(${84 + rnd() * 30},${8 + rnd() * 8},${10 + rnd() * 6},.9)`;
+      g.fillStyle = `rgba(${58 + rnd() * 26},${3 + rnd() * 5},${5 + rnd() * 4},.95)`;
       g.beginPath(); g.arc(Math.cos(a) * r, Math.sin(a) * r, 10 + rnd() * 22, 0, 7); g.fill(); }
     for (let i = 0; i < 46; i++) { const a = rnd() * 7, r = 50 + rnd() * 70, s = 1 + rnd() * 5;
-      g.fillStyle = `rgba(${70 + rnd() * 30},8,10,${.6 + rnd() * .4})`;
+      g.fillStyle = `rgba(${52 + rnd() * 26},4,6,${.7 + rnd() * .3})`;
       g.beginPath(); g.ellipse(Math.cos(a) * r, Math.sin(a) * r, s * 1.8, s, a, 0, 7); g.fill(); }
   });
   TEX.pool = canvasTex((g, w, h) => {
     g.translate(w / 2, h / 2);
     for (let i = 0; i < 40; i++) { const a = rnd() * 7, r = rnd() * 60;
-      g.fillStyle = `rgba(${62 + rnd() * 22},${6 + rnd() * 5},${8 + rnd() * 5},.85)`;
+      g.fillStyle = `rgba(${44 + rnd() * 18},${3 + rnd() * 4},${5 + rnd() * 4},.92)`;
       g.beginPath(); g.ellipse(Math.cos(a) * r, Math.sin(a) * r * .8, 30 + rnd() * 26, 24 + rnd() * 20, a, 0, 7); g.fill(); }
   });
   TEX.smear = canvasTex((g, w, h) => {
     for (let i = 0; i < 90; i++) { const y = h * (.3 + rnd() * .4), x = w * rnd() * .3;
-      g.strokeStyle = `rgba(${74 + rnd() * 40},${12 + rnd() * 14},${12 + rnd() * 10},${.25 + rnd() * .5})`;
+      g.strokeStyle = `rgba(${60 + rnd() * 34},${6 + rnd() * 10},${6 + rnd() * 8},${.35 + rnd() * .5})`;
       g.lineWidth = 1 + rnd() * 6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w * (.4 + rnd() * .5), y + (rnd() - .5) * 20); g.stroke(); }
   });
   // Road rash: hair scraped off in parallel tracks, raw pink-red underneath.
   TEX.rash = canvasTex((g, w, h) => {
-    g.fillStyle = 'rgba(168,104,92,.55)'; g.beginPath(); g.ellipse(w / 2, h / 2, w * .42, h * .3, 0, 0, 7); g.fill();
+    g.fillStyle = 'rgba(150,66,58,.75)'; g.beginPath(); g.ellipse(w / 2, h / 2, w * .42, h * .3, 0, 0, 7); g.fill();
     for (let i = 0; i < 70; i++) { const y = h * (.24 + rnd() * .52), x = w * (.1 + rnd() * .3);
       g.strokeStyle = rnd() < .6 ? `rgba(${150 + rnd() * 40},${50 + rnd() * 30},${44 + rnd() * 20},.8)` : 'rgba(96,20,18,.75)';
       g.lineWidth = 1 + rnd() * 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w * (.35 + rnd() * .3), y + (rnd() - .5) * 8); g.stroke(); }
@@ -116,20 +116,53 @@ export function createWrecks(o) {
     m.material.map = textures()[kind === 'pool' ? 'pool' : 'splat'];
     const y = ground(x, z), e = .25;
     _n.set(ground(x - e, z) - ground(x + e, z), 2 * e, ground(x, z - e) - ground(x, z + e)).normalize();
-    m.position.set(x, y + .012, z);
+    m.position.set(x, y + .03, z);   // at the base of the grass blades
     m.quaternion.setFromUnitVectors(Z, _n).multiply(_q.setFromAxisAngle(Z, Math.random() * 6.3));
     m.scale.setScalar(grow ? size * .25 : size);
     m.material.opacity = 1; m.visible = true;
     pools.live.push({ m, t: 0, grow: grow ? size : 0, life: 240 });
   }
+  // The skin point under a contact: among the vertices that follow this bone
+  // most, the one furthest out along the contact direction and closest to the
+  // line through the particle. (The collision spheres are not the coat.)
+  let byBone = null;
+  const _s = new T.Vector3(), _c = new T.Vector3(), _d = new T.Vector3();
+  function skinPoint(A, bone, centre, dir, out) {
+    const mesh = A.mesh, bones = mesh.skeleton.bones;
+    if (!byBone || byBone.mesh !== mesh) {
+      byBone = { mesh, lists: new Map() };
+      const si = mesh.geometry.attributes.skinIndex, sw = mesh.geometry.attributes.skinWeight;
+      for (let i = 0; i < si.count; i++) {
+        let k = 0; for (let j = 1; j < 4; j++) if (sw.getComponent(i, j) > sw.getComponent(i, k)) k = j;
+        const b = si.getComponent(i, k);
+        if (!byBone.lists.has(b)) byBone.lists.set(b, []);
+        byBone.lists.get(b).push(i);
+      }
+    }
+    const list = byBone.lists.get(bones.indexOf(bone));
+    if (!list) return null;
+    const step = Math.max(1, Math.floor(list.length / 1500));
+    let best = -Infinity;
+    for (let k = 0; k < list.length; k += step) {
+      mesh.getVertexPosition(list[k], _s).applyMatrix4(mesh.matrixWorld);
+      _d.subVectors(_s, centre);
+      const along = _d.dot(dir), across = _d.addScaledVector(dir, -along).length();
+      const score = along - 2.5 * across;
+      if (score > best) { best = score; out.copy(_s); }
+    }
+    return best > -Infinity ? out : null;
+  }
   function markCoat(A, node, n, w, h, kind) {
     const bone = node.bone, m = take('coat');
     m.material.map = textures()[kind];
-    world(A, _v.copy(node.p).addScaledVector(n, -(node.r + .012)), _v);
+    world(A, _c.copy(node.p), _c);
+    // outward, level frame -> world as in world()
+    const out = _n.copy(n).negate().transformDirection(_L.premultiply(A.group.matrixWorld)).normalize();
+    A.group.updateMatrixWorld(true);
+    if (!skinPoint(A, bone, _c, out, _v)) _v.copy(_c).addScaledVector(out, node.r);
+    _v.addScaledVector(out, .006);
     bone.add(m);
     bone.worldToLocal(m.position.copy(_v));
-    // face outward from the bone axis, in the bone's frame (level -> world as in world())
-    const out = _n.copy(n).negate().transformDirection(_L.premultiply(A.group.matrixWorld)).normalize();
     bone.getWorldQuaternion(_q).invert();
     out.applyQuaternion(_q);
     m.quaternion.setFromUnitVectors(Z, out).multiply(new T.Quaternion().setFromAxisAngle(Z, Math.random() * 6.3));
@@ -177,7 +210,7 @@ export function createWrecks(o) {
         e.v.y -= 9.81 * dt; e.m.position.addScaledVector(e.v, dt);
         const y = ground(e.m.position.x, e.m.position.z);
         if (e.m.position.y < y + .01) { e.m.visible = false; e.done = true;
-          if (Math.random() < .35) markGround(e.m.position.x, e.m.position.z, .05 + Math.random() * .08); }
+          if (Math.random() < .45) markGround(e.m.position.x, e.m.position.z, .12 + Math.random() * .14); }
       } else if (e.dust) {
         e.m.position.addScaledVector(e.v, dt);
         const k = Math.min(1, e.t / e.life);
@@ -231,16 +264,18 @@ export function createWrecks(o) {
       if (s[key]) continue;
       s[key] = true;
       // What a vet would actually find on the ground and the coat.
-      if (/^(nose|head)$/.test(i.part) && r >= 2) { spray(A, hit, 8, 2.2); markGround(hit.p.x, hit.p.z, .45); markCoat(A, d.byName.nose, hit.n, .1, .16, 'smear'); }
+      // Facial fractures bleed from the nose (epistaxis): spray, a stain where the head lands, a streak at the nostrils.
+      if (/^(nose|head)$/.test(i.part) && r >= 2) { spray(A, hit, 10, 2.2); markGround(hit.p.x, hit.p.z, .75); markCoat(A, d.byName.nose, hit.n, .11, .2, 'smear'); }
+      // A hard fracture or a skid on a limb takes the hair and skin over it.
+      if (r >= 3 && /[LR]$/.test(i.part) && i.kind !== 'open fracture') markCoat(A, hit.node, hit.n, .15, .11, 'rash');
       if (i.kind === 'open fracture') { spray(A, hit, 14, 3.2); markCoat(A, hit.node, hit.n, .09, .2, 'smear'); s.pool = hit.node; }
-      if (r >= 4 && i.kind !== 'open fracture' && !hit.ground) markCoat(A, hit.node, hit.n, .14, .1, 'rash');
       // Hair and blood on a wall; fence rails and posts are too thin to carry a mark.
       if (!hit.ground && hit.box && hit.dv > 6 && (hit.box[4] ?? Infinity) === Infinity && !hit.box.perimeter &&
           Math.min(hit.box[1] - hit.box[0], hit.box[3] - hit.box[2]) > .5) markWall(A, hit, hit.box);
     }
     // Slides: hair scraped off where he skidded on his side.
     for (const n of d.nodes) if (n.scrape > 1.1 && !n.rashed && n.r > .07 && s.phase === 'down') {
-      n.rashed = true; markCoat(A, n, _n.set(0, 1, 0), n.r > .3 ? .42 : .16, n.r > .3 ? .26 : .1, 'rash');
+      n.rashed = true; markCoat(A, n, new T.Vector3(0, 1, 0), n.r > .3 ? .3 : .12, n.r > .3 ? .2 : .08, 'rash');
       if (n.r > .3) markGround(n.p.x, n.p.z, .3);
     }
     s.injuries = assess(d.hits);
@@ -314,6 +349,9 @@ export function createWrecks(o) {
     if (REC.pos >= 0) recGo(REC.frames.length - 1);
     BENCH.speed = s.speed; BENCH.paused = s.paused;
     overlay(false);
+    // anything airborne that the live frame doesn't own any more
+    const owned = new Set(pools.live.map(e => e.m));
+    for (const m of [...pools.dust, ...pools.drops]) if (!owned.has(m)) m.visible = false;
   }
   function skip() {
     const s = api.state;
