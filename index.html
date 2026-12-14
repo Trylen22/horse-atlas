@@ -155,6 +155,7 @@
   #loader small { display: block; white-space: normal; font-size: .8em; opacity: .6; margin-top: .5em; letter-spacing: .02em; }
 </style>
 <link rel="stylesheet" href="play.css?v=20261213c">
+<link rel="stylesheet" href="minimap.css?v=20261213h">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -171,7 +172,8 @@
   "./landscape.js": "./landscape.js?v=20261213g",
   "./ragdoll.js": "./ragdoll.js?v=20261213c",
   "./registration.js": "./registration.js?v=20261213c",
-  "./sound.js": "./sound.js?v=20261213g",
+  "./sound.js": "./sound.js?v=20261213h",
+  "./minimap.js": "./minimap.js?v=20261213h",
   "./specimen.js": "./specimen.js?v=20261213c",
   "./world.js": "./world.js?v=20261213g"
 } }
@@ -256,6 +258,7 @@ document.addEventListener('pointerdown', e => {
     <div class="row">
       <button id="wire" class="pill">X-ray</button>
       <button id="sound" class="pill on">Sound</button>
+      <button id="music" class="pill on">Music</button>
     </div>
     <div class="row" id="mapRow">
       <button id="homeFarm" class="pill">Start at the farm</button>
@@ -554,6 +557,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { terrain } from './terrain.js';
 import { landscape } from './landscape.js';
 import { createSounds } from './sound.js';
+import { createMinimap } from './minimap.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { dayNight } from './daynight.js';
 // Multi-horse rewrite (M1): everything that belongs to one animal lives on its object. Today there is one,
@@ -8955,6 +8959,7 @@ function updateAnimal(A, dt) {
 /* ───────────────────────────── sound ───────────────────────────── */
 let actx = null, noiseBuf = null, master = null, soundOn = true;
 const sounds = createSounds();
+const minimap = createMinimap(region, document.getElementById('view'));
 function initAudio() {
   if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -9435,6 +9440,13 @@ wireBtn.addEventListener('click', toggleWire);
 { const b = document.getElementById('assist'), show = () => { b.classList.toggle('on', ASSIST); b.setAttribute('aria-pressed', ASSIST); };
   show(); b.addEventListener('click', () => { ASSIST = !ASSIST; show(); try { localStorage.setItem('horseAtlasAssist', ASSIST ? 'on' : 'off'); } catch (e) {} }); }
 soundBtn.addEventListener('click', () => { soundOn = !soundOn; soundBtn.classList.toggle('on', soundOn); if (soundOn) initAudio(); });
+{ // Music: the soft score under the ambience, remembered between visits
+  const b = document.getElementById('music'); let on = true;
+  try { on = localStorage.getItem('horseAtlasMusic') !== 'off'; } catch (e) {}
+  const set = v => { on = v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); sounds.music(on); };
+  set(on);
+  b.addEventListener('click', () => { set(!on); try { localStorage.setItem('horseAtlasMusic', on ? 'on' : 'off'); } catch (e) {} if (on) initAudio(); });
+}
 
 const keysDown = new Set();
 const syncSteer = () => { PLAYER.animal.state.steer = (keysDown.has('KeyA') || keysDown.has('ArrowLeft') ? 1 : 0) - (keysDown.has('KeyD') || keysDown.has('ArrowRight') ? 1 : 0); };
@@ -10006,6 +10018,11 @@ window.addEventListener('keydown', e => {
     if (exchange && ['Escape','Space','KeyE'].includes(e.code)) { e.preventDefault(); exchange.skip = true; }
     return;
   }
+  if ((e.code === 'KeyM' || (e.code === 'Escape' && minimap.open)) && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.matches('input:not([type=range]):not([type=checkbox]),textarea,[contenteditable]')) {
+    e.stopImmediatePropagation();   // M opens and closes the valley map; Escape closes it
+    if (!e.repeat) minimap.toggle(e.code === 'KeyM' ? undefined : false);
+    return;
+  }
   if (e.code === 'KeyE' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.matches('input:not([type=range]):not([type=checkbox]),textarea,[contenteditable]')) {
     e.stopImmediatePropagation();
     if (!e.repeat) examine.click();
@@ -10013,7 +10030,7 @@ window.addEventListener('keydown', e => {
 }, true);
 
 function frame(now) { const A = PLAYER.animal;
-  if (studying) { sounds.quiet(); last = now; requestAnimationFrame(frame); return; }
+  if (studying) { minimap.hide(); sounds.quiet(); last = now; requestAnimationFrame(frame); return; }
   const rdt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now;
   const dt = benchDt(rdt);   // Crossing: 0 while paused
   prev.copy(camFoc);
@@ -10043,6 +10060,7 @@ function frame(now) { const A = PLAYER.animal;
   // far shadows on a long horse: widen the shadow area to cover the whole body, not just the 3.6 m around the head
   // CX = Center X, CZ = Center Z, SX = Shadow X, SZ = Shadow Z, XZ = horse head position in XZ coords world
   daylight.update(rdt);
+  minimap.update(rdt, A.state);
   sounds.update(rdt, soundOn, daylight.night, Math.abs(A.state.v), !A.state.gait && Math.abs(A.state.v) < 0.1, region?.waterSound(hx,hz));
   let cx = sx, cz = sz, half = daylight.reach;
   if(region)half+=18*sstep(0,35,Math.max(Math.abs(hx)-52,Math.abs(hz)-36));

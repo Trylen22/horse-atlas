@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent / "assets/sound"
-LOOPS = {"amb_day", "amb_night", "wind"}
+LOOPS = {"amb_day", "amb_night", "wind", "music"}
 RATE = 44100
 
 def pcm(path):

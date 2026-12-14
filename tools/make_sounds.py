@@ -22,8 +22,9 @@ SFX = {
     "grunt":     ("a horse's short effort grunt and sharp exhale as it pushes off the ground, close", 0.8),
     "hoof_a":    ("one single heavy horse hoof thud on soft grass turf, one dull impact only, close, dry", 0.5),
     "hoof_b":    ("one single horse hoof step landing on damp grass and earth, one soft heavy thump only, close", 0.5),
-    "hoof_c":    ("one single hoofbeat on firm turf, low dull thud with a little grass rustle, one impact only", 0.5),
+    "hoof_c":    ("one single dull muffled thud of a bare hoof on soft grass, deep and low, no metal, no jingle, no tack, one impact only", 0.5),
     "land":      ("a heavy horse landing on grass after a jump, two quick deep thuds and a huff of breath", 1.2),
+    "music":     ("very soft warm ambient music, slow gentle pad swells with a few sparse felt piano notes, peaceful open countryside mood, no drums, no vocals, quiet background score", 22.0),
     "owl":       ("a single distant owl hooting twice at night, natural, nothing else", 3.0),
 }
 
