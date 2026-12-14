@@ -9,8 +9,10 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Parts, LAYERS } from './stage.js';
 import { loadHead } from './content.js';
 import { LAYER_SWATCH } from './materials.js';
+import { buildBody } from './skeleton.js';
+import { finish } from './bones.js';
 
-const VERSION = '20261213c', FULL = 'https://trylen22.github.io/canine-head-atlas/';
+const VERSION = '20261213d', FULL = 'https://trylen22.github.io/canine-head-atlas/';
 const V = T.Vector3, M = T.Matrix4, ss = T.MathUtils.smoothstep, lerp = T.MathUtils.lerp, clamp = T.MathUtils.clamp;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const LAYER_NAME = { bone: 'Bone', nv_sup: 'Nerves & vessels · superficial', nv_deep: 'Nerves & vessels · deep', ms_sup: 'Muscles & other · superficial', ms_deep: 'Muscles & other · deep' };
@@ -47,7 +49,7 @@ const VIEWS = { Head: [0.8, 0.32, -0.85], Left: [0.02, 0.1, -1], Right: [-0.02, 
 const layout = `
 <main>
   <article>
-    <canvas aria-label="The Lab's head: skull, nerves, vessels and muscles"></canvas>
+    <canvas aria-label="The Lab: skeleton, and the nerves, vessels and muscles of his head"></canvas>
     <div id="tags"></div>
     <header>
       <button id="return">← Back to the Lab</button>
@@ -74,7 +76,8 @@ const layout = `
     <p id="credits"><small>Skull and mandible: “Dog Skull” CT, NIH 3D Print Exchange 3DPX-000282 (public domain), scaled to a Labrador.
       Bone regions fitted from Cornell specimen CUHL 9 (Hooker et al. 2025, <i>MorphoMuseuM</i> 11(4), M3#1858/1859).
       Soft tissue: schematic study models after Evans &amp; de Lahunta and <i>Miller and Evans’ Anatomy of the Dog</i>.
-      The skull is fitted to this game model’s head, not to a real dog. Check against your course materials and cadaver.</small></p>
+      Body skeleton: modelled for this project from the standard descriptions (Evans &amp; de Lahunta), schematic in its detail.
+      The skull and skeleton are fitted to this game model, not to a real dog. Check against your course materials and cadaver.</small></p>
   </aside>
 </main>
 <button id="skip">Skip transition</button>`;
@@ -150,6 +153,18 @@ export async function createStudy({ source, back }) {
   const jawRest = inverseOf('head').clone().multiply(inverseOf('jaw').clone().invert()).invert();   // (the jaw in the head at rest), inverted
   stage.group.matrixAutoUpdate = false;
   scene.add(stage.group, shell);
+  // His body skeleton (skeleton.js): modelled bones laid out in the rig's bind pose, posed with his joints. They
+  // join the head's parts in the same stage, so layers, selection, picking and labels treat them alike.
+  const body = buildBody({ coat: sources[0], headFit: fitMatrix() });
+  await finish(() => new Promise(requestAnimationFrame));
+  const pins = new Map();                                                          // term id -> the anchor its label and camera use
+  for (const t of body.terms) { t.id = 'body-' + t.id; app.terms.push(t); app.byId.set(t.id, t); }
+  for (const p of body.parts) {
+    p.part = stage.addPart({ geometry: p.g, kind: p.kind, layer: 'bone', termId: 'body-' + (p.termId || p.id), name: 'body:' + p.id, tag: 'body' });
+    const id = p.part.termId, pin = pins.get(id);
+    if (!pin || /^cc6/.test(p.id)) { const a = { pos: new V(), normal: new V(), side: 'left', part: p.part, lateral: /l$/.test(p.id) ? 1 : /r$/.test(p.id) ? -1 : 0 }; pins.set(id, a); app.anchors.set(id, [a]); }
+  }
+  const skinM = new M(), groupInverse = new M();
   const frame0 = new M(), inverse = new M(), tmp = new M(), unit = { value: 0.1 }, fitM = fitMatrix(), q = new T.Quaternion(), s3 = new V(), p3 = new V();
   let jawAngle = 0;
   // Copy the pose he is frozen in. The study's ground frame is his own: origin at his feet, +z the way he faces.
@@ -167,6 +182,15 @@ export async function createStudy({ source, back }) {
     jawAngle = Math.atan2(Math.sin(jawAngle), Math.cos(jawAngle));
     jawM.copy(jawMatrix());
     for (const p of app.jawParts) stage.setMatrix(p, tmp.multiplyMatrices(jawM, p.base));
+    // the body skeleton, in the stage's (the head's) coordinates
+    const skin = [...skins.values()].find(k => k.from === rig);
+    body.pose(i => skinM.multiplyMatrices(skin.joints[i].matrixWorld, rig.boneInverses[i]));
+    groupInverse.copy(stage.group.matrix).invert();
+    for (const p of body.parts) stage.setMatrix(p.part, tmp.multiplyMatrices(groupInverse, p.world));
+    for (const a of pins.values()) {                                              // label and camera: from his side, or from above and the camera's side for the midline
+      a.pos.copy(a.part.sphere.center);
+      a.normal.set(a.lateral || side * 0.8, a.lateral ? 0.15 : 0.6, 0).normalize().transformDirection(groupInverse);
+    }
   }
   const jawM = new M(), jawMatrix = () => new M().makeTranslation(TMJ.x, TMJ.y, 0).multiply(new M().makeRotationZ(jawAngle - FIT.gape)).multiply(new M().makeTranslation(-TMJ.x, -TMJ.y, 0));
   const toWorld = (v, onJaw) => { if (onJaw) v.applyMatrix4(jawM); return v.applyMatrix4(stage.group.matrixWorld); };
@@ -218,7 +242,8 @@ export async function createStudy({ source, back }) {
     if (a) { n = a.normal.clone(); if (a.side === 'median' && Math.abs(n.z) < 0.3) n.z -= 0.5 * side; if (Math.abs(n.y) > 0.92) n.x += 0.12; n = dirWorld(n.normalize()).lerp(cur, 0.18).normalize(); }
     if (!r && a && a.outline) r = Math.max(0.28, a.outline.a * 1.6);
     // atlas units, as the atlas frames a term, then further back: here the point is to see where it lies in his head
-    const dist = (a && a.tag ? 0.62 : Math.min(2.2, Math.max(0.9, r ? r * 3.4 : 1.25))) * 1.75;
+    const whole = app.byId.get(id).body;                                           // a body bone: its size sets the distance
+    const dist = (a && a.tag ? 0.62 : Math.min(whole ? 3.2 : 2.2, Math.max(whole ? 0.5 : 0.9, r ? r * 3.4 : 1.25))) * 1.75;
     markView(null);
     fly(at, n, dist * unit.value / Math.min(1, camera.aspect * 1.25), false);
   }
@@ -303,7 +328,7 @@ export async function createStudy({ source, back }) {
   // ------------------------------------------------------------------------------------------------ catalogue
   const search = $('input'), regions = $('#regions'), rows = new Map(), layerButtons = new Map();
   const placedCount = app.terms.filter(t => app.placed(t.id)).length;
-  $('#count').textContent = `Labrador retriever · ${app.terms.length} terms as written in the list · ${app.built} structures on a CT skull`;
+  $('#count').textContent = `Labrador retriever · ${app.terms.length - body.terms.length} head terms as written in the list · ${app.built} structures on a CT skull · ${body.terms.length} body bones`;
   for (const k of LAYERS) {
     const b = document.createElement('button'); b.dataset.layer = k; b.title = LAYER_LONG[k];
     b.innerHTML = `<i style="background:${LAYER_SWATCH[k]}"></i>`; b.append(LAYER_NAME[k]);
@@ -372,7 +397,8 @@ export async function createStudy({ source, back }) {
     const note = document.createElement('p');
     note.textContent = !a && !parts.length ? 'Not placed yet: this term has no pin or structure in the model so far.'
       : !parts.length ? 'A place on the specimen: the ring marks its pin.'
-      : a && a.inside ? 'Inside the head. The rest is faded so it shows; the full atlas has a bisected view.' : '';
+      : a && a.inside ? 'Inside the head. The rest is faded so it shows; the full atlas has a bisected view.'
+      : t.body ? 'Body skeleton: a study model drawn from the standard descriptions and fitted to this dog, not a scan.' : '';
     if (note.textContent) facts.append(note);
     if (a || parts.length) {
       const actions = document.createElement('div'); actions.id = 'actions';
@@ -410,7 +436,7 @@ export async function createStudy({ source, back }) {
   }
   const gp = new V(), gt = new V(), sph0 = new T.Spherical(), sph1 = new T.Spherical(), target = new V();
   const api = {
-    reduced, fit, stage, app, camera, orbit, select, view, setLayer, pose, shellAlpha, plane,
+    reduced, fit, stage, app, camera, orbit, select, view, setLayer, pose, shellAlpha, plane, body, shell, renderer, scene,
     get selected() { return selected; }, get jawAngle() { return jawAngle; },
     refit(f) { Object.assign(FIT, f); fitM.copy(fitMatrix()); pose(); },          // for tuning the registration from the console
     // Which side of him the game camera is on (+1 his left), so the study opens from that side.

@@ -36,7 +36,7 @@ const limb = {
     const neck = squash(rod([0, 15, 0], [0, 3, 0.6], 5, 6.4), [0, 0, 0], [0.62, 1, 1]);
     const tubercle = union(1.5, ell([0, 3, 8.2], [2.8, 3.4, 3.4]), ell([-2.6, 4, 6.5], [1.8, 2.2, 2]));   // supraglenoid tubercle, coracoid process
     const body = union(3, blade, spine, neck, tubercle);
-    return { field: cut(1.2, body, ball([0, -8.6, 0.6], 9.6)), cell: [0.85, 1.5, 1.0], p: [2, 97, -6], d: [0, -6.5, 0.6] };
+    return { field: cut(1.2, body, ball([0, -8.6, 0.6], 9.6)), cell: [0.95, 1.8, 1.15], p: [2, 97, -6], d: [0, -6.5, 0.6] };
   },
   // Head centre at the origin, condyle at y = -100.
   humerus() {
@@ -92,20 +92,20 @@ const limb = {
     const base = union(2, box([0, -5, -0.5], [7.4, 5, 7.6], 3), ell([0, -4, -6.5], [4.6, 4.6, 3.2]));
     const shaft = oval([[0, -8, 0], [0, -45, 1.4], [0, -86, 0]], [5.6, 4.9, 5.8], 1.06, 0.84, 2);
     const head = union(1.2, rod([-4.6, -95.5, 0], [4.6, -95.5, 0], 5.6), ell([0, -96, -1.2], [1.7, 6.3, 6.2]));     // with its sagittal ridge
-    return { field: union(2.6, base, shaft, head), cell: 1.7, p: [0, 0, 0], d: [0, -100, 0] };
+    return { field: union(2.6, base, shaft, head), cell: 2.3, p: [0, 0, 0], d: [0, -100, 0] };
   },
   // Proximal and middle phalanx (the same plan, the middle one shorter and stouter when placed).
   phalanx() {
     const base = cut(1.5, union(2, ell([0, -9, 0], [16.5, 9.5, 13.5]), ell([-9, -8, -7], [5.5, 7, 5.5]), ell([9, -8, -7], [5.5, 7, 5.5])), rod([-16, 6.5, 0], [16, 6.5, 0], 12.5));
     const shaft = oval([[0, -14, 0], [0, -50, 1.5], [0, -84, 0]], [11.5, 8.6, 9.6], 1.18, 0.78, 3);
     const head = union(2, ell([-6.4, -94, 0], [5.6, 10, 10]), ell([6.4, -94, 0], [5.6, 10, 10]), rod([-5, -94, 0], [5, -94, 0], 8));
-    return { field: union(4, base, shaft, head), cell: 3.2, p: [0, 0, 0], d: [0, -96, 0] };
+    return { field: union(4, base, shaft, head), cell: 4.2, p: [0, 0, 0], d: [0, -96, 0] };
   },
   // Distal phalanx: the ungual crest round the base and the curved ungual process that carries the claw.
   ungual() {
     const crest = cut(2, union(3, ell([0, -11, 1], [16, 12, 19]), ell([0, -12, -15], [9, 9, 8])), rod([-16, 8, 0], [16, 8, 0], 13.5));   // with the flexor tubercle below
     const claw = oval([[0, -14, 3], [0, -45, 0], [0, -74, -11], [0, -98, -32]], [12, 9.5, 6.2, 2.2], 0.66, 1, 2);
-    return { field: union(5, crest, claw), cell: 2.8, p: [0, 0, 0], d: [0, -98, -32] };
+    return { field: union(5, crest, claw), cell: 3.4, p: [0, 0, 0], d: [0, -98, -32] };
   },
   // Sesamoid-sized: the patella, seen from the front an oval with a pointed apex below.
   patella() {
@@ -175,12 +175,12 @@ const limb = {
     const inward = z => { const t = Math.min(1, Math.max(0, (z - 4) / 30)), u = Math.max(0, z - 36) / 26; return -converge * t * t * (3 - 2 * t) + 7 * u * u; };
     wing = warp(union(2.5, wing, iliumBody), (x, y, z, o) => { const t = Math.min(1, Math.max(0, z - 14) / 44); o[0] = x - inward(z) + 0.016 * (y - 5) * (y - 5) * t - 0.4 * t; o[1] = y; o[2] = z; }, converge + 2);
     const rim = ell([-1.2, 0, 0], [6, 9.6, 9.6]);                                       // the bone the socket is sunk in
-    const ischBody = squash(rod([-0.5, 1, -5], [-0.5, 2.2, -23], 5.4, 4.2), [0, 1.5, 0], [0.8, 1, 1]);
+    const ischBody = squash(rod([-0.5, 1, -5], [-1.5, 2.2, -23], 6, 5), [0, 1.5, 0], [0.9, 1, 1]);
     const spine = ell([-1, 7.5, -9], [1.8, 2.6, 5.5]);                                  // ischiatic spine
-    const table = plate([[-mid, -20], [-10, -20.5], [1.5, -24], [4.5, -31], [4.5, -37.5], [-1, -39.5], [-9, -36], [-17, -33], [-mid, -30.5]], 1.7, { plane: 'xz', at: 0.4, r: 1.5 });
+    const table = plate([[-mid, 9], [-mid + 9, 8], [-mid + 11, -2], [-mid + 11, -12], [-11, -17], [1.5, -21], [4.5, -31], [4.5, -37.5], [-1, -39.5], [-9, -36], [-17, -33], [-mid, -30.5]], 1.8, { plane: 'xz', at: 0.4, r: 1.5 });
     const tuber = union(2, ell([1.5, 0.2, -36], [5.4, 3.6, 4.8]), rod([3.6, 0.4, -32], [-8, 0, -36], 3, 2.4));
-    const ischium0 = warp(union(2.4, table, tuber), (x, y, z, o) => { o[0] = x; o[1] = y - 0.012 * (x + mid) * (x + mid) + 6.5; o[2] = z; }, 9);     // the floor dips to the symphysis
-    const pubis0 = union(2.4, chain([[-3.5, -5.6, 5.5], [-12, -11, 6.5], [-mid + 1.6, -14.4, 5.5]], [3.9, 3, 2.9]),               // cranial ramus, from the socket to the symphysis
+    const ischium0 = warp(union(2.4, table, tuber), (x, y, z, o) => { o[0] = x; o[1] = y - 0.011 * (x + mid) * (x + mid) + 14 * Math.min(1, Math.max(0, (z + 14) / 20)) * Math.max(0, 1 - (x + mid) / 14) + 6.5; o[2] = z; }, 9);     // the floor dips to the symphysis
+    const pubis0 = union(2.4, chain([[-3.5, -5.6, 5.5], [-12, -11, 6.5], [-mid + 1.6, -14.4, 5.5]], [4.4, 3.6, 3.4]),               // cranial ramus, from the socket to the symphysis
       chain([[-mid + 1.8, -14.4, 5.5], [-mid + 1.6, -13.6, -8], [-mid + 1.6, -11.5, -21]], [2.8, 2.5, 2.7]),                      // along the symphysis
       ell([-9, -9, 8.5], [2.4, 2, 2.4]));                                               // iliopubic eminence
     let whole = union(2.6, wing, rim, ischBody, spine, ischium0, pubis0);
@@ -240,14 +240,14 @@ export const VERTEBRAE = {
     const tubercles = union(1, ell([0, 10.6, 1], [3, 1.8, 3.4]), ell([0, -10.4, -4.5], [2.6, 2, 3.2]));                 // dorsal and ventral tubercles
     let f = union(2.2, ring, wing, tubercles);
     f = cut(0.8, f, squash(rod([0, 0.6, -12], [0, 0.6, 12], 7.6), [0, 0, 0], [1.2, 1, 1]),                            // vertebral foramen
-      paired(union(0, ell([8.4, -1.5, 9.2], [5.2, 6.4, 5.6]),                                                          // cranial articular foveae
+      paired(union(0, ell([9.6, -1.5, 10], [4.2, 5.6, 4.2]),                                                          // cranial articular foveae
         rod([16.5, -8, 0.5], [16.5, 6, 0.5], 1.9),                                                                     // transverse foramen
         rod([20.5, -8, 9.8], [20.5, 4, 9.8], 2.6))));                                                                  // alar notch
-    return { field: place(f, scaleM(1.18, 1.18, 1.18)), cell: 1.3 };
+    return { field: place(f, scaleM(1.18, 1.18, 1.18)), cell: 1.5 };
   },
   // C2: long body with the dens in front, a long blade of a spinous process overhanging both ends.
   axis() {
-    const v = vertebra({ len: 40, bw: 10.5, bh: 6.8, canal: 6.2, arch: 0.8, cell: 1.3,
+    const v = vertebra({ len: 40, bw: 10.5, bh: 6.8, canal: 6.2, arch: 0.8, cell: 1.55,
       tp: { out: 12, down: 3, fwd: -14, r0: 3.6, r1: 2.2, y: 2 }, art: [14, 0.5, 3.8],
       median: [union(1.5, plate([[30, 16], [33.5, 23], [28, 28], [4, 31], [-17, 30.5], [-25.5, 24], [-22, 16]], 1.7, { plane: 'yz', r: 1.4 }),
         chain([[0, 23, 33.4], [0, 28, 28], [0, 31, 4], [0, 30.5, -17], [0, 24, -25.5]], [1.9, 2.1, 2.2, 2.3, 2.5])),
@@ -259,14 +259,14 @@ export const VERTEBRAE = {
   // C3 to C7: i = 3..7. Long bodies, low spines that rise toward C7, two-pronged transverse processes.
   cervical(i) {
     const t = (i - 3) / 4, len = lerp(30, 21, t), sp = [3.5, 5, 7.5, 11, 19][i - 3];
-    return vertebra({ len, bw: 10.5, bh: 7, canal: 6.4, arch: 0.72, archW: 1.3, cell: 1.3,
+    return vertebra({ len, bw: 10.5, bh: 7, canal: 6.4, arch: 0.72, archW: 1.3, cell: 1.6,
       sp: { h: sp, len: lerp(11, 9, t), lean: -0.25, top: lerp(6, 5, t), thick: 1.6, z0: -len * 0.1 },
       art: [17, 3, 4.4],
       extras: i === 6
         ? [squash(rod([9, -2, 2], [19, 5, -9], 3.2, 2.5), [9, -2, 2], [1, 0.7, 1]),                                  // dorsal tubercle
            plate([[-len * 0.42, -2], [len * 0.3, -3.5], [len * 0.46, -15], [-len * 0.2, -19], [-len * 0.5, -15]], 1.6, { plane: 'yz', at: 12, r: 1.3 })]   // the broad ventral lamina of C6
         : i === 7 ? [squash(rod([9, 1, 0], [23, 0.5, -1.5], 3.6, 2.6), [9, 1, 0], [1, 0.7, 1.4])]
-        : [squash(rod([9, -1, 4], [17, -10, len * 0.44], 3.3, 2.4), [9, -1, 4], [1, 0.8, 1]), squash(rod([9, 0, -2], [22, 2, -len * 0.5], 3.4, 2.5), [9, 0, -2], [1, 0.75, 1])],
+        : [squash(rod([9, -1, 4], [17, -10, len * 0.44], 3.6, 2.8), [9, -1, 4], [1, 0.8, 1.6]), squash(rod([9, 0, -2], [22, 2, -len * 0.5], 3.8, 3), [9, 0, -2], [1, 0.7, 1.6])],
       median: [ell([0, -7, 0], [1.4, 1.6, len * 0.36])] });
   },
   // T1 to T13: i = 1..13. Short bodies, tall spines sloping caudally over the withers, upright from T11 (the
@@ -274,7 +274,7 @@ export const VERTEBRAE = {
   thoracic(i) {
     const h = [48, 52, 48, 42, 36, 31, 27, 23, 19.5, 16.5, 13.5, 13.5, 14][i - 1], lean = [0.3, 0.42, 0.52, 0.6, 0.66, 0.7, 0.72, 0.72, 0.68, 0.56, 0.06, -0.12, -0.16][i - 1];
     const len = lerp(17, 21, (i - 1) / 12), late = i >= 11;
-    return vertebra({ len, bw: lerp(10, 11, (i - 1) / 12), bh: 7, canal: 4.8, arch: 0.8, archW: 1.15, cell: 1.15,
+    return vertebra({ len, bw: lerp(10, 11, (i - 1) / 12), bh: 7, canal: 4.8, arch: 0.8, archW: 1.15, cell: 1.45,
       sp: { h, len: late ? len * 0.72 : 12, lean, top: late ? len * 0.6 : 8, thick: 1.6, z0: late ? -1 : -len * 0.16 },
       tp: { out: late ? 5 : lerp(11, 7, (i - 1) / 9), down: -1.5, fwd: 0, r0: 3.4, r1: 2.9, flat: 0.85, y: 9 },
       art: [6, 1.2, 2.4],
@@ -284,9 +284,9 @@ export const VERTEBRAE = {
   // out, forward and down.
   lumbar(i) {
     const t = (i - 1) / 6, len = [25, 26.5, 28, 29, 29.5, 29, 24][i - 1], out = [15, 19, 23, 26.5, 29, 30, 25][i - 1];
-    return vertebra({ len, bw: lerp(11.5, 13.5, t), bh: 7.6, canal: lerp(5, 5.8, t), arch: 0.8, archW: 1.2, cell: 1.25,
+    return vertebra({ len, bw: lerp(11.5, 13.5, t), bh: 7.6, canal: lerp(5, 5.8, t), arch: 0.8, archW: 1.2, cell: 1.55,
       sp: { h: [15, 16, 17, 17.5, 17.5, 16.5, 13][i - 1], len: len * 0.7, lean: -0.2, top: len * 0.5, thick: 1.6, z0: -1 },
-      tp: { out, down: out * 0.5, fwd: out * 0.56, r0: 3.6, r1: 2.8, flat: 0.42, y: 4, broad: 2.3 },
+      tp: { out, down: out * 0.5, fwd: out * 0.56, r0: 4, r1: 3.2, flat: 0.6, y: 4, broad: 2.1 },
       art: [9, 2.4, 3.1, 2.2],
       extras: [rod([9, 14, len * 0.3], [11.4, 18.5, len * 0.56], 2.3, 1.7), ...(i < 6 ? [rod([8.5, 8.5, -len * 0.3], [11.5, 8.5, -len * 0.62], 1.7, 1)] : [])] });
   },
@@ -300,7 +300,7 @@ export const VERTEBRAE = {
     let f = union(2.2, body, arch, wing, crest, artic);
     f = cut(0.8, f, chain([[0, 7.2, 26], [0, 6, 0], [0, 3.6, -26]], [4.6, 3.6, 2.6]),
       paired(union(0, rod([7.4, -8, 4.4], [8.4, 14, 4.4], 2), rod([6.4, -8, -7.6], [7, 14, -7.6], 1.7))));
-    return { field: f, cell: 1.2 };
+    return { field: f, cell: 1.5 };
   },
   // Caudal vertebrae: i = 1..n. The first few are small complete vertebrae; the arch and processes fade and the
   // rest are rods, waisted in the middle, growing shorter and finer to the tip.
@@ -308,7 +308,7 @@ export const VERTEBRAE = {
     const t = (i - 1) / (n - 1), len = i < 6 ? lerp(15, 21, (i - 1) / 5) : lerp(21, 9, (i - 6) / (n - 6)), r = lerp(6.4, 2.1, Math.pow(t, 0.8));
     if (i <= 4) {
       const k = (i - 1) / 3;
-      return vertebra({ len, bw: r * 1.15, bh: r, canal: lerp(2.6, 1.6, k), wall: 1.6, arch: 0.7, cell: 0.85,
+      return vertebra({ len, bw: r * 1.15, bh: r, canal: lerp(2.6, 1.6, k), wall: 1.6, arch: 0.7, cell: 1.05,
         sp: { h: lerp(5.5, 2.5, k), len: len * 0.4, lean: -0.3, top: len * 0.25, thick: 1.2 },
         tp: { out: lerp(13, 8, k), down: 1, fwd: -lerp(5, 3, k), r0: 2.3, r1: 1.5, flat: 0.5, y: 0.5 },
         art: [3.6, 1.4, 1.5] });
@@ -317,7 +317,7 @@ export const VERTEBRAE = {
     const parts = [rod([0, 0, -hz + r], [0, 0, hz - r], r * 0.72), ell([0, 0, hz - r * 0.8], [r * 1.08, r * 1.05, r * 0.95]), ell([0, 0, -hz + r * 0.8], [r * 1.08, r * 1.05, r * 0.95])];
     if (bump > 0) parts.push(paired(union(0.6, ell([r * 1.25, 0, -hz * 0.45], [r * (0.5 + 0.9 * bump), r * 0.4, r * 0.9]), ell([r * 0.7, r * 0.8, hz * 0.6], [r * 0.4, r * (0.3 + 0.5 * bump), r * 0.6]))),
       ell([0, r * 0.85, -hz * 0.2], [r * 0.35, r * (0.25 + 0.5 * bump), hz * 0.5]));
-    return { field: union(r * 0.5, ...parts), cell: Math.max(0.4, r * 0.3) };
+    return { field: union(r * 0.5, ...parts), cell: Math.max(0.5, r * 0.4) };
   },
   // A sternebra: a short rod, swollen where it meets the next. first: the manubrium; last: the xiphoid process.
   sternebra(len, r, kind) {
@@ -329,17 +329,27 @@ export const VERTEBRAE = {
 };
 
 // ---------------------------------------------------------------------------------------------------- geometry
-const cache = new Map();
-// The mesh of a bone, built once: geometry('humerus'), geometry('thoracic', 4), geometry('carpal', 'radial').
+const cache = new Map(), jobs = [];
+// The mesh of a bone: geometry('humerus'), geometry('thoracic', 4), geometry('carpal', 'radial'). The landmarks
+// (userData.p, .d) are there at once; the surface itself is meshed by finish(), so a caller can spread that work
+// over several frames.
 export function geometry(kind, ...args) {
   const key = kind + ':' + args.join(',');
   if (cache.has(key)) return cache.get(key);
   let def;
   if (kind.startsWith('coxal:')) { const k = 'coxal-set:' + args.join(','); if (!cache.has(k)) cache.set(k, limb.coxal(...args)); def = cache.get(k)[kind.slice(6)]; }
   else def = limb[kind] ? limb[kind](...args) : VERTEBRAE[kind](...args);
-  const c = def.cell, q = quality.cell;
-  const g = mesh(def.field, { cell: typeof c === 'number' ? c * q : c.map(v => v * q), scale: BAKE });
+  const g = new THREE.BufferGeometry();
   g.userData = { p: def.p, d: def.d, patella: def.patella };
+  jobs.push(() => {
+    const c = def.cell, q = quality.cell, m = mesh(def.field, { cell: typeof c === 'number' ? c * q : c.map(v => v * q), scale: BAKE });
+    g.setAttribute('position', m.attributes.position); g.setAttribute('normal', m.attributes.normal); g.setIndex(m.index);
+  });
   cache.set(key, g);
   return g;
+}
+// Mesh what geometry() has promised. `pause` (optional) is awaited whenever `budget` ms have gone by.
+export async function finish(pause, budget = 10) {
+  let t = performance.now();
+  while (jobs.length) { jobs.shift()(); if (pause && performance.now() - t > budget) { await pause(); t = performance.now(); } }
 }
