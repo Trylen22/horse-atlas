@@ -62,7 +62,7 @@ const petal=fade(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}
 const far=fade(new T.MeshLambertMaterial(),265,346);
 
 // Build a sprig once, then scatter it in large drifts.
-function sprig() {
+function sprig(spike=false) {
   const pos=[],colors=[];
   function tri(a,b,c,light) {
     pos.push(...a,...b,...c);
@@ -73,6 +73,14 @@ function sprig() {
     const base=[x,h,z];
     tri([x-.04,0,z],[x+.005,0,z],base,.16);
     tri([x,h*.43,z],[x-.09,h*.56,z+.04],[x-.14,h*.79,z+.07],.32);
+    if(spike) {
+      for(let j=0;j<10;j++) {
+        const l=.11-j*.007,a=j*2.4,w=x+l*Math.cos(a),v=z+l*Math.sin(a),b=h-.42+j*.047;
+        tri([x,b,z],[w-l*.38,b+.065,v],[w+l*.38,b+.096,v+.039],1.4);
+        tri([x,b,z],[w,b+.083,v-.047],[w,b+.083,v+.047],.9);
+      }
+      continue;
+    }
     function rim(k,r,dy){
       const a=k*Math.PI/5;
       return [x+r*Math.cos(a),h+dy,z+r*Math.sin(a)];
@@ -88,7 +96,7 @@ function sprig() {
   g.computeVertexNormals();
   return g;
 }
-forms.sprig=sprig();
+forms.sprig=sprig();forms.spike=sprig(true);
 
 // Hand-drawn branch fans and loose leaf clusters, with internal shading. A
 // rotating silhouette stays in place at all ranges; near it gains crossing
@@ -213,6 +221,7 @@ export function scenery(scene,random) {
          Math.abs(x+96)<10 && Math.abs(z+1024)<43 || Math.hypot(x+1040,z+2360)<17 || Math.abs(x-480)<34 && z<-1970 && z>-2190)continue;
       const wood=forest(x,z),field=meadow(x,z),grove=noise(x,z,46);
       const water=bank(x,z);
+      if(Math.hypot(x-480,z+2330)<37 || Math.abs(x-480)<7 && z<-2180 && z>-2240)continue;
       const chance=(.012+.37*ramp(.46,.84,grove)+wood*.61)*(1-ramp(.12,.58,field));
       if(water<.9||r()>chance || trailDistance(x,z)<4.9 || ground(x,z)>152)continue;
       const needle=r()<.49+wood*.61;
@@ -258,19 +267,34 @@ export function scenery(scene,random) {
     for(const {x,z,y,w,h,c,needle} of trees) {
       trunk.part('pole',x,y+h*.26,z,h*.024,h*.55,h*.024,0x594331);
       for(let l=0;l<3;l++)(needle?conifer:broad).part('leaves',x,y,z,w,h,w,c,0,x+l*1.047);
-      if(!needle && Math.abs(x-757)<80 && Math.abs(z+471)<62)
-        for(let l=0;l<24;l++)trunk.part('rock',x+1.9*Math.sin(l),y+2.4+r()*1.6,z+1.9*Math.cos(l),.12,.14,.12,0xca3920);
+      const apple=!needle && Math.abs(x-757)<80 && Math.abs(z+471)<62;
+      if(apple || !needle && h>10) {
+        const w=apple?.28:.4;
+        trunk.part('pole',x,y+1,z,w,2.3,w,0x513629);
+        for(let i=0;i<6;i++){
+          const a=i*2.4+x,l=h*.39;
+          trunk.part('pole',x+l*.36*Math.cos(a),y+h*.35,z-l*.36*Math.sin(a),w*.54,l,w*.53,0x563c2a,-.87,a);
+          trunk.part('pole',x+.44*Math.cos(a),y+.41,z-.44*Math.sin(a),w*.47,1.26,w*.45,0x65422e,-2,a);
+        }
+      }
+      if(apple)for(let l=0;l<34;l++) {
+        const a=l*2.4,d=h*(.169+r()*.18),v=y+h*(.46+r()*.26);
+        trunk.part('rock',x+d*Math.sin(a),v,z+d*Math.cos(a),.117,.129,.11,l%4?0xcd331b:0xee8a24);
+      }
     }
-    const lush=meadow(x0+48,z0+48)>.12;
+    const glade=Math.hypot(x0+48-480,z0+48+2330)<162;
+    const lush=glade || meadow(x0+48,z0+48)>.12;
     for(let k=0;k<(lush?8200:1100);k++) {
       if(k%560===559)yield;
       const x=x0+r()*SIZE,z=z0+r()*SIZE;
       if(Math.abs(x)<53 && Math.abs(z)<36 || trailDistance(x,z)<1.9 || bank(x,z)<.1 || inPass(x,z))continue;
       const drift=noise(x+12,z-7,8);
       if(drift<.36 || forest(x,z)>.74) continue;
-      const tint=noise(x,z,17),h=.26+r()*.38;
-      const c=tint<.39?0xffbd28:tint<.49?0xfff6db:tint<.67?0x9771ff:0xff584a;
-      flowers.part('sprig',x,ground(x,z)-.03,z,h,h,h,c,0,r()*6);
+      const tint=noise(x+3*Math.sin(z*.23),z,13)+.18*(r()-.5),h=.28+r()*.41;
+      const spire=lush && drift>.58 && tint>.43;
+      const c=glade?(spire?0xba94ff:r()<.54?0xffede6:0xf692ae):
+        tint<.32?0xffb116:tint<.46?0xfff4cc:tint<.61?0x9477ff:tint<.7?0xf25c86:0xff4732;
+      flowers.part(spire?'spike':'sprig',x,ground(x,z)-.03,z,h,spire?h*1.65:h,h,c,0,r()*6);
     }
     for(const b of [trunk,flowers,conifer,broad])b.finish();
     for(const mesh of g.children) {
