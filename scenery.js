@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {SIZE} from './terrain.js';
-import {solid,release,ground,noise,ramp,bank,forest,meadow,trailDistance,inPass} from './valley.js';
+import {solid,release,ground,noise,ramp,bank,forest,meadow,trailDistance,inPass,trails} from './valley.js';
 
 // All chunks borrow these shapes. Release instance buffers on eviction, never
 // dispose the shared geometries, textures or shader programs with a chunk.
@@ -204,7 +204,19 @@ function treeLine(scene,random,map) {
 export function scenery(scene,random) {
   const pine=canopy(random,true),oak=canopy(random,false);
   treeLine(scene,random,pine.bill.map);
-  const cells=new Map();
+  const cells=new Map(),markers=[];
+  // Place painted blazes along each route using the local trail tangent.
+  for(const path of trails) {
+    let stretch=120;
+    for(let k=1;k<path.length;k++){
+      const [a,b]=path[k-1],[u,v]=path[k],d=Math.hypot(u-a,v-b);
+      stretch+=d;
+      if(!d || stretch<235)continue;
+      const x=u+4.9*(b-v)/d,z=v+4.9*(u-a)/d;
+      if(bank(x,z)<10 || trailDistance(x,z)<4 || Math.hypot(x,z)<90)continue;
+      markers.push([x,z,Math.atan2(b-v,u-a)]);stretch=0;
+    }
+  }
   function stands(i,j) {
     const group=new T.Group(), trees=[],r=random((i+87)*7919+j*1301);
     const conifer=builder(group,pine.bill),broad=builder(group,oak.bill),stone=builder(group,far);
@@ -255,6 +267,56 @@ export function scenery(scene,random) {
         stone.part('disc',x,y+.7,z,.83,1.59,.83,0xd49a46,Math.PI/2);
         for(const s of [-1,1])stone.part('disc',x+s*.46,y+.7,z,.839,.047,.839,0x896440,Math.PI/2);
       }
+    }
+    // Remnants of former fields. Keep the grass verges and the full width
+    // of every bridle path clear, including where the old walls cross them.
+    const cx=x0+48,cz=z0+48;
+    if(r()<.49 && cz<85 && cz>-1990 && Math.abs(cx)<1360 &&
+       meadow(cx,cz)<.35 && forest(cx,cz)<.68 && Math.hypot(cx,cz)>142 &&
+       Math.hypot(cx-757,cz+471)>151 && Math.hypot(cx+904,cz+612)>98 &&
+       Math.hypot(cx,cz+560)>120) {
+      const wall=r()>.57,across=r()<.5;
+      let prior;
+      for(let l=0;l<25;l++) {
+        const x=cx+(across?l*3-36:0),z=cz+(across?0:l*3-36),y=ground(x,z);
+        if(bank(x,z)<11 || trailDistance(x,z)<6 || noise(x,z,46)>.56 || r()<.08) {
+          prior=null;continue;
+        }
+        if(!wall)stone.box(x,y+.63,z,.17,1.39,.17,0x845735,r()*.15-.075);
+        if(prior && Math.abs(y-prior.y)<1.35) {
+          const u=(x+prior.x)/2,v=(z+prior.z)/2,h=(y+prior.y)/2;
+          const a=Math.atan((y-prior.y)/3),b=across?0:-Math.PI/2;
+          if(wall) {
+            for(let j=0;j<4;j++)for(let k=-1;k<=1;k++) {
+              const f=k+.18*(j%2);
+              stone.box(u+f*Math.cos(b),h+.24*j+f*Math.sin(a),v-f*Math.sin(b),
+                .986,.27,.62-j*.073,j===3 && r()<.29?0x74773e:r()<.5?0x8b8372:0x646357,a,b);
+            }
+          } else for(const k of [.52,1.07])stone.box(u,h+k,v,3.08/Math.cos(a),.14,.093,0xa87748,a,b);
+          solid(group,u,v,across?3:.32,across?.32:3,wall?.85:1.16);
+        }
+        prior={x,y,z};
+      }
+    }
+    if(forest(cx,cz)<.25 && meadow(cx,cz)<.2 && cz<-120 && cz>-1890 &&
+       ground(cx,cz)<91 && bank(cx,cz)>7 && trailDistance(cx,cz)>9 &&
+       Math.hypot(cx-757,cz+471)>138 && Math.hypot(cx+904,cz+612)>84 && r()<.33)
+      tree(cx,cz,12+r()*6,false,0x678537);
+    for(const [x,z,a] of markers)if(x>=x0 && x<x0+SIZE && z>=z0 && z<z0+SIZE) {
+      const y=ground(x,z);
+      stone.box(x,y+1.14,z,.168,2.42,.165,0x694128);
+      stone.box(x,y+2.34,z,.21,.094,.21,0xa56b38);
+      stone.box(x,y+1.93,z,1.63,.364,.235,0x764124,0,a);
+      for(const s of [-1,1]) {
+        const offset=(u,v)=>[x+u*Math.cos(a)+v*Math.sin(a),z-u*Math.sin(a)+v*Math.cos(a)];
+        const [u,v]=offset(0,s*.123);
+        stone.box(u,y+1.93,v,1.08,.044,.019,0xffde9d,0,a);
+        for(const d of [-1,1]) {
+          const [i,j]=offset(.433,s*.123);
+          stone.box(i,y+1.93+d*.059,j,.267,.046,.021,0xffde9d,-d*.53,a);
+        }
+      }
+      solid(group,x,z,.17,.17);
     }
     for(const b of [stone,conifer,broad])b.finish();
     scene.add(group);

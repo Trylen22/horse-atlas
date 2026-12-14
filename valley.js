@@ -85,6 +85,13 @@ export function ground(x,z) {
     +19*hill(x,z,190,-294,147,238)+highland*(55+32*noise(x,z,175)+9*rock)
     +95*hill(x,z,-1040,-2360,440,346)+72*hill(x,z,-295,-2500,540,204)
     +ramp(-183,193,wall)*(56+365*rock-158*folds)+ramp(300,730,z)*(80+160*rock);
+  // Shallow branching cuts in the foothill pastures. Ease them out before
+  // the marshes, where even a small depression would become open water.
+  if(y>4 && z<-90 && z>-1980) {
+    const rill=abs(noise(x+9*sin(z*.043),z,123)-.46);
+    y-=3.14*ramp(4,12,y)*ramp(.078,0,rill)*ramp(-90,-180,z)*ramp(-1980,-1910,z)
+      *(1-meadow(x,z))*ramp(108,186,Math.hypot(x-757,z+471));
+  }
   // Ring of granite around the hanging pasture. A winding cleft is roofed with stone.
   if(z<-1980 && abs(x-480)<410) {
     const rim=Math.hypot((x-480)*1.05,(z+2330)*.86);

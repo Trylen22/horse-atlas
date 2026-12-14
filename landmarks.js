@@ -488,7 +488,7 @@ function forest(site,r) {
   `,'f*f',true);
   const pollen=motes(site,dust,'p.x+=sin(k+t*.62);p.y+=.52*cos(k+t);','f',true);
   return (t,now)=>{
-    shafts(t,.054*now.day,0xffedab,now.light);
+    shafts(t,.146*now.day,0xffedab,now.light);
     pollen(t,.65*now.day,0xfce692);
   };
 }
@@ -693,9 +693,9 @@ function hidden(site,r) {
     const u=x-.34+d*cos(a),v=z-d*sin(a);
     part('pole',x+cos(a),y+.12,z-sin(a),.28,2.4,.32,0x5c4c38,-1.78,a);
     part('pole',x-.34+.5*d*cos(a),y+2.12+.5*h,z-.5*d*sin(a),.32,Math.hypot(h,d)+.52,.33,0x685342,-Math.atan2(d,h),a);
-    for(let j=0;j<82;j++) {
+    for(let j=0;j<134;j++) {
       const b=j*2.4,l=r()**.61*2.82;
-      part('rock',u+l*cos(b),y+h+3-l*.42+r()*.83,v+l*sin(b),.71,.54,.79,
+      part('rock',u+l*cos(b),y+h+3-l*.42+r()*.83,v+l*sin(b),.52,.43,.53,
         [0xf0c8ba,0xeea598,0xffe1d9,0xffeee1,0xa96368][j%5],r(),b);
     }
   }
@@ -704,7 +704,7 @@ function hidden(site,r) {
     const a=i*2.4,d=1+r()**1.5*83,u=d*cos(a),v=d*sin(a),h=ground(480+u,v-2330);
     sparks.push([u,h+.43+r()*2.5,v,.088,.088,i*.37]);
     if(i<430)petals.push([x+r()*18-9,y,v*.11+z,.059,.036,i*.048]);
-    if(i<390)part('rock',u,h+.05,v,.29,.28,.32,0x889649,r(),a);
+    if(i<190)for(let j=0;j<6;j++)part('pole',u+.17*cos(j),h+.16,v-.17*sin(j),.072,.52,.033,0x87973b,-.92,j);
   }
   finish(true);
   const drift=motes(site,petals,'p.y+=7.*fract(k-t*.085);p.x+=sin(t+k)*1.6;p.z+=1.3*cos(t*.74+k);','f');
