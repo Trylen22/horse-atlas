@@ -28,7 +28,7 @@ const LINES={
   gone:["Yeah. Keep going."],
   leave:["Tell Walt he still owes me.","And stay off my bridge."],
 };
-const pick=k=>LINES[k][Math.floor(random()*LINES[k].length)];
+const pick=k=>Math.floor(random()*LINES[k].length);
 
 function paper(lines,{w=360,h=300,ink='#2b2620',font='30px "Segoe Print","Bradley Hand","Comic Sans MS",cursive',bg='#e9dfc6'}={}) {
   const cv=document.createElement('canvas');cv.width=w;cv.height=h;
@@ -64,7 +64,7 @@ function flat(src,kind) {
   return Array.isArray(src)?src.map(one):one(src);
 }
 
-export function gus(scene,{sound,say,spook,bolt,book}) {
+export function gus(scene,{sound,say,spook,bolt,book,load:loadSound}) {
   let moves=null,clock=0,rig=null,loading=false,root=null,gun=null,bones=null,rest=null,notes=null,effects=null;
   let state='inside',t=0,cool=20,grudge=0,loiter=0,wasCrash=false,crashAt=-1,plan=null,walked=0;
   const pos=PORCH.clone(),aimAt=new T.Vector3(),look=new T.Vector3();
@@ -295,7 +295,13 @@ export function gus(scene,{sound,say,spook,bolt,book}) {
   // ── behaviour ───────────────────────────────────────────────────────────
   // Walk speed that keeps the recorded feet planted: one stride per cycle.
   const pace=()=>moves.walk.stride*legLen*moves.walk.fps/moves.walk.frames.length;
-  function lineFor(kind){say('Gus',pick(kind),2.8);}
+  let near=0,voiceTry=0;
+  function lineFor(kind){
+    const i=pick(kind);
+    say('Gus',LINES[kind][i],2.8);
+    sound(`gus_${kind}${i}`,max(.12,min(1,1.25-near/45)));
+  }
+  function loadVoice(){for(const [k,list] of Object.entries(LINES))list.forEach((_,i)=>loadSound?.(`gus_${k}${i}`,`assets/sound/gus/${k}${i}.mp3`));}
   function fire(salt,player) {
     sound('shotgun',.95);
     fireT=0;
@@ -332,7 +338,10 @@ export function gus(scene,{sound,say,spook,bolt,book}) {
 
   function update(player,dt,time) {
     const s=player.state,dDoor=hypot(s.x-DOOR.x,s.z-DOOR.z);
-    if(dDoor<LOAD && !rig && !loading)load();
+    near=dDoor;
+    // Audio may start after Gus loads (first tap or key), so keep offering the voice until it takes.
+    if(rig && (voiceTry-=dt)<0){voiceTry=2;loadVoice();}
+    if(dDoor<LOAD && !rig && !loading){load();loadVoice();}
     if(dDoor>UNLOAD && (rig||loading)){unload();return;}
     cool-=dt;
     grudge=max(0,grudge-dt/300);

@@ -112,7 +112,15 @@ export function createSounds() {
     }
   }
 
-  return { init, play, hoof, update, music: on => { musicOn = on; }, quiet: () => update(0, false, 0, 0, false) };
+  // Load a recording on demand (Gus's voice loads with Gus, near the mill). No-op before audio starts.
+  function load(name, url) {
+    if (!actx || name in buf) return;
+    buf[name] = null;
+    fetch(url).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(d => actx.decodeAudioData(d))
+      .then(b => { buf[name] = b; }).catch(e => { delete buf[name]; console.warn('sound', name, e); });
+  }
+
+  return { init, play, hoof, update, load, music: on => { musicOn = on; }, quiet: () => update(0, false, 0, 0, false) };
 }
 
 // Gus's door and shotgun, synthesized (no recorded takes): a muzzle crack over a low thump, then the valley
