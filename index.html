@@ -159,10 +159,11 @@
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-  "./herd.js": "./herd.js?v=20261213k",
-  "./journal.js": "./journal.js?v=20261213k",
-  "./clues.js": "./clues.js?v=20261213k",
-  "./pages.js": "./pages.js?v=20261213h",
+  "./herd.js": "./herd.js?v=20261213m",
+  "./gus.js": "./gus.js?v=20261213m",
+  "./journal.js": "./journal.js?v=20261213m",
+  "./clues.js": "./clues.js?v=20261213m",
+  "./pages.js": "./pages.js?v=20261213m",
   "./atlas.js": "./atlas.js?v=20261213i",
   "./daynight.js": "./daynight.js?v=20261213c",
   "./valley.js": "./valley.js?v=20261213h",
@@ -170,14 +171,14 @@
   "./cascade.js": "./cascade.js?v=20261213g",
   "./terrain.js": "./terrain.js?v=20261213h",
   "./scenery.js": "./scenery.js?v=20261213j",
-  "./landmarks.js": "./landmarks.js?v=20261213i",
+  "./landmarks.js": "./landmarks.js?v=20261213m",
   "./jump.js": "./jump.js?v=20261213g",
   "./landscape.js": "./landscape.js?v=20261213g",
   "./ragdoll.js": "./ragdoll.js?v=20261213c",
   "./registration.js": "./registration.js?v=20261213c",
-  "./sound.js": "./sound.js?v=20261213i",
+  "./sound.js": "./sound.js?v=20261213m",
   "./specimen.js": "./specimen.js?v=20261213c",
-  "./world.js": "./world.js?v=20261213k"
+  "./world.js": "./world.js?v=20261213m"
 } }
 </script>
 </head>
@@ -240,6 +241,7 @@ document.addEventListener('pointerdown', e => {
     <button data-g="4" data-when="fastGaits">Gallop</button>
   </div>
 </div>
+<p id="say" aria-live="polite" hidden></p>
 <aside id="journal" hidden aria-labelledby="paperTitle">
   <header><button id="paperBack">‹ Journal</button><button id="paperClose" aria-label="Close journal">×</button></header>
   <h2 id="paperTitle" aria-live="polite"></h2>
@@ -560,6 +562,7 @@ import { rigImpact, crash, tumble } from './ragdoll.js';
 import { advanceJump, jumpLeg, jumpPose } from './jump.js';
 import { encounter } from "./herd.js";
 import { journal } from "./journal.js";
+import { gus } from "./gus.js";
 import { dislodge, tickRails, obstacles, buildField, receiveShade, pivotRoom, guide, manualJump, resume, save, home, region, FARM } from './world.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -9080,6 +9083,7 @@ function introOrbit(A, dt) {   // once he has come to a standstill: one lap in 1
 }
 function setGait(i, user, noSlide) { const A = PLAYER.animal;
   if (A.state.crash) return;
+  if (user && BOLT.t > 0) return;   // Gus: a salted horse doesn't take requests
   if (user) A.state.userGait = true;
   if (DUF && DUF.on && i > 0) return;   // duffle-bag.html: no moving off while the bag is open
   if (user) introStop();
@@ -9470,7 +9474,7 @@ wireBtn.addEventListener('click', toggleWire);
 soundBtn.addEventListener('click', () => { soundOn = !soundOn; soundBtn.classList.toggle('on', soundOn); if (soundOn) initAudio(); });
 
 const keysDown = new Set();
-const syncSteer = () => { PLAYER.animal.state.steer = (keysDown.has('KeyA') || keysDown.has('ArrowLeft') ? 1 : 0) - (keysDown.has('KeyD') || keysDown.has('ArrowRight') ? 1 : 0); };
+const syncSteer = () => { if (BOLT.t > 0) return; PLAYER.animal.state.steer = (keysDown.has('KeyA') || keysDown.has('ArrowLeft') ? 1 : 0) - (keysDown.has('KeyD') || keysDown.has('ArrowRight') ? 1 : 0); };
 window.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   initAudio();
@@ -9966,6 +9970,7 @@ document.getElementById('bReset').addEventListener('click', () => { benchReset()
   viewEl.addEventListener('wheel', e => { if (!mine(e)) return; e.stopPropagation(); e.preventDefault(); const k = paneAt(e), o = k && BENCH.orb[k]; if (o) { o.rh = clamp(o.rh * Math.exp(e.deltaY * 0.001), 1.5, 40); if (BENCH.paused) drawView(PLAYER.animal); } }, { capture: true, passive: false });
 }
 /* ───────────────────────────── main loop ───────────────────────────── */
+const BOLT = { t: 0, yaw: 0 };
 const speedEl = document.getElementById('speed');
 let last = performance.now(), shownKmh = -1;
 const prev = new V3();
@@ -9974,9 +9979,25 @@ let followLag = 0;
 let atlas, exchange, studying = false, opening = false;
 const examine = document.getElementById('examine');
 function playEffect(...args) { if(soundOn)sounds.play(...args); }
+// Gus Varga (gus.js): his lines go in a subtitle; a shot makes the horse bolt for a few seconds, ignoring gait
+// and steering input, then come back to a trot.
+const sayEl = document.getElementById('say'); let sayTimer = 0;
+function say(who, text, secs) { sayEl.innerHTML = `<b>${who}</b> ${text}`; sayEl.hidden = false; clearTimeout(sayTimer); sayTimer = setTimeout(() => { sayEl.hidden = true; }, secs * 1000); }
+function bolt(yaw, secs) { const A = PLAYER.animal; if (A.state.crash || A.state.flight) return; cancelTurn(A); BOLT.t = secs; BOLT.yaw = yaw; setGait(4); }
+function tickBolt(A, dt) {
+  if (BOLT.t <= 0) return;
+  BOLT.t -= dt;
+  if (A.state.crash) { BOLT.t = 0; syncSteer(); return; }
+  const d = Math.atan2(Math.sin(BOLT.yaw - A.state.yaw), Math.cos(BOLT.yaw - A.state.yaw));
+  A.state.steer = Math.abs(d) < 0.08 ? 0 : Math.sign(d);
+  if (A.state.gait < 4) setGait(4);
+  if (BOLT.t <= 0) { setGait(2); syncSteer(); }
+}
 const book=region ? journal(activeField,camera,canvas,()=>setMenu(false),openAtlas,playEffect) : null;
 if(region)activeField.herd=encounter((...args)=>makeAnimal(ANIMALS[0],...args,true),
   poseHerd,()=>setGait(0,true,true),playEffect,book);
+const miller = region ? gus(scene, { sound: playEffect, say, spook, bolt, book }) : null;
+window.gus = miller;
 if(!region)document.getElementById('storyRow').hidden=true;
 examine.onclick = () => openAtlas();
 async function openAtlas(focus) {
@@ -10101,6 +10122,7 @@ function frame(now) { const A = PLAYER.animal;
   updateField(camera,hx,hz,grassQ.density,sun.castShadow,A.state.time,controls.target,exchange || studying);
   if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on)activeField.herd?.update(A,dt,daylight.t);
   book?.update(A.state,daylight.t,!exchange && !studying && REC.pos<0 && !BENCH.on);
+  if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on){ tickBolt(A,dt); miller?.update(A,dt,daylight.t); }
   updateGrass(hx, hz);
   grassU.uTime.value = A.state.time; grassU.uCenter.value.set(hx, hz);
   if(now-lastSave>2500 && REC.pos<0 && !BENCH.on) {

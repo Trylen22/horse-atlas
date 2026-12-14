@@ -10,6 +10,10 @@ export const pages=[
     "Walt, underneath: Gus says she looked him in the eye while she did it. That's her.",
     "Doc Reyes says horses can't throw up. It only goes one direction. So the apples and Gus's sandwich are her problem now. She'll be fine. Gus might not.",
   ]},
+  {site:'salt', extra:true, title:'Pinned to the mill door', see:'Skull, orbit', lines:[
+    "Under Gus's note, on the back of a vet invoice:",
+    "> Walt. Gus called me about \"the horse situation.\" For the record: a horse is a prey animal. When something scares him, his legs make the decision and his brain gets the report about two hundred yards later. The eyes sit on the sides of the skull for the same reason, so he sees trouble coming from nearly every direction. Rock salt is not a veterinary treatment. I told Gus that. He said \"noted.\" R. Reyes, DVM",
+  ]},
   {site:'homestead', title:'Abandoned Homestead', see:'Thoracic limb', lines:[
     "Earl's letter to the county, copy left on the porch:",
     "> RE: The ghost horse. It is chestnut. It is not a ghost. I have now watched it eat my tomatoes. Ghosts do not eat tomatoes. Please send someone who believes me. Second request.",

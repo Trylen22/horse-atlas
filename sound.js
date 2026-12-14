@@ -33,6 +33,7 @@ export function createSounds() {
         (Math.exp(-(((t-.069)*26)**2))+.65*Math.exp(-(((t-.205)*18)**2)));
       prev=n;
     }
+    synthMill(actx, buf);
     for (const name of FILES) {
       fetch(`assets/sound/${name}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
         .then(data => actx.decodeAudioData(data)).then(b => { buf[name] = b; })
@@ -107,4 +108,66 @@ export function createSounds() {
   }
 
   return { init, play, hoof, update, quiet: () => update(0, false, 0, 0, false) };
+}
+
+// Gus's door and shotgun, synthesized (no recorded takes): a muzzle crack over a low thump, then the valley
+// answering with three darker slaps; the break-open as dry metal clicks; the door as stick-slip pulses through
+// three wood resonances.
+function synthMill(actx, buf) {
+  const rate = actx.sampleRate;
+  function make(name, seconds, fill) {
+    const b = buf[name] = actx.createBuffer(1, Math.floor(rate * seconds), rate), d = b.getChannelData(0);
+    fill(d);
+    let peak = 0; for (const v of d) peak = Math.max(peak, Math.abs(v));
+    if (peak) for (let i = 0; i < d.length; i++) d[i] *= .9 / peak;
+  }
+  // Two-pole resonator, gain-normalized: f in Hz, q as decay per sample.
+  function ring(f, q) {
+    const w = 2 * Math.PI * f / rate, a1 = 2 * q * Math.cos(w), a2 = -q * q;
+    let y1 = 0, y2 = 0;
+    return x => { const y = x * (1 - q) + a1 * y1 + a2 * y2; y2 = y1; y1 = y; return y; };
+  }
+  make('shotgun', 5.5, d => {
+    let lo = 0, lo2 = 0;
+    const echoes = [[0, 1, 1], [.42, .34, .5], [1.08, .2, .32], [1.86, .1, .2]];
+    for (let i = 0; i < d.length; i++) {
+      const t = i / rate;
+      let v = 0;
+      for (const [at, gain, bright] of echoes) {
+        const u = t - at;
+        if (u < 0) continue;
+        const n = Math.random() * 2 - 1;
+        // Crack: wideband, 25 ms; body: noise that dies over ~0.5 s; the echoes are duller and longer.
+        v += gain * (n * (at ? 0 : Math.exp(-u / .025)) + bright * n * Math.exp(-u / (at ? .55 : .32)) * .55);
+      }
+      lo += .18 * (v - lo); lo2 += .06 * (lo - lo2);
+      const thump = Math.sin(2 * Math.PI * 52 * t) * Math.exp(-t / .12) * 1.4;
+      d[i] = lo * .55 + lo2 * 1.1 + thump + (t < .03 ? v * .5 : 0);
+    }
+  });
+  make('gunbreak', 2.2, d => {
+    const clicks = [[0, 1, 2300], [.06, .5, 1500], [.42, .35, 900], [.55, .3, 950], [1.12, .45, 1200], [1.28, .45, 1150], [1.72, 1, 2100], [1.76, .6, 3200]];
+    for (const [at, gain, f] of clicks) {
+      const r = ring(f, .9985), start = Math.floor(at * rate);
+      for (let i = 0; i < rate * .12 && start + i < d.length; i++) {
+        const x = i < rate * .002 ? (Math.random() * 2 - 1) * gain : 0;
+        d[start + i] += r(x) * 6;
+      }
+    }
+  });
+  make('door', 2.1, d => {
+    const rs = [ring(310, .997), ring(730, .996), ring(1340, .994)];
+    let next = 0;
+    for (let i = 0; i < d.length; i++) {
+      const t = i / rate;
+      let x = 0;
+      if (i >= next && t < 1.85) {
+        x = 1;
+        const hz = 26 + 30 * Math.sin(t * 2.3) ** 2 + 8 * Math.random();
+        next = i + Math.floor(rate / hz);
+      }
+      const env = Math.min(1, t / .08) * Math.min(1, (2.05 - t) / .3);
+      d[i] = env * (rs[0](x) * 1.2 + rs[1](x) * .8 + rs[2](x) * .35);
+    }
+  });
 }
