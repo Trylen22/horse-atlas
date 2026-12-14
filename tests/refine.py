@@ -1,5 +1,6 @@
-"""Run python3 tests/refine.py benchmark | photos | ride against port 8450."""
+"""Run python3 tests/refine.py benchmark | photos [before] | ride | checks against port 8450."""
 import json
+import subprocess
 import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -104,6 +105,15 @@ def benchmark():
         place(*args)
         print(name,json.dumps(p.evaluate('measure()')),flush=True)
 
+def baseline():
+    # Compare against the exact starting revision without checking it out.
+    for name in ('index.html','landmarks.js','scenery.js','world.js','terrain.js',
+                 'landscape.js','sound.js','valley.js'):
+        data=subprocess.check_output(['git','show','0269975:'+name])
+        path=URL if name=='index.html' else URL+name+'*'
+        kind='text/html' if name=='index.html' else 'text/javascript'
+        p.route(path,lambda route,request,data=data,kind=kind:route.fulfill(body=data,content_type=kind+'; charset=utf-8'))
+
 def photos(prefix):
     for name,args in {
         'view':(-1040,-2342,-1.57,(3,3,-9,1.25),.38),
@@ -112,7 +122,55 @@ def photos(prefix):
         'ridge':(-302,-2478,3.14,(10,2.6,1,2),.38)
     }.items():
         place(*args)
+        p.wait_for_function("!document.getElementById('mmToast').classList.contains('on')")
+        p.evaluate('frames(25)')
         p.screenshot(path=OUT/(prefix+name+'.jpg'),quality=92)
+
+def checks():
+    # Only a quiet approach gets a fish. More instances mean spread wings.
+    place(-96,-1031)
+    p.wait_for_function("horse.scene.getObjectByName('Fishing herons').count>39")
+    assert p.evaluate("horse.scene.getObjectByName('Fishing herons').count<60")
+    place(-96,-1012)
+    p.keyboard.press('5')
+    p.wait_for_function("horse.scene.getObjectByName('Fishing herons').count>=62")
+    p.keyboard.press('1')
+    p.wait_for_function("horse.state.v===0")
+    print('Fish and takeoff passed',flush=True)
+
+    place(-226,-2479)
+    p.wait_for_function("horse.activeField.sites.get('ridge').group.children.some(c=>c.isGroup && c.visible)")
+    place(-296,-2480)
+    assert not p.evaluate("horse.activeField.sites.get('ridge').group.children.some(c=>c.isGroup && c.visible)")
+    print('Ridge perch and departure passed',flush=True)
+
+    # The repaired rail opens for a canter now. A running gallop meets it shut.
+    p.evaluate("""async ()=>{
+      const {story,saveStory}=await import('./world.js');
+      story.ended=true;
+      story.pages.add('farm');
+      story.pages.add('hidden');
+      saveStory();
+    }""")
+    place(3.25,-10)
+    assert p.evaluate("horse.scene.getObjectByName('North rail').visible")
+    p.keyboard.press('5')
+    p.wait_for_function("horse.state.crash?.hit?.perimeter",timeout=10000)
+    p.wait_for_function("!horse.state.crash")
+    assert p.evaluate('horse.state.z > -36')
+    place(3.25,-24)
+    p.keyboard.press('4')
+    p.wait_for_function("horse.state.z < -40",timeout=10000)
+    assert p.evaluate('!horse.state.crash')
+    p.keyboard.press('1')
+    p.once('dialog',lambda dialog:dialog.accept())
+    with p.expect_navigation():
+        p.click('#menuToggle')
+        p.click('#resetStory')
+    ready()
+    assert p.evaluate("horse.scene.getObjectByName('Storm gap').visible")
+    assert not p.evaluate("JSON.parse(localStorage.horseAtlasValley1).story.ended")
+    print('Gallop, canter, story reset passed',flush=True)
 
 def ride():
     # One fixed simulation tick at a time, like bigworld. No relocation during a run.
@@ -162,9 +220,10 @@ def ride():
         print(result,flush=True)
         assert result.get('score') and not result.get('crash')
         p.wait_for_function('horse.state.v===0')
-        p.evaluate("lane=>localStorage.removeItem('horseAtlasTime1.'+lane)",lane)
         p.reload()
         ready()
+        assert p.evaluate("lane=>localStorage['horseAtlasTime1.'+lane]",lane)==result['score']
+        p.evaluate("lane=>localStorage.removeItem('horseAtlasTime1.'+lane)",lane)
 
 if __name__=='__main__':
     with sync_playwright() as pw:
@@ -176,12 +235,16 @@ if __name__=='__main__':
             print(e,flush=True)
         p.on('pageerror',error)
         p.on('console',lambda m:error(m.text) if m.type=='error' else None)
+        if 'before' in sys.argv:
+            baseline()
         p.goto(URL)
         ready()
         if 'photos' in sys.argv:
             photos('before-' if 'before' in sys.argv else '')
         if 'benchmark' in sys.argv:
             benchmark()
+        if 'checks' in sys.argv:
+            checks()
         if 'ride' in sys.argv:
             ride()
         assert not errors,errors
