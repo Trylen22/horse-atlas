@@ -78,7 +78,7 @@ const DUST = new T.ShaderMaterial({
 
 export function createWrecks(o) {
   const { scene, region, rec, camera, controls, sound, bills, wall, night } = o;
-  const api = { onPeak: null, active: false, state: null, skip, begin, update, release, last: null };
+  const api = { onPeak: null, active: false, state: null, skip, begin, update, frameReplay, release, last: null };
   const ground = (x, z) => region ? region.height(x, z) : 0;
   let pools = null;
 
@@ -240,7 +240,7 @@ export function createWrecks(o) {
     const w = box[1] - box[0], dd = box[3] - box[2];
     const millPart = !mill ? '' : Math.max(w, dd) > 15 ? 'Bridge railing, two sections' : w > 9 ? 'Brick wall, mill house, repointing' : 'Wheel house siding';
     cleanCoat();
-    api.state = { phase: d.fall && d.violence ? 'down' : 'stumble', A, d, seen: 0, worst: -1, peakFid: -1, startFid: rec.REC.fid,
+    api.state = { phase: d.fall && d.violence ? 'down' : 'stumble', A, d, contacts, seen: 0, worst: -1, peakFid: -1, startFid: rec.REC.fid,
       mill, millPart, jump: !!box[5], night: night(), impact: impact.speed, deform: '', injuries: [], t: 0, snap: 0 };
     api.active = api.state.phase === 'down';
     if (api.active) { d.hold = true; rec.REC.hold = true; sound('grunt', .8, .82); }
@@ -260,7 +260,7 @@ export function createWrecks(o) {
       }
       if (!i) continue;
       const r = rank(i);
-      if (r * 100 + i.score > s.worst) { s.worst = r * 100 + i.score; s.peakFid = rec.REC.fid + 1; s.peakT = hit.t; }
+      if (r * 100 + i.score > s.worst) { s.worst = r * 100 + i.score; s.peakFid = rec.REC.fid + 1; s.peakT = hit.t; s.focus = hit.node; s.point = hit.p; }
       if (s.phase !== 'down') continue;
       if (r >= 3 && i.kind !== 'luxation') sound('crack', Math.min(1, .55 + .1 * r), .92 + Math.random() * .16);
       const key = i.bone + i.kind;
@@ -311,22 +311,103 @@ export function createWrecks(o) {
   function startReplay(s) {
     const { REC, BENCH, recGo } = rec, F = REC.frames;
     if (!F.length || REC.pos >= 0) return toBill(s);
-    const lead = s.startFid - Math.round(LEAD * 30);
-    let i0 = F.findIndex(f => f.id > lead);
+    // Kept frames have variable durations. Use the recorder clock for both
+    // the run-up and the move into the impact, including fractional frames.
+    const times = s.times = [0];
+    for (let i = 1; i < F.length; i++) times.push(times[i-1] + F[i].dt);
+    const start = F.findIndex(f => f.id >= s.startFid);
+    const i0 = times.findIndex(t => t >= (times[start] ?? 0) - LEAD);
     if (i0 < 0 || i0 >= F.length - 2) return toBill(s);
+    s.peakAt = times[F.findIndex(f => f.id >= s.peakFid)] ?? times[i0];
     s.phase = 'replay'; s.peaked = s.peakFid < 0;
     s.speed = BENCH.speed; s.paused = BENCH.paused;
     s.orbit = camera.position.clone().sub(controls.target);
-    // Side-on to the line he was running, a little off the wall, low.
-    const d = s.d, run = new T.Vector3(Math.cos(d.yaw0 ?? s.A.state.yaw), 0, -Math.sin(d.yaw0 ?? s.A.state.yaw));
-    const side = new T.Vector3(-run.z, 0, run.x);
+    s.aim = controls.target.clone().sub(rec.camFoc);
+    const yaw = s.d.yaw0, side = new T.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
     if (side.dot(s.orbit) < 0) side.negate();
-    const off = side.multiplyScalar(6.4).addScaledVector(d.normal, 2.2).addScaledVector(run, -1.2);
-    off.y = 1.7;
+    // Choose the open side once. Bias away from the struck face, including
+    // at building corners, so the shot never flips sides during playback.
+    const at = s.point.clone();
+    at.y = ground(at.x, at.z) + Math.max(.45, at.y);
+    let best = -1;
+    for (const sign of [1, -1]) {
+      const dir = side.clone().multiplyScalar(sign).addScaledVector(s.d.normal, .65).normalize();
+      dir.y = .26;
+      const room = clearance(s, at, dir, 7);
+      if (room > best) { best = room; s.dir = dir; }
+    }
+    s.velocity = new T.Vector3();
     BENCH.speed = SLOW; BENCH.paused = false;
     recGo(i0);
-    camera.position.copy(controls.target).add(off); controls.update();
     overlay(true);
+  }
+
+  // Distance along a rising sightline to the first wall or ridge.
+  function clearance(s, p, v, length) {
+    for (const b of s.contacts) {
+      if (b[5]?.down != null) continue;
+      const x0 = (b[0]-p.x)/(v.x || 1e-8), x1 = (b[1]-p.x)/(v.x || 1e-8);
+      const z0 = (b[2]-p.z)/(v.z || 1e-8), z1 = (b[3]-p.z)/(v.z || 1e-8);
+      const near = Math.max(0, Math.min(x0,x1), Math.min(z0,z1));
+      if (near >= length || near > Math.min(Math.max(x0,x1), Math.max(z0,z1))) continue;
+      const top = (b[4] ?? Infinity) + ground(p.x+near*v.x, p.z+near*v.z);
+      if (p.y + near*v.y < top + .08) length = Math.max(0, near - .24);
+    }
+    for (let t = .16; t <= length; t += .16)
+      if (p.y + t*v.y < ground(p.x+t*v.x, p.z+t*v.z) + .18) return t - .16;
+    return length;
+  }
+
+  // Exact critically damped spring for a step of real (not replay) time.
+  function damp(p, v, goal, dt, rate) {
+    const decay = Math.exp(-rate * dt);
+    p.sub(goal);
+    v.addScaledVector(p, rate);
+    p.addScaledVector(v, dt).multiplyScalar(decay);
+    v.multiplyScalar(decay).addScaledVector(p, -rate);
+    p.add(goal);
+  }
+  const aim = new T.Vector3(), detail = new T.Vector3(), view = new T.Vector3(), up = new T.Vector3(0,1,0);
+  function frameReplay(dt) {
+    const s = api.state, { REC } = rec;
+    if (REC.pos < 0 || !s || !['replay','peak'].includes(s.phase)) return false;
+    if (s.phase === 'replay') {
+      const t = s.times[REC.pos] + REC.acc - s.peakAt;
+      const k = T.MathUtils.smoothstep(t, -.49, -.035) * (1 - T.MathUtils.smoothstep(t, .02, .62));
+      aim.setFromMatrixPosition(s.A.B.body.matrixWorld);
+      const n = s.focus;
+      detail.set(0,0,0);
+      if (n.offset) detail.copy(n.offset);
+      detail.applyMatrix4(n.bone.matrixWorld);
+      aim.lerp(detail, .87*k);
+      aim.y = Math.max(aim.y, ground(aim.x,aim.z)+.36);
+      if (!s.target) s.target = aim.clone();
+      damp(s.target, s.velocity, aim, dt, 26);
+      const wide = 6.5 * Math.max(1, .89/camera.aspect);
+      const radius = T.MathUtils.lerp(wide, 3.75, k);
+      view.copy(s.dir).applyAxisAngle(up, .42*(T.MathUtils.smoothstep(t,-.65,.62)-.5));
+      view.y = .27 - .065*k;
+      // A contact right on a top edge can put the smoothed aim inside
+      // timber. Rise over it instead of collapsing to a zero-length orbit.
+      let limit = clearance(s, s.target, view, radius);
+      if (limit < 1.6) {
+        const floor = ground(s.target.x, s.target.z);
+        for (const b of s.contacts) {
+          if (!Number.isFinite(b[4]) || b[5]?.down != null) continue;
+          if (s.target.x < b[0]-1.9 || s.target.x > b[1]+1.9 || s.target.z < b[2]-1.9 || s.target.z > b[3]+1.9) continue;
+          s.target.y = Math.max(s.target.y, floor+b[4]+.12);
+        }
+        limit = clearance(s, s.target, view, radius);
+      }
+      // Lengthen gently as a corner clears, but never lag through a wall.
+      s.distance = Math.min(limit, T.MathUtils.lerp(s.distance ?? limit, radius, 1-Math.exp(-10*dt)));
+      s.eye = (s.eye ?? new T.Vector3()).copy(s.target).addScaledVector(view, s.distance);
+    }
+    controls.target.copy(s.target);
+    camera.position.copy(s.eye);
+    camera.lookAt(s.target);
+    if (!s.peaked && REC.frames[REC.pos].id >= s.peakFid) { s.peaked = true; peak(s); }
+    return true;
   }
   async function peak(s) {
     const { BENCH } = rec;
@@ -351,6 +432,8 @@ export function createWrecks(o) {
     abort?.abort(); abort = null;
     if (REC.pos >= 0) recGo(REC.frames.length - 1);
     BENCH.speed = s.speed; BENCH.paused = s.paused;
+    controls.target.copy(rec.camFoc).add(s.aim);
+    camera.position.copy(controls.target).add(s.orbit); controls.update();
     overlay(false);
     // anything airborne that the live frame doesn't own any more
     const owned = new Set(pools.live.map(e => e.m));
@@ -405,7 +488,8 @@ export function createWrecks(o) {
       }
     } else if (s.phase === 'replay') {
       if (REC.pos < 0) { endReplay(s); toBill(s); return; }
-      if (!s.peaked && REC.frames[REC.pos].id >= s.peakFid) { s.peaked = true; peak(s); }
+      // Hold exactly the pose that frameReplay hands to the X-ray.
+      if (!s.peaked && REC.frames[REC.pos].id >= s.peakFid) REC.acc = 0;
     } else if (s.phase === 'up') {
       s.up += rdt;
       if (!A.state.crash || s.up > 8) { cleanCoat(); api.state = null; }

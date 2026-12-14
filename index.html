@@ -184,7 +184,7 @@
   "./ragdoll.js": "./ragdoll.js?v=20261214b",
   "./injuries.js": "./injuries.js?v=20261214b",
   "./vetbill.js": "./vetbill.js?v=20261214b",
-  "./wreck.js": "./wreck.js?v=20261214c",
+  "./wreck.js": "./wreck.js?v=20261214t1",
   "./registration.js": "./registration.js?v=20261213c",
   "./sound.js": "./sound.js?v=20261214m1",
   "./minimap.js": "./minimap.js?v=20261213m",
@@ -10088,7 +10088,7 @@ let WRECKS = (() => { try { return localStorage.getItem('horseAtlasWrecks') !== 
 const vetBills = createBills({ openAtlas: bone => openAtlas(bone), sound: playEffect });
 const barnBills = FARM ? createWall(scene) : null;
 var wrecks = createWrecks({ scene, region, camera, controls, sound: playEffect, bills: vetBills, wall: barnBills,
-  night: () => !!daylight.night, rec: { REC, BENCH, recGo } });
+  night: () => !!daylight.night, rec: { REC, BENCH, recGo, camFoc } });
 // At the wreck's worst frame the X-ray shows what broke; skipping the replay cuts it short.
 wrecks.onPeak = (A, injuries, { signal }) => {
   signal.addEventListener('abort', () => XRAY.fx?.hide());
@@ -10247,8 +10247,9 @@ function frame(now) { const A = PLAYER.animal;
   wrecks?.update(A, rdt);   // the Vet Bill: marks, replay, bill (before the recorder keeps the frame)
   if (REC.pos < 0) pmPlanes(A);   // 1.8.16-Recorder: the cuts as they will be drawn, before the recorder keeps them
   recFrame(A, dt, rdt);   // Crossing recorder: keep this frame, or show a recorded one
+  const replayShot = wrecks?.frameReplay(rdt);
   drawView(A);
-  activeField.restore?.(camera,controls.target);
+  if (!replayShot) activeField.restore?.(camera,controls.target);
   benchHud(A);
   updatePerf(A, rdt);
   if ((availTick = (availTick + 1) % 12) === 0) refreshAvail();   // catches state changes nobody announced (e.g. cart in reach)
