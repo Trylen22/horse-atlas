@@ -2,7 +2,7 @@
 // hoofbeats on grass, and the horse's voice. Files are in assets/sound/ (made by tools/make_sounds.py and
 // tools/trim_sounds.py). Until a file has loaded, play() and hoof() return false and the page's synthesized
 // sound is used instead.
-const FILES = ['amb_day','wind','whinny','nicker','snort','grunt','hoof_a','hoof_b','hoof_c','land','owl','music'];
+const FILES = ['amb_day','wind','whinny','nicker','snort','grunt','hoof_a','hoof_b','hoof_c','land','owl','music','shotgun','gunbreak','door'];
 const HOOVES = ['hoof_a','hoof_b','hoof_c'];
 
 export function createSounds() {
@@ -112,7 +112,15 @@ export function createSounds() {
     }
   }
 
-  return { init, play, hoof, update, music: on => { musicOn = on; }, quiet: () => update(0, false, 0, 0, false) };
+  // Load a recording on demand (Gus's voice loads with Gus, near the mill). No-op before audio starts.
+  function load(name, url) {
+    if (!actx || name in buf) return;
+    buf[name] = null;
+    fetch(url).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(d => actx.decodeAudioData(d))
+      .then(b => { buf[name] = b; }).catch(e => { delete buf[name]; console.warn('sound', name, e); });
+  }
+
+  return { init, play, hoof, update, load, music: on => { musicOn = on; }, quiet: () => update(0, false, 0, 0, false) };
 }
 
 // Gus's door and shotgun, synthesized (no recorded takes): a muzzle crack over a low thump, then the valley
