@@ -330,7 +330,7 @@ export function buildField(scene, random, sunDir) {
     box(x,1.48,-36,.21,.047,.21,oak);
   }
   batch(repaired);
-  // The new rail slides behind the west fence for a walking horse. Fast
+  // The new rail slides behind the west fence as you ride up. Galloping
   // approaches meet the closed gate. Never close it through the rider.
   for(const y of [.42,.86,1.3])box(3.25,y,-36.16,6.49,.118,.075,oak);
   for(const x of [.16,3.25,6.34]) {
@@ -356,7 +356,9 @@ export function buildField(scene, random, sunDir) {
     if(!story.ended)return;
     const distance=Math.hypot(s.x-3.25,s.z+36);
     if(distance>8)closed=true;
-    else if(s.gait===1 && s.v<2 && distance<7)closed=false;
+    // Opens for anything short of a gallop (it used to need Walk, which nobody could guess); a galloping
+    // horse meets it shut, and it never closes on a rider standing in the doorway (distance>8 above).
+    else if(distance<9 && s.v<6.5 && !s.crash)closed=false;
     const target=closed?0:-6.55;
     if(gate.position.x!==target) {
       gate.position.x=T.MathUtils.clamp(target,gate.position.x-dt*4,gate.position.x+dt*4);
