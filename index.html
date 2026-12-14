@@ -163,6 +163,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
   "./herd.js": "./herd.js?v=20261213m",
   "./gus.js": "./gus.js?v=20261213u",
+  "./pip.js": "./pip.js?v=20261213u",
   "./journal.js": "./journal.js?v=20261213r",
   "./clues.js": "./clues.js?v=20261213m",
   "./pages.js": "./pages.js?v=20261213r",
@@ -576,6 +577,7 @@ import { advanceJump, jumpLeg, jumpPose } from './jump.js';
 import { encounter } from "./herd.js";
 import { journal } from "./journal.js";
 import { gus } from "./gus.js";
+import { pip } from "./pip.js";
 import { dislodge, tickRails, obstacles, buildField, receiveShade, pivotRoom, guide, manualJump, resume, save, home, region, FARM } from './world.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -10026,6 +10028,8 @@ if(region)activeField.herd=encounter((...args)=>makeAnimal(ANIMALS[0],...args,tr
   poseHerd,()=>setGait(0,true,true),playEffect,book);
 const miller = region ? gus(scene, { sound: playEffect, say, spook, bolt, book, load: (n, u) => sounds.load(n, u) }) : null;
 window.gus = miller;
+const pipEgg = region ? pip((...args) => makeAnimal(ANIMALS[0], ...args, true), poseHerd, { sound: playEffect, load: (n, u) => sounds.load(n, u) }) : null;
+window.pip = pipEgg;
 if(!region)document.getElementById('storyRow').hidden=true;
 examine.onclick = () => dog?.active ? dog.examine() : openAtlas();
 async function openAtlas(focus) {
@@ -10160,7 +10164,7 @@ function frame(now) { const A = PLAYER.animal;
   updateField(camera,hx,hz,grassQ.density,sun.castShadow,A.state.time,controls.target,exchange || studying);
   if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on)activeField.herd?.update(A,dt,daylight.t);
   book?.update(A.state,daylight.t,!exchange && !studying && REC.pos<0 && !BENCH.on);
-  if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on){ tickBolt(A,dt); miller?.update(A,dt,daylight.t); }
+  if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on){ tickBolt(A,dt); miller?.update(A,dt,daylight.t); pipEgg?.update(A,dt,daylight.t,true); }
   updateGrass(hx, hz);
   grassU.uTime.value = A.state.time; grassU.uCenter.value.set(hx, hz);
   if(now-lastSave>2500 && REC.pos<0 && !BENCH.on) {
