@@ -35,7 +35,7 @@ export const FIT = {
 // (the condylar processes).
 const TMJ = new V(-0.4436, -0.1474, 0);
 
-function fitMatrix(f = FIT) {
+export function fitMatrix(f = FIT) {
   const r = new V(...f.right).normalize(), w = new V(...f.fwd).normalize(), u = new V(...f.up).normalize();
   const basis = new M().makeBasis(w, u, r);                                    // atlas x, y, z -> fwd, up, right
   return new M().makeTranslation(...f.at).multiply(basis).multiply(new M().makeRotationZ(f.pitch))
