@@ -9654,6 +9654,7 @@ function benchDt(rdt) {
 const REC = { puffs: true, fid: 0, secs: 10, rt: 0, simAcc: 0, capF: -1, list: null, frames: [], spare: [], pos: -1, acc: 0, scaled: new Set(), manual: new Set(), par: [], mv: new Map() };
 const REC_FPS = 30;   // frames kept per second of watching
 const recCap = () => Math.round(REC.secs * REC_FPS);
+const recRate = () => REC.hold ? 60 : REC_FPS;   // Vet Bill: full rate at canter+ and through a wreck, so its slow-mo has real frames
 function recUniforms(A) {   // [u objects], [Vector3 arrays] whose values move each frame
   const U = A.hairU.slice(); if (A.rider.tail.u && !U.includes(A.rider.tail.u)) U.push(A.rider.tail.u);
   const Aloc = []; for (const u of U) { const a = u.uClump && u.uClump.value; if (Array.isArray(a) && !Aloc.includes(a)) Aloc.push(a); }
@@ -9774,7 +9775,10 @@ function recFill(A, f, L, uu, exact) {   // exact: full precision (the live fram
   for (const a of uu.A) for (const v of a) { f.u[k++] = v.x; f.u[k++] = v.y; f.u[k++] = v.z; }
   return f;
 }
-function recApplyObj(f) {   // 1.8.16-Recorder: a frame's objects only (positions, rotations, visibility, scales, set matrices)
+const _recQ = new THREE.Quaternion();
+function recApplyObj(f, g, u) {   // 1.8.16-Recorder: a frame's objects only (positions, rotations, visibility, scales, set matrices)
+  // g, u (Vet Bill slow-mo): blend toward the next kept frame g by u (0..1), so slow replay moves every screen frame
+  // instead of holding each kept frame for several and then jumping. Visibility, scales and set matrices come from f.
   const L = REC.list, N = Math.min(L.length, f.v.length);
   if (REC.mv.size) {   // 1.8.21-Duffle b: back on the parent it had (add keeps the local pose put back below); never out of the scene
     const P = new Map(REC.mv); if (f.pa) for (let n = 0; n < f.pa.length; n += 2) P.set(f.pa[n], f.pa[n + 1]);
@@ -9787,12 +9791,22 @@ function recApplyObj(f) {   // 1.8.16-Recorder: a frame's objects only (position
     if (f.exact) o.quaternion.set(f.q[q], f.q[q + 1], f.q[q + 2], f.q[q + 3]); else o.quaternion.set(f.q[q] / 32767, f.q[q + 1] / 32767, f.q[q + 2] / 32767, f.q[q + 3] / 32767).normalize();
     o.visible = f.v[i] === 1;
   }
+  if (g && u > 0 && g !== f) {
+    const M = Math.min(N, g.v.length), gs = g.exact ? 1 : 1 / 32767;
+    for (let i = 0; i < M; i++) {
+      if (f.v[i] !== 1 || g.v[i] !== 1) continue;
+      const o = L[i], j = i * 3, q = i * 4;
+      o.position.set(o.position.x + (g.p[j] - o.position.x) * u, o.position.y + (g.p[j + 1] - o.position.y) * u, o.position.z + (g.p[j + 2] - o.position.z) * u);
+      _recQ.set(g.q[q] * gs, g.q[q + 1] * gs, g.q[q + 2] * gs, g.q[q + 3] * gs).normalize();
+      o.quaternion.slerp(_recQ, u);
+    }
+  }
   for (let i = N; i < L.length; i++) L[i].visible = false;   // 1.8.16-Recorder: not there yet in this frame
   for (let n = 0; n < f.sc.length; n += 4) L[f.sc[n]].scale.set(f.sc[n + 1], f.sc[n + 2], f.sc[n + 3]);
   for (let n = 0; n < f.m.length; n += 17) { const o = L[f.m[n]]; o.matrix.fromArray(f.m, n + 1); o.matrixWorldNeedsUpdate = true; }
 }
-function recApply(A, f) {
-  recApplyObj(f);
+function recApply(A, f, g, u) {
+  recApplyObj(f, g, u);
   const PU = recPmU(A);   // the pushmi-pullyu's shader values (before it was built: what it was built with)
   if (PU.length) { const a = f.pu && f.pu.length === REC.pmU.k ? f.pu : REC.puDef; if (a && a.length === REC.pmU.k) recPuLoad(PU, a); }
   recShowHooks(f);   // (after the objects: hooks may draw round him as he was)
@@ -9839,13 +9853,14 @@ const recIdleBusy = () => PLAYER.animal.idle.id > 0 || PLAYER.animal.idle.wDirty
 const recDufBusy = () => !!(DUF && (DUF.on || REC.dufEnd));
 function recFrame(A, dt, rdt) {
   if (REC.pos >= 0) {   // every frame: the game's own per-frame code can't creep in
-    recApply(A, REC.frames[REC.pos]); scene.updateMatrixWorld(); fadeCuts(A);   // (skin cut discs from this frame, not the one before)
-    { const f = REC.frames[REC.pos]; if (f.cf) _camT.fromArray(f.cf); else camTarget(A, _camT); _t.subVectors(_camT, camFoc); camFoc.copy(_camT); camOff.set(0, 0, 0); camera.position.add(_t); controls.target.add(_t); if (f.cz) pmCamZoom(f.cz); controls.update(); }   // locked on him (on the recorded camera point, so a 180's fly-over replays too)
+    const nx = !BENCH.paused && REC.pos + 1 < REC.frames.length - 1 ? REC.frames[REC.pos + 1] : null, nu = nx ? clamp(REC.acc / Math.max(nx.dt, 1e-4), 0, 1) : 0;
+    recApply(A, REC.frames[REC.pos], nx, nu); scene.updateMatrixWorld(); fadeCuts(A);   // (skin cut discs from this frame, not the one before)
+    { const f = REC.frames[REC.pos]; if (f.cf) { _camT.fromArray(f.cf); if (nx && nx.cf) _camT.lerp(_t.fromArray(nx.cf), nu); } else camTarget(A, _camT); _t.subVectors(_camT, camFoc); camFoc.copy(_camT); camOff.set(0, 0, 0); camera.position.add(_t); controls.target.add(_t); if (f.cz) pmCamZoom(f.cz); controls.update(); }   // locked on him (on the recorded camera point, so a 180's fly-over replays too)
   }
   else if (dt > 0) {   // keep 30 a second of watching (each stepped frame always); dt = his time since the last kept one
     REC.simAcc += dt; REC.rt += rdt;
-    if ((BENCH.paused || REC.rt >= 1 / REC_FPS - 1e-4) && !recLegsMoved(A) && !recPmxBusy() && !recIdleBusy() && !recDufBusy()) { REC.simAcc = 0; REC.rt = 0; REC.idle = true; sndPend.length = 0; }   // no leg moving: keep nothing (the still time is cut out)
-    else if (BENCH.paused || REC.rt >= 1 / REC_FPS - 1e-4) { REC.idle = false; recCapture(A, REC.simAcc); REC.simAcc = 0; REC.rt = Math.min(REC.rt - 1 / REC_FPS, 1 / REC_FPS); if (REC.rt < 0) REC.rt = 0; REC.capF = BENCH.frame; }
+    if ((BENCH.paused || REC.rt >= 1 / recRate() - 1e-4) && !recLegsMoved(A) && !recPmxBusy() && !recIdleBusy() && !recDufBusy()) { REC.simAcc = 0; REC.rt = 0; REC.idle = true; sndPend.length = 0; }   // no leg moving: keep nothing (the still time is cut out)
+    else if (BENCH.paused || REC.rt >= 1 / recRate() - 1e-4) { REC.idle = false; recCapture(A, REC.simAcc); REC.simAcc = 0; REC.rt = Math.min(REC.rt - 1 / recRate(), 1 / recRate()); if (REC.rt < 0) REC.rt = 0; REC.capF = BENCH.frame; }
   }
   recBar();
 }
