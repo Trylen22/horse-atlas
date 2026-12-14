@@ -82,9 +82,9 @@ export function createSounds() {
     if (!actx) return;
     const k = on ? 1 : 0;
     level('water',k*water*.63);
-    level('amb_day', k * 0.55 * (1 - night));
-    level('amb_night', k * 0.5 * night);
-    level('wind', k * 0.5 * Math.min(1, Math.max(0, (speed - 3) / 9)) ** 1.5);
+    level('amb_day', k * 1.5 * (1 - night));
+    level('amb_night', k * 1.4 * night);
+    level('wind', k * 0.8 * Math.min(1, Math.max(0, (speed - 3) / 9)) ** 1.5);
     if (!on) return;
     if (standing) {
       idleIn -= dt;

@@ -212,3 +212,34 @@ export function trailDistance(x,z) {
   }
   return sqrt(best);
 }
+
+// Stream contact shapes with their owner. Coordinates are local to the site,
+// tops measured above the surface for the level-space hoof and ragdoll solves.
+const solids=new Map();
+export function solid(owner,x,z,w,d,top=Infinity) {
+  x+=owner.position.x; z+=owner.position.z;
+  const box=[x-w/2,x+w/2,z-d/2,z+d/2,top];
+  for(let i=Math.floor(box[0]/32);i<=Math.floor(box[1]/32);i++)
+    for(let j=Math.floor(box[2]/32);j<=Math.floor(box[3]/32);j++) {
+      const id=i+j*256;
+      if(!solids.has(id))solids.set(id,new Set());
+      solids.get(id).add(box);
+      (owner.userData.contacts??=[]).push([id,box]);
+    }
+}
+export function release(owner) {
+  for(const [id,box] of owner.userData.contacts??[]) {
+    const cell=solids.get(id);
+    cell.delete(box);
+    if(!cell.size)solids.delete(id);
+  }
+}
+export function nearby(x,z,r,out) {
+  for(let i=Math.floor((x-r)/32);i<=Math.floor((x+r)/32);i++)
+    for(let j=Math.floor((z-r)/32);j<=Math.floor((z+r)/32);j++) {
+      const cell=solids.get(i+j*256);
+      if(!cell)continue;
+      for(const b of cell)if(b[0]<x+r && b[1]>x-r && b[2]<z+r && b[3]>z-r && !out.includes(b))out.push(b);
+    }
+  return out;
+}

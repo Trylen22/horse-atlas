@@ -129,6 +129,11 @@ export function rigImpact(A,boxes) {
     return;
   }
   A.tracking=false;
+  // Walking into it: shoulder the timber and stop. No stumble, no pole knocked.
+  if (!s.flight && speed<2) {
+    confine(A,close);
+    return {hit,part:part.name,speed:Math.abs(speed),bump:true};
+  }
   return {hit,part:part.name,speed:Math.abs(speed)};
 }
 

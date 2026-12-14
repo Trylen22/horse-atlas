@@ -171,17 +171,39 @@ def study(browser):
       return s.x>20;
     }""")
 
+    # Nobody driving (the opening run): steering assist turns him inside the fence.
     assert page.evaluate("""()=>{
       const s=horse.state;
       place(25,10);
       s.yaw=s.headF=0;
       horse.setGait(4,true,true);
+      s.userGait=false;
       for(let i=0;i<600;i++) {
         tick();
         if(s.x>=52) return false;
       }
       return Math.abs(s.yaw)>1;
     }"""), 'Expected a turn inside the outer fence'
+    # Ridden at it: no swerve, no braking. He meets the rail and stays inside.
+    assert page.evaluate("""()=>{
+      const s=horse.state;
+      horse.setGait(0,true,true); s.v=0;
+      for(let i=0;i<240;i++) tick();
+      place(25,10);
+      s.yaw=s.headF=0;
+      horse.setGait(4,true,true);
+      s.v=11;
+      let hit=false;
+      for(let i=0;i<1200;i++) {
+        if(!s.crash && Math.abs(s.yaw)>1e-3) throw Error('swerved '+[i,s.yaw,s.x]);
+        tick();
+        if(s.x>=52) throw Error('out '+s.x);
+        if(s.crash) hit=true;
+        if(hit && !s.crash) break;
+      }
+      if(!hit || s.crash) throw Error('no crash '+[s.x,s.v,s.gait,!!s.crash]);
+      return true;
+    }"""), 'Expected the ridden gallop to crash into the outer fence'
     assert not errors,errors
     page.close()
 

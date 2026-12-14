@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {builder} from './scenery.js';
-import {ground,bank,passage,places,trailDistance} from './valley.js';
+import {solid,release,ground,bank,passage,places,trailDistance} from './valley.js';
 
 const {sin,cos,PI}=Math;
 const iron=0x393631,honey=0xbc8550,chestnut=0x774126,oak=0x925a36,cream=0xf7d697,slate=0x354748;
@@ -75,6 +75,9 @@ export function storm(fixtures,random) {
 // The mill and bridge share the creek datum. Coordinates below are relative to
 // the middle bent. The deck profile matches height() including both ramps.
 function mill(site,r) {
+  solid(site,-14,-15,12.35,10.35);
+  solid(site,-15,-5.8,8,4);
+  for(const s of [-1,1])solid(site,s*3.45,0,.56,20.55);
   const {box,part,finish}=builder(site);
   const wheel=new T.Group();wheel.position.set(-15,1.84,-5);site.add(wheel);
   const moving=builder(wheel);
@@ -259,7 +262,7 @@ export function landmarks(scene,random) {
       const site=sites.get(name);
       if(!site) continue;
       if(distance>460) {
-        scene.remove(site.group);
+        release(site.group);scene.remove(site.group);
         site.group.traverse(m=>{if(m.isInstancedMesh)m.dispose();});
         site.group.userData.dispose?.();
         sites.delete(name);
@@ -271,6 +274,8 @@ export function landmarks(scene,random) {
 
 // The remaining sites establish scale, silhouettes and routes for the next art pass.
 function homestead(site,r) {
+  solid(site,-12,-8,9.35,7.5);
+  solid(site,6,2,2.8,2.8,1.3);
   const {box,part,finish}=builder(site);
   const y=ground(-916,-620);
   for(let i=0;i<13;i++) {
@@ -303,6 +308,7 @@ function homestead(site,r) {
   finish(true);
 }
 function orchard(site) {
+  solid(site,0,0,3.1,2,.94);
   const {box,finish}=builder(site),y=ground(757,-471);
   for(const s of [-1,1]) {
     for(const a of [-1,1])box(s*1,y+.34,a*.48,.15,1.04,.13,oak,0,0,-a*.66);
@@ -313,6 +319,7 @@ function orchard(site) {
   finish(true);
 }
 function forest(site,r) {
+  solid(site,8.67,-6,4,5,2.35);
   const {box,part,finish}=builder(site),y=ground(-858,-1866);
   for(let k=0;k<4;k++)for(let j=0;j<6-k;j++) {
     const x=7+j*.67+k*.335,z=-6+r()*.27;
@@ -329,6 +336,10 @@ function forest(site,r) {
   finish(true);
 }
 function lookout(site,r) {
+  for(let j=0;j<32;j++) {
+    const a=PI*j/16;
+    if(sin(a)<.94)solid(site,5*cos(a),5*sin(a),1.2,1.2);
+  }
   const {box,part,finish}=builder(site),y=ground(-1040,-2360);
   for(let k=-7;k<18;k++)for(let j=0;j<32;j++) {
     const a=PI*2*(j+.5*(k%2))/32;
