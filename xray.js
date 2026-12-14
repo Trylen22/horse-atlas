@@ -475,6 +475,7 @@ export function createXray(scene, camera, renderer) {
       wounds[0].set(0, 0, 0, 0); wounds[1].set(0, 0, 0, 0);
       let w = 0;
       for (const inj of r.injured) {
+        if (!inj.cracked && r.t >= inj.tBreak) { inj.cracked = true; r.opts.onBreak?.(inj); }   // the sound of it, on the flash
         inj.anchor = (inj.anchor || new V()).copy(inj.c).applyMatrix4(inj.mesh.matrixWorld);
         if (inj.wound && w < 2) {
           const p = inj.pieces[0];

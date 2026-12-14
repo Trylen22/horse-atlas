@@ -247,19 +247,22 @@ export function createWrecks(o) {
     else sound('grunt', .35, 1.1);
   }
 
+  // Body on ground or wall: two recorded thuds alternated, pitch and level by impact.
+  let thudN = 0;
+  function thud(k, rate) { sound(++thudN % 2 ? 'thud_a' : 'thud_b', .35 + .65 * k, (rate ?? .9) + Math.random() * .15); }
   function follow(s) {
     const { A, d } = s;
     for (; s.seen < d.hits.length; s.seen++) {
       const hit = d.hits[s.seen], i = classify(hit);
       if (hit.dv > 3.5 && s.phase === 'down') {
-        if (performance.now() - s.snap > 70) { sound('land', Math.min(1, hit.dv / 9) * .9, .7 + Math.random() * .2); s.snap = performance.now(); }
+        if (performance.now() - s.snap > 70) { thud(Math.min(1, hit.dv / 9)); s.snap = performance.now(); }
         if (hit.ground) dust(A, hit, Math.min(1, hit.dv / 9));
       }
       if (!i) continue;
       const r = rank(i);
       if (r * 100 + i.score > s.worst) { s.worst = r * 100 + i.score; s.peakFid = rec.REC.fid + 1; s.peakT = hit.t; }
       if (s.phase !== 'down') continue;
-      if (r >= 3 && i.kind !== 'luxation') sound('gunbreak', .32, 1.65 + Math.random() * .2);
+      if (r >= 3 && i.kind !== 'luxation') sound('crack', Math.min(1, .55 + .1 * r), .92 + Math.random() * .16);
       const key = i.bone + i.kind;
       if (s[key]) continue;
       s[key] = true;
@@ -328,13 +331,13 @@ export function createWrecks(o) {
   async function peak(s) {
     const { BENCH } = rec;
     BENCH.paused = true; s.phase = 'peak';
-    sound('land', 1, .55); sound('gunbreak', .5, 1.2);
+    thud(1, .8);   // the crack plays on the X-ray's flash (onBreak), or here when there is no X-ray
     const injuries = forXray(s.injuries);
     abort = new AbortController();
     const hook = api.onPeak || window.onWreckPeak;
     try {
       if (hook) await hook(s.A, injuries, { signal: abort.signal });
-      else await freeze(abort.signal);
+      else { sound('crack', 1, .95); await freeze(abort.signal); }
     } catch (e) { console.error(e); }
     if (api.state !== s || s.phase !== 'peak') return;
     BENCH.paused = false; s.phase = 'replay';
