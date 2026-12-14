@@ -1126,7 +1126,7 @@ function updateGrass(hx, hz) {
   grassDrawn = 0;
   for (const t of grassTiles) {
     const cx = bx + t.userData.o[0] * GRASS_CELL, cz = bz + t.userData.o[1] * GRASS_CELL;
-    t.position.set(cx, region?.height(cx,cz) ?? 0, cz);
+    t.position.set(cx, region?.bare(cx,cz) ?? 0, cz);   // under the course, the grass stays on the ground
     // distance from the horse to the nearest point of this cell
     const dx = Math.max(0, Math.abs(hx - cx) - H), dz = Math.max(0, Math.abs(hz - cz) - H), d = Math.hypot(dx, dz);
     if (d > fadeEnd) { t.visible = false; continue; }

@@ -2,6 +2,8 @@ import {loosePage} from './clues.js';
 import {motes} from './effects.js';
 import {storm,landmarks} from "./landmarks.js";
 import {scenery} from "./scenery.js";
+import {parkour} from './parkour.js';
+import {blocks} from './course.js';
 import {jumpPlan,startJump} from './jump.js';
 import {clearOfRail} from './ragdoll.js';
 import * as T from 'three';
@@ -146,7 +148,8 @@ export function guide(A, cmd, stopDist, vForDist, canJump, assist=true) {
     }
   }
   if (!assist) return cmd;
-  const barriers=region ? region.nearby(s.x,s.z,40,walls.slice()) : walls;
+  // Dale's course: a deck's side is a barrier only from below it.
+  const barriers=region ? region.nearby(s.x,s.z,40,walls.slice()).filter(b=>blocks(b,s.supY??region.height(s.x,s.z))) : walls;
   const range = h => {
     let d = Infinity;
     const dx=Math.cos(h), dz=-Math.sin(h);
@@ -371,6 +374,7 @@ export function buildField(scene, random, sunDir) {
   const shade=shadeMap(fixtures,broken,repaired);
   shade.grid=survey();
   const stops=landmarks(scene,random),woods=scenery(scene,random),stream=water(scene),eye=new T.Vector3();
+  parkour(scene,random);
   stops.sites.set('farm',{group:fixtures,page:loosePage(fixtures,'farm')});
   // Lamplight: window panes, gable louvres and the aisle bulbs warm up
   // after dusk, and one lamp inside the doorway lights the aisle and the apron.

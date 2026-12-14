@@ -1,5 +1,6 @@
 // Metres in the farm's frame. North is -Z. All the streams meet at -1 m.
 import * as T from 'three';
+import {deck,near as onCourse} from './course.js';
 
 export const places = {
   farm:[0,0], mill:[0,-560], homestead:[-904,-612], orchard:[757,-471],
@@ -122,10 +123,15 @@ export function ground(x,z) {
   return y;
 }
 export const onPier=(x,z)=>abs(x+96)<1.9 && z>=-1052 && z<=-972;
-export function height(x,z) {
+export function bare(x,z) {
   if(inBridge(x,z)) return .23*ramp(13,10,abs(z+560));
   if(onPier(x,z)) return max(-.09,ground(x,z));
   return ground(x,z);
+}
+// Dale's course (course.js) is folded into the walkable surface like the bridge deck.
+export function height(x,z) {
+  const y=bare(x,z),k=deck(x,z);
+  return k>y?k:y;
 }
 export function wet(x,z) {return height(x,z)<-1;}
 export function waterSound(x,z) {
@@ -146,6 +152,8 @@ export function walkable(x,z) {
      abs(x-757)<1.9 && abs(z+471)<1.42 ||
      abs(Math.hypot(x+1040,z+2360)-5)<1 && (abs(x+1040)>1.16 || z<-2360)) return false;
   if(height(x,z)<-1.58) return false;
+  // On the course an edge is a drop he can take (or a side the boxes hold), not a slope.
+  if(onCourse(x,z,2)) return true;
   const dx=height(x+.7,z)-height(x-.7,z),dz=height(x,z+.7)-height(x,z-.7);
   return dx*dx+dz*dz<1.21;
 }
@@ -160,6 +168,14 @@ export function contain(s,oldX,oldZ,blocked) {
   else if(walkable(s.x,oldZ)) s.z=oldZ;
   else {s.x=oldX;s.z=oldZ;s.v=0;}
 }
+// Rise over 1 m along (dx,dz). Across a ledge (a step of over .45 m in half
+// a metre) only the side he stands on counts, so he doesn't tilt over an edge.
+function slope(x,z,dx,dz) {
+  const c=height(x,z),a=c-height(x-dx,z-dz),b=height(x+dx,z+dz)-c;
+  if(abs(a)>.45) return abs(b)>.45 ? 0 : 2*b;
+  if(abs(b)>.45) return 2*a;
+  return a+b;
+}
 const up=new T.Vector3(0,1,0), normal=new T.Vector3(), tilt=new T.Quaternion();
 export function align(group,flight) {
   const {x,z}=group.position;
@@ -169,7 +185,7 @@ export function align(group,flight) {
     const u=flight.u;
     y=mix(flight.launch,flight.land,u);
   }
-  normal.set(height(x-.5,z)-height(x+.5,z),1,height(x,z-.5)-height(x,z+.5)).normalize();
+  normal.set(-slope(x,z,.5,0),1,-slope(x,z,0,.5)).normalize();
   group.position.y+=y;
   group.quaternion.premultiply(tilt.setFromUnitVectors(up,normal));
   group.updateMatrixWorld(true);

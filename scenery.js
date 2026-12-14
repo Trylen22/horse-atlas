@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {SIZE} from './terrain.js';
 import {wear,solid,release,ground,noise,ramp,bank,forest,meadow,trailDistance,inPass,trails} from './valley.js';
+import {keepClear} from './course.js';
 
 // All chunks borrow these shapes. Release instance buffers on eviction, never
 // dispose the shared geometries, textures or shader programs with a chunk.
@@ -240,7 +241,7 @@ export function scenery(scene,random) {
       const water=bank(x,z);
       if(herdRun(x,z) || Math.hypot(x-480,z+2330)<37 || Math.abs(x-480)<7 && z<-2180 && z>-2240)continue;
       const chance=(.012+.37*ramp(.46,.84,grove)+wood*.61)*(1-ramp(.12,.58,field));
-      if(water<.9||r()>chance || trailDistance(x,z)<4.9 || ground(x,z)>152)continue;
+      if(water<.9||r()>chance || trailDistance(x,z)<4.9 || ground(x,z)>152 || keepClear(x,z))continue;
       const needle=r()<.49+wood*.61;
       const h=(needle?9+9*r():5+7*r())*(1+wood*.42);
       const c=needle?new T.Color(0x174338).lerp(new T.Color(0x567442),r()):
@@ -259,6 +260,7 @@ export function scenery(scene,random) {
       const x=x0+r()*SIZE,z=z0+r()*SIZE;
       if(herdRun(x,z) || Math.abs(x-757)<82 && Math.abs(z+471)<55 || Math.abs(x-480)<60 && Math.abs(z+2040)<120 || Math.abs(x)<56 && Math.abs(z)<40 || trailDistance(x,z)<3 || inPass(x,z))continue;
       const y=ground(x,z),s=.2+r()**3*(y>80?3.6:1.35);
+      if(keepClear(x,z))continue;
       if(y>202 || Math.abs(ground(x+2,z)-y)>1.8 || Math.abs(ground(x,z+2)-y)>1.8)continue;
       if(noise(x,z,48)<.56 && y<70 && bank(x,z)>3)continue;
       if(s>.42 && y>-1.4)solid(group,x,z,1.95*s,1.54*s,s*.86);
@@ -267,7 +269,7 @@ export function scenery(scene,random) {
     if(z0>-551 && z0<-70 && Math.abs(x0)<1180 && r()<.53) {
       for(let k=0;k<6;k++) {
         const x=x0+9+r()*78,z=z0+9+r()*78;
-        if(trailDistance(x,z)<5 || bank(x,z)<6 || forest(x,z)>.3 || noise(x,z,46)>.52)continue;
+        if(trailDistance(x,z)<5 || bank(x,z)<6 || forest(x,z)>.3 || noise(x,z,46)>.52 || keepClear(x,z))continue;
         const y=ground(x,z);
         solid(group,x,z,1.6,1.48,1.48);
         stone.part('disc',x,y+.7,z,.83,1.59,.83,0xd49a46,Math.PI/2);

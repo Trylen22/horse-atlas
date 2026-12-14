@@ -226,6 +226,8 @@ export function crash(A,boxes,{hit,part,speed:impact},wild=false) {
   d.offset.copy(A.B.body.position).setY(0);
   d.boxes=boxes.filter(box=>box[5]?.down==null && !(box===hit && hit[5]));
   d.hit=hit; d.part=part;
+  d.base=d.floor=null; d.drop=false;
+  for (const n of d.nodes) n.fl=0;
   d.fall=!hit[5] && impact>8.5;
   // Wrecks: a canter into anything fixed goes down, and a front leg that
   // catches a rail in the air takes the horse over it.
@@ -276,6 +278,65 @@ export function crash(A,boxes,{hit,part,speed:impact},wild=false) {
   s.wind=0;
 }
 
+// A fall that ends on the ground (fall.js hands over at first contact). The
+// pose and the velocities are the airborne body's: v the centre's velocity, w
+// its angular velocity, both world. The doll runs in the level frame of the
+// landing height, base; floor(x,z) is the walkable height there. mode:
+//  'wreck'    loose, momentum and friction (the Vet Bill reads its contacts)
+//  'down'     the gentle fall (Wrecks: off): goes down, gets up, no bill
+//  'stumble'  lands, catches himself in a stride and stands
+export function fallCrash(A,boxes,{base,floor,v,w,com,impact,part,hit,mode,tilt}) {
+  const s=A.state, d=A.doll ??= build(A);
+  A.group.updateMatrixWorld(true);
+  d.time=d.acc=0;
+  d.wild=mode==='wreck'; d.yaw0=s.yaw; d.hits=[]; d.hold=false; d.down=1.85; d.deform=null; d.impact=impact;
+  d.speed=Math.hypot(v.x,v.z);
+  d.offset.copy(A.B.body.position).setY(0);
+  d.boxes=boxes; d.hit=hit; d.part=part;
+  d.fall=mode!=='stumble';
+  d.violence=d.wild ? MathUtils.clamp((impact-4.2)/6.5,.3,1) : 0;
+  d.severity=MathUtils.clamp(impact/8,.16,1);
+  d.hind=false; d.carry=0;
+  d.normal.set(0,0,0);
+  d.sign=Math.sign(w.x*Math.cos(s.yaw)-w.z*Math.sin(s.yaw))||1;
+  d.base=base; d.floor=(x,z)=>floor(x,z)-base; d.drop=true;
+  d.camera.set(com.x,(com.y-base-1.28)*.55,com.z);
+  d.land=.2;
+  for (const n of d.nodes) {
+    n.p.setFromMatrixPosition(n.bone.matrixWorld);
+    if (n.offset) n.p.copy(n.offset).applyMatrix4(n.bone.matrixWorld);
+    n.p.y-=base;
+    n.pos.copy(n.bone.position);
+    n.q.copy(n.bone.quaternion);
+    n.rest.copy(n.q);
+    if (n.child) n.axis.copy(n.child.offset || n.child.bone.position).normalize();
+    // velocity of this point of the rigid falling body
+    x.subVectors(n.p,com).setY(n.p.y+base-com.y);
+    y.crossVectors(w,x).add(v);
+    n.old.copy(n.p).addScaledVector(y,-dt);
+    n.m=MASS/(n.w*22); n.peak=0; n.scrape=0; n.scrapeN=null; n.rashed=false; n.wallPrev=null;
+    n.fl=undefined; n.grounded=false;
+  }
+  floors(d);
+  // The body was tilted in the air. A stumble eases the tilt out from the trunk.
+  if (tilt) d.byName.body.q.premultiply(tilt);
+  for (const link of d.links) link.length=link.a.p.distanceTo(link.b.p);
+  // the level frame the tumble and the stand-up run in
+  A.group.position.set(s.x,0,s.z);
+  A.group.rotation.set(0,s.yaw,0);
+  A.group.updateMatrixWorld(true);
+  d.start.copy(A.group.position);
+  d.goal.copy(d.start).addScaledVector(z.set(Math.cos(s.yaw),0,-Math.sin(s.yaw)),mode==='stumble' ? .25+.05*d.speed : 0);
+  s.skid=s.spook=0;
+  s.sliding=s.slidePend=s.turnTo=null;
+  s.turnWait=false; s.turnResume=s.spookT=-1; s.headF=s.yaw;
+  s.flight=null; s.fall=null; s.crash=d;
+  s.v=s.gait=s.act=s.accel=s.omega=s.omegaF=s.bend=s.bendRate=s.dropF=s.dropH=0;
+  s.cross.fill(0);
+  s.wind=0;
+  return d;
+}
+
 // Total 500 kg spread by inverse mass. Each particle keeps the whole
 // running velocity; the ones at the struck face lose their normal component
 // (restitution .15). The difference turns into pitch about the contact and
@@ -312,19 +373,42 @@ function launch(A,d,speed,vy,impact) {
       x.addScaledVector(run,.12*v).y+=.8*v*Math.random();
     n.old.copy(n.p).addScaledVector(x,-dt);
   }
-  const struck=d.byName[d.part];
-  if (struck) d.hits.push({name:d.part,node:struck,dv:impact,t:0,ground:false,box:hit,
-    p:struck.p.clone(),n:d.normal.clone(),
-    right:new V().subVectors(d.byName.scapR.p,d.byName.scapL.p).normalize()});
+  // Into a wall at speed a horse leads with his chest and knees as often as
+  // his face: the head turns away at the last stride. The face probe touches
+  // first in the rig, so pick what takes the blow, and give the rest a share.
+  let lead=d.part, share=null;
+  if (!hit[5] && /^(head|nose|neck\d)$/.test(lead)) {
+    const r=Math.random(), side=d.sign>0 ? 'R' : 'L', other=d.sign>0 ? 'L' : 'R';
+    lead=r<.34 ? lead : r<.56 ? 'chest' : r<.66 ? 'scap'+side : r<.8 ? 'can'+side : r<.92 ? 'rad'+side : 'can'+other;
+    if (lead!==d.part) share=d.part;
+  }
+  const right=new V().subVectors(d.byName.scapR.p,d.byName.scapL.p).normalize();
+  for (const [name,dv,t] of [[lead,impact,0],[share,impact*.55,.04]]) {
+    const node=name && d.byName[name];
+    if (node) d.hits.push({name,node,dv,t,ground:false,box:hit,p:node.p.clone(),n:d.normal.clone(),right:right.clone()});
+  }
 }
+
+// Falls (fallCrash): the ground under the doll is the walkable height less
+// the landing height, so he can land on a deck and slide off its edge. A
+// particle that meets a deck's side keeps its old floor; the side's box holds it.
+function floors(d) {
+  if (!d.floor) return;
+  for (const n of d.nodes) {
+    const f=d.floor(n.p.x,n.p.z);
+    n.fl=n.fl!==undefined && f>n.fl+.3 && f>n.p.y-n.r ? n.fl : f;
+  }
+}
+const lift=n=>n.fl||0;
 
 const MU=.85, before=new V();
 function step(d) {
+  floors(d);
   if (d.violence) return wild(d);
   for (const n of d.nodes) {
     delta.subVectors(n.p,n.old).clampLength(0,dt*13);
     n.old.copy(n.p);
-    n.p.addScaledVector(delta,n.p.y<=n.r+.002 ? .68 : .987);
+    n.p.addScaledVector(delta,n.p.y<=n.r+lift(n)+.002 ? .68 : .987);
     n.p.y-=9.81*dt*dt;
   }
   for (let pass=0;pass<6;pass++) {
@@ -339,7 +423,7 @@ function step(d) {
       b.p.addScaledVector(delta,-b.w);
     }
     for (const n of d.nodes) {
-      n.p.y=Math.max(n.r,n.p.y);
+      n.p.y=Math.max(n.r+lift(n),n.p.y);
       for (const box of d.boxes) contact(n.p,n,box,d);
     }
   }
@@ -350,11 +434,12 @@ function step(d) {
 // Contact corrections per step are the velocity change each particle takes
 // from the ground or a wall; the peaks feed the injury model.
 function wild(d) {
+  floors(d);
   for (const n of d.nodes) {
     delta.subVectors(n.p,n.old).clampLength(0,dt*14);
     (n.v0 ??= new V()).copy(delta).divideScalar(dt);
     n.old.copy(n.p);
-    if (n.p.y<=n.r+.004) {
+    if (n.p.y<=n.r+lift(n)+.004) {
       const h=Math.hypot(delta.x,delta.z), lose=MU*9.81*dt*dt;
       const k=h>lose ? (h-lose)/h : 0;
       delta.x*=k; delta.z*=k;
@@ -377,7 +462,7 @@ function wild(d) {
     }
     for (const n of d.nodes) {
       before.copy(n.p);
-      n.p.y=Math.max(n.r,n.p.y);
+      n.p.y=Math.max(n.r+lift(n),n.p.y);
       for (const box of d.boxes) {
         const px=n.p.x, pz=n.p.z;
         contact(n.p,n,box,d);
@@ -398,14 +483,14 @@ function wild(d) {
   for (const n of d.nodes) {
     // Impact speed: the approach velocity into the surface at first touch,
     // not the solver's corrections (those also carry the joint constraints).
-    const onGround=n.p.y<=n.r+.004, dir=n.hitV.lengthSq()>1e-12 ? x.copy(n.hitV).normalize() : null;
+    const onGround=n.p.y<=n.r+lift(n)+.004, dir=n.hitV.lengthSq()>1e-12 ? x.copy(n.hitV).normalize() : null;
     let dv=0;
     if (onGround && !n.grounded) dv=Math.max(0,-n.v0.y);
     if (n.wall && n.wall!==n.wallPrev && dir) dv=Math.max(dv,-n.v0.dot(dir));
     n.grounded=onGround; n.wallPrev=n.wall;
-    if (dv>2.2 && d.time>.02) {
+    if (dv>2.2 && (d.time>.02 || d.drop)) {
       d.hits.push({name:n.key,node:n,dv,t:d.time,ground:!n.wall,box:n.wall,p:n.p.clone(),
-        n:n.hitV.clone().normalize(),right:right.clone()});
+        n:n.hitV.clone().normalize(),right:right.clone(),fall:!!d.drop});
       if (d.hits.length>160) d.hits.splice(1,1);
     }
     n.peak=Math.max(n.peak,dv);
@@ -450,7 +535,7 @@ function fit(A,d,elapsed) {
       // below its particle. Slide that endpoint along the turf instead
       // of propping the whole barrel up on one toe.
       x.copy(n.child.offset || n.child.bone.position).applyQuaternion(n.world);
-      const height=n.child.r-n.joint.y;
+      const height=n.child.r+lift(n.child)-n.joint.y;
       if (x.y<height) {
         const length=x.length();
         const h=Math.min(length,height);
@@ -490,7 +575,7 @@ function contain(A,d) {
     else x.setFromMatrixPosition(n.bone.matrixWorld);
     x.add(delta);
     y.copy(x);
-    y.y=Math.max(n.r,y.y);
+    y.y=Math.max(n.r+lift(n),y.y);
     for (const box of d.boxes) contact(y,n,box,d);
     delta.add(y.sub(x));
   }

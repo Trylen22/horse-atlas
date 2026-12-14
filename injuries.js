@@ -40,15 +40,53 @@ const AXIAL = {
   neck2: { bone: 'Cervical vertebra C4', noun: 'cervical vertebra C4', f: .5, grave: true },
   neck1: { bone: 'Cervical vertebra C6', noun: 'cervical vertebra C6', f: .52, grave: true },
   chest: { ribs: [4, 8], dorsal: 'Thoracic vertebra T5', noun: 'dorsal spinous processes, T5', f: .9 },
-  up: { bone: 'Thoracic vertebra T12', noun: 'dorsal spinous process, T12', f: .7 },
+  up: { bone: 'Thoracic vertebra T12', spine: ['Thoracic vertebra T', 8, 16], noun: 'dorsal spinous process, T12', f: .7 },
   body: { ribs: [10, 14], f: .9 },
   side: { ribs: [11, 15], f: .9 },
   opposite: { ribs: [11, 15], f: .9 },
-  loin: { bone: 'Lumbar vertebra L3', noun: 'transverse processes, L3', f: .62 },
+  loin: { bone: 'Lumbar vertebra L3', spine: ['Lumbar vertebra L', 1, 5], noun: 'transverse processes, L3', f: .62 },
   hips: { coxae: true, dorsal: 'Sacrum (fused sacral vertebrae)', f: .86 },
   tail0: { bone: 'Caudal vertebra Cd2', noun: 'caudal vertebra Cd2', f: .45 },
   tail1: { bone: 'Caudal vertebra Cd5', noun: 'caudal vertebra Cd5', f: .4 },
 };
+
+// Short bones of the knee and hock: what a landing or a knee into a wall breaks
+// there is a chip or a slab off one of them, never an open fracture.
+const CARPAL = ['Third carpal bone', 'Radial carpal bone', 'Intermediate carpal bone', 'Third carpal bone', 'Ulnar carpal bone', 'Fourth carpal bone'];
+const TARSAL = ['Talus', 'Central tarsal bone', 'Third tarsal bone', 'Calcaneus (with tuber calcanei)', 'Fourth tarsal bone'];
+const lower = s => s.replace(/^[A-Z]/, c => c.toLowerCase()).replace(/ \(with tuber calcanei\)/, '');
+
+// A landing on a hoof loads the whole column above it. Where it gives is the
+// usual: long pastern and cannon most often, then the knee (hock) and the long
+// bone above it. Legs take some of it: the score is the impact less what the
+// joints absorb in a normal landing.
+const COLUMN = {
+  fore: ['pas', 'can', 'carpus', 'pas', 'rad', 'can', 'carpus'],
+  hind: ['hpas', 'hcan', 'tarsus', 'tib', 'hcan', 'tarsus'],
+};
+const SHORT = { carpus: { list: CARPAL, part: 'can', f: .98, joint: 'carpus' }, tarsus: { list: TARSAL, part: 'hcan', f: .96, joint: 'hock' } };
+
+function short(kind, side, hit, score) {
+  const s = SHORT[kind], bone = s.list[pick(hit.dv * 3.7 + hit.t, s.list.length)];
+  let k = grade(score, {});
+  if (!k) return null;
+  const noun = `${side} ${lower(bone)}`;
+  const label = k === 'contusion' ? `Contusion, ${side} ${s.joint}` : k === 'fissure' ? `Chip fracture, ${noun}` :
+    k === 'fracture' ? `Slab fracture, ${noun}` : `Comminuted fracture, ${noun}`;
+  return { bone: sided(bone, side), kind: k, side, part: s.part + (side === 'right' ? 'R' : 'L'), score, label, t: hit.t };
+}
+
+function column(hit, hind, L) {
+  const side = L === 'R' ? 'right' : 'left', list = COLUMN[hind ? 'hind' : 'fore'];
+  const seg = list[pick(hit.dv * 5.3 + hit.t * 11, list.length)];
+  const score = Math.max(0, hit.dv - 1.6) * 1.12;
+  if (SHORT[seg]) return short(seg, side, hit, score);
+  return classify({ ...hit, name: seg + L, dv: score / LIMB[seg].f, fall: false });
+}
+
+// Fragility when the trunk meets the ground from a height (falls only): the
+// spine and the femur's neck take a vertical blow worse than a sideways one.
+const FALL = { up: .86, loin: .82, hips: .95, fem: .8, neck1: .6, neck2: .58, neck3: .55 };
 
 export const KINDS = ['contusion', 'fissure', 'fracture', 'comminuted', 'open fracture'];
 const RANK = { contusion: 1, sprain: 1, fissure: 2, luxation: 3, fracture: 3, comminuted: 4, 'open fracture': 5 };
@@ -80,11 +118,18 @@ const pick = (x, k) => Math.floor(Math.abs(x) * 97.31) % k;
 function cap(s) { return s[0].toUpperCase() + s.slice(1); }
 
 export function classify(hit) {
+  // Falls: a hoof or pastern meeting the ground end-on.
+  const end = hit.fall && hit.ground && hit.name.match(/^(h?)(hoof|pas)([LR])$/);
+  if (end) return column(hit, !!end[1], end[3]);
+  // The knee and the hock are the carpus and tarsus: the cannon's top end.
+  const knee = hit.name.match(/^(h?)can([LR])$/);
+  if (knee && pick(hit.dv * 2.9, 5) < (knee[1] ? 2 : 3))
+    return short(knee[1] ? 'tarsus' : 'carpus', knee[2] === 'R' ? 'right' : 'left', hit, hit.dv * (knee[1] ? .92 : .96));
   const key = hit.name === 'tip' ? 'tail1' : /^tail[2-4]$/.test(hit.name) ? 'tail1' : hit.name;
   const limb = key.match(/^(scap|hum|rad|can|pas|hoof|fem|tib|hcan|hpas|hhoof)([LR])$/);
   if (limb) {
     const part = LIMB[limb[1]], side = limb[2] === 'R' ? 'right' : 'left';
-    const score = hit.dv * part.f;
+    const score = hit.dv * (hit.fall && hit.ground && FALL[limb[1]] || part.f);
     let kind = grade(score, part);
     if (!kind) return null;
     // Some of the energy at a joint segment goes into the joint instead:
@@ -106,7 +151,7 @@ export function classify(hit) {
   }
   const part = AXIAL[key === 'tail2' ? 'tail1' : key];
   if (!part) return null;
-  const score = hit.dv * part.f;
+  const score = hit.dv * (hit.fall && hit.ground && FALL[key] || part.f);
   let kind = grade(score, part);
   if (!kind) return null;
   const side = sideOf(hit);
@@ -123,8 +168,13 @@ export function classify(hit) {
       if (kind === 'fissure') kind = 'fracture';   // ribs: there is no useful fissure line item
     }
   } else if (part.coxae) {
-    if (hit.n && hit.n.y < -.6) { bone = part.dorsal; noun = 'sacrum'; }
-    else { bone = sided('Os coxae (hip bone: ilium, ischium, pubis)', side); noun = 'tuber coxae'; sideOut = side; }
+    // Sat down from a height: the sacrum or the pelvis takes it.
+    const seat = hit.fall && hit.ground ? pick(hit.dv * 4.1, 3) : 3;
+    if (hit.n && hit.n.y < -.6 || seat === 0) { bone = part.dorsal; noun = 'sacrum'; }
+    else { bone = sided('Os coxae (hip bone: ilium, ischium, pubis)', side); noun = seat < 3 ? 'pelvis (ilial shaft)' : 'tuber coxae'; sideOut = side; }
+  } else if (part.spine) {
+    const [base, a, b] = part.spine, n = a + pick(hit.dv * 1.7, b - a + 1);
+    bone = `${base}${n}`; noun = part.noun.replace(/\d+$/, n);
   }
   if (kind === 'open fracture') kind = 'comminuted';
   const label = kind === 'contusion' ? (sideOut ? `Contusion, ${noun}, ${sideOut}` : `Contusion, ${noun}`) :
