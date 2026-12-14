@@ -1,5 +1,6 @@
 import {loosePage} from './clues.js';
 import {motes} from './effects.js';
+import {horizon} from "./horizon.js";
 import {storm,landmarks} from "./landmarks.js";
 import {scenery} from "./scenery.js";
 import {jumpPlan,startJump} from './jump.js';
@@ -370,7 +371,7 @@ export function buildField(scene, random, sunDir) {
   repaired.visible=false;
   const shade=shadeMap(fixtures,broken,repaired);
   shade.grid=survey();
-  const stops=landmarks(scene,random),woods=scenery(scene,random),stream=water(scene),eye=new T.Vector3();
+  const skyline=horizon(scene),stops=landmarks(scene,random),woods=scenery(scene,random),stream=water(scene),eye=new T.Vector3();
   stops.sites.set('farm',{group:fixtures,page:loosePage(fixtures,'farm')});
   // Lamplight: window panes, gable louvres and the aisle bulbs warm up
   // after dusk, and one lamp inside the doorway lights the aisle and the apron.
@@ -404,9 +405,9 @@ export function buildField(scene, random, sunDir) {
   let fieldRenderer,atFarm=true;
   function update(camera,x,z,quality,shadow,t,target,examining) {
     atFarm=Math.abs(x)<108 && Math.abs(z)<92;
-    fixtures.visible=Math.hypot(x,z)<470;
     stops.update(x,z,t);
-    woods.update(x,z,t);
+    skyline(x,z,stops.sites);
+    woods.update(x,z,t,camera.position);
     stream.clock.value=t;
     for(const burst of bursts) {
       const age=(t-burst.start)*1.8;

@@ -46,6 +46,7 @@ function fade(mat,start,end,wind=false) {
     sh.vertexShader='uniform vec2 focus;'+occlusion+'uniform float breeze; varying float depthFade;\n'+sh.vertexShader.replace('#include <project_vertex>',`
       vec3 root=(modelMatrix*instanceMatrix[3]).xyz;
       depthFade=1.-smoothstep(${start}.,${end}.,distance(cameraPosition.xz,root.xz));
+      if(depthFade<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
       ${start===67?'depthFade*=clearView(root.xz,.85);':''}
       ${wind?'transformed.x+=.12*sin(root.x*2.+root.z+breeze*1.7)*position.y;':''}
       #include <project_vertex>`);
@@ -138,24 +139,30 @@ function canopy(random,pine) {
   }
   const map=new T.CanvasTexture(cv);
   function card(cross) {
-    const mat=new T.MeshBasicMaterial({map,alphaTest:.43,side:T.DoubleSide});
+    const mat=new T.MeshBasicMaterial({map,alphaTest:.43,side:T.DoubleSide,vertexColors:!cross});
     mat.shadowSide=T.DoubleSide;
-    mat.customProgramCacheKey=()=>String(cross);
+    mat.customProgramCacheKey=()=>[cross,pine].join('/');
     mat.onBeforeCompile=sh=>{
       sh.uniforms.focus=focus;
-      sh.vertexShader='uniform vec2 focus;'+occlusion+'varying float alphaLOD;\n'+sh.vertexShader.replace('#include <project_vertex>',`
-        vec4 root=instanceMatrix[3];
+      sh.vertexShader='uniform vec2 focus;'+occlusion+'varying float alphaLOD;\n'+
+        (cross?'':'attribute vec4 tree;\n')+sh.vertexShader.replace('#include <project_vertex>',`
+        ${cross?'vec3 root=instanceMatrix[3].xyz; float h=instanceMatrix[1].y;':
+          'vec3 root=tree.xyz; float h=tree.w;'}
         float range=distance(cameraPosition.xz,root.xz);
-        alphaLOD=1.-smoothstep(${cross?'58.,92.':'258.,346.'},range);
-        alphaLOD*=clearView(root.xz,instanceMatrix[1].y*.18);
-        ${cross?'vec4 mvPosition=modelViewMatrix*instanceMatrix*vec4(transformed,1.);':`
-        vec4 mvPosition=modelViewMatrix*(root+vec4(0.,position.y*instanceMatrix[1].y,0.,0.));
-        mvPosition.x+=position.x*instanceMatrix[0].x;`}
+        alphaLOD=clearView(root.xz,h*.18);
+        ${cross?`
+        alphaLOD*=1.-smoothstep(58.,92.,range);
+        vec4 mvPosition=modelViewMatrix*instanceMatrix*vec4(transformed,1.);`:`
+        // Sink the foot into the coarse survey without moving the crown.
+        float skirt=smoothstep(120.,380.,range)*(1.-position.y)*2.4;
+        vec4 mvPosition=modelViewMatrix*vec4(root+vec3(0.,position.y*h-skirt,0.),1.);
+        mvPosition.x+=position.x*h*${pine?'.51':'.89'};`}
         gl_Position=projectionMatrix*mvPosition;`);
       sh.fragmentShader='varying float alphaLOD;\n'+sh.fragmentShader.replace('#include <alphatest_fragment>',`
         if(alphaLOD<fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))))discard;
         #include <alphatest_fragment>`).replace('#include <fog_fragment>',`
-        gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*vec3(.59,.72,.84),.77*smoothstep(30.,410.,vFogDepth));`);
+        float air=1.-exp(-.00138*max(0.,vFogDepth-48.));
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*vec3(.71,.82,.91),air);`);
     };
     return mat;
   }
@@ -163,47 +170,32 @@ function canopy(random,pine) {
 }
 const sinPi=k=>Math.sin(Math.PI*k);
 forms.leaves=new T.PlaneGeometry().translate(0,.5,0);
-// At survey scale, break the far shore and the lower ridges into stands of
-// spruce. Anchor the skirts below the coarsest triangle, clear of open water.
-function treeLine(scene,random,map) {
-  const p=[],shade=[],uv=[],idx=[],r=random(815);
-  for(let i=0;i<55000;i++) {
-    const x=r()*3100-1550,z=370-r()*3200;
-    if(noise(x,z,82)+r()*.19<.705 && forest(x,z)<.45)continue;
-    const y=ground(x,z);
-    if(y<2 || y>170 || meadow(x,z)>.24)continue;
-    for(let j=0;j<5;j++) {
-      const u=x+r()*22-11,v=z+r()*22-11;
-      const base=ground(u,v),h=9+r()*13;
-      if(base<1 || Math.abs(y-base)>6)continue;
-      const o=p.length/3;
-      idx.push(o,o+1,o+2,o+2,o+1,o+3);
-      for(let k=0;k<4;k++) {
-        p.push(u,base,v);shade.push(k%2*2-1,h);uv.push(k%2,k>>1);
-      }
-    }
+// Two static draws cover the valley. Each instance is a root, a height and a
+// tint. The streamer replays the same survey for trunks and collision tests.
+function treeLine(scene,pine,oak,survey) {
+  const stands=[[],[]],colors=[[],[]];
+  function add(x,z,y,h,c,needle) {
+    const i=needle?1:0;
+    stands[i].push(x,y,z,h);
+    colors[i].push(c.r,c.g,c.b);
   }
-  const g=new T.BufferGeometry();
-  g.setAttribute('position',new T.Float32BufferAttribute(p,3));
-  g.setIndex(idx);
-  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-  g.setAttribute('twig',new T.Float32BufferAttribute(shade,2));
-  const mat=new T.MeshBasicMaterial({side:T.DoubleSide,map,alphaTest:.28});
-  mat.onBeforeCompile=sh=>{
-    sh.vertexShader='attribute vec2 twig;varying float tip;\n'+sh.vertexShader.replace('#include <project_vertex>',`
-      vec4 mvPosition=modelViewMatrix*vec4(position,1.);
-      float h=twig.y*smoothstep(212.,328.,length(mvPosition));
-      tip=uv.y;
-      mvPosition.xy+=vec2(twig.x*h*.31,tip*h*1.2-2.);
-      gl_Position=projectionMatrix*mvPosition;`);
-    sh.fragmentShader='varying float tip;\n'+sh.fragmentShader.replace('#include <fog_fragment>',`
-      gl_FragColor.rgb=fogColor*mix(vec3(.21,.32,.31),vec3(.66,.77,.84),smoothstep(220.,1580.,vFogDepth))*(.78+.14*tip+.19*diffuseColor.g);`);
-  };
-  scene.add(new T.Mesh(g,mat));
+  for(let i=-17;i<=16;i++)for(let j=-30;j<=4;j++)survey(i,j,add);
+  for(const [i,mat] of [oak.bill,pine.bill].entries()) {
+    const g=new T.InstancedBufferGeometry();
+    g.setIndex(forms.leaves.index);
+    for(const [name,attr] of Object.entries(forms.leaves.attributes))g.setAttribute(name,attr);
+    g.setAttribute('tree',new T.InstancedBufferAttribute(new Float32Array(stands[i]),4));
+    g.setAttribute('color',new T.InstancedBufferAttribute(new Float32Array(colors[i]),3));
+    g.instanceCount=stands[i].length/4;
+    const mesh=new T.Mesh(g,mat);
+    mesh.frustumCulled=false;
+    mesh.renderOrder=2;
+    scene.add(mesh);
+  }
 }
 export function scenery(scene,random) {
   const pine=canopy(random,true),oak=canopy(random,false);
-  treeLine(scene,random,pine.bill.map);
+  treeLine(scene,pine,oak,survey);
   const cells=new Map(),markers=[];
   // Place painted blazes along each route using the local trail tangent.
   for(const path of trails) {
@@ -222,14 +214,10 @@ export function scenery(scene,random) {
   function herdRun(x,z) {
     return Math.abs(x-480)<22 && Math.abs(z+2330)<78;
   }
-  function stands(i,j) {
-    const group=new T.Group(), trees=[],r=random((i+87)*7919+j*1301);
-    const conifer=builder(group,pine.bill),broad=builder(group,oak.bill),stone=builder(group,far);
-    const x0=i*SIZE,z0=j*SIZE;
+  function survey(i,j,add) {
+    const x0=i*SIZE,z0=j*SIZE,r=random((i+87)*7919+j*1301);
     function tree(x,z,h,needle,c) {
-      const y=ground(x,z)-.24,w=h*(needle?.51:.89);
-      trees.push({x,z,y,w,h,c,needle});
-      (needle?conifer:broad).part('leaves',x,y,z,w,h,w,c);
+      add(x,z,ground(x,z)-.24,h,c,needle);
     }
     for(let k=0;k<310;k++) {
       const x=x0+r()*SIZE,z=z0+r()*SIZE;
@@ -251,8 +239,18 @@ export function scenery(scene,random) {
     for(let x=687;x<=827;x+=10)for(let z=-521;z<=-421;z+=10) {
       if(x===747 && z===-471)continue; // The bitten tree has its own trunk and crown.
       if(x>=x0 && x<x0+SIZE && z>=z0 && z<z0+SIZE && trailDistance(x,z)>3 && Math.hypot(x-757,z+471)>8)
-        tree(x,z,5+r()*1.8,false,0x739532);
+        tree(x,z,5+r()*1.8,false,new T.Color(0x739532));
     }
+    const cx=x0+48,cz=z0+48,single=random(933+i*1769+j);
+    if(forest(cx,cz)<.25 && meadow(cx,cz)<.2 && cz<-120 && cz>-1890 &&
+       ground(cx,cz)<91 && bank(cx,cz)>7 && trailDistance(cx,cz)>9 &&
+       Math.hypot(cx-757,cz+471)>138 && Math.hypot(cx+904,cz+612)>84 && single()<.33)
+      tree(cx,cz,12+single()*6,false,new T.Color(0x678537));
+    return r;
+  }
+  function stands(i,j) {
+    const x0=i*SIZE,z0=j*SIZE,group=new T.Group(),trees=[],stone=builder(group,far);
+    const r=survey(i,j,(x,z,y,h,c,needle)=>trees.push({x,z,y,h,w:h*(needle?.51:.89),c,needle}));
     if(z0<=300 && z0+SIZE>300)for(let x=x0;x<x0+SIZE;x+=1.5)
       for(let k=0;k<4;k++) stone.box(x,ground(x,300)+k*.49,300,1.52,.52,1.6-k*.17,k%2?0x777765:0x99947d,0,r()*.09);
     for(let k=0;k<36;k++) {
@@ -304,10 +302,6 @@ export function scenery(scene,random) {
         prior={x,y,z};
       }
     }
-    if(forest(cx,cz)<.25 && meadow(cx,cz)<.2 && cz<-120 && cz>-1890 &&
-       ground(cx,cz)<91 && bank(cx,cz)>7 && trailDistance(cx,cz)>9 &&
-       Math.hypot(cx-757,cz+471)>138 && Math.hypot(cx+904,cz+612)>84 && r()<.33)
-      tree(cx,cz,12+r()*6,false,0x678537);
     for(const [x,z,a] of markers)if(x>=x0 && x<x0+SIZE && z>=z0 && z<z0+SIZE) {
       const y=ground(x,z);
       stone.box(x,y+1.14,z,.168,2.42,.165,0x694128);
@@ -324,13 +318,13 @@ export function scenery(scene,random) {
       }
       solid(group,x,z,.17,.17);
     }
-    for(const b of [stone,conifer,broad])b.finish();
+    stone.finish();
     scene.add(group);
     return {x0,z0,group,trees,i,j};
   }
   function* thicket(cell) {
     const {trees,x0,z0}=cell,g=new T.Group();
-    const conifer=builder(g,pine.cross),broad=builder(g,oak.cross),trunk=builder(g,detail),flowers=builder(g,petal);
+    const conifer=builder(g,pine.cross),broad=builder(g,oak.cross),trunk=builder(g,detail),patches=new Map();
     const r=random(371+x0*753+z0);
     for(const {x,z,y,w,h,c,needle} of trees) {
       trunk.part('pole',x,y+h*.26,z,h*.024,h*.55,h*.024,0x594331);
@@ -362,11 +356,17 @@ export function scenery(scene,random) {
       const spire=lush && drift>.58 && tint>.43;
       const c=glade?(spire?0xba94ff:r()<.54?0xffede6:0xf692ae):
         tint<.32?0xffb116:tint<.46?0xfff4cc:tint<.61?0x9477ff:tint<.7?0xf25c86:0xff4732;
-      flowers.part(spire?'spike':'sprig',x,ground(x,z)-.03,z,h,spire?h*1.65:h,h,c,0,r()*6);
+      const id=Math.floor((x-x0)/32)+3*Math.floor((z-z0)/32);
+      if(!patches.has(id))patches.set(id,builder(g,petal));
+      patches.get(id).part(spire?'spike':'sprig',x,ground(x,z)-.03,z,h,spire?h*1.65:h,h,c,0,r()*6);
     }
-    for(const b of [trunk,flowers,conifer,broad])b.finish();
+    for(const b of [trunk,...patches.values(),conifer,broad])b.finish();
     for(const mesh of g.children) {
-      if(mesh.material===petal)continue;
+      if(mesh.material===petal) {
+        mesh.layers.disable(1);
+        mesh.computeBoundingSphere();
+        continue;
+      }
       mesh.castShadow=true;
     }
     cell.near=g;scene.add(g);
@@ -377,7 +377,7 @@ export function scenery(scene,random) {
     for(const m of group.children)m.dispose();
   }
   let lx=Infinity,lz=Infinity,todo=[];
-  function update(x,z,t) {
+  function update(x,z,t,eye=focus.value) {
     clock.value=t;focus.value.set(x,z);
     if(Math.hypot(lx-x,lz-z)>10) {
       lx=x;lz=z;todo=[];
@@ -391,6 +391,18 @@ export function scenery(scene,random) {
         const d=Math.hypot(x-c.x0-48,z-c.z0-48);
         if(d>195 && c.near){drop(c.near);c.near=null;}
         if(d>458){drop(c.group);cells.delete(key);}
+      }
+    }
+    // Reject whole batches outside the shader fade. Leave room for nearby shadows.
+    const ex=eye.x,ez=eye.z??eye.y;
+    for(const c of cells.values()) {
+      const d=Math.hypot(Math.max(0,Math.abs(ex-c.x0-48)-48),Math.max(0,Math.abs(ez-c.z0-48)-48));
+      c.group.visible=d<350;
+      if(!c.near)continue;
+      c.near.visible=d<103 || Math.hypot(x-c.x0-48,z-c.z0-48)<85;
+      for(const m of c.near.children)if(m.material===petal) {
+        const {center,radius}=m.boundingSphere;
+        m.visible=Math.hypot(ex-center.x,ez-center.z)<63+radius;
       }
     }
     const end=performance.now()+1.8;

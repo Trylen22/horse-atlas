@@ -172,11 +172,12 @@
   "./valley.js": "./valley.js?v=20261213h",
   "./effects.js": "./effects.js?v=20261213g",
   "./cascade.js": "./cascade.js?v=20261213g",
-  "./terrain.js": "./terrain.js?v=20261213h",
-  "./scenery.js": "./scenery.js?v=20261213j",
+  "./terrain.js": "./terrain.js?v=20261214r1",
+  "./scenery.js": "./scenery.js?v=20261214r1",
+  "./horizon.js": "./horizon.js?v=20261214r1",
   "./landmarks.js": "./landmarks.js?v=20261213m",
   "./jump.js": "./jump.js?v=20261213g",
-  "./landscape.js": "./landscape.js?v=20261213m",
+  "./landscape.js": "./landscape.js?v=20261214r1",
   "./ragdoll.js": "./ragdoll.js?v=20261213c",
   "./registration.js": "./registration.js?v=20261213c",
   "./sound.js": "./sound.js?v=20261213u",
@@ -194,7 +195,7 @@
   "./canine/materials.js": "./canine/materials.js?v=20261213a",
   "./canine/tissue.js": "./canine/tissue.js?v=20261213a",
   "./specimen.js": "./specimen.js?v=20261213c",
-  "./world.js": "./world.js?v=20261213w"
+  "./world.js": "./world.js?v=20261214r1"
 } }
 </script>
 </head>
@@ -980,7 +981,7 @@ controls.maxPolarAngle = Math.PI / 2 - 0.02;
 controls.update();
 
 const FOG = new THREE.Color(0xc9d6e2);
-scene.fog = new THREE.Fog(FOG, 30, region ? 386 : 520);
+scene.fog = new THREE.Fog(FOG, 30, region ? 840 : 520);
 
 const sunDir = new V3(-0.5, 0.5, 0.72).normalize();
 const sky = new Sky();

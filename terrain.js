@@ -227,8 +227,8 @@ export function surfaceShader(mat,shade) {
         grade=mix(grade,abs(normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)))*mat3(viewMatrix)).y,.56);
         float snow=smoothstep(242.,274.,altitude+chips*32.+145.*(grade-.92)+12.*sin(p.x*.06)+7.*sin(p.y*.18));
         diffuseColor.rgb*=mix(1.,.36+.38*chips,crag);
-        float stand=smoothstep(130.,300.,vFogDepth)*(1.-smoothstep(88.,181.,altitude));
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.046,.103,.063)*(.45+chips*.44),stand*.81);
+        float stand=smoothstep(175.,580.,vFogDepth)*(1.-smoothstep(88.,181.,altitude));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.046,.103,.063)*(.45+chips*.44),stand*.54);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.81,.88,.92),snow);
         float grit=.72+fleck*.33+.23*grain(floor(p*6.));
         float wear=smoothstep(.54,.85,vColor.r+.12*(fleck-.5)+.1*sin(p.x*4.+p.y*3.));
@@ -243,7 +243,7 @@ export function surfaceShader(mat,shade) {
         diffuseColor.rgb*=mix(1.,texture2D(shade,fieldUV).r,shadeDepth);`);
     // Extend aerial perspective on high ground so the actual relief reads through the haze.
     if(mat.map) sh.fragmentShader=sh.fragmentShader.replace('#include <fog_fragment>',`
-      float veil=1.-exp(-.00225*max(0.,vFogDepth-30.));
+      float veil=1.-exp(-.00127*max(0.,vFogDepth-30.));
       vec3 haze=fogColor*mix(vec3(.82,.90,.97),vec3(.56,.72,.89),mountain);
       gl_FragColor.rgb=mix(gl_FragColor.rgb,haze,veil*(1.-.3*mountain)*.88);`);
   };
