@@ -218,3 +218,8 @@
   #journal { top:62px; font-size:17px }
   #paperBody { max-height:calc(100dvh - 235px - var(--bottom)) }
 }
+/* Gus's lines: a plain subtitle over the gait bar. */
+#say { position:absolute; z-index:4; left:50%; transform:translateX(-50%); bottom:calc(var(--bottom) + 64px);
+  max-width:min(560px,86vw); margin:0; padding:7px 14px; border-radius:10px; background:#0008; color:#f3ead8;
+  font:16px/1.35 Georgia,serif; text-align:center; pointer-events:none }
+#say b { font:600 12px/1 system-ui,sans-serif; letter-spacing:.08em; text-transform:uppercase; color:#e8b36a; margin-right:8px }

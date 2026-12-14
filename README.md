@@ -16,6 +16,8 @@ The [Pass 1 field notes](docs/bigworld/PASS1.md) include a labelled map, locatio
 - Head CT: "Horse (Equus ferus caballus)", The University of Edinburgh Open.Ed; CT courtesy of Dr. Tobias Schwarz,
   adapted by Brian Mather, Royal (Dick) School of Veterinary Studies. CC BY 4.0.
 - Photo skull asset: “Lebka koně – Horse skull” by matousekfoto, Sketchfab, CC BY 4.0.
+- Gus (the miller) and his gun: "Dirt Farmer (rigged)" and "Double Barrel Shotgun", Sketchfab downloads, repainted
+  flat and re-rigged at run time. Author and license to be confirmed (the zips carried no license file).
 
 See [Horse Atlas plan](HORSE_ATLAS_PLAN.md) for controls and alignment. With the site served on port 8440, run `python3 tests/atlas.py` to refresh the [Chrome screenshots](docs/atlas/).
 

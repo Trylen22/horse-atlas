@@ -50,6 +50,7 @@ export function journal(field,camera,canvas,closeMenu,examine,sound) {
     open('Journal',true);
     for(const page of pages) {
       if(!story.pages.has(page.site)){
+        if(page.extra)continue;
         const blank=document.createElement('div');
         blank.className='torn';
         blank.setAttribute('role','img');blank.ariaLabel='Unfound page';
