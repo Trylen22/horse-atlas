@@ -15,7 +15,6 @@ OUT = Path(__file__).resolve().parent.parent / "assets/sound/raw"
 # public domain, https://commons.wikimedia.org/wiki/File:Wiehern.ogg
 SFX = {
     "amb_day":   ("open meadow ambience on a calm morning, a few songbirds, light breeze in tall grass, natural field recording, no music, no voices", 14.0),
-    "amb_night": ("quiet countryside night ambience, steady crickets, a few distant frogs, very light air, natural field recording, no music", 14.0),
     "wind":      ("steady smooth wind rushing past the ears while moving fast outdoors, constant, no gusts, no other sounds", 8.0),
     "nicker":    ("a soft low friendly horse nicker, close, nothing else", 1.6),
     "snort":     ("a horse snorting once, blowing air through its nostrils, close, nothing else", 1.2),
