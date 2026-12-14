@@ -1,0 +1,103 @@
+/* The Vet Bill. Yellow copy from a carbon invoice pad: form printed in green,
+   entries typed, the note in blue ballpoint. Everything around it is the play UI. */
+#vetBill {
+  --sheet: #f1e3a4; --form: #2f6b55; --type: #1d1c1a; --stamp: #a3324a; --pen: #24418f;
+  position: fixed; inset: 0; z-index: 9; display: grid; justify-items: center; align-content: safe center; gap: 12px;
+  padding: 24px var(--edge, 18px) calc(18px + env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse at 50% 45%, #0a0c0e55, #0a0c0ecc);
+  overflow-y: auto; overscroll-behavior: contain; cursor: pointer;
+}
+#vetBill[hidden] { display: none }
+#vetBill .slip {
+  position: relative; width: min(540px, 100%); box-sizing: border-box; padding: 24px 26px 18px;
+  color: var(--type); cursor: default;
+  background:
+    radial-gradient(circle at 8px -2px, #0000 4.5px, var(--sheet) 5px) 0 0 / 15px 12px repeat-x,
+    linear-gradient(var(--sheet), var(--sheet)) 0 12px / 100% calc(100% - 12px) no-repeat;
+  filter: drop-shadow(0 14px 22px #0007) drop-shadow(0 1px 1px #0004);
+  transform: rotate(-.7deg);
+  animation: vbIn .38s cubic-bezier(.2,.9,.3,1.15) both;
+}
+@keyframes vbIn { from { transform: translateY(40px) rotate(2deg); opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { #vetBill .slip { animation: none } }
+#vetBill header { display: flex; align-items: flex-start; gap: 12px; color: var(--form) }
+#vetBill .who { margin-right: auto }
+#vetBill h2 { margin: 0; font: 400 29px/1.05 Georgia, 'Times New Roman', serif; letter-spacing: -.5px }
+#vetBill header p { margin: 4px 0 0; font: italic 13.5px/1.3 Georgia, serif }
+#vetBill .no { font: 13px/1 Georgia, serif; text-align: right; white-space: nowrap }
+#vetBill .no b { display: block; margin-top: 3px; color: var(--stamp); font: 700 19px/1 'Courier New', Courier, monospace; letter-spacing: 1px; opacity: .9 }
+#vetBill dl { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; margin: 12px 0 10px; padding: 6px 0;
+  border-block: 1.5px solid var(--form) }
+#vetBill dt { font: italic 12.5px/1.5 Georgia, serif; color: var(--form) }
+#vetBill dd { margin: 0; font: 14px/1.5 'Courier New', Courier, monospace }
+#vetBill .cols { display: flex; justify-content: space-between; font: italic 12px Georgia, serif; color: var(--form); padding: 0 0 3px 24px }
+#vetBill ol { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--form) }
+#vetBill li { display: grid; grid-template-columns: 24px 1fr auto; column-gap: 8px; align-items: baseline;
+  padding: 6px 0 5px; border-bottom: 1px solid #2f6b5555 }
+#vetBill li .n { font: 11px Georgia, serif; color: var(--form) }
+#vetBill .what { font: 14.5px/1.32 'Courier New', Courier, monospace; color: var(--type); text-align: left }
+#vetBill button.what { all: unset; font: 700 14.5px/1.32 'Courier New', Courier, monospace; cursor: pointer;
+  text-decoration: underline dotted #1d1c1a88; text-underline-offset: 3px; overflow-wrap: anywhere }
+#vetBill button.what:hover, #vetBill button.what:focus-visible { color: var(--pen); text-decoration-style: solid; outline: none }
+#vetBill .amt { font: 14.5px 'Courier New', Courier, monospace; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap }
+#vetBill .how { grid-column: 2 / 4; font: 12.5px/1.3 'Courier New', Courier, monospace; color: #1d1c1ad0; margin-top: 1px }
+#vetBill .sum { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 5px 0 0 32px;
+  font: italic 13.5px Georgia, serif; color: var(--form) }
+#vetBill .sum .amt { color: var(--type); font-style: normal }
+#vetBill .sum small { display: block; font: 12.5px 'Courier New', monospace; color: #1d1c1ad0; font-style: normal }
+#vetBill .dmg span:first-child { font: 14px 'Courier New', monospace; color: var(--type); font-style: normal }
+#vetBill .total { margin-top: 6px; padding-top: 7px; border-top: 3px double var(--form); font-size: 15px }
+#vetBill .total .amt { font-weight: 700; font-size: 18px }
+#vetBill .ink { position: relative; margin: 14px 6px 2px 4px; color: var(--pen); transform: rotate(-1.6deg);
+  font: 25px/1.08 Caveat, 'Segoe Print', 'Bradley Hand', 'Marker Felt', 'Comic Sans MS', cursive }
+#vetBill .sig { display: block; text-align: right; margin-top: 4px; font-size: 22px }
+#vetBill .act { display: flex; align-items: center; gap: 10px; margin: 0; width: min(540px, 100%);
+  color: var(--soft, #adb4bc); font: 13px/1.3 system-ui, sans-serif }
+#vetBill .act span { margin-right: auto }
+#vetBill .act button { min-height: 44px; background: var(--pill, #191c1e); color: #fff; padding-inline: 20px }
+#vetBill .act button.shut { background: var(--mint, #87decc); color: #071d1b }
+#vetBill .act button[data-back] { order: -1 }
+
+/* the list from the ≡ menu: dark UI, like the journal */
+#vetBill .wall { width: min(420px, 100%); box-sizing: border-box; padding: 20px 22px 18px; border-radius: 18px; cursor: default;
+  background: var(--surface, #14171a); color: var(--paper, #f5eddf); box-shadow: 0 10px 36px #0006 }
+#vetBill .wall h2 { color: var(--paper, #f5eddf); font-size: 26px }
+#vetBill .wall > p { margin: 6px 0 12px; color: var(--soft, #adb4bc); font: 13px/1.45 system-ui, sans-serif }
+#vetBill .wall ul { list-style: none; margin: 0 0 14px; padding: 0 }
+#vetBill .wall li { display: block; padding: 0; border: 0 }
+#vetBill .wall li + li { margin-top: 8px }
+#vetBill .wall li button { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; width: 100%;
+  padding: 11px 14px; border-radius: 4px; cursor: pointer; color: var(--type);
+  background: var(--sheet); box-shadow: 0 2px 0 #0005; transform: rotate(var(--r, 0deg)) }
+#vetBill .wall li:nth-child(2n) button { --r: .5deg }
+#vetBill .wall li:nth-child(3n) button { --r: -.6deg }
+#vetBill .wall li button:focus-visible { outline: 2px solid var(--mint, #87decc); outline-offset: 2px }
+#vetBill .wall .d { font: italic 13px Georgia, serif; color: var(--form) }
+#vetBill .wall .t { font: 700 16px 'Courier New', monospace; text-align: right }
+#vetBill .wall .w { grid-column: 1 / 3; font: 13px/1.3 'Courier New', monospace }
+#vetBill .wall .shut { min-height: 44px; width: 100%; background: var(--mint, #87decc); color: #071d1b }
+
+@media (min-width: 761px) {
+  #vetBill .slip dl { grid-template-columns: auto 1fr auto 1fr auto 1fr }
+}
+@media (max-width: 760px) {
+  #vetBill { padding-top: 58px; align-content: start; background: #0a0c0ee6 }
+  #vetBill .slip { padding: 22px 16px 18px }
+  #vetBill h2 { font-size: 25px }
+  #vetBill .ink { font-size: 23px }
+}
+
+/* The replay: letterbox, the slow-motion tag, and the freeze-frame flash. */
+#wreckReplay { position: fixed; inset: 0; z-index: 8; pointer-events: none }
+#wreckReplay[hidden] { display: none }
+#wreckReplay::before, #wreckReplay::after { content: ''; position: absolute; left: 0; right: 0; height: 9vh; background: #000;
+  animation: vbBar .35s ease-out both }
+#wreckReplay::before { top: 0 } #wreckReplay::after { bottom: 0 }
+@keyframes vbBar { from { height: 0 } }
+#wreckReplay p { position: absolute; left: var(--edge, 18px); bottom: calc(9vh + 12px); margin: 0; color: #f5eddf;
+  font: 14px/1.3 system-ui, sans-serif; text-shadow: 0 1px 6px #000c }
+#wreckReplay p b { font: italic 400 20px Georgia, serif; margin-right: 10px }
+#wreckFlash { position: fixed; inset: 0; z-index: 8; background: #fff; opacity: 0; pointer-events: none }
+#wreckFlash.on { animation: vbFlash .7s ease-out both }
+@keyframes vbFlash { 0% { opacity: .92 } 100% { opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { #wreckFlash.on { animation-duration: .2s } }

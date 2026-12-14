@@ -1,0 +1,375 @@
+// Wrecks: what a hard fall leaves behind and how it is shown again.
+//  - reads the ragdoll's contact log as it happens (injuries.js grades it),
+//  - marks the body and the ground (blood, abrasions, dust; a fractured limb
+//    hangs at a wrong angle until the bill is closed),
+//  - when he has come to rest, plays the wreck once in slow motion from the
+//    recorder, holds on the worst impact, then shows the bill.
+//
+// X-ray hook: wrecks.onPeak = (A, injuries, {signal}) => Promise. It is awaited
+// on the replay frame of the worst impact, with the recorded pose applied to A
+// and injuries in the X-ray shape [{bone, kind, side}]. signal aborts when the
+// player skips. Without it (or window.onWreckPeak) the frame freezes with a
+// white flash for 0.7 s.
+import * as T from 'three';
+import { settled } from './ragdoll.js';
+import { assess, classify, rank, forXray } from './injuries.js';
+import { price, keep } from './vetbill.js';
+
+const SLOW = .3, LEAD = .6;   // replay speed; seconds shown before the first impact
+const CHILD = { scap: 'hum', hum: 'rad', rad: 'can', can: 'pas', pas: 'hoof', fem: 'tib', tib: 'hcan', hcan: 'hpas', hpas: 'hhoof' };
+
+function canvasTex(draw, w = 256, h = 256) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+// Irregular stains drawn from overlapping discs. Colours stay in the range of
+// real blood on turf and on a coat: dark, brownish at the edges as it dries.
+const TEX = {};
+function textures() {
+  if (TEX.splat) return TEX;
+  TEX.splat = canvasTex((g, w, h) => {
+    g.translate(w / 2, h / 2);
+    for (let i = 0; i < 26; i++) { const a = rnd() * 7, r = rnd() * 34;
+      g.fillStyle = `rgba(${84 + rnd() * 30},${8 + rnd() * 8},${10 + rnd() * 6},.9)`;
+      g.beginPath(); g.arc(Math.cos(a) * r, Math.sin(a) * r, 10 + rnd() * 22, 0, 7); g.fill(); }
+    for (let i = 0; i < 46; i++) { const a = rnd() * 7, r = 50 + rnd() * 70, s = 1 + rnd() * 5;
+      g.fillStyle = `rgba(${70 + rnd() * 30},8,10,${.6 + rnd() * .4})`;
+      g.beginPath(); g.ellipse(Math.cos(a) * r, Math.sin(a) * r, s * 1.8, s, a, 0, 7); g.fill(); }
+  });
+  TEX.pool = canvasTex((g, w, h) => {
+    g.translate(w / 2, h / 2);
+    for (let i = 0; i < 40; i++) { const a = rnd() * 7, r = rnd() * 60;
+      g.fillStyle = `rgba(${62 + rnd() * 22},${6 + rnd() * 5},${8 + rnd() * 5},.85)`;
+      g.beginPath(); g.ellipse(Math.cos(a) * r, Math.sin(a) * r * .8, 30 + rnd() * 26, 24 + rnd() * 20, a, 0, 7); g.fill(); }
+  });
+  TEX.smear = canvasTex((g, w, h) => {
+    for (let i = 0; i < 90; i++) { const y = h * (.3 + rnd() * .4), x = w * rnd() * .3;
+      g.strokeStyle = `rgba(${74 + rnd() * 40},${12 + rnd() * 14},${12 + rnd() * 10},${.25 + rnd() * .5})`;
+      g.lineWidth = 1 + rnd() * 6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w * (.4 + rnd() * .5), y + (rnd() - .5) * 20); g.stroke(); }
+  });
+  // Road rash: hair scraped off in parallel tracks, raw pink-red underneath.
+  TEX.rash = canvasTex((g, w, h) => {
+    g.fillStyle = 'rgba(168,104,92,.55)'; g.beginPath(); g.ellipse(w / 2, h / 2, w * .42, h * .3, 0, 0, 7); g.fill();
+    for (let i = 0; i < 70; i++) { const y = h * (.24 + rnd() * .52), x = w * (.1 + rnd() * .3);
+      g.strokeStyle = rnd() < .6 ? `rgba(${150 + rnd() * 40},${50 + rnd() * 30},${44 + rnd() * 20},.8)` : 'rgba(96,20,18,.75)';
+      g.lineWidth = 1 + rnd() * 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w * (.35 + rnd() * .3), y + (rnd() - .5) * 8); g.stroke(); }
+  });
+  return TEX;
+}
+
+// Dust: opacity follows the puff's own scale, so the recorder (which keeps
+// transforms) replays the fade too.
+const DUST = new T.ShaderMaterial({
+  transparent: true, depthWrite: false, uniforms: { tint: { value: new T.Color(0xb7a27c) } },
+  vertexShader: `varying vec2 q; varying float o;
+    void main(){ q=uv*2.-1.; float s=length(modelMatrix[0].xyz);
+      o=s<.001?0.:.5*clamp(1.-(s-.5)/2.2,0.,1.);
+      vec4 e=modelViewMatrix*vec4(0,0,0,1); e.xy+=position.xy*s; gl_Position=projectionMatrix*e; }`,
+  fragmentShader: `uniform vec3 tint; varying vec2 q; varying float o;
+    void main(){ float f=max(0.,1.-dot(q,q)); gl_FragColor=vec4(tint,o*f*f);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+});
+
+export function createWrecks(o) {
+  const { scene, region, rec, camera, controls, sound, bills, wall, night } = o;
+  const api = { onPeak: null, active: false, state: null, skip, begin, update, release, last: null };
+  const ground = (x, z) => region ? region.height(x, z) : 0;
+  let pools = null;
+
+  function build() {
+    if (pools) return pools;
+    const tx = textures();
+    const decal = (map, w, h) => {
+      const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map, transparent: true, depthWrite: false,
+        roughness: .32, metalness: 0, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+      m.visible = false; m.renderOrder = 2; m.name = 'wreck mark'; scene.add(m); return m;
+    };
+    pools = {
+      ground: Array.from({ length: 22 }, (_, i) => decal(i % 3 ? tx.splat : tx.pool, 1, 1)),
+      coat: Array.from({ length: 12 }, (_, i) => decal(i % 2 ? tx.rash : tx.smear, 1, 1)),
+      wall: Array.from({ length: 6 }, () => decal(tx.smear, 1, 1)),
+      drops: Array.from({ length: 28 }, () => { const m = new T.Mesh(new T.SphereGeometry(.011, 6, 4),
+        new T.MeshStandardMaterial({ color: 0x5c0b0d, roughness: .25 })); m.visible = false; m.name = 'wreck drop'; scene.add(m); return m; }),
+      dust: Array.from({ length: 18 }, () => { const m = new T.Mesh(new T.PlaneGeometry(1, 1), DUST);
+        m.visible = false; m.frustumCulled = false; m.renderOrder = 6; m.name = 'wreck dust'; scene.add(m); return m; }),
+      next: { ground: 0, coat: 0, wall: 0, drops: 0, dust: 0 }, live: [],
+    };
+    return pools;
+  }
+  const take = kind => { const P = build(), list = P[kind], m = list[P.next[kind]++ % list.length]; P.live = P.live.filter(e => e.m !== m); return m; };
+
+  // Level simulation frame -> world, for a rig tilted onto a slope.
+  const _L = new T.Matrix4(), _v = new T.Vector3(), _n = new T.Vector3(), _q = new T.Quaternion(), Z = new T.Vector3(0, 0, 1);
+  function world(A, p, out) {
+    _L.makeRotationY(A.state.yaw).setPosition(A.group.position.x, 0, A.group.position.z).invert();
+    return out.copy(p).applyMatrix4(_L).applyMatrix4(A.group.matrixWorld);
+  }
+
+  function markGround(x, z, size, kind = 'splat', grow = 0) {
+    const m = take('ground');
+    m.material.map = textures()[kind === 'pool' ? 'pool' : 'splat'];
+    const y = ground(x, z), e = .25;
+    _n.set(ground(x - e, z) - ground(x + e, z), 2 * e, ground(x, z - e) - ground(x, z + e)).normalize();
+    m.position.set(x, y + .012, z);
+    m.quaternion.setFromUnitVectors(Z, _n).multiply(_q.setFromAxisAngle(Z, Math.random() * 6.3));
+    m.scale.setScalar(grow ? size * .25 : size);
+    m.material.opacity = 1; m.visible = true;
+    pools.live.push({ m, t: 0, grow: grow ? size : 0, life: 240 });
+  }
+  function markCoat(A, node, n, w, h, kind) {
+    const bone = node.bone, m = take('coat');
+    m.material.map = textures()[kind];
+    world(A, _v.copy(node.p).addScaledVector(n, -(node.r + .012)), _v);
+    bone.add(m);
+    bone.worldToLocal(m.position.copy(_v));
+    // face outward from the bone axis, in the bone's frame (level -> world as in world())
+    const out = _n.copy(n).negate().transformDirection(_L.premultiply(A.group.matrixWorld)).normalize();
+    bone.getWorldQuaternion(_q).invert();
+    out.applyQuaternion(_q);
+    m.quaternion.setFromUnitVectors(Z, out).multiply(new T.Quaternion().setFromAxisAngle(Z, Math.random() * 6.3));
+    m.scale.set(w, h, 1); m.material.opacity = 1; m.visible = true;
+    pools.live.push({ m, t: 0, life: 1e9, coat: true });
+  }
+  function markWall(A, hit, box) {
+    const m = take('wall'), p = world(A, _v.copy(hit.p), new T.Vector3());
+    const nx = hit.n.x, nz = hit.n.z, ax = Math.abs(nx) > Math.abs(nz);
+    // on the face of the box the particle was pushed off
+    if (ax) p.x = nx > 0 ? box[1] + .006 : box[0] - .006; else p.z = nz > 0 ? box[3] + .006 : box[2] - .006;
+    m.position.copy(p);
+    m.quaternion.setFromUnitVectors(Z, _n.set(ax ? Math.sign(nx) : 0, 0, ax ? 0 : Math.sign(nz)));
+    m.rotateZ((Math.random() - .5) * .8);
+    m.scale.set(.55, .32, 1); m.material.opacity = .9; m.visible = true;
+    pools.live.push({ m, t: 0, life: 240 });
+  }
+  function spray(A, hit, count, speed) {
+    const P = build(), base = world(A, _v.copy(hit.p), new T.Vector3());
+    for (let i = 0; i < count; i++) {
+      const m = take('drops');
+      m.position.copy(base).add(new T.Vector3((Math.random() - .5) * .1, 0, (Math.random() - .5) * .1));
+      const v = new T.Vector3(hit.n.x + (Math.random() - .5) * 1.4, Math.abs(hit.n.y) + .4 + Math.random() * .8, hit.n.z + (Math.random() - .5) * 1.4)
+        .normalize().multiplyScalar(speed * (.4 + Math.random() * .7));
+      m.scale.set(1, 1, 1 + Math.random() * 1.5);
+      m.visible = true;
+      P.live.push({ m, t: 0, v, drop: true, life: 3 });
+    }
+  }
+  function dust(A, hit, amount) {
+    const P = build(), base = world(A, _v.copy(hit.p), new T.Vector3());
+    for (let i = 0; i < Math.round(1 + amount * 3); i++) {
+      const m = take('dust');
+      m.position.set(base.x + (Math.random() - .5) * .6, ground(base.x, base.z) + .25 + Math.random() * .25, base.z + (Math.random() - .5) * .6);
+      m.scale.setScalar(.5); m.visible = true;
+      P.live.push({ m, t: 0, dust: true, size: .5 + amount * (1.3 + Math.random()), life: 1.6 + Math.random(),
+        v: new T.Vector3((Math.random() - .5) * .8, .35, (Math.random() - .5) * .8) });
+    }
+  }
+  function tick(dt) {
+    if (!pools) return;
+    for (const e of pools.live) {
+      e.t += dt;
+      if (e.drop) {
+        e.v.y -= 9.81 * dt; e.m.position.addScaledVector(e.v, dt);
+        const y = ground(e.m.position.x, e.m.position.z);
+        if (e.m.position.y < y + .01) { e.m.visible = false; e.done = true;
+          if (Math.random() < .35) markGround(e.m.position.x, e.m.position.z, .05 + Math.random() * .08); }
+      } else if (e.dust) {
+        e.m.position.addScaledVector(e.v, dt);
+        const k = Math.min(1, e.t / e.life);
+        e.m.scale.setScalar(k >= 1 ? 0.0001 : .5 + (e.size + .5) * (1 - (1 - k) ** 2) + 2.2 * Math.max(0, k - .7) / .3);
+        if (k >= 1) { e.m.visible = false; e.done = true; }
+      } else {
+        if (e.grow) e.m.scale.setScalar(e.grow * (.25 + .75 * Math.min(1, e.t / 25)));
+        if (e.t > e.life) { e.m.material.opacity = Math.max(0, 1 - (e.t - e.life) / 60); if (!e.m.material.opacity) { e.m.visible = false; e.done = true; } }
+      }
+    }
+    pools.live = pools.live.filter(e => !e.done);
+  }
+  // Coat marks come off when he is back on his feet and the bill is paid
+  // (the X-ray and the bill should see them; the ride after shouldn't).
+  function cleanCoat() {
+    if (!pools) return;
+    for (const e of pools.live) if (e.coat) { e.m.visible = false; e.done = true; e.m.parent !== scene && scene.attach(e.m); }
+    pools.live = pools.live.filter(e => !e.done);
+  }
+
+  /* reading the fall as it happens */
+  function begin(A, impact, contacts) {
+    const d = A.state.crash;
+    if (!d) return;
+    const box = impact.hit, cx = (box[0] + box[1]) / 2, cz = (box[2] + box[3]) / 2;
+    const mill = region && Math.abs(cx) < 45 && Math.abs(cz + 560) < 45;
+    const w = box[1] - box[0], dd = box[3] - box[2];
+    const millPart = !mill ? '' : Math.max(w, dd) > 15 ? 'Bridge railing, two sections' : w > 9 ? 'Brick wall, mill house, repointing' : 'Wheel house siding';
+    cleanCoat();
+    api.state = { phase: d.fall && d.violence ? 'down' : 'stumble', A, d, seen: 0, worst: -1, peakFid: -1, startFid: rec.REC.fid,
+      mill, millPart, jump: !!box[5], night: night(), impact: impact.speed, deform: '', injuries: [], t: 0, snap: 0 };
+    api.active = api.state.phase === 'down';
+    if (api.active) { d.hold = true; rec.REC.hold = true; sound('grunt', .8, .82); }
+    else sound('grunt', .35, 1.1);
+  }
+
+  function follow(s) {
+    const { A, d } = s;
+    for (; s.seen < d.hits.length; s.seen++) {
+      const hit = d.hits[s.seen], i = classify(hit);
+      if (hit.dv > 3.5 && s.phase === 'down') {
+        if (performance.now() - s.snap > 70) { sound('land', Math.min(1, hit.dv / 9) * .9, .7 + Math.random() * .2); s.snap = performance.now(); }
+        if (hit.ground) dust(A, hit, Math.min(1, hit.dv / 9));
+      }
+      if (!i) continue;
+      const r = rank(i);
+      if (r * 100 + i.score > s.worst) { s.worst = r * 100 + i.score; s.peakFid = rec.REC.fid + 1; s.peakT = hit.t; }
+      if (s.phase !== 'down') continue;
+      if (r >= 3 && i.kind !== 'luxation') sound('gunbreak', .32, 1.65 + Math.random() * .2);
+      const key = i.bone + i.kind;
+      if (s[key]) continue;
+      s[key] = true;
+      // What a vet would actually find on the ground and the coat.
+      if (/^(nose|head)$/.test(i.part) && r >= 2) { spray(A, hit, 8, 2.2); markGround(hit.p.x, hit.p.z, .45); markCoat(A, d.byName.nose, hit.n, .1, .16, 'smear'); }
+      if (i.kind === 'open fracture') { spray(A, hit, 14, 3.2); markCoat(A, hit.node, hit.n, .09, .2, 'smear'); s.pool = hit.node; }
+      if (r >= 4 && i.kind !== 'open fracture' && !hit.ground) markCoat(A, hit.node, hit.n, .14, .1, 'rash');
+      // Hair and blood on a wall; fence rails and posts are too thin to carry a mark.
+      if (!hit.ground && hit.box && hit.dv > 6 && (hit.box[4] ?? Infinity) === Infinity && !hit.box.perimeter &&
+          Math.min(hit.box[1] - hit.box[0], hit.box[3] - hit.box[2]) > .5) markWall(A, hit, hit.box);
+    }
+    // Slides: hair scraped off where he skidded on his side.
+    for (const n of d.nodes) if (n.scrape > 1.1 && !n.rashed && n.r > .07 && s.phase === 'down') {
+      n.rashed = true; markCoat(A, n, _n.set(0, 1, 0), n.r > .3 ? .42 : .16, n.r > .3 ? .26 : .1, 'rash');
+      if (n.r > .3) markGround(n.p.x, n.p.z, .3);
+    }
+    s.injuries = assess(d.hits);
+    // A fracture or luxation shows: the segment below it hangs off-line.
+    const bad = s.injuries.filter(i => rank(i) >= 3 && /[LR]$/.test(i.part) && CHILD[i.part.slice(0, -1)]);
+    const key = bad.map(i => i.part + i.kind).join();
+    if (key !== s.deform) {
+      s.deform = key;
+      d.deform = bad.map(i => {
+        const child = s.A.B[CHILD[i.part.slice(0, -1)] + i.part.slice(-1)];
+        const a = i.kind === 'luxation' ? .55 : i.kind === 'fracture' ? .42 : .62;
+        const q = new T.Quaternion().setFromEuler(new T.Euler(a * (i.side === 'left' ? -1 : 1), .25, i.kind === 'luxation' ? .3 : -.2));
+        return { bone: child, q };
+      });
+      if (!d.deform.length) d.deform = null;
+    }
+  }
+
+  /* the replay */
+  let skin = null, flash = null, abort = null;
+  function overlay(on) {
+    if (!skin) {
+      skin = document.createElement('div'); skin.id = 'wreckReplay'; skin.hidden = true;
+      skin.innerHTML = '<p><b>Replay</b>Tap or Space to skip</p>';
+      flash = document.createElement('div'); flash.id = 'wreckFlash';
+      document.body.append(skin, flash);
+    }
+    skin.hidden = !on;
+  }
+  function startReplay(s) {
+    const { REC, BENCH, recGo } = rec, F = REC.frames;
+    if (!F.length || REC.pos >= 0) return toBill(s);
+    const lead = s.startFid - Math.round(LEAD * 30);
+    let i0 = F.findIndex(f => f.id > lead);
+    if (i0 < 0 || i0 >= F.length - 2) return toBill(s);
+    s.phase = 'replay'; s.peaked = s.peakFid < 0;
+    s.speed = BENCH.speed; s.paused = BENCH.paused;
+    s.orbit = camera.position.clone().sub(controls.target);
+    // Side-on to the line he was running, a little off the wall, low.
+    const d = s.d, run = new T.Vector3(Math.cos(d.yaw0 ?? s.A.state.yaw), 0, -Math.sin(d.yaw0 ?? s.A.state.yaw));
+    const side = new T.Vector3(-run.z, 0, run.x);
+    if (side.dot(s.orbit) < 0) side.negate();
+    const off = side.multiplyScalar(6.4).addScaledVector(d.normal, 2.2).addScaledVector(run, -1.2);
+    off.y = 1.7;
+    BENCH.speed = SLOW; BENCH.paused = false;
+    recGo(i0);
+    camera.position.copy(controls.target).add(off); controls.update();
+    overlay(true);
+  }
+  async function peak(s) {
+    const { BENCH } = rec;
+    BENCH.paused = true; s.phase = 'peak';
+    sound('land', 1, .55); sound('gunbreak', .5, 1.2);
+    const injuries = forXray(s.injuries);
+    abort = new AbortController();
+    const hook = api.onPeak || window.onWreckPeak;
+    try {
+      if (hook) await hook(s.A, injuries, { signal: abort.signal });
+      else await freeze(abort.signal);
+    } catch (e) { console.error(e); }
+    if (api.state !== s || s.phase !== 'peak') return;
+    BENCH.paused = false; s.phase = 'replay';
+  }
+  function freeze(signal) {
+    flash.classList.remove('on'); void flash.offsetWidth; flash.classList.add('on');
+    return new Promise(r => { const t = setTimeout(r, 700); signal.addEventListener('abort', () => { clearTimeout(t); r(); }); });
+  }
+  function endReplay(s) {
+    const { REC, BENCH, recGo } = rec;
+    abort?.abort(); abort = null;
+    if (REC.pos >= 0) recGo(REC.frames.length - 1);
+    BENCH.speed = s.speed; BENCH.paused = s.paused;
+    overlay(false);
+  }
+  function skip() {
+    const s = api.state;
+    if (!s || (s.phase !== 'replay' && s.phase !== 'peak')) return false;
+    endReplay(s); toBill(s);
+    return true;
+  }
+  async function toBill(s) {
+    s.phase = 'bill';
+    if (s.pool) markGround(s.pool.p.x, s.pool.p.z, .9, 'pool', true);
+    const b = price({ injuries: s.injuries, night: s.night, mill: s.mill, millPart: s.millPart, jump: s.jump, impact: s.impact });
+    const kept = keep(b);
+    wall?.update(kept.bills);
+    api.last = { bill: b, injuries: forXray(s.injuries) };
+    await bills.show(b);
+    if (api.state === s) release();
+  }
+  function release() {
+    const s = api.state;
+    if (!s) return;
+    if (s.phase === 'replay' || s.phase === 'peak') endReplay(s);
+    s.d.hold = false; s.d.deform = null; rec.REC.hold = false;
+    s.phase = 'up'; api.active = false;
+    sound('snort', .6, .9);
+    s.up = 0;
+  }
+
+  addEventListener('keydown', e => {
+    if (e.code === 'Space' && skip()) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  addEventListener('pointerdown', e => { if (skip()) { e.preventDefault(); e.stopPropagation(); } }, true);
+
+  function update(A, rdt) {
+    tick(rdt * (rec.REC.pos >= 0 ? 0 : 1));
+    const s = api.state;
+    // At a canter or faster the recording keeps going through scenery
+    // streaming in and out, so a wreck has its run-up to replay.
+    if (!api.active) rec.REC.hold = A.state.v > 5 || !!A.state.flight;
+    if (!s) return;
+    const { REC } = rec;
+    if (s.phase === 'down' || s.phase === 'stumble') {
+      if (A.state.crash !== s.d) { api.state = null; api.active = false; return; }
+      follow(s);
+      if (s.phase === 'down' && settled(s.d)) {
+        // Small knocks get up on their own. A real fall with a finding gets the replay and the bill.
+        if (s.d.violence > .2 && s.injuries.length) startReplay(s);
+        else release();
+      }
+    } else if (s.phase === 'replay') {
+      if (REC.pos < 0) { endReplay(s); toBill(s); return; }
+      if (!s.peaked && REC.frames[REC.pos].id >= s.peakFid) { s.peaked = true; peak(s); }
+    } else if (s.phase === 'up') {
+      s.up += rdt;
+      if (!A.state.crash || s.up > 8) { cleanCoat(); api.state = null; }
+    }
+  }
+  build();
+  return api;
+}

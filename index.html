@@ -157,6 +157,7 @@
 <link rel="stylesheet" href="play.css?v=20261213r">
 <link rel="stylesheet" href="minimap.css?v=20261213m">
 <link rel="stylesheet" href="dog.css?v=20261213o">
+<link rel="stylesheet" href="vetbill.css?v=20261214a">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -167,7 +168,7 @@
   "./journal.js": "./journal.js?v=20261213r",
   "./clues.js": "./clues.js?v=20261213m",
   "./pages.js": "./pages.js?v=20261213r",
-  "./atlas.js": "./atlas.js?v=20261213i",
+  "./atlas.js": "./atlas.js?v=20261214a",
   "./daynight.js": "./daynight.js?v=20261213c",
   "./valley.js": "./valley.js?v=20261213h",
   "./effects.js": "./effects.js?v=20261213g",
@@ -177,7 +178,10 @@
   "./landmarks.js": "./landmarks.js?v=20261213m",
   "./jump.js": "./jump.js?v=20261213g",
   "./landscape.js": "./landscape.js?v=20261213m",
-  "./ragdoll.js": "./ragdoll.js?v=20261213c",
+  "./ragdoll.js": "./ragdoll.js?v=20261214a",
+  "./injuries.js": "./injuries.js?v=20261214a",
+  "./vetbill.js": "./vetbill.js?v=20261214a",
+  "./wreck.js": "./wreck.js?v=20261214a",
   "./registration.js": "./registration.js?v=20261213c",
   "./sound.js": "./sound.js?v=20261213u",
   "./minimap.js": "./minimap.js?v=20261213m",
@@ -275,8 +279,9 @@ document.addEventListener('pointerdown', e => {
       <button id="tK">Spook</button>
       <button id="rear" data-when="rear">Giddy up!</button>
     </div>
-    <div class="row"><button id="assist" class="pill on" aria-pressed="true">Steering assist</button></div>
+    <div class="row"><button id="assist" class="pill on" aria-pressed="true">Steering assist</button><button id="wrecks" class="pill on" aria-pressed="true">Wrecks: on</button><button id="vetBills" class="pill">Vet bills</button></div>
     <p class="hint">Steering assist: when you aren't driving him (the opening run, riderless after Jump off) he steers and brakes around fences, the barn and hurdles. A gait you pick, steering or a turn always wins, so you can ride him into a rail. Off: never.</p>
+    <p class="hint">Wrecks: a hard fall at a canter or faster goes down for real, is replayed in slow motion and billed. Tap a line on the bill to see the bone. Off: he stumbles and carries on.</p>
   </section>
   <section id="storyRow"><button id="openJournal">Journal</button><button id="resetStory">Reset story</button></section>
   <section id="playView">
@@ -576,6 +581,8 @@ document.addEventListener('pointerdown', e => {
 
 <script type="module">
 import { rigImpact, crash, tumble } from './ragdoll.js';
+import { createWrecks } from './wreck.js';
+import { createBills, createWall } from './vetbill.js';
 import { advanceJump, jumpLeg, jumpPose } from './jump.js';
 import { encounter } from "./herd.js";
 import { journal } from "./journal.js";
@@ -8993,8 +9000,10 @@ function updateAnimal(A, dt) {
   } else if (impact) {
     const rail=impact.hit[5], s=A.state;
     const speed=s.v*Math.cos(s.yaw);
-    crash(A,contacts,impact);
+    const wild = WRECKS && A === PLAYER.animal;
+    crash(A,contacts,impact,wild);
     if (rail) dislodge(rail,speed,s.z-rail.z,s.crash.hind);
+    if (wild) wrecks?.begin(A,impact,contacts);
     if (A===PLAYER.animal) { introStop(); showGait(0); turnUI(A); hoofSound(.84); }
   }
   for (const u of A.hairU) { u.uTime.value = A.state.time; u.uWind.value = A.state.wind; u.uStrand.value = HAIR.on ? HAIR.strand : 0; u.uGust.value = HAIR.gust; }
@@ -9680,7 +9689,9 @@ function recList() {
   if (!REC.idx) REC.idx = new Map();
   const n0 = REC.list ? REC.list.length : 0; let seen = 0;
   if (REC.list) scene.traverse(o => { if (REC.idx.has(o)) seen++; else { REC.idx.set(o, REC.list.length); REC.list.push(o); } });
-  if (!REC.list || seen < n0) {   // first frame, or something left the scene: start over
+  // REC.hold (a wreck being kept for its replay): streamed scenery that leaves doesn't restart the recording; it stays
+  // in the list, posed but out of the scene, until the next start over
+  if (!REC.list || seen < n0 && !REC.hold) {   // first frame, or something left the scene: start over
     recClear(); REC.spare.length = 0; REC.scaled.clear(); REC.manual.clear(); REC.par = []; REC.mv = new Map();
     REC.list = []; REC.idx.clear(); scene.traverse(o => { REC.idx.set(o, REC.list.length); REC.list.push(o); });
   }
@@ -10035,6 +10046,16 @@ const pipEgg = region ? pip((...args) => makeAnimal(ANIMALS[0], ...args, true), 
 window.pip = pipEgg;
 if(!region)document.getElementById('storyRow').hidden=true;
 examine.onclick = () => dog?.active ? dog.examine() : openAtlas();
+// The Vet Bill (wreck.js, vetbill.js). Wrecks: on by default; off keeps the old stumble.
+let WRECKS = (() => { try { return localStorage.getItem('horseAtlasWrecks') !== 'off'; } catch (e) { return true; } })();
+const vetBills = createBills({ openAtlas: bone => openAtlas(bone), sound: playEffect });
+const barnBills = FARM ? createWall(scene) : null;
+var wrecks = createWrecks({ scene, region, camera, controls, sound: playEffect, bills: vetBills, wall: barnBills,
+  night: () => !!daylight.night, rec: { REC, BENCH, recGo } });
+{ const b = document.getElementById('wrecks');
+  const show = () => { b.classList.toggle('on', WRECKS); b.setAttribute('aria-pressed', WRECKS); b.textContent = 'Wrecks: ' + (WRECKS ? 'on' : 'off'); };
+  show(); b.addEventListener('click', () => { WRECKS = !WRECKS; show(); try { localStorage.setItem('horseAtlasWrecks', WRECKS ? 'on' : 'off'); } catch (e) {} });
+  document.getElementById('vetBills').addEventListener('click', () => { setMenu(false); vetBills.list(); }); }
 async function openAtlas(focus) {
   if (opening || studying || exchange || !Number.isFinite(window.introDone)) return;
   setMenu(false);
@@ -10178,6 +10199,7 @@ function frame(now) { const A = PLAYER.animal;
   if (dt > 0) { updateLong(dt); updateCart(dt); }
   if (dt > 0) pmxUpdate(dt);   // Pushmi transitions (Dev)
   camClose(dt);
+  wrecks?.update(A, rdt);   // the Vet Bill: marks, replay, bill (before the recorder keeps the frame)
   if (REC.pos < 0) pmPlanes(A);   // 1.8.16-Recorder: the cuts as they will be drawn, before the recorder keeps them
   recFrame(A, dt, rdt);   // Crossing recorder: keep this frame, or show a recorded one
   drawView(A);
@@ -10219,6 +10241,7 @@ setTimeout(() => {
     for (const t of ['click', 'keydown', 'pointerup']) window.addEventListener(t, () => setTimeout(refreshAvail, 0));
     window.horse.BENCH = BENCH; window.horse.REC = REC; window.horse.recGo = recGo; window.horse.benchStart = benchStart; window.horse.benchSnap = benchSnap;
     window.horse.INTRO = INTRO; window.introAudio = initAudio;
+    window.horse.wrecks = wrecks; window.horse.vetBills = vetBills; window.horse.barnBills = barnBills;
     // a moment for taps made while the build had the page busy to arrive, then start
     setTimeout(() => { introStart(PLAYER.animal); document.getElementById('loader').classList.add('done');
       window.introLate = () => { if (INTRO.gait < 0 && INTRO.orbit === -1) introStart(PLAYER.animal); };
