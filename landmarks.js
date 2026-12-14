@@ -4,7 +4,7 @@ import {motes} from './effects.js';
 import {falls} from './cascade.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {builder} from './scenery.js';
+import {builder,rockContact} from './scenery.js';
 import {solid,release,ground,bank,ramp,places,trailDistance,wear} from './valley.js';
 
 const {sin,cos,PI}=Math;
@@ -368,10 +368,12 @@ function homestead(site,r) {
   for(let i=0;i<=10;i++) {
     const x=3+i*2,z=-4,h=at(x,z);
     box(x,h+.65,z,.17,1.43,.17,wood(),i>4?r()*.27:0);
+    solid(site,x,z,.17,.17,1.365);
     if(i===10 || i===6)continue;
+    for(const v of [.51,1.14])solid(site,x+1,z,2.13,.107,v+.074,v-.074);
     for(const v of [.51,1.14])box(x+1,at(x+1,z)+v,z,2.13,.147,.107,wood(),i===5?-.31:-.04);
   }
-  solid(site,8,-4,10,.22,1.34);solid(site,20,-4,6,.22,1.32);
+  solid(site,6,-4,1.3,.68,1.48,.89);
   const seat=at(6,-4)+1.23;
   part('sphere',6,seat,-4,.68,.18,.33,0x663421);
   for(const s of [-1,1]) {
@@ -406,7 +408,7 @@ function homestead(site,r) {
   finish(true);
 }
 function orchard(site,r) {
-  solid(site,0,0,3.1,2,.94);
+  solid(site,0,0,3.1,1.95,.93);
   const {box,part,finish}=builder(site),y=ground(757,-471);
   for(const s of [-1,1]) {
     for(const a of [-1,1])box(s*1,y+.34,a*.48,.15,1.04,.13,oak,0,0,-a*.66);
@@ -442,7 +444,7 @@ function forest(site,r) {
     if(trailDistance(x-866,z-1860)<2.5)continue;
     const y=ground(x-866,z-1860);
     part('pole',x,y+.24,z,.47,.57,.46,chestnut);
-    solid(site,x,z,.69,.69,.56);
+    solid(site,x,z,.85,.84,.56);
     for(let j=0;j<5;j++)part('disc',x,y+.54+j*.003,z,.349-.065*j,.04,.349-.065*j,j%2?0xbc8950:0xe2b479);
   }
   for(let i=0;i<210;i++) {
@@ -514,8 +516,8 @@ function lookout(site,r) {
     const x=r()*24-12,z=r()*21-12;
     if(Math.hypot(x,z)<6 || z>0 && Math.abs(x)<3)continue;
     const s=.16+r()**2*.86;
-    part('rock',x,ground(x-1040,z-2360),z,s,s*.86,s,stone(),r(),r());
-    if(s>.49)solid(site,x,z,s*1.43,s*1.39,s*.86);
+    const rock=part('rock',x,ground(x-1040,z-2360),z,s,s*.86,s,stone(),r(),r());
+    if(s>.49)rockContact(site,rock);
   }
   finish(true);
 }
@@ -629,8 +631,8 @@ function creek(site,r) {
     const x=cross?d:a,z=cross?a:d,u=x+site.position.x,v=z+site.position.z;
     const y=ground(u,v),k=.09+r()**3*.64;
     if(y<-1.49 || bank(u,v)>3)continue;
-    part('rock',x,y,z,k*1.27,k*.61,k,[0x63594b,0x8a806d,0x948c7d][i%3],r()*.42,r()*6);
-    if(k>.5)solid(site,x,z,k*1.88,k*1.45,k*.6);
+    const rock=part('rock',x,y,z,k*1.27,k*.61,k,[0x63594b,0x8a806d,0x948c7d][i%3],r()*.42,r()*6);
+    if(k>.5)rockContact(site,rock);
     if(y>-.99 && i%5===1)rush(b,r,x,y,z,1+r()*.81);
     if(y<-1 && k>.4)for(let j=0;j<8;j++)
       part('rock',x+k*sin(j),-.98,z+.71*k*cos(j),.12,.038,.057,0xdbf3eb,0,j);

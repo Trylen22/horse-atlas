@@ -82,7 +82,8 @@ function course(scene,lane,sound) {
         part('disc',cx,y+.34,cz+s*2.43,.272,.13,.272,iron,0,0,Math.PI/2);
         for(const offset of [-.16,.16])box(cx+offset,y+.12,cz+s*2.74,.2,.51,.28,oak,offset*4);
       }
-      contact(0,6.16,.52,.60);
+      contact(0,6.16,.52,.45);
+      contact(0,6.16,.36,.60);
     }
     for(const s of [-1,1]) {
       const [x,z]=point(s*width),h=ground(x,z);
@@ -93,7 +94,8 @@ function course(scene,lane,sound) {
         for(const v of [.09,.96])part('disc',x,h+v,z,.476,.064,.476,iron);
         part('disc',x,h+.51,z,.47,.16,.47,blue);
       }
-      contact(s*width,drum?.93:.14,drum?.93:.14,top+.12);
+      if(drum)contact(s*width,.94,.94,1.045);
+      contact(s*width,.11,.11,top+.18);
       // A narrow hem and free end. The first column stays pinned to the pole.
       for(let k=0;k<10;k++)for(const j of [0,1,2,2,1,3]) {
         const t=(k+(j>>1))*.1;

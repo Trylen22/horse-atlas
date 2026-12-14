@@ -170,18 +170,18 @@
   "./pages.js": "./pages.js?v=20261213r",
   "./atlas.js": "./atlas.js?v=20261214b",
   "./daynight.js": "./daynight.js?v=20261213c",
-  "./valley.js": "./valley.js?v=20261214r1",
+  "./valley.js": "./valley.js?v=20261214t2",
   "./effects.js": "./effects.js?v=20261213g",
   "./cascade.js": "./cascade.js?v=20261213g",
   "./terrain.js": "./terrain.js?v=20261214r1",
-  "./scenery.js": "./scenery.js?v=20261214r2",
+  "./scenery.js": "./scenery.js?v=20261214t2",
   "./horizon.js": "./horizon.js?v=20261214r1",
-  "./rides.js": "./rides.js?v=20261214r1",
-  "./landmarks.js": "./landmarks.js?v=20261214r2",
+  "./rides.js": "./rides.js?v=20261214t2",
+  "./landmarks.js": "./landmarks.js?v=20261214t2",
   "./herons.js": "./herons.js?v=20261214r1",
   "./jump.js": "./jump.js?v=20261213g",
   "./landscape.js": "./landscape.js?v=20261214r1",
-  "./ragdoll.js": "./ragdoll.js?v=20261214b",
+  "./ragdoll.js": "./ragdoll.js?v=20261214t2",
   "./injuries.js": "./injuries.js?v=20261214b",
   "./vetbill.js": "./vetbill.js?v=20261214b",
   "./wreck.js": "./wreck.js?v=20261214t1",
@@ -201,7 +201,7 @@
   "./canine/materials.js": "./canine/materials.js?v=20261213a",
   "./canine/tissue.js": "./canine/tissue.js?v=20261213a",
   "./specimen.js": "./specimen.js?v=20261213c",
-  "./world.js": "./world.js?v=20261214m1",
+  "./world.js": "./world.js?v=20261214t2",
   "./xray.js": "./xray.js?v=20261214d"
 } }
 </script>
@@ -8998,7 +8998,7 @@ function updateAnimal(A, dt) {
     A.group.updateMatrixWorld(true); solveAllLegs(A);
   } else if (oF > 0 || oH > 0) { poseTrunk(A); A.group.updateMatrixWorld(true); solveAllLegs(A); }
   const contacts=region ? region.nearby(A.state.x,A.state.z,9,obstacles.slice()) : obstacles;
-  const impact=rigImpact(A,contacts);
+  const impact=rigImpact(A,contacts,WRECKS && A===PLAYER.animal);
   if (impact?.bump) {   // walked into it: stop against the timber
     A.state.v = 0; A.state.gait = 0; A.state.slidePend = A.state.sliding = null;
     if (A===PLAYER.animal) { introStop(); showGait(0); hoofSound(.5); }

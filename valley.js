@@ -143,7 +143,6 @@ export function walkable(x,z) {
      x>-18.8 && x<-11.2 && z>-570 && z<-562 ||
      abs(abs(x)-3.43)<.64 && abs(z+560)<10.38 ||
      abs(x+916)<5 && abs(z+620)<4.1 ||
-     abs(x-757)<1.9 && abs(z+471)<1.42 ||
      abs(Math.hypot(x+1040,z+2360)-5)<1 && (abs(x+1040)>1.16 || z<-2360)) return false;
   if(height(x,z)<-1.58) return false;
   const dx=height(x+.7,z)-height(x-.7,z),dz=height(x,z+.7)-height(x,z-.7);
@@ -234,9 +233,10 @@ export function trailDistance(x,z) {
 // Stream contact shapes with their owner. Coordinates are local to the site,
 // tops measured above the surface for the level-space hoof and ragdoll solves.
 const solids=new Map();
-export function solid(owner,x,z,w,d,top=Infinity) {
+export function solid(owner,x,z,w,d,top=Infinity,bottom=0) {
   x+=owner.position.x; z+=owner.position.z;
   const box=[x-w/2,x+w/2,z-d/2,z+d/2,top];
+  if(bottom)box.bottom=bottom;
   for(let i=Math.floor(box[0]/32);i<=Math.floor(box[1]/32);i++)
     for(let j=Math.floor(box[2]/32);j<=Math.floor(box[3]/32);j++) {
       const id=i+j*256;

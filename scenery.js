@@ -16,6 +16,7 @@ export function builder(parent,mat=paint) {
     dummy.position.set(x,y,z); dummy.rotation.set(rx,ry,rz,'YXZ'); dummy.scale.set(w,h,d);
     dummy.updateMatrix();
     batches.get(kind).push([dummy.matrix.clone(),new T.Color(tint)]);
+    return dummy.matrix;
   }
   function finish(shadow=false) {
     for(const [kind,parts] of batches) {
@@ -27,6 +28,24 @@ export function builder(parent,mat=paint) {
     batches.clear();
   }
   return {part,box:(...args)=>part('box',...args),finish};
+}
+
+// Sample the actual rotated dodecahedron, including its off-centre
+// crown. Two overlapping tiers keep a hoof from catching empty air
+// above the sloping shoulders of a rock.
+const rockPoints=forms.rock.attributes.position, rockVertex=new T.Vector3();
+export function rockContact(owner,matrix) {
+  const bounds=new T.Box3(), crown=new T.Box3(), base=matrix.elements[13];
+  for(let i=0;i<rockPoints.count;i++)bounds.expandByPoint(rockVertex.fromBufferAttribute(rockPoints,i).applyMatrix4(matrix));
+  const top=bounds.max.y-base;
+  for(let i=0;i<rockPoints.count;i++) {
+    rockVertex.fromBufferAttribute(rockPoints,i).applyMatrix4(matrix);
+    if(rockVertex.y>=base+top*.48)crown.expandByPoint(rockVertex);
+  }
+  for(const box of [bounds,crown]) {
+    const {min,max}=box;
+    solid(owner,(min.x+max.x)/2,(min.z+max.z)/2,max.x-min.x,max.z-min.z,box===bounds?top*.56:top);
+  }
 }
 
 const clock={value:0},focus={value:new T.Vector2()};
@@ -261,15 +280,16 @@ export function scenery(scene,random) {
       if(y>202 || Math.abs(ground(x+2,z)-y)>1.8 || Math.abs(ground(x,z+2)-y)>1.8)continue;
       if(noise(x,z,48)<.56 && y<70 && bank(x,z)>3)continue;
       if(laneDistance(x,z)<11)continue;
-      if(s>.42 && y>-1.4)solid(group,x,z,1.95*s,1.54*s,s*.86);
-      stone.part('rock',x,y,z,s*1.4,s*.85,s,0x787867,r(),r()*6);
+      const rock=stone.part('rock',x,y,z,s*1.4,s*.85,s,0x787867,r(),r()*6);
+      if(s>.42 && y>-1.4)rockContact(group,rock);
     }
     if(z0>-551 && z0<-70 && Math.abs(x0)<1180 && r()<.53) {
       for(let k=0;k<6;k++) {
         const x=x0+9+r()*78,z=z0+9+r()*78;
         if(laneDistance(x,z)<11 || trailDistance(x,z)<5 || bank(x,z)<6 || forest(x,z)>.3 || noise(x,z,46)>.52)continue;
         const y=ground(x,z);
-        solid(group,x,z,1.6,1.48,1.48);
+        solid(group,x,z,1.59,1.66,1.13);
+        solid(group,x,z,1.59,1.14,1.53);
         stone.part('disc',x,y+.7,z,.83,1.59,.83,0xd49a46,Math.PI/2);
         for(const s of [-1,1])stone.part('disc',x+s*.46,y+.7,z,.839,.047,.839,0x896440,Math.PI/2);
       }
@@ -288,6 +308,7 @@ export function scenery(scene,random) {
         if(laneDistance(x,z)<13 || bank(x,z)<11 || trailDistance(x,z)<6 || noise(x,z,46)>.56 || r()<.08) {
           prior=null;continue;
         }
+        if(!wall)solid(group,x,z,.17,.17,1.325);
         if(!wall)stone.box(x,y+.63,z,.17,1.39,.17,0x845735,r()*.15-.075);
         if(prior && Math.abs(y-prior.y)<1.35) {
           const u=(x+prior.x)/2,v=(z+prior.z)/2,h=(y+prior.y)/2;
@@ -299,7 +320,8 @@ export function scenery(scene,random) {
                 .986,.27,.62-j*.073,j===3 && r()<.29?0x74773e:r()<.5?0x8b8372:0x646357,a,b);
             }
           } else for(const k of [.52,1.07])stone.box(u,h+k,v,3.08/Math.cos(a),.14,.093,0xa87748,a,b);
-          solid(group,u,v,across?3:.32,across?.32:3,wall?.85:1.16);
+          if(wall)solid(group,u,v,across?3:.62,across?.62:3,.855);
+          else for(const k of [.52,1.07])solid(group,u,v,across?3.08:.093,across?.093:3.08,k+.07,k-.07);
         }
         prior={x,y,z};
       }
