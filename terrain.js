@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {ground,bank,forest,meadow,noise,ramp,trailDistance,gorge} from './valley.js';
+import {wear,ground,bank,forest,meadow,noise,ramp,trailDistance,gorge} from './valley.js';
 
 // Fixed 96 m cells, power-of-two sample spacing. Keep a single, indexed 16 m
 // survey behind them. Only its replaced cells need holes, never a second terrain
@@ -15,7 +15,7 @@ function* geometry(x,z,step,n,skirt=true) {
     if(skirt && k%1024===1023)yield;
     pos[k*3]=a;pos[k*3+1]=y;pos[k*3+2]=b;
     uv[k*2]=a/14;uv[k*2+1]=-b/14;
-    const trail=step>4?0:Math.max(0,1-trailDistance(a,b)/5);
+    const trail=step>4?0:Math.max(0,1-Math.min(wear(a,b),trailDistance(a,b))/5);
     const soil=ramp(6,-1,bank(a,b));
     const woods=forest(a,b),gold=meadow(a,b);
     const tint=ramp(0,53,Math.max(Math.abs(a)-53,Math.abs(b)-37));
@@ -92,7 +92,7 @@ export function survey() {
       }
       const u=a+j,v=b+i;
       data[k]=ground(u,v);
-      data[k+1]=trailDistance(u,v);
+      data[k+1]=Math.min(wear(u,v),trailDistance(u,v));
       data[k+2]=ramp(0,2,bank(u,v))*(v<-2031 && v>-2190 && Math.abs(u-485)<13?0:1);
       data[k+3]=forest(u,v);
     }

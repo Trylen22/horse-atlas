@@ -23,6 +23,16 @@ export function createSounds() {
       lo+=.045*(n-lo); hi+=.43*(n-hi);
       w[i]=(lo*1.8+.24*hi)*(.65+.15*Math.sin(t*6)+.13*Math.sin(t*14.5)+.08*Math.sin(t*37));
     }
+    // Two short rustles from a fold, with a dry high-frequency edge.
+    const paper=buf.paper=actx.createBuffer(1,actx.sampleRate*.36,actx.sampleRate);
+    const samples=paper.getChannelData(0);
+    let prev=0;
+    for(let i=0;i<samples.length;i++) {
+      const t=i/actx.sampleRate,n=Math.random()-.5;
+      samples[i]=(n-prev)*(.72+.26*Math.sin(231*t))*
+        (Math.exp(-(((t-.069)*26)**2))+.65*Math.exp(-(((t-.205)*18)**2)));
+      prev=n;
+    }
     for (const name of FILES) {
       fetch(`assets/sound/${name}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
         .then(data => actx.decodeAudioData(data)).then(b => { buf[name] = b; })

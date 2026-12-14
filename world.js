@@ -1,3 +1,4 @@
+import {loosePage} from './clues.js';
 import {motes} from './effects.js';
 import {storm,landmarks} from "./landmarks.js";
 import {scenery} from "./scenery.js";
@@ -320,10 +321,55 @@ export function buildField(scene, random, sunDir) {
     box(-3.9+a*1.26,.65,1,.07,.12,1,0x99a39d);
   }
   const details = batch(stable);
-  storm(fixtures,random);
-  const shade=shadeMap(fixtures);
+  const broken=new T.Group(),repaired=new T.Group();
+  broken.name='Storm gap';repaired.name='North rail';
+  fixtures.add(broken,repaired);
+  storm(broken,random);
+  for(const x of [0,6.5]) {
+    box(x,.74,-36,.18,1.48,.18,0x805838);
+    box(x,1.48,-36,.21,.047,.21,oak);
+  }
+  batch(repaired);
+  // The new rail slides behind the west fence for a walking horse. Fast
+  // approaches meet the closed gate. Never close it through the rider.
+  for(const y of [.42,.86,1.3])box(3.25,y,-36.16,6.49,.118,.075,oak);
+  for(const x of [.16,3.25,6.34]) {
+    box(x,.86,-36.16,.14,1.18,.113,oak);
+    for(const y of [.42,1.3])box(x,y,-36.097,.18,.093,.025,iron);
+  }
+  const gate=batch(repaired);
+  const panel=[0,6.5,-36.25,-36.07],contact=Object.assign([...panel,1.45],{perimeter:true});
+  let closed=true;
+  function fence(s,dt) {
+    if(broken.visible===story.ended) {
+      broken.visible=!story.ended;repaired.visible=story.ended;
+      if(story.ended) {
+        walls.push(panel);obstacles.push(contact);
+        // A checkpoint can fall in the open doorway.
+        if(Math.hypot(s.x-3.25,s.z+36)<4) {
+          closed=false;gate.position.x=-6.55;
+          panel[0]=contact[0]=-6.55;panel[1]=contact[1]=-.05;
+        }
+      }
+      shadeDirty=true;
+    }
+    if(!story.ended)return;
+    const distance=Math.hypot(s.x-3.25,s.z+36);
+    if(distance>8)closed=true;
+    else if(s.gait===1 && s.v<2 && distance<7)closed=false;
+    const target=closed?0:-6.55;
+    if(gate.position.x!==target) {
+      gate.position.x=T.MathUtils.clamp(target,gate.position.x-dt*4,gate.position.x+dt*4);
+      panel[0]=contact[0]=gate.position.x;
+      panel[1]=contact[1]=6.5+gate.position.x;
+      shadeDirty=true;
+    }
+  }
+  repaired.visible=false;
+  const shade=shadeMap(fixtures,broken,repaired);
   shade.grid=survey();
-  const sites=landmarks(scene,random),woods=scenery(scene,random),stream=water(scene),eye=new T.Vector3();
+  const stops=landmarks(scene,random),woods=scenery(scene,random),stream=water(scene),eye=new T.Vector3();
+  stops.sites.set('farm',{group:fixtures,page:loosePage(fixtures,'farm')});
   // Lamplight: window panes, gable louvres and the aisle bulbs warm up
   // after dusk, and one lamp inside the doorway lights the aisle and the apron.
   const glass=new T.MeshBasicMaterial({color:0x263332,toneMapped:false});
@@ -357,7 +403,7 @@ export function buildField(scene, random, sunDir) {
   function update(camera,x,z,quality,shadow,t,target,examining) {
     atFarm=Math.abs(x)<108 && Math.abs(z)<92;
     fixtures.visible=Math.hypot(x,z)<470;
-    sites.update(x,z,t);
+    stops.update(x,z,t);
     woods.update(x,z,t);
     stream.clock.value=t;
     for(const burst of bursts) {
@@ -403,7 +449,7 @@ export function buildField(scene, random, sunDir) {
   // What the farm does with the time of day (daynight.js onTime).
   const dark=new T.Color(0x263332), warm=new T.Color().setRGB(1,.70,.34);
   function time(now) {
-    sites.time(now);
+    stops.time(now);
     woods.time(now);
     stream.time(now);
     fieldRenderer=now.renderer;
@@ -413,7 +459,7 @@ export function buildField(scene, random, sunDir) {
     panes.visible=now.lamps>0;
     glass.color.copy(dark).lerp(warm,now.lamps);
   }
-  return {update,shade,time,woods,splash,stats,restore(camera,target){
+  return {update,shade,time,woods,splash,stats,fence,sites:stops.sites,restore(camera,target){
     camera.position.copy(eye);camera.lookAt(target);
   }};
 }
@@ -422,13 +468,14 @@ export function buildField(scene, random, sunDir) {
 // moving shadow map. Both grass and soil sample the same world-space footprint. The
 // fixtures are flattened along the light onto the ground in one fixed-size target, and
 // drawn again only once the light has moved a quarter of a degree.
-function shadeMap(fixtures, halfX=64, halfZ=48, elevation=null) {
+function shadeMap(fixtures, broken, repaired, halfX=64, halfZ=48, elevation=null) {
   const target=new T.WebGLRenderTarget(2048,elevation ? 2048 : 1536,{
     samples:4,depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
   const stage=new T.Scene(), camera=new T.Camera(), last=new T.Vector3();
   const grey=new T.MeshBasicMaterial({side:T.DoubleSide,depthTest:false,toneMapped:false});
   grey.color.setRGB(.53,.53,.53);
   stage.background=new T.Color(1,1,1);
+  const projections=[];
   fixtures.updateMatrixWorld();
   fixtures.traverse(mesh=>{
     if(!mesh.isInstancedMesh)return;
@@ -442,11 +489,17 @@ function shadeMap(fixtures, halfX=64, halfZ=48, elevation=null) {
     }
     copy.matrixAutoUpdate=false; copy.matrix.copy(mesh.matrixWorld);
     copy.frustumCulled=false;
+    if(mesh.parent===broken || mesh.parent===repaired)projections.push([mesh,copy]);
     stage.add(copy);
   });
   function cast(renderer,light,force=false) {
     if(!force && last.dot(light)>.99999)return;
     last.copy(light);
+    for(const [mesh,copy] of projections) {
+      mesh.updateWorldMatrix(true,false);
+      copy.visible=mesh.parent.visible;
+      copy.matrix.copy(mesh.matrixWorld);
+    }
     // Shear each point down the light to y=0, then map the field to clip space.
     const a=light.x/light.y, b=light.z/light.y;
     camera.projectionMatrix.set(1/halfX,-a/halfX,0,0, 0,-b/halfZ,1/halfZ,0, 0,.01,0,-.5, 0,0,0,1);
@@ -467,10 +520,30 @@ export function receiveShade(mat, map) {
 // an impact or a temporary camera/recorder transform.
 const checkpoint='horseAtlasValley1';
 let resetting=false;
+function readCheckpoint() {
+  try {return JSON.parse(localStorage.getItem(checkpoint))||{};} catch {return {};}
+}
+const savedStory=readCheckpoint().story;
+export const story={
+  pages:new Set(Array.isArray(savedStory?.pages)?savedStory.pages:[]),
+  clues:new Set(Array.isArray(savedStory?.clues)?savedStory.clues:[]),
+  ended:savedStory?.ended===true
+};
+function write(pose) {
+  const data={...pose,story:{pages:[...story.pages],clues:[...story.clues],ended:story.ended}};
+  try {localStorage.setItem(checkpoint,JSON.stringify(data));} catch {}
+}
+export function saveStory() {
+  if(!resetting)write(readCheckpoint());
+}
+export function resetStory() {
+  story.pages.clear();story.clues.clear();story.ended=false;
+  home();
+}
 export function resume(s) {
   if(!region)return false;
   try {
-    const {x,z,yaw}=JSON.parse(localStorage.getItem(checkpoint))||{};
+    const {x,z,yaw}=readCheckpoint();
     if([x,z,yaw].every(Number.isFinite) && region.walkable(x,z)) {
       Object.assign(s,{x,z,yaw,headF:yaw});
       return true;
@@ -481,11 +554,11 @@ export function resume(s) {
 export function save(s) {
   if(!region || resetting || s.flight || s.crash || !region.walkable(s.x,s.z))return;
   const {x,z,yaw}=s;
-  try {localStorage.setItem(checkpoint,JSON.stringify({x,z,yaw}));} catch {}
+  write({x,z,yaw});
 }
 export function home() {
   resetting=true;
-  try {localStorage.removeItem(checkpoint);} catch {}
+  write({});
   const url=new URL(location.href);
   url.searchParams.delete('map');
   url.searchParams.delete('intro');

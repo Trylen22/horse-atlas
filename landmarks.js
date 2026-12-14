@@ -1,9 +1,10 @@
+import {clues,loosePage} from './clues.js';
 import {motes} from './effects.js';
 import {falls} from './cascade.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {builder} from './scenery.js';
-import {solid,release,ground,bank,ramp,places,trailDistance} from './valley.js';
+import {solid,release,ground,bank,ramp,places,trailDistance,wear} from './valley.js';
 
 const {sin,cos,PI}=Math;
 const iron=0x393631,honey=0xbc8550,chestnut=0x774126,oak=0x925a36,cream=0xf7d697,slate=0x354748;
@@ -148,11 +149,6 @@ function mill(site,r) {
   for(const y of [.54,2.46])box(-10,y,-9.58,2.22,.13,.1,iron);
   box(-10,1.48,-9.56,2.65,.14,.11,honey,.74);
   for(let k=0;k<5;k++)box(-10,.03-k*.18,-9.1+k*.43,3.2,.25,.53,stone());
-  // Forged shoe above the loading door.
-  for(let i=0;i<=20;i++) {
-    const a=PI*.9*(i/10-1);
-    box(-10+.3*sin(a),3.64-.32*cos(a),-9.57,.108,.073,.08,iron,a);
-  }
   for(const x of [-11.5,-8.5]) {
     lit.box(x,2.52,-9.42,.29,.48,.31,0xffcc7e);
     for(const y of [2.22,2.8])box(x,y,-9.42,.43,.11,.44,iron);
@@ -260,7 +256,8 @@ export function landmarks(scene,random) {
       if(distance<reach && !sites.has(name)) {
         const group=new T.Group();group.position.set(u,0,v);
         const animate=make(group,random(937));scene.add(group);
-        sites.set(name,{group,animate});
+        const evidence=clues(group,name,random(408));
+        sites.set(name,{group,animate,evidence,page:loosePage(group,name),notice:group.getObjectByName('notice')});
       }
       const site=sites.get(name);
       if(!site) continue;
@@ -270,10 +267,13 @@ export function landmarks(scene,random) {
         site.group.userData.dispose?.();
         for(const res of site.group.userData.owned??[])res.dispose();
         sites.delete(name);
-      } else site.animate?.(t,now,x,z);
+      } else {
+        site.animate?.(t,now,x,z);
+        site.evidence?.(now);
+      }
     }
   }
-  return {update,time(palette){now=palette;}};
+  return {sites,update,time(palette){now=palette;}};
 }
 
 // The remaining sites establish scale, silhouettes and routes for the next art pass.
@@ -362,14 +362,6 @@ function homestead(site,r) {
   for(const h of [1.26,1.53])part('disc',6.12,base+h,2.15,.231,.045,.231,iron);
   for(const s of [-1,1])for(let i=0;i<14;i++)
     box(4.36+i*.25,base+3.48,2+s*.67,.244,.118,1.57,wood(),0,0,s*.43);
-  box(6,base+.78,3.486,.62,.62,.11,0xb39a74);
-  for(const d of [0,.013]) {
-    const c=d?dark:cream;
-    box(6.09+d,base+.85,3.545+d,.047,.32,.019,c);
-    box(6.05+d,base+1,3.545+d,.216,.044,.019,c);
-    for(let j=0;j<=10;j++)box(5.976+d+.115*cos(j*.294),base+.704-.116*sin(j*.294),3.545+d,.052,.05,.017,c);
-  }
-
   // Kitchen garden. Split rails, brass stirrups on a sun-bleached saddle,
   // bolting cabbages and bean poles leaning out over the rows.
   for(let i=0;i<=10;i++) {
@@ -421,13 +413,6 @@ function orchard(site,r) {
     box(s,y+.38,0,.16,.19,2.06,chestnut);
   }
   for(let k=-2;k<=2;k++)box(0,y+.88,k*.196,3.1,.09,.187,honey);
-  // The old stock by the bench has a patch bitten through to pale wood.
-  const h=ground(747,-471);
-  for(let i=0;i<32;i++) {
-    const a=.33+r()*.92;
-    box(-10+.229*cos(a),h+.93+r()*.34,.229*sin(a),.029,.084+r()*.23,.072,
-      i%3?0xc8894a:0xf2c080,r()*.29,-a);
-  }
   for(let i=0;i<14;i++) {
     const a=i*2.4;
     part('disc',.84+.209*cos(a),y+1.068,.209*sin(a),.053,.32,.053,i%2?honey:oak);
@@ -591,7 +576,7 @@ function lake(site,r) {
   for(let i=0;i<3200;i++) {
     const a=r()*PI*2,d=.86+r()*.26;
     const x=302*d*cos(a),z=232*d*sin(a),u=x-96,v=z-1240;
-    if(Math.abs(bank(u,v))>2.6 || Math.abs(x)<3)continue;
+    if(wear(u,v)<2 || Math.abs(bank(u,v))>2.6 || Math.abs(x)<3)continue;
     rush(b,r,x,ground(u,v),z,1.25+r()*1.3);
   }
   // Follow the actual undulating edge at the landing, with a channel left
@@ -599,7 +584,7 @@ function lake(site,r) {
   for(let i=0;i<850;i++) {
     const x=(i%2?1:-1)*(2.5+r()**2*40),z=198+r()*29;
     const d=bank(x-96,z-1240),y=ground(x-96,z-1240);
-    if(d>4)continue;
+    if(wear(x-96,z-1240)<2 || d>4)continue;
     if(d>-2.2) {
       const k=.08+r()*.37;
       part('rock',x,y,z,k,k*.55,k*.91,i%2?0x82776a:0x605f52,r()*.42,r()*6);

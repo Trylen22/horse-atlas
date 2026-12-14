@@ -170,3 +170,51 @@
 @media (max-height: 550px) {
   #pip { top: 57px; left: 12px; transform: none; width: 43vw; padding: 10px 14px; font-size: 16px }
 }
+
+#storyRow:not([hidden]) { display:flex; align-items:center; justify-content:space-between; gap:6px }
+#openJournal { color:var(--paper); font:21px Georgia,serif; padding:6px 18px }
+#resetStory { color:var(--soft); background:transparent; font-weight:500 }
+#journal {
+  position:fixed; z-index:5; top:72px; right:var(--edge);
+  width:min(395px,100vw - 2 * var(--edge));
+  background:var(--surface); color:var(--paper); border-radius:18px;
+  box-shadow:0 10px 36px #0004;
+  font:italic 18px/1.46 Georgia,serif;
+}
+#journal header { display:flex; align-items:center; margin:7px 10px 0; min-height:44px }
+#journal button { min-height:44px }
+#journal header button { background:transparent; font:500 14px system-ui; color:var(--soft) }
+#journal #paperClose { margin-left:auto; width:44px; font-size:22px; line-height:1; padding:0 }
+#journal header button:hover { color:white }
+#paperTitle { margin:0 24px 10px; font:26px/1.12 Georgia,serif; letter-spacing:-.4px }
+#journal.index header { float:right; margin-top:12px }
+#journal.index h2 { padding-top:19px; margin-bottom:16px }
+#paperBody {
+  overflow:auto; overscroll-behavior:contain; padding:0 24px 17px;
+  max-height:calc(100dvh - 245px - var(--bottom)); scrollbar-width:thin;
+}
+#paperBody p { margin:0 0 .78em }
+#paperBody p:last-child { margin-bottom:5px }
+#paperBody .caption, #paperBody blockquote { font:14px/1.52 system-ui,sans-serif }
+#paperBody .caption { color:var(--soft) }
+#paperBody blockquote { margin:12px 0 16px; padding-left:15px; border-left:2px solid #a07955 }
+#paperBody .lily { color:#b7d8f4 }
+#paperBody .see { color:var(--mint); font:600 14px system-ui; padding-inline:17px }
+#paperBody img { display:block; width:100%; height:auto }
+#paperBody [data-page] {
+  display:flex; align-items:center; text-align:left; gap:17px;
+  width:100%; border-radius:8px; padding:8px 4px;
+  font:18px/1.25 Georgia,serif; color:var(--paper); background:none; white-space:normal;
+}
+#paperBody [data-page]:hover { background:#ffffff0e; color:var(--mint) }
+#paperBody [data-page]::after { content:'›'; margin-left:auto; padding-right:5px; color:var(--soft) }
+#paperBody canvas { width:29px; height:38px; transform:rotate(-5deg); box-shadow:1px 2px 3px #0008 }
+#paperBody button:nth-child(3n) canvas { transform:rotate(4deg) }
+#paperBody .torn {
+  width:31px; height:38px; margin:8px 4px 16px; background:#9a918148;
+  clip-path:polygon(0 0,95% 0,95% 45%,80% 42%,65% 58%,51% 51%,37% 73%,24% 69%,0 92%);
+}
+@media (max-width:760px), (max-height:550px) {
+  #journal { top:62px; font-size:17px }
+  #paperBody { max-height:calc(100dvh - 235px - var(--bottom)) }
+}

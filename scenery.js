@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {SIZE} from './terrain.js';
-import {solid,release,ground,noise,ramp,bank,forest,meadow,trailDistance,inPass,trails} from './valley.js';
+import {wear,solid,release,ground,noise,ramp,bank,forest,meadow,trailDistance,inPass,trails} from './valley.js';
 
 // All chunks borrow these shapes. Release instance buffers on eviction, never
 // dispose the shared geometries, textures or shader programs with a chunk.
@@ -217,6 +217,11 @@ export function scenery(scene,random) {
       markers.push([x,z,Math.atan2(b-v,u-a)]);stretch=0;
     }
   }
+  // Keep the herd's run between the two ends of the glade free of
+  // scattered boulders and trunks. The flowering tree stands to the west.
+  function herdRun(x,z) {
+    return Math.abs(x-480)<22 && Math.abs(z+2330)<78;
+  }
   function stands(i,j) {
     const group=new T.Group(), trees=[],r=random((i+87)*7919+j*1301);
     const conifer=builder(group,pine.bill),broad=builder(group,oak.bill),stone=builder(group,far);
@@ -233,7 +238,7 @@ export function scenery(scene,random) {
          Math.abs(x+96)<10 && Math.abs(z+1024)<43 || Math.hypot(x+1040,z+2360)<17 || Math.abs(x-480)<34 && z<-1970 && z>-2190)continue;
       const wood=forest(x,z),field=meadow(x,z),grove=noise(x,z,46);
       const water=bank(x,z);
-      if(Math.hypot(x-480,z+2330)<37 || Math.abs(x-480)<7 && z<-2180 && z>-2240)continue;
+      if(herdRun(x,z) || Math.hypot(x-480,z+2330)<37 || Math.abs(x-480)<7 && z<-2180 && z>-2240)continue;
       const chance=(.012+.37*ramp(.46,.84,grove)+wood*.61)*(1-ramp(.12,.58,field));
       if(water<.9||r()>chance || trailDistance(x,z)<4.9 || ground(x,z)>152)continue;
       const needle=r()<.49+wood*.61;
@@ -244,6 +249,7 @@ export function scenery(scene,random) {
     }
     // Scattered windbreaks, fruit rows, the dry stone southern boundary.
     for(let x=687;x<=827;x+=10)for(let z=-521;z<=-421;z+=10) {
+      if(x===747 && z===-471)continue; // The bitten tree has its own trunk and crown.
       if(x>=x0 && x<x0+SIZE && z>=z0 && z<z0+SIZE && trailDistance(x,z)>3 && Math.hypot(x-757,z+471)>8)
         tree(x,z,5+r()*1.8,false,0x739532);
     }
@@ -251,7 +257,7 @@ export function scenery(scene,random) {
       for(let k=0;k<4;k++) stone.box(x,ground(x,300)+k*.49,300,1.52,.52,1.6-k*.17,k%2?0x777765:0x99947d,0,r()*.09);
     for(let k=0;k<36;k++) {
       const x=x0+r()*SIZE,z=z0+r()*SIZE;
-      if(Math.abs(x-757)<82 && Math.abs(z+471)<55 || Math.abs(x-480)<60 && Math.abs(z+2040)<120 || Math.abs(x)<56 && Math.abs(z)<40 || trailDistance(x,z)<3 || inPass(x,z))continue;
+      if(herdRun(x,z) || Math.abs(x-757)<82 && Math.abs(z+471)<55 || Math.abs(x-480)<60 && Math.abs(z+2040)<120 || Math.abs(x)<56 && Math.abs(z)<40 || trailDistance(x,z)<3 || inPass(x,z))continue;
       const y=ground(x,z),s=.2+r()**3*(y>80?3.6:1.35);
       if(y>202 || Math.abs(ground(x+2,z)-y)>1.8 || Math.abs(ground(x,z+2)-y)>1.8)continue;
       if(noise(x,z,48)<.56 && y<70 && bank(x,z)>3)continue;
@@ -349,7 +355,7 @@ export function scenery(scene,random) {
     for(let k=0;k<(lush?8200:1100);k++) {
       if(k%560===559)yield;
       const x=x0+r()*SIZE,z=z0+r()*SIZE;
-      if(Math.abs(x)<53 && Math.abs(z)<36 || trailDistance(x,z)<1.9 || bank(x,z)<.1 || inPass(x,z))continue;
+      if(Math.abs(x)<53 && Math.abs(z)<36 || trailDistance(x,z)<1.9 || wear(x,z)<1.95 || bank(x,z)<.1 || inPass(x,z))continue;
       const drift=noise(x+12,z-7,8);
       if(drift<.36 || forest(x,z)>.74) continue;
       const tint=noise(x+3*Math.sin(z*.23),z,13)+.18*(r()-.5),h=.28+r()*.41;
