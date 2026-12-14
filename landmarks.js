@@ -1,3 +1,4 @@
+import {herons} from './herons.js';
 import {clues,loosePage} from './clues.js';
 import {motes} from './effects.js';
 import {falls} from './cascade.js';
@@ -594,18 +595,7 @@ function lake(site,r) {
       if(i%7===1)for(let j=0;j<8;j++)part('sphere',x+.065*cos(j*2.4),-.929,z+.065*sin(j*2.4),.041,.056,.084,0xffeada,.3,j*2.4);
     }
   }
-  for(const [x,z] of [[-4.6,209], [9,204],[-13,207]]) {
-    const y=-.39;
-    for(const s of [-1,1])part('pole',x+s*.078,y-.39,z,.022,.86,.024,0x725438,.082*s);
-    part('sphere',x,y,z,.39,.225,.194,0xafbabb,.26);
-    part('sphere',x-.097,y+.02,z,.354,.177,.209,0x566975,.28);
-    part('pole',x+.198,y+.235,z,.09,.47,.083,0xede9da,.21);
-    part('pole',x+.253,y+.52,z,.065,.32,.061,0xede9da,-.73);
-    part('sphere',x+.38,y+.636,z,.162,.088,.077,0xf8f4e8);
-    part('pole',x+.208,y+.668,z,.039,.36,.043,iron,1.46);
-    part('pole',x+.642,y+.602,z,.041,.33,.036,0xe9a339,-1.64);
-    for(const s of [-1,1])part('sphere',x+.44,y+.658,z+s*.068,.019,.019,.019,iron);
-  }
+  const fish=herons(site);
   const flock=new T.Group();site.add(flock);
   const ducks=builder(flock);
   for(const [x,z] of [[-6,204],[-4.2,202],[-6.5,201],[5,197],[6,198]]) {
@@ -623,7 +613,8 @@ function lake(site,r) {
     seeds.push([d*302*cos(a),.1+r()*1.7,d*232*sin(a),10+r()*19,1.3+r()*3,r()*6]);
   }
   const fog=motes(site,seeds,'p.x+=sin(k+t*.074)*9.;opacity*=.65+.32*cos(k+t*.12);','f*f');
-  return (t,now)=>{
+  return (t,now,x,z)=>{
+    fish(t,x,z);
     fog(t,.32*ramp(.204,.258,now.t)*ramp(.342,.272,now.t),now.horizonSun);
     flock.position.set(.93*sin(t*.18),.021*sin(t*3),.69*cos(t*.27));
     boat.position.y=.033*sin(t*1.67);boat.rotation.z=.032*cos(t*1.23);
