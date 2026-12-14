@@ -1,15 +1,20 @@
 // The Lab: a Labrador who lives by the barn, follows the horse, and can be played. With him selected, Examine (E)
-// opens Brooke's Canine Head Atlas. The model is "Realistic Labrador - Rigged & Animated" by FeralMotion (free to
+// freezes him where he is and opens the study view (canine/study.js): his coat as a shell with the Canine Head
+// Atlas's skull, nerves, vessels and muscles inside his head. The model is "Realistic Labrador - Rigged & Animated" by FeralMotion (free to
 // use in projects; the asset files may not be redistributed by themselves), textures reduced for the web.
 // He is a separate character from the horse code: his own clips, speeds, steering, follow behaviour and camera.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const FILE = 'assets/dog/labrador.glb?v=3', ATLAS = 'https://trylen22.github.io/canine-head-atlas/';
+const FILE = 'assets/dog/labrador.glb?v=3';
 const SCALE = 0.6;                                   // the model stands 0.95 m at the withers; a Lab is about 0.57 m
 const NATURAL = { Walk: 0.98 * SCALE, Trot: 3.43 * SCALE, Gallop: 4.14 * SCALE };   // ground speed each loop was animated for
 const GAITS = [0, 0.8, 2.2, 3.4, 4.8], NAMES = ['Stand', 'Walk', 'Trot', 'Canter', 'Gallop'];
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+// While the study view is opening, open or closing, keys belong to it and none reach the game. Registered when
+// this module loads, ahead of the game's own key handlers.
+let studyKeys = null;
+addEventListener('keydown', e => { if (studyKeys) { e.stopImmediatePropagation(); studyKeys(e); } }, true);
 
 // His coat is painted the way the horse's is: smooth colour laid over the body by position (gold, darker along the
 // back and on the ears, cream underneath and down the legs) with the horse's coat finish. The model's photo texture
@@ -52,12 +57,12 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
   const state = { x: region ? -4.5 : 3, z: region ? -21.5 : -5, yaw: -Math.PI / 2, v: 0, gait: 0, time: 0 };
   const api = { state, active: false, open: false, steer: 0, ready: false };
   const group = new THREE.Group(); group.visible = false; group.rotation.order = 'YXZ'; scene.add(group);
-  let mixer = null, current = null, once = null, mode = 'home', still = 0, blocked = 0, blend = 1;
+  let mixer = null, model = null, current = null, once = null, mode = 'home', still = 0, blocked = 0, blend = 1;
   const act = {}, jump = { on: false, t: 0, d: 0, clip: null, track: null, last: 0 };
   const boxes = []; let boxIn = 0, band = 0;
 
   new GLTFLoader().load(FILE, gltf => {
-    const model = gltf.scene; model.scale.setScalar(SCALE); group.add(model);
+    model = gltf.scene; model.scale.setScalar(SCALE); group.add(model);
     model.traverse(o => {
       if (!o.isMesh) return;
       o.castShadow = o.receiveShadow = true; o.frustumCulled = false;
@@ -185,7 +190,8 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
   // ---------- being played ----------
   const held = new Set();
   api.key = (e, down) => {
-    if (!api.active || api.open) return false;
+    if (!api.active) return false;
+    if (frozen) return true;
     if (e.code === 'KeyE' || e.code === 'KeyM' || e.code === 'Escape') return false;
     if (!down) { held.delete(e.code); return true; }
     if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
@@ -218,7 +224,7 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
   pills.onclick = e => { const b = e.target.closest('button'); if (b) api.control(b.dataset.as === 'lab'); };
   const label = examine.innerHTML;
   api.control = on => {
-    if (!api.ready || on === api.active || api.open) return;
+    if (!api.ready || on === api.active || frozen || loading) return;
     wake();   // end the opening scene's camera
     api.active = on; held.clear(); api.steer = 0; blend = 0; still = 0;
     if (on) { off0.copy(camera.position).sub(controls.target); aim0.copy(controls.target).sub(aim.set(horse.state.x, horse.group.position.y, horse.state.z)); }
@@ -232,7 +238,7 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
   let lag = 0, lastYaw = 0;
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), centre = new THREE.Vector3();
   api.tap = e => {                                                   // a tap on him: take control; a tap while playing him: bark
-    if (!api.ready) return false;
+    if (!api.ready || frozen) return false;
     const r = canvas.getBoundingClientRect();
     ndc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
@@ -263,27 +269,70 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
   }
   api.following = () => api.active || blend < 1;
 
-  // ---------- E: the Canine Head Atlas ----------
-  const veil = document.createElement('div'); veil.id = 'dogAtlas'; veil.hidden = true;
-  veil.innerHTML = '<iframe title="Canine Head Atlas" allow="fullscreen"></iframe><button id="dogBack">Back to the Lab <kbd>Esc</kbd></button>';
-  host.append(veil);
-  const frame = veil.querySelector('iframe'), back = veil.querySelector('button');
-  api.examine = () => {
-    if (api.open || !api.active) return;
-    api.open = true; state.gait = 0; state.v = 0; held.clear(); quiet();
-    veil.hidden = false; requestAnimationFrame(() => veil.classList.add('on'));
-    setTimeout(() => { if (api.open) { frame.src = ATLAS; back.focus(); } }, 450);     // after the fade to black
+  // ---------- E: the study view ----------
+  // He stops on the frame he is in (the mixer is simply not advanced), the camera comes round to his front quarter,
+  // and the study page takes over: a scan runs down him, his coat turns to a shell and the skull is there in his
+  // head. Back (Escape) runs it in reverse and he carries on. The game itself is not drawn while the page covers it.
+  let study = null, exam = null, frozen = false, loading = false;
+  const saved = { off: new THREE.Spherical(), aim: new THREE.Vector3() }, scanOff = new THREE.Spherical(), sph = new THREE.Spherical();
+  const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  api.examine = async () => {
+    if (frozen || loading || !api.active || !api.ready) return;
+    loading = true; examine.textContent = 'Loading head…';
+    try { study ??= await (await import('./canine/study.js')).createStudy({ source: { group, model }, back: api.close }); }
+    catch (error) { console.error(error); examine.textContent = 'Could not load head · Retry'; loading = false; return; }
+    loading = false; examine.innerHTML = 'Examine head <kbd>E</kbd>';
+    if (!api.active) { examine.innerHTML = label; return; }
+    while (jump.on) await new Promise(requestAnimationFrame);          // let him land first
+    swap(true);
   };
-  api.close = () => {
-    if (!api.open) return;
-    veil.classList.remove('on');
-    setTimeout(() => { veil.hidden = true; frame.src = 'about:blank'; api.open = false; api.setGait(0); canvas.focus(); }, 450);
-  };
-  back.onclick = api.close;
-  addEventListener('keydown', e => { if (api.open && e.code === 'Escape') { e.stopImmediatePropagation(); api.close(); } }, true);
+  api.close = () => { if (frozen && !exam) swap(false); };
+  function swap(enter) {
+    if (exam) return;
+    if (enter) {
+      frozen = true; state.v = 0; api.setGait(0); held.clear(); api.steer = 0; once = null; quiet();
+      controls.enabled = false;
+      centre.set(state.x, group.position.y + 0.42, state.z);
+      saved.off.setFromVector3(off.copy(camera.position).sub(controls.target)); saved.aim.copy(controls.target).sub(centre);
+      // to his front quarter, on whichever side the camera already is
+      off.applyAxisAngle(UP, -group.rotation.y);
+      const side = off.x >= 0 ? 1 : -1, far = Math.max(2.5, 2.9 / camera.aspect);
+      scanOff.setFromVector3(want.set(side * 0.82, 0.3, 0.6).applyAxisAngle(UP, group.rotation.y).setLength(far));
+      study.open(side);
+      studyKeys = e => {
+        if (exam) { if (['Escape', 'Space', 'KeyE'].includes(e.code)) { e.preventDefault(); exam.skip = true; } return; }
+        const typing = e.target.matches?.('input,textarea,[contenteditable]');
+        if (e.code === 'Escape') { e.preventDefault(); api.close(); }
+        else if (e.code === 'KeyF' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) study.fit(); }
+      };
+    }
+    const quick = study.reduced();
+    exam = { enter, skip: false, quick };
+    exam.start = performance.now() + study.transition(() => { if (exam) exam.skip = true; }, quick, enter);
+    requestAnimationFrame(examFrame);
+  }
+  function examFrame(now) {
+    if (!exam) return;
+    const { enter, start, skip, quick } = exam;
+    if (!skip && now < start) return void requestAnimationFrame(examFrame);
+    const t = skip ? 1 : Math.min(1, Math.max(0, (now - start) / (quick ? 150 : 2500))), k = enter ? t : 1 - t;
+    const u = quick ? 0 : smooth(0, .205, k);
+    centre.set(state.x, group.position.y + 0.42, state.z);
+    controls.target.copy(saved.aim).multiplyScalar(1 - u).add(centre);
+    sph.radius = saved.off.radius + (scanOff.radius - saved.off.radius) * u; sph.phi = saved.off.phi + (scanOff.phi - saved.off.phi) * u;
+    sph.theta = saved.off.theta + wrap(scanOff.theta - saved.off.theta) * u;
+    camera.position.setFromSpherical(sph).add(controls.target); camera.lookAt(controls.target); camera.updateMatrixWorld();
+    study.sweep(k, quick, camera, controls.target);
+    api.open = quick ? enter || t < 1 : k >= .31;                      // the page is opaque from there: the game rests
+    if (t < 1) return void requestAnimationFrame(examFrame);
+    exam = null;
+    if (enter) study.ready();
+    else { study.close(); studyKeys = null; frozen = false; api.open = false; controls.enabled = true; lastYaw = state.yaw; lag = 0; api.setGait(0); examine.focus(); }
+  }
+  api.study = () => study;
 
   api.update = dt => {
-    if (!api.ready || dt <= 0) return;
+    if (!api.ready || dt <= 0 || frozen) return;
     state.time += dt;
     boxIn -= dt;
     if (boxIn < 0) { boxIn = 0.25; boxes.length = 0; for (const b of (region ? region.nearby(state.x, state.z, 5, obstacles.slice()) : obstacles)) boxes.push(b); }
