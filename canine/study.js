@@ -10,7 +10,7 @@ import { Parts, LAYERS } from './stage.js';
 import { loadHead } from './content.js';
 import { LAYER_SWATCH } from './materials.js';
 
-const VERSION = '20261213b', FULL = 'https://trylen22.github.io/canine-head-atlas/';
+const VERSION = '20261213c', FULL = 'https://trylen22.github.io/canine-head-atlas/';
 const V = T.Vector3, M = T.Matrix4, ss = T.MathUtils.smoothstep, lerp = T.MathUtils.lerp, clamp = T.MathUtils.clamp;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const LAYER_NAME = { bone: 'Bone', nv_sup: 'Nerves & vessels · superficial', nv_deep: 'Nerves & vessels · deep', ms_sup: 'Muscles & other · superficial', ms_deep: 'Muscles & other · deep' };
@@ -99,14 +99,14 @@ export async function createStudy({ source, back }) {
   const canvas = $('canvas'), article = $('article'), tip = $('output'), facts = $('#facts'), tags = $('#tags');
   const renderer = new T.WebGLRenderer({ canvas, antialias: false });
   renderer.setPixelRatio(Math.min(Math.max(1.4, devicePixelRatio), 1.75));       // supersample, as the horse's atlas does
-  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
+  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(34, 1, .01, 60), scanCamera = new T.PerspectiveCamera(34, 1, .01, 200);
   scene.add(camera);
   { const env = new RoomEnvironment(), pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromScene(env, .04).texture; scene.environmentIntensity = .5; env.dispose(); pm.dispose(); }
-  scene.add(new T.HemisphereLight(0xf5f7ff, 0xc99878, 0.35));
-  for (const [x, y, z, power, color] of [[1.2, 2.6, 2.2, 2.7, 0xfff1dc], [-1.6, 1.6, -1.2, 0.9, 0xfff3e2]]) { const l = new T.DirectionalLight(color, power); l.position.set(x, y, z); scene.add(l); }
+  scene.add(new T.HemisphereLight(0xf5f7ff, 0xc99878, 0.3));
+  for (const [x, y, z, power, color] of [[1.2, 2.6, 2.2, 2.1, 0xfff1dc], [-1.6, 1.6, -1.2, 0.7, 0xfff3e2]]) { const l = new T.DirectionalLight(color, power); l.position.set(x, y, z); scene.add(l); }
   // a cool fill and rim ride with the camera, so no view of the specimen is unlit
-  for (const [x, y, z, power, color] of [[0.8, 0.2, 2, 0.8, 0xe0edff], [-2.7, 1.7, -6.8, 1.6, 0xd1eaff]]) { const l = new T.DirectionalLight(color, power); l.position.set(x, y, z); camera.add(l, l.target); l.target.position.set(0, 0, -4); }
+  for (const [x, y, z, power, color] of [[0.8, 0.2, 2, 0.5, 0xe0edff], [-2.7, 1.7, -6.8, 1.3, 0xd1eaff]]) { const l = new T.DirectionalLight(color, power); l.position.set(x, y, z); camera.add(l, l.target); l.target.position.set(0, 0, -4); }
   const orbit = new OrbitControls(camera, canvas);
   orbit.minDistance = .04; orbit.maxDistance = 9; orbit.zoomToCursor = true;
 
@@ -217,9 +217,10 @@ export async function createStudy({ source, back }) {
     let n = cur;
     if (a) { n = a.normal.clone(); if (a.side === 'median' && Math.abs(n.z) < 0.3) n.z -= 0.5 * side; if (Math.abs(n.y) > 0.92) n.x += 0.12; n = dirWorld(n.normalize()).lerp(cur, 0.18).normalize(); }
     if (!r && a && a.outline) r = Math.max(0.28, a.outline.a * 1.6);
-    const dist = a && a.tag ? 0.62 : Math.min(2.2, Math.max(0.9, r ? r * 3.4 : 1.6));   // atlas units, as the atlas frames a term
+    // atlas units, as the atlas frames a term, then further back: here the point is to see where it lies in his head
+    const dist = (a && a.tag ? 0.62 : Math.min(2.2, Math.max(0.9, r ? r * 3.4 : 1.25))) * 1.75;
     markView(null);
-    fly(at, n, dist * unit.value * 0.92 / Math.min(1, camera.aspect * 1.25), false);
+    fly(at, n, dist * unit.value / Math.min(1, camera.aspect * 1.25), false);
   }
   function fit() { if ($('main').inert) return; if (selected) focus(selected); else view(direction || 'Head'); }
   $('#fit').onclick = fit;

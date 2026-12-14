@@ -23,4 +23,22 @@ See [Horse Atlas plan](HORSE_ATLAS_PLAN.md) for controls and alignment. With the
 
 ## The Lab
 
-The Labrador is "Realistic Labrador - Rigged & Animated" by FeralMotion (Fab), free to use in projects; its files may not be redistributed by themselves. `assets/dog/labrador.glb` is that model with textures reduced for the web. With the Lab selected, Examine opens the [Canine Head Atlas](https://trylen22.github.io/canine-head-atlas/).
+The Labrador is "Realistic Labrador - Rigged & Animated" by FeralMotion (Fab), free to use in projects; its files may not be redistributed by themselves. `assets/dog/labrador.glb` is that model with textures reduced for the web. 
+
+With the Lab selected, Examine (E) freezes him on the frame he is in and opens a study view built like the horse's: his coat becomes a shell and the [Canine Head Atlas](https://trylen22.github.io/canine-head-atlas/) is shown inside his head, in that pose. The atlas content is ported into this repo:
+
+- `assets/canine/skull.glb`: the atlas's CT skull (14 named bone regions and the mandible), reduced from 326k to 147k triangles and 6 MB to 1.5 MB with `blender -b -P tools/canine_skull.py -- <atlas>/assets/skull.glb assets/canine/skull.glb`.
+- `data/canine/`: the 272 terms, their pins, and the 115 soft-tissue records (muscles, nerves, vessels, glands, eye, tongue, larynx, ear), copied as they are.
+- `canine/builders.js`, `models.js`, `materials.js`, `tissue.js`: the atlas's structure builders, unchanged. `canine/content.js` and `canine/stage.js` are its loading, layers, selection and picking; `canine/study.js` is the page, the shell and the registration of the skull to his `head` and `jaw` bones (the numbers are in `FIT` there).
+- Layers as in the atlas: bone; nerves and blood vessels, superficial and deep; muscles and other structures, superficial and deep.
+- Not ported: the bisected, tray and calvaria-off views, the quiz, the baked skull shading, and the outlined patches of openings. The panel links to the full atlas for those.
+
+Sources and credits for that content:
+
+- Skull and mandible: "Dog Skull", CT scan, NIH 3D Print Exchange 3DPX-000282 (public domain), decimated, split into cranium and mandible, and scaled to Labrador proportions.
+- Bone regions: fitted from the segmented cranium of specimen CUHL 9 (Cornell University veterinary teaching collection). Hooker WC et al. 2025, "Explodable 3D Dog Skull for Veterinary Education", *MorphoMuseuM* 11(4), M3#1858/1859, free for educational use. Only the labels were transferred; none of that specimen's geometry is included.
+- Soft tissue: schematic study models after Evans & de Lahunta, *Guide to the Dissection of the Dog*, and Hermanson, de Lahunta & Evans, *Miller and Evans' Anatomy of the Dog*. Not dissection scans.
+- three-mesh-bvh (MIT), loaded from jsDelivr, for draping the soft tissue on the bone and for picking.
+- The skull is fitted to this game model's head (stretched 1.25 tall and 1.23 wide to fill it), not to a real dog.
+
+With the site served on port 8444, `python3 tests/lab-study.py` runs the flow on desktop and phone and refreshes the [screenshots](docs/world/lab-study/).
