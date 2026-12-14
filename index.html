@@ -10272,8 +10272,20 @@ window.addEventListener('keydown', e => {
 dog = createDog({ scene, camera, controls, canvas, region, obstacles, horse: ANIMALS[0], standHorse: () => { if (PLAYER.animal === ANIMALS[0]) setGait(0, true, true); },
   gaitButtons, examine, host: document.body, quiet: () => sounds.quiet(), wake: () => introStop() });
 window.dog = dog;
+// Battery: with the horse standing and nobody touching anything, draw 30 frames a second after 8 s and 15 after a
+// minute (laptops on battery, a tab left open beside notes). Any key, click, touch or wheel is full rate at once.
+let lastInput = performance.now(), lastDraw = 0;
+for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, () => { lastInput = performance.now(); }, { passive: true, capture: true });
+function idleSkip(now, A) {
+  const s = A.state, still = now - lastInput;
+  if (still < 8000 || s.v > .05 || s.gait || s.crash || s.flight || s.fall || REC.pos >= 0 || wrecks?.active || XRAY.slow < 1 ||
+      (miller && miller.state !== 'inside')) return false;
+  if (now - lastDraw < (still > 60000 ? 66 : 33) - 2) return true;
+  lastDraw = now; return false;
+}
 function frame(now) { const A = PLAYER.animal;
   if (studying || dog.open) { minimap.hide(); sounds.quiet(); last = now; requestAnimationFrame(frame); return; }
+  if (idleSkip(now, A)) { requestAnimationFrame(frame); return; }
   const rdt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now;
   const dt = benchDt(rdt) * XRAY.slow;   // Crossing: 0 while paused. X-ray break moment: slowed while it plays
   prev.copy(camFoc);
