@@ -15,14 +15,15 @@ export const decks = [
   D('beam', -37, -29, -50.4, -49.6, 5.2),               // 80 cm wide, no rails
   D('towerB', -40.5, -37, -51.75, -48.25, 5.2),
   D('board', -43, -40.5, -50.75, -49.25, 6.4, 5.2),    // to the first shed roof
-  D('roof1', -48, -43, -53, -47, 6.4),
-  D('roof2', -54.8, -49.8, -53, -47, 8.6, 6.4),         // lean-to, climbing west; 1.8 m gap before it
+  D('roof1', -47, -43, -53, -47, 6.4),
+  D('roof2', -54.8, -49.8, -53, -47, 8.6, 6.4),         // lean-to, climbing west; 2.8 m gap before it
   D('nest', -58.8, -54.8, -52, -48, 8.6),               // the crow's nest
   D('ski', -58.3, -55.3, -48, -41.5, 8.6, 5.0, 'z'),   // down toward the farm...
   D('kicker', -58.3, -55.3, -41.5, -40, 5.0, 5.6, 'z'), // ...and up again at the lip
 ];
 // The water trough below the ski jump. Solid, .62 m rim; it does not help.
 export const trough = { x0: -57.35, x1: -56.25, z0: -33.5, z1: -30.3, top: .62 };
+export const inTrough = (x, z) => x >= trough.x0 && x <= trough.x1 && z >= trough.z0 && z <= trough.z1;
 export const sign = { x: -6.2, z: -46.6, yaw: .72 };   // faces the storm gap
 
 // Course footprint plus the run-out and landing zone, for the scenery's keep-clear.

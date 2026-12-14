@@ -80,14 +80,20 @@ export function price(wreck, saved = load()) {
     side: minor[0].side, part: minor[0].part, fee: minor.reduce((s, i) => s + Math.min(treat(i)[0], 900), 0),
     detail: minor.length > 1 ? summary(minor) : treat(minor[0])[1] });
   const fees = [[night ? 'Emergency farm call, after hours' : 'Emergency farm call', night ? 325 : 185, '']];
+  // Prognosis from the worst finding. Grave: a fractured neck, an open long-bone fracture, a shattered femur,
+  // humerus, radius or tibia. Those horses are put down; the bill says so.
+  const grave = items.some(i => i.grave);
+  const worst = Math.max(0, ...items.map(i => rank(i)));
+  const prognosis = grave ? 'Grave' : worst >= 4 || items.filter(i => rank(i) >= 3).length >= 2 ? 'Poor' : worst >= 3 ? 'Guarded' : 'Good';
+  if (grave) fees.push(['Euthanasia', 250, 'Pentobarbital, IV, after sedation'], ['Carcass removal', 300, 'Rendering service, same day']);
   if (items.some(i => rank(i) >= 2)) fees.push(['Sedation', 95, 'Detomidine and butorphanol, IV']);
   const rest = Math.max(0, ...items.map(i => ({ fissure: 14, fracture: 21, luxation: 14, comminuted: 30, 'open fracture': 30 })[i.kind] || 0));
-  if (rest) fees.push([`Hospital stall and bandage changes, ${rest} d`, rest * 48, '']);
+  if (rest && !grave) fees.push([`Hospital stall and bandage changes, ${rest} d`, rest * 48, '']);
   const subtotal = items.reduce((s, i) => s + i.fee, 0) + fees.reduce((s, f) => s + f[1], 0);
   const damage = mill ? Math.round((480 + impact * 160) / 10) * 10 : 0;
   const b = {
     id: Date.now().toString(36), no: 4100 + (saved.count || 0) + 17, date: new Date().toISOString(),
-    items, fees, subtotal, mill: !!mill, millBefore: !!saved.mill, jump: !!jump, night: !!night,
+    items, fees, subtotal, grave, prognosis, mill: !!mill, millBefore: !!saved.mill, jump: !!jump, night: !!night,
     fall: Math.round((fall || 0) * 10) / 10, trough: !!trough,
     damage: mill ? ['Gus Varga, property damage', damage, millPart || 'Mill'] : null,
     total: subtotal + damage,
@@ -158,6 +164,7 @@ export function createBills({ openAtlas, sound }) {
         <dl><dt>Date</dt><dd>${dateText(b.date)}</dd><dt>Patient</dt><dd>Bay horse, adult</dd><dt>Client</dt><dd>Rider, same as last time</dd></dl>
         <div class="cols"><span>Description</span><span>Amount</span></div>
         <ol>${rows}${fees}</ol>
+        ${b.prognosis ? `<p class="sum prognosis"><span>Prognosis</span><span class="amt">${b.prognosis}</span></p>` : ''}
         <p class="sum"><span>Subtotal</span><span class="amt">${money(b.subtotal)}</span></p>
         ${b.damage ? `<p class="sum dmg"><span>${esc(b.damage[0])}<small>${esc(b.damage[2])}</small></span><span class="amt">${money(b.damage[1])}</span></p>` : ''}
         <p class="sum total"><span>Total due</span><span class="amt">${money(b.total)}</span></p>

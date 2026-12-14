@@ -181,10 +181,10 @@
   "./herons.js": "./herons.js?v=20261214r1",
   "./jump.js": "./jump.js?v=20261214k1",
   "./landscape.js": "./landscape.js?v=20261214r1",
-  "./ragdoll.js": "./ragdoll.js?v=20261214k1",
-  "./injuries.js": "./injuries.js?v=20261214k1",
-  "./vetbill.js": "./vetbill.js?v=20261214k1",
-  "./wreck.js": "./wreck.js?v=20261214k1",
+  "./ragdoll.js": "./ragdoll.js?v=20261214g1",
+  "./injuries.js": "./injuries.js?v=20261214g1",
+  "./vetbill.js": "./vetbill.js?v=20261214g1",
+  "./wreck.js": "./wreck.js?v=20261214g1",
   "./registration.js": "./registration.js?v=20261213c",
   "./sound.js": "./sound.js?v=20261214m1",
   "./minimap.js": "./minimap.js?v=20261213m",
@@ -203,9 +203,9 @@
   "./specimen.js": "./specimen.js?v=20261213c",
   "./world.js": "./world.js?v=20261214k1",
   "./xray.js": "./xray.js?v=20261214d",
-  "./course.js": "./course.js?v=20261214k2",
+  "./course.js": "./course.js?v=20261214k3",
   "./parkour.js": "./parkour.js?v=20261214k2",
-  "./fall.js": "./fall.js?v=20261214k1"
+  "./fall.js": "./fall.js?v=20261214k3"
 } }
 </script>
 </head>
@@ -588,8 +588,8 @@ document.addEventListener('pointerdown', e => {
 
 <script type="module">
 import { rigImpact, crash, tumble, fallCrash } from './ragdoll.js';
-import { FALL_MIN, startFall, stepFall, contact as fallContact, nudge as fallNudge, pointSpeed, upright, motion as fallMotion, tilt as fallTilt } from './fall.js';
-import { blocks, trough as TROUGH } from './course.js';
+import { FALL_MIN, startFall, stepFall, contact as fallContact, nudge as fallNudge, pointSpeed, motion as fallMotion, tilt as fallTilt } from './fall.js';
+import { blocks, inTrough, trough as TROUGH } from './course.js';
 import { createWrecks } from './wreck.js';
 import { createBills, createWall } from './vetbill.js';
 import { advanceJump, jumpLeg, jumpPose } from './jump.js';
@@ -8851,24 +8851,30 @@ function standAfterCrash(A, dt, t, side, stride) {
 // Falls (fall.js). Only the horse you ride falls; the others keep to the ground.
 function leaveLedge(A) {
   const s=A.state, h=region.height(s.x,s.z);
-  let f=s.flight;
+  const f=s.flight;
   const sup=Math.hypot(s.x-(s.supX ?? s.x),s.z-(s.supZ ?? s.z))<1.5 ? s.supY ?? h : h;   // (not across a relocation)
   s.supX=s.x; s.supZ=s.z;
   const can=A===PLAYER.animal && !A.long.n && !A.pm.on && !A.cart.on && REC.pos<0;
-  if (can && f && f.t<0 && sup-h>FALL_MIN) {   // gathering for a jump, and the edge came first
-    s.flight=null; s.v=f.speed;
-  }
-  if (can && !s.flight && sup-h>FALL_MIN) {
-    // the surface he leaves: its rise along his line sets his pitch and his upward speed
-    const c=Math.cos(s.yaw), n=-Math.sin(s.yaw), back=region.height(s.x-c*1.2,s.z-n*1.2), here=region.height(s.x-c*.4,s.z-n*.4);
+  const airborne=f && f.t>=0 && f.t<f.air;
+  if (can && !airborne && sup-h>FALL_MIN) {
+    // A lip launches along its tangent. A late jump still gathering at
+    // the edge has no takeoff impulse.
+    const c=Math.cos(s.yaw), n=-Math.sin(s.yaw);
+    const back=region.height(s.x-c*1.2,s.z-n*1.2), here=region.height(s.x-c*.4,s.z-n*.4);
     const grade=Math.abs(here-sup)<.3 && Math.abs(back-here)<.6 ? (here-back)/.8 : 0;
-    startFall(A,{y:sup,vy:grade*s.v,pitch:Math.atan(grade),fid:REC.fid});
-  } else if (can && (f=s.flight) && f.t>=0 && f.land<f.launch-FALL_MIN) {
-    // a jump off the edge: the same arc, now all the way down
-    A.group.position.y=0;
-    startFall(A,{y:f.launch,vy:f.push-9.81*f.t,pitch:0,fid:REC.fid});
     s.flight=null;
-  } else s.supY=(f=s.flight) ? Math.max(f.launch,f.land) : h;
+    startFall(A,{y:sup,vy:grade*s.v,pitch:Math.atan(grade),fid:REC.fid});
+  } else if (can && airborne && f.land<f.launch-FALL_MIN) {
+    // jumpPose already applied the initial lift to the body.
+    s.flight=null;
+    startFall(A,{y:f.launch,vy:f.push-9.81*f.t,fid:REC.fid});
+  } else s.supY=airborne ? f.land : h;
+}
+
+// Ignore the departing ledge under trailing hooves. A wall beside the
+// landing is handled by its solid footprint, never as a floor overhead.
+function fallFloor(x,z) {
+  return region.bare(x,z) + (inTrough(x,z) ? TROUGH.top : 0);
 }
 const _fw=new V3(), _fv=new V3();
 function fallTick(A, dt) {
@@ -8876,36 +8882,23 @@ function fallTick(A, dt) {
   s.time+=dt;
   tailSample(A);
   stepFall(A,dt,A===PLAYER.animal ? s.steer : 0);
-  const c=fallContact(A,region.height);
-  if (c.pen>=0) fallLand(A,c,dt);
+  const c=fallContact(A,fallFloor);
+  if (c.pen>=0) fallLand(A,c);
   updateTack(A,dt);
 }
-// First touch. Up to ~1.3 m on his feet he lands and goes on; to ~2.6 m on his
-// feet he stumbles and stands; past that, or on anything but his feet, he goes
-// down: a wreck with Wrecks on (replay, X-ray, bill), the gentle fall without.
-function fallLand(A,c,dt) {
-  const s=A.state, F=s.fall;
+
+function fallLand(A,c) {
+  const F=A.state.fall, speed=Math.max(0,pointSpeed(A,c.p));
   fallNudge(A,c.pen);
-  const vImp=pointSpeed(A,c.p), up=upright(F), feet=/hoof/.test(c.name);
-  const base=region.height(F.com.x,F.com.z), drop=Math.max(0,F.from-region.height(c.p.x,c.p.z));
-  if (feet && up>.95 && vImp<5) {
-    s.fall=null;
-    for (const L of [...F.legs,...F.neck]) L.b.quaternion.copy(L.q);
-    A.group.position.set(s.x,0,s.z); A.group.rotation.set(0,s.yaw,0); A.group.updateMatrixWorld(true);
-    for (const L of A.legs) { L.stance=true; L.over=L.over0=L.u=L.sw=0; homeWorld(A,L,L.lock); L.p0.copy(L.lock); }
-    s.v=F.v*.8; s.supY=region.height(s.x,s.z);
-    region.align(A.group);
-    hoofSound(.9);
-    return;
-  }
-  const wild=WRECKS && A===PLAYER.animal;
-  const mode=feet && up>.75 && vImp<7.2 || vImp<4 ? 'stumble' : wild ? 'wreck' : 'down';
+  const base=region.bare(F.com.x,F.com.z), drop=Math.max(0,F.from-fallFloor(c.p.x,c.p.z));
+  const mode=speed<7.2 ? 'stumble' : WRECKS && A===PLAYER.animal ? 'wreck' : 'down';
   const boxes=region.nearby(F.com.x,F.com.z,9,obstacles.slice()).filter(b=>blocks(b,base,F.com.x,F.com.z));
   const hit=Object.assign([c.p.x-.3,c.p.x+.3,c.p.z-.3,c.p.z+.3,0],{drop});
   fallMotion(A,_fw,_fv);
-  fallCrash(A,boxes,{base,floor:region.height,v:_fv,w:_fw,com:F.com.clone(),impact:vImp,part:c.name,hit,mode,
-    tilt:mode==='stumble' ? fallTilt(F) : null});
-  if (mode==='wreck') wrecks?.begin(A,{hit,part:c.name,speed:vImp,drop,fid0:F.fid},boxes);
+  fallCrash(A,boxes,{base,floor:fallFloor,v:_fv,w:_fw,com:F.com,impact:speed,part:c.name,hit,mode,
+    tilt:fallTilt(F)});
+  if (mode==='wreck') wrecks.begin(A,{hit,speed,fid0:F.fid},boxes);
+  else if (mode==='stumble') wrecks.touchdown(A,F,c.p,speed);
   if (A===PLAYER.animal) { introStop(); showGait(0); turnUI(A); hoofSound(.84); }
 }
 
@@ -10169,8 +10162,25 @@ const vetBills = createBills({ openAtlas: bone => openAtlas(bone), sound: playEf
 const barnBills = FARM ? createWall(scene) : null;
 var wrecks = createWrecks({ scene, region, camera, controls, sound: playEffect, bills: vetBills, wall: barnBills,
   night: () => !!daylight.night, rec: { REC, BENCH, recGo, camFoc },
-  trough: (x, z) => x > TROUGH.x0 - .6 && x < TROUGH.x1 + .6 && z > TROUGH.z0 - .6 && z < TROUGH.z1 + .6 });
+  trough: inTrough });
 // At the wreck's worst frame the X-ray shows what broke; skipping the replay cuts it short.
+// A grave prognosis: fade out, and the next horse is standing in the home paddock. Same horse. Don't ask.
+wrecks.onGrave = async () => {
+  const veil = document.createElement('div');
+  veil.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;transition:opacity .9s;z-index:50;pointer-events:none';
+  document.body.append(veil); await new Promise(r => requestAnimationFrame(r)); veil.style.opacity = '1';
+  await new Promise(r => setTimeout(r, 1000));
+  const A = PLAYER.animal, s = A.state;
+  for (let i = 0; i < 300 && (s.crash || s.flight); i++) await new Promise(r => requestAnimationFrame(r));
+  const x = 8, z = 6, yaw = Math.PI / 2;
+  setGait(0, false, true);
+  Object.assign(s, { x, z, yaw, headF: yaw, v: 0, omegaF: 0, bend: 0, fieldCap: Infinity });
+  for (const l of A.legs) for (const a of [l.lock, l.gNow, l.p0]) { a.copy(l.home).applyAxisAngle(new V3(0, 1, 0), yaw); a.x += x; a.z += z; }
+  await new Promise(r => setTimeout(r, 400));
+  veil.style.opacity = '0';
+  say('', "Same horse. Don't ask.", 3.2);
+  setTimeout(() => veil.remove(), 1000);
+};
 wrecks.onPeak = (A, injuries, { signal }) => {
   signal.addEventListener('abort', () => XRAY.fx?.hide());
   // Only what broke: bruises stay on the bill unless they're all there is; three callouts at most.

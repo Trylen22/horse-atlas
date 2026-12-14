@@ -5,9 +5,11 @@
 // the gait. In the air the rider has a little say: steering rolls him, the
 // gait keys pitch him (up: nose down, down: nose up). Metres, seconds.
 import * as T from 'three';
+import { deck } from './course.js';
+import { particles } from './ragdoll.js';
 
 const G = 9.81;
-export const FALL_MIN = .9;          // a drop of more than this under him starts a fall
+export const FALL_MIN = .45;          // a drop of more than this under him starts a fall
 const PADDLE = ['scap', 'hum', 'rad', 'can', 'fem', 'tib', 'hcan'];
 const _q = new T.Quaternion(), _p = new T.Quaternion(), _r = new T.Quaternion(), _v = new T.Vector3();
 const Y = new T.Vector3(0, 1, 0), Z = new T.Vector3(0, 0, 1), X = new T.Vector3(1, 0, 0);
@@ -62,10 +64,18 @@ export function stepFall(A, dt, steer) {
   F.wr = Math.max(-4, Math.min(4, F.wr + steer * 4.5 * dt));   // steering spins him about his length; it keeps spinning
   F.wp += F.kick; F.kick = 0;
   F.p += F.wp * dt; F.r += F.wr * dt;
+  // An unjumped gap stops forward travel at the far wall. Ignore the
+  // roof we're leaving until the centre clears its edge (jump takeoff).
+  const dx = Math.cos(s.yaw), dz = -Math.sin(s.yaw);
+  if (deck(F.com.x, F.com.z) < F.from - FALL_MIN) {
+    const reach = 1.35 + F.v * dt;
+    const wall = deck(F.com.x + dx * reach, F.com.z + dz * reach);
+    if (wall >= F.from - FALL_MIN && wall > F.com.y - 1.25) F.v = 0;
+  }
+  F.com.x += dx * F.v * dt;
+  F.com.z += dz * F.v * dt;
+  F.com.y += (F.vy - .5 * G * dt) * dt;
   F.vy -= G * dt;
-  F.com.x += Math.cos(s.yaw) * F.v * dt;
-  F.com.z -= Math.sin(s.yaw) * F.v * dt;
-  F.com.y += F.vy * dt;
   s.v = F.v;
   // legs paddle; the neck comes up and back
   for (const L of F.legs) {
@@ -79,26 +89,17 @@ export function stepFall(A, dt, steer) {
 
 // The deepest point of the body under the walkable surface: the doll's own
 // particles and radii, so the hand-over starts exactly touching.
-const R = n => /^(body|chest|hips|loin)$/.test(n) ? .36 : n.startsWith('neck') ? .17 : n === 'head' ? .16 :
-  n.startsWith('tail') ? .045 : n.includes('hoof') ? .078 : .085;
-const NOSE = new T.Vector3(.45, -.42, 0), UP = new T.Vector3(0, .31, 0);
 export function contact(A, height) {
-  let best = -Infinity, name = null;
-  const F = A.state.fall, p = new T.Vector3(), at = new T.Vector3();
-  const test = (n, r) => {
-    const h = height(p.x, p.z);
-    // the edge he went over: what still trails across it is not a landing
-    if (h > F.from - .3) return;
-    const pen = h - (p.y - r);
-    if (pen > best) { best = pen; name = n; at.copy(p); }
-  };
-  for (const b of A.boneList) {
-    if (b.name === 'ribs' || b.name.startsWith('ear')) continue;
-    p.setFromMatrixPosition(b.matrixWorld); test(b.name, R(b.name));
+  let pen = -Infinity, name;
+  const at = new T.Vector3();
+  for (const n of particles(A)) {
+    const p = _v;
+    if (n.offset) p.copy(n.offset).applyMatrix4(n.bone.matrixWorld);
+    else p.setFromMatrixPosition(n.bone.matrixWorld);
+    const depth = height(p.x, p.z) + n.r - p.y;
+    if (depth > pen) { pen = depth; name = n.key; at.copy(p); }
   }
-  p.copy(NOSE).applyMatrix4(A.B.head.matrixWorld); test('nose', .09);
-  p.copy(UP).applyMatrix4(A.B.body.matrixWorld); test('up', .09);
-  return { pen: best, name, p: at };
+  return { pen, name, p: at };
 }
 export function nudge(A, up) { A.state.fall.com.y += up; place(A); }
 
@@ -106,9 +107,8 @@ export function nudge(A, up) { A.state.fall.com.y += up; place(A); }
 export function pointSpeed(A, p) {
   const w = new T.Vector3(), v = new T.Vector3();
   motion(A, w, v);
-  return -(v.y + w.clone().cross(_v.subVectors(p, A.state.fall.com)).y);
+  return -(v.y + w.cross(_v.subVectors(p, A.state.fall.com)).y);
 }
-export function upright(F) { return Math.cos(F.p) * Math.cos(F.r); }
 export function tilt(F) {   // his air tilt in the group frame, for easing out in a stumble
   return new T.Quaternion().setFromAxisAngle(Z, F.p).multiply(_r.setFromAxisAngle(X, F.r));
 }

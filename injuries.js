@@ -129,7 +129,8 @@ export function classify(hit) {
   const limb = key.match(/^(scap|hum|rad|can|pas|hoof|fem|tib|hcan|hpas|hhoof)([LR])$/);
   if (limb) {
     const part = LIMB[limb[1]], side = limb[2] === 'R' ? 'right' : 'left';
-    const score = hit.dv * (hit.fall && hit.ground && FALL[limb[1]] || part.f);
+    const foot = /^(hoof|pas|hhoof|hpas)$/.test(limb[1]) && hit.ground && !hit.fall;
+    const score = hit.dv * (hit.fall && hit.ground && FALL[limb[1]] || part.f) * (foot ? .55 : 1);
     let kind = grade(score, part);
     if (!kind) return null;
     // Some of the energy at a joint segment goes into the joint instead:
@@ -147,7 +148,7 @@ export function classify(hit) {
       kind === 'comminuted' ? `Comminuted fracture, ${side} ${part.noun}` :
       kind === 'open fracture' ? `Open (compound) fracture, ${side} ${part.noun}` :
       `Fracture, ${side} ${part.noun}`;
-    return { bone: sided(part.base, side), kind, side, part: key, score, label, grave: !!part.grave && RANK[kind] >= 3, t: hit.t };
+    return { bone: sided(part.base, side), kind, side, part: key, score, label, grave: (!!part.grave && RANK[kind] >= 3) || kind === 'open fracture' || ((key.startsWith('fem') || key.startsWith('hum') || key.startsWith('rad') || key.startsWith('tib')) && RANK[kind] >= 4), t: hit.t };
   }
   const part = AXIAL[key === 'tail2' ? 'tail1' : key];
   if (!part) return null;
@@ -185,9 +186,29 @@ export function classify(hit) {
 
 // Worst finding per bone, worst first. Minor bruises past the first few are
 // folded into one line by the bill.
+// Loads carried through the crash. vb (from ragdoll.js) is how fast the trunk was still moving toward the part
+// that had just stopped. A stopped head with ~400 kg of trunk still coming is a cervical injury (a wall at a gallop,
+// a somersault onto the head); a planted hoof with the trunk still coming over it loads the leg's column.
+// These are added to the direct contacts; the worst finding per bone wins as before.
+function carried(h) {
+  const vb = h.vb || 0;
+  if (vb < 3) return [];
+  if (/^(head|nose)$/.test(h.name)) {
+    // Head into a wall: the mid neck buckles (C3-C5); head into the ground from above: the upper neck (C1-C2).
+    const seg = h.ground ? 'neck3' : 'neck2';
+    // Neck fragility is .5 per unit of direct contact; a carried load scores ~.95 per m/s of trunk speed:
+    // gallop (~11 m/s) comminuted, fast canter (~8.5) fracture, slow canter (~6.5) fissure.
+    return [{ ...h, name: seg, dv: vb * 1.9, carried: true }];
+  }
+  if (/^neck\d$/.test(h.name)) return [{ ...h, dv: Math.max(h.dv, vb * 1.8), carried: true }];
+  const hoof = h.name.match(/^(h?)(hoof|pas)([LR])$/);
+  if (hoof) return [{ ...h, fall: true, ground: true, dv: vb * .85, carried: true }];
+  return [];
+}
+
 export function assess(hits) {
   const by = new Map();
-  for (const h of hits) {
+  for (const h of hits.flatMap(h => [h, ...carried(h)])) {
     const i = classify(h);
     if (!i) continue;
     const old = by.get(i.bone);

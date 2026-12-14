@@ -11,6 +11,7 @@
 // player skips. Without it (or window.onWreckPeak) the frame freezes with a
 // white flash for 0.7 s.
 import * as T from 'three';
+import { deck, inTrough } from './course.js';
 import { settled } from './ragdoll.js';
 import { assess, classify, rank, forXray } from './injuries.js';
 import { price, keep } from './vetbill.js';
@@ -88,7 +89,7 @@ const DUST = new T.ShaderMaterial({
 
 export function createWrecks(o) {
   const { scene, region, rec, camera, controls, sound, bills, wall, night } = o;
-  const api = { onPeak: null, active: false, state: null, skip, begin, update, touchdown, landingDip, frameReplay, release, last: null };
+  const api = { onPeak: null, onGrave: null, active: false, state: null, skip, begin, update, touchdown, landingDip, frameReplay, release, last: null };
   const ground = (x, z) => region ? region.height(x, z) : 0;
   let pools = null;
 
@@ -227,7 +228,7 @@ export function createWrecks(o) {
     return dip * (Math.sin(2*Math.PI*t) + .12*Math.sin(8*Math.PI*t)) * (1-t)**2;
   }
   function soft(p) {
-    return !region || !(region.wet(p.x,p.z) || region.inBridge(p.x,p.z) || region.onPier(p.x,p.z) ||
+    return !region || !(Number.isFinite(deck(p.x,p.z)) || inTrough(p.x,p.z) || region.wet(p.x,p.z) || region.inBridge(p.x,p.z) || region.onPier(p.x,p.z) ||
       (p.x>-14 && p.x<-4 && p.z>-35.6 && p.z<-25.6));
   }
   function scuff(A,p,k) {
@@ -240,9 +241,9 @@ export function createWrecks(o) {
     m.visible = true; m.material.opacity = 1;
     pools.live.push({ m, t: 0, life: 14 });
   }
-  function touchdown(A,f,p) {
+  function touchdown(A,f,p,impact) {
     // The arc rides on the chord between take-off and landing.
-    const speed = Math.max(.5, f.push + (f.launch-f.land)/f.air);
+    const speed = impact ?? Math.max(.5, f.push + (f.launch-f.land)/f.air);
     const k = Math.min(1,speed/5);
     if (!f.landed) {
       f.landed = true;
@@ -513,6 +514,7 @@ export function createWrecks(o) {
     api.last = { bill: b, injuries: forXray(s.injuries) };
     await bills.show(b);
     if (api.state === s) release();
+    if (b.grave) await api.onGrave?.();   // the next horse; see index.html
   }
   function release() {
     const s = api.state;

@@ -231,6 +231,11 @@ function build(A) {
   return {nodes,links,byName,offset:new V(),normal:new V(),goal:new V(),start:new V(),camera:new V()};
 }
 
+// The first airborne contact and the tumble use identical sample points.
+export function particles(A) {
+  return (A.doll ??= build(A)).nodes;
+}
+
 export function crash(A,boxes,{hit,part,speed:impact},wild=false) {
   const s=A.state, f=s.flight, d=A.doll ??= build(A);
   d.time=d.acc=0;
@@ -313,7 +318,7 @@ export function fallCrash(A,boxes,{base,floor,v,w,com,impact,part,hit,mode,tilt}
   d.fall=mode!=='stumble';
   d.violence=d.wild ? MathUtils.clamp((impact-4.2)/6.5,.3,1) : 0;
   d.severity=MathUtils.clamp(impact/8,.16,1);
-  d.hind=false; d.carry=0;
+  d.hind=false; d.carry=0; d.trip=true;
   d.normal.set(0,0,0);
   d.sign=Math.sign(w.x*Math.cos(s.yaw)-w.z*Math.sin(s.yaw))||1;
   d.base=base; d.floor=(x,z)=>floor(x,z)-base; d.drop=true; d.first=null;
@@ -348,6 +353,11 @@ export function fallCrash(A,boxes,{base,floor,v,w,com,impact,part,hit,mode,tilt}
   s.sliding=s.slidePend=s.turnTo=null;
   s.turnWait=false; s.turnResume=s.spookT=-1; s.headF=s.yaw;
   s.flight=null; s.fall=null; s.crash=d;
+  // Keep the actual airborne pose for the impact frame. The next tick
+  // restores the level frame before running the first solver substeps.
+  A.group.position.y=base;
+  A.B.body.position.y=com.y-base;
+  A.group.updateMatrixWorld(true);
   s.v=s.gait=s.act=s.accel=s.omega=s.omegaF=s.bend=s.bendRate=s.dropF=s.dropH=0;
   s.cross.fill(0);
   s.wind=0;
@@ -403,16 +413,13 @@ function launch(A,d,speed,vy,impact) {
   // Into a wall at speed a horse leads with his chest and knees as often as
   // his face: the head turns away at the last stride. The face probe touches
   // first in the rig, so pick what takes the blow, and give the rest a share.
-  let lead=d.part, share=null;
-  if (!hit[5] && /^(head|nose|neck\d)$/.test(lead)) {
-    const r=Math.random(), side=d.sign>0 ? 'R' : 'L', other=d.sign>0 ? 'L' : 'R';
-    lead=r<.34 ? lead : r<.56 ? 'chest' : r<.66 ? 'scap'+side : r<.8 ? 'can'+side : r<.92 ? 'rad'+side : 'can'+other;
-    if (lead!==d.part) share=d.part;
-  }
+  // What touched first takes the blow (no random reassignment: physics decides). The trunk is still moving
+  // into the wall at the impact speed, so a head or neck that stopped also takes the body's momentum: vb.
+  const lead=d.part, share=null;
   const right=new V().subVectors(d.byName.scapR.p,d.byName.scapL.p).normalize();
   for (const [name,dv,t] of [[lead,impact,0],[share,impact*.55,.04]]) {
     const node=name && d.byName[name];
-    if (node) d.hits.push({name,node,dv,t,ground:false,box:hit,p:node.p.clone(),n:d.normal.clone(),right:right.clone()});
+    if (node) d.hits.push({name,node,dv,t,ground:false,box:hit,p:node.p.clone(),n:d.normal.clone(),right:right.clone(),vb:impact});
   }
 }
 
@@ -461,7 +468,6 @@ function step(d) {
 // Contact corrections per step are the velocity change each particle takes
 // from the ground or a wall; the peaks feed the injury model.
 function wild(d) {
-  floors(d);
   for (const n of d.nodes) {
     delta.subVectors(n.p,n.old).clampLength(0,dt*14);
     (n.v0 ??= new V()).copy(delta).divideScalar(dt);
@@ -519,8 +525,13 @@ function wild(d) {
     // on a body that has already given some of its speed to the first contact.
     if (d.drop && dv>2.2) { d.first ??= d.time; if (d.time>d.first+.1) dv*=.6; }
     if (dv>2.2 && (d.time>.02 || d.drop)) {
+      // vb: how fast the trunk is still driving into this surface at that moment. A stopped head with the
+      // body still coming loads the neck; a planted hoof with the body still coming loads the leg.
+      const trunk=d.byName.body||d.byName.chest, nd=n.hitV.clone().normalize();
+      const toward=trunk ? n.p.clone().sub(trunk.p) : null;
+      const vb=trunk && trunk.v0 && toward.lengthSq()>1e-6 ? Math.max(0,trunk.v0.dot(toward.normalize())) : 0;
       d.hits.push({name:n.key,node:n,dv,t:d.time,ground:!n.wall,box:n.wall,p:n.p.clone(),
-        n:n.hitV.clone().normalize(),right:right.clone(),fall:!!d.drop});
+        n:nd,right:right.clone(),fall:!!d.drop,vb});
       if (d.hits.length>160) d.hits.splice(1,1);
     }
     n.peak=Math.max(n.peak,dv);
