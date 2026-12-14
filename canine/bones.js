@@ -42,7 +42,7 @@ const limb = {
   humerus() {
     const shaft = oval([[0, -8, 4], [0.3, -32, 3.6], [0, -62, 0], [0, -86, 0.4]], [7.4, 5, 4.2, 4.9], 1, 1.08, 3);
     const head = ell([0, -1, -4.6], [8.2, 8, 9]);
-    const greater = union(3, ell([4.6, 1.8, 7.4], [5.4, 6.4, 6]), rod([3.6, -4, 9], [2.6, -30, 6.4], 3.3, 2.1));   // greater tubercle and its crest
+    const greater = union(3, ell([3.6, 1.8, 7.2], [5.2, 6.4, 6]), rod([3.6, -4, 9], [2.6, -30, 6.4], 3.3, 2.1));   // greater tubercle and its crest
     const lesser = ell([-6.6, -2.6, 3.4], [3.3, 5, 4.6]);
     const deltoid = ell([4.5, -35, 3.6], [2.3, 7.5, 3]);
     const condyle = union(1.6, rod([-4.5, -100, 1.5], [3.5, -100, 1.5], 5.3, 5.1), ell([-6.6, -100, 1.5], [2.7, 7.3, 7.3]), ell([5.6, -100.2, 1.6], [3.3, 6.1, 6.3]));
@@ -64,7 +64,7 @@ const limb = {
     return { field: f, cell: 1.3, p: [0, 0, 0], d: [0, -100, 0] };
   },
   ulna() {
-    const olecranon = union(2, oval([[0, 14, -9.4], [0, 6, -8.6], [0, -7, -6.2]], [5, 5.2, 4.8], 0.62, 1), ell([0, 14.6, -9.4], [3.5, 3.4, 5.2]),
+    const olecranon = union(2, oval([[0, 12, -6.5], [0, 5, -7.2], [0, -7, -6.2]], [4.6, 5, 4.8], 0.62, 1), ell([0, 12.4, -6.5], [3.4, 3.2, 4.6]),
       rod([0, 5.6, -6.5], [0, 6.4, -0.9], 2.7, 1.5));                                  // anconeal process
     const coronoid = union(1, ell([-3.8, -7.2, -1.6], [3.2, 2.2, 3.4]), ell([4.2, -7, -2.4], [2.2, 1.8, 2.4]));
     const shaft = chain([[0.5, -7, -6.2], [2.4, -30, -3.6], [5, -62, -1.6], [6.9, -90, -0.6]], [4.3, 3.1, 2.3, 1.9]);
@@ -118,7 +118,7 @@ const limb = {
     const shaft = oval([[8.6, -7, -0.4], [8.2, -30, 1.6], [8, -60, 2.4], [7.6, -86, 0.6]], [6, 4.5, 4.3, 5.6], 1.06, 1, 3);
     const head = ell([0, 0, 0], [5.9, 5.9, 5.9]);
     const neck = rod([1.5, -0.6, 0], [8, -5, -0.4], 4.2, 5.4);
-    const trochanter = union(2.5, ell([12.2, 3.6, -1.2], [3.8, 7.2, 5.6]), rod([12.6, 0, -1], [10.4, -18, 0], 3.6, 2.6));
+    const trochanter = union(2.5, ell([11.2, 3.2, -1.2], [3.4, 7, 5.4]), rod([11.6, 0, -1], [10.2, -18, 0], 3.4, 2.6));
     const lesser = ell([4.2, -13.5, -4], [2.8, 3.6, 2.8]);
     const condyles = union(2, ell([2, -97.5, -6], [4.5, 6.6, 7.6]), ell([13, -97.5, -6], [4.5, 6.6, 7.6]));
     const trochlea = union(1.5, ell([4.4, -92.5, 5.8], [2.5, 9, 4.6]), ell([10.6, -92.5, 5.8], [2.5, 9, 4.6]), ell([7.5, -93, 3], [6, 8.5, 5]));
@@ -127,7 +127,7 @@ const limb = {
     f = cut(1.5, f, rod([7.5, -103, -9.5], [7.5, -91, -8.5], 2.9),                      // intercondylar fossa
       ell([8.6, 2, -4.2], [2.6, 4, 2.6]),                                              // trochanteric fossa
       rod([7.5, -83, 11.4], [7.5, -101, 9.6], 2.7));                                   // groove of the trochlea
-    return { field: f, cell: 1.45, p: [0, 0, 0], d: [7.5, -100, -2], patella: [7.5, -90.5, 11.6] };
+    return { field: f, cell: 1.45, p: [0, 0, 0], d: [7.5, -100, -2], patella: [7.5, -90.5, 10.8] };
   },
   // Stifle at the origin, tarsocrural joint at y = -100.
   tibia() {
@@ -148,7 +148,7 @@ const limb = {
   // The pes: tarsocrural joint at the origin, heads of metatarsals III and IV at y = -100.
   tarsal(name) {
     const B = {
-      calcaneus: union(2, oval([[5.5, 25, -9.5], [5.2, 8, -8], [5.6, -10, -6]], [4.6, 4.3, 4.8], 0.8, 1.1), ell([5.5, 26.2, -9.6], [3.9, 3.8, 5.4]),
+      calcaneus: union(2, oval([[5.5, 21, -6.5], [5.2, 8, -6.5], [5.6, -10, -6]], [4.2, 4.1, 4.8], 0.8, 1.1), ell([5.5, 21.8, -6.6], [3.7, 3.5, 4.8]),
         ell([1.2, 1, -7], [4.6, 3.4, 3.4]), box([6, -10, -3.5], [4.4, 3.2, 5], 2)),                                              // tuber, sustentaculum, distal end
       talus: cut(0.6, union(1.5, ell([-3.9, -0.5, 0.8], [2.9, 6.6, 6.8]), ell([1.7, -0.5, 0.6], [2.9, 6.4, 6.6]), box([-1.5, -6.5, 1.5], [5.4, 3.4, 5.2], 2.2),
         rod([-2, -9.5, 2.5], [-1.6, -11.5, 3], 4.4)), rod([-1.1, 8, 1], [-1.1, -1.5, 9.5], 1.5)),                                // trochlea with its two ridges, neck, head
@@ -177,8 +177,8 @@ const limb = {
     const rim = ell([-1.2, 0, 0], [6, 9.6, 9.6]);                                       // the bone the socket is sunk in
     const ischBody = squash(rod([-0.5, 1, -5], [-0.5, 2.2, -23], 5.4, 4.2), [0, 1.5, 0], [0.8, 1, 1]);
     const spine = ell([-1, 7.5, -9], [1.8, 2.6, 5.5]);                                  // ischiatic spine
-    const table = plate([[-mid, -20], [-10, -20.5], [1.5, -24], [6.5, -31], [7, -37.5], [0, -39.5], [-9, -36], [-17, -33], [-mid, -30.5]], 1.7, { plane: 'xz', at: 0.4, r: 1.5 });
-    const tuber = union(2, ell([4.5, 0.2, -36], [5.4, 3.6, 4.8]), rod([6.6, 0.4, -32], [-6, 0, -36], 3, 2.4));
+    const table = plate([[-mid, -20], [-10, -20.5], [1.5, -24], [4.5, -31], [4.5, -37.5], [-1, -39.5], [-9, -36], [-17, -33], [-mid, -30.5]], 1.7, { plane: 'xz', at: 0.4, r: 1.5 });
+    const tuber = union(2, ell([1.5, 0.2, -36], [5.4, 3.6, 4.8]), rod([3.6, 0.4, -32], [-8, 0, -36], 3, 2.4));
     const ischium0 = warp(union(2.4, table, tuber), (x, y, z, o) => { o[0] = x; o[1] = y - 0.012 * (x + mid) * (x + mid) + 6.5; o[2] = z; }, 9);     // the floor dips to the symphysis
     const pubis0 = union(2.4, chain([[-3.5, -5.6, 5.5], [-12, -11, 6.5], [-mid + 1.6, -14.4, 5.5]], [3.9, 3, 2.9]),               // cranial ramus, from the socket to the symphysis
       chain([[-mid + 1.8, -14.4, 5.5], [-mid + 1.6, -13.6, -8], [-mid + 1.6, -11.5, -21]], [2.8, 2.5, 2.7]),                      // along the symphysis
@@ -272,7 +272,7 @@ export const VERTEBRAE = {
   // T1 to T13: i = 1..13. Short bodies, tall spines sloping caudally over the withers, upright from T11 (the
   // anticlinal vertebra), short stout transverse processes that carry the rib tubercles.
   thoracic(i) {
-    const h = [50, 56, 56, 52, 46, 39, 32, 26, 21, 17, 13.5, 13.5, 14][i - 1], lean = [0.3, 0.42, 0.52, 0.6, 0.66, 0.7, 0.72, 0.72, 0.68, 0.56, 0.06, -0.12, -0.16][i - 1];
+    const h = [48, 52, 48, 42, 36, 31, 27, 23, 19.5, 16.5, 13.5, 13.5, 14][i - 1], lean = [0.3, 0.42, 0.52, 0.6, 0.66, 0.7, 0.72, 0.72, 0.68, 0.56, 0.06, -0.12, -0.16][i - 1];
     const len = lerp(17, 21, (i - 1) / 12), late = i >= 11;
     return vertebra({ len, bw: lerp(10, 11, (i - 1) / 12), bh: 7, canal: 4.8, arch: 0.8, archW: 1.15, cell: 1.15,
       sp: { h, len: late ? len * 0.72 : 12, lean, top: late ? len * 0.6 : 8, thick: 1.6, z0: late ? -1 : -len * 0.16 },

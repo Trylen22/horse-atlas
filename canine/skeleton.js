@@ -152,7 +152,7 @@ export function buildBody({ coat, headFit }) {
     let to, toW, knee;
     if (i <= 9) { const s = sternebrae[Math.min(i - 1, 7)], at = i === 1 ? s.a.clone().lerp(s.b, 0.45) : i === 9 ? sternebrae[7].a.clone().lerp(sternebrae[7].b, 0.12) : s.a; to = v3(0.011, at.y + 0.004, at.z); toW = s.w;
       knee = v3(end.x * 0.62, lerp(end.y, to.y, 0.72), lerp(end.z, to.z, i < 3 ? 0.5 : 0.3)); }
-    else if (i <= 12) { const c = cartEnds[i - 2]; to = c.from.clone().lerp(c.knee, 0.55); toW = c.fromW; knee = end.clone().lerp(to, 0.5).add(v3(0, -0.012, -0.004)); }
+    else if (i <= 12) { const c = cartEnds[i - 2]; to = c.from.clone().lerp(c.knee, 0.55); toW = c.fromW; knee = end.clone().lerp(to, 0.5).add(v3(0, -0.004, -0.004)); }
     else { to = end.clone().add(v3(-0.012, -0.022, 0.016)); toW = endW; knee = end.clone().lerp(to, 0.5).add(v3(0.002, -0.002, 0)); }
     cartEnds.push({ from: end, knee, fromW: endW });
     const cg = ribTube([end, knee, to], t => [lerp(0.0066, i > 9 ? 0.0036 : 0.0052, t), lerp(0.0036, 0.003, t)], [1, 0.4, 0]);
@@ -188,7 +188,7 @@ export function buildBody({ coat, headFit }) {
       limbBone('ulna', 'ulna', SEC_T, ul, ul.userData, E, C, { rot: own('forearm'), p: E, pw: wE, d: C, dw: wC }, { girth: F.girth });
       // manus
       const pw = slice(new RegExp(`^(hand|frontpaw)${Sd}$`), 0.04, 0.02), px = (pw.x0 + pw.x1) / 2;
-      const K = v3(px, F.mcp[0], C.z + F.mcp[1]), manus = span({ p: [0, 0, 0], d: [0, -100, 0] }, C, K, { side: s, girth: F.manusGirth });
+      const K = v3((px + C.x) / 2, F.mcp[0], C.z + F.mcp[1]), manus = span({ p: [0, 0, 0], d: [0, -100, 0] }, C, K, { side: s, girth: F.manusGirth });
       const hand = own('hand'), paw = own('frontpaw'), wK = half('hand', 'frontpaw');
       const carpals = [['radial', 'radial carpal bone (intermedioradial)'], ['ulnar', 'ulnar carpal bone'], ['accessory', 'accessory carpal bone'], ['c1', 'carpal bone I'], ['c2', 'carpal bone II'], ['c3', 'carpal bone III'], ['c4', 'carpal bone IV']];
       for (const [k, term] of carpals) add({ id: 'carpal-' + k + sd, term: `${name} ${term}`, section: SEC_T, g: geometry('carpal', k), rest: baked(manus), bind: { rot: hand, p: C, pw: hand } });
@@ -211,11 +211,11 @@ export function buildBody({ coat, headFit }) {
       limbBone('tibia', 'tibia', SEC_P, ti, ti.userData, Kn, Tc, { rot: own('shin'), p: Kn, pw: wKn, d: Tc, dw: wT }, { girth: H.girth });
       limbBone('fibula', 'fibula', SEC_P, fi, fi.userData, Kn, Tc, { rot: own('shin'), p: Kn, pw: wKn, d: Tc, dw: wT }, { girth: H.girth });
       const pw = slice(new RegExp(`^(foot|hindpaw)${Sd}$`), 0.04, 0.02), px = (pw.x0 + pw.x1) / 2;
-      const K = v3(px, H.mtp[0], Tc.z + H.mtp[1]), pes = span({ p: [0, 0, 0], d: [0, -100, 0] }, Tc, K, { side: s, girth: H.pesGirth });
+      const K = v3((px + Tc.x) / 2, H.mtp[0], Tc.z + H.mtp[1]), pes = span({ p: [0, 0, 0], d: [0, -100, 0] }, Tc, K, { side: s, girth: H.pesGirth });
       const foot = own('foot'), paw = own('hindpaw'), wK = half('foot', 'hindpaw');
       const tarsals = [['calcaneus', 'calcaneus'], ['talus', 'talus'], ['central', 'central tarsal bone'], ['t1', 'tarsal bone I'], ['t2', 'tarsal bone II'], ['t3', 'tarsal bone III'], ['t4', 'tarsal bone IV']];
       for (const [k2, term] of tarsals) add({ id: 'tarsal-' + k2 + sd, term: `${name} ${term}`, section: SEC_P, g: geometry('tarsal', k2), rest: baked(pes), bind: { rot: foot, p: Tc, pw: wT } });
-      digits({ s, sd, name, section: SEC_P, foot: 'meta' + 'tarsal', K, manus: pes, hand: foot, paw, wK, D: H.digits, bases: [null, [-6.2, -24.5], [-1.4, -25.5], [3.6, -25.5], [8.4, -25]], first: null, C: Tc });
+      digits({ s, sd, name, section: SEC_P, foot: 'meta' + 'tarsal', K, manus: pes, hand: foot, paw, wK, D: H.digits, bases: [null, [-5.6, -24.5], [-1.6, -25.5], [2.6, -25.5], [6.6, -25]], first: null, C: Tc });
     }
   }
   // Metacarpals / metatarsals and phalanges of one paw. Digits are numbered I (medial) to V.
@@ -226,9 +226,9 @@ export function buildBody({ coat, headFit }) {
       const at = (o, from) => from.clone().add(v3(sign * o[0], o[1], o[2]));
       const mcp = at(d.mcp, K), pip = at(d.pip, mcp), dip = at(d.dip, pip), tip = at(d.tip, dip);
       const base = v3(bases[n][0], bases[n][1], 0).applyMatrix4(manus);
-      add({ id: `${foot}-${n + 1}${sd}`, term: `${name} ${foot} ${R}`, section, g: mp, rest: baked(span(mp.userData, base, mcp, { side: s, ref: fwd, girth: d.girth[0] })), bind: { rot: hand, p: base, pw: hand, d: mcp, dw: wK } });
-      add({ id: `${foot}-p1-${n + 1}${sd}`, term: `${name} proximal phalanx, digit ${R}`, section, g: ph, rest: baked(span(ph.userData, mcp, pip, { side: s, ref: up, girth: d.girth[1] })), bind: { rot: paw, p: mcp, pw: wK, d: pip, dw: paw } });
-      add({ id: `${foot}-p2-${n + 1}${sd}`, term: `${name} middle phalanx, digit ${R}`, section, g: ph, rest: baked(span(ph.userData, pip, dip, { side: s, ref: up, girth: d.girth[2] })), bind: { rot: paw, p: pip, pw: paw } });
+      add({ id: `${foot}-${n + 1}${sd}`, term: `${name} ${foot} ${R}`, section, g: mp, rest: baked(span(mp.userData, base, mcp, { side: s, ref: fwd, girth: d.girth[0] })), bind: { rot: hand, p: base, pw: hand } });
+      add({ id: `${foot}-p1-${n + 1}${sd}`, term: `${name} proximal phalanx, digit ${R}`, section, g: ph, rest: baked(span(ph.userData, mcp, pip, { side: s, ref: up, girth: d.girth[1] })), bind: { rot: hand, p: mcp, pw: hand, d: pip, dw: wK } });
+      add({ id: `${foot}-p2-${n + 1}${sd}`, term: `${name} middle phalanx, digit ${R}`, section, g: ph, rest: baked(span(ph.userData, pip, dip, { side: s, ref: up, girth: d.girth[2] })), bind: { rot: paw, p: pip, pw: wK, d: dip, dw: paw } });
       add({ id: `${foot}-p3-${n + 1}${sd}`, term: `${name} distal phalanx (ungual), digit ${R}`, section, g: un, rest: baked(span(un.userData, dip, tip, { side: s, ref: up, girth: d.girth[3] })), bind: { rot: paw, p: dip, pw: paw } });
     }
     if (!first) return;
@@ -281,15 +281,15 @@ buildBody.LAYOUT = {
   lumbar: [[-0.24, 0.938]],
   sacrum: [[-0.415, 0.918], [-0.495, 0.905]],
   pelvisFollow: 0.5,                                   // how much of the rig's pelvis swing the hip bones and sacrum take (the rest stays with the loins)
-  tailLift: 0, tailTip: t => [t.z - 0.062, t.y - 0.004, t.x],
+  tailLift: -0.01, tailTip: t => [t.z - 0.062, t.y - 0.004, t.x],
   sternum: [[0.455, 0.645], [0.40, 0.60], [0.32, 0.556], [0.24, 0.530], [0.16, 0.525], [0.10, 0.533]],
   sternebrae: [0.2, 0.33, 0.45, 0.57, 0.68, 0.78, 0.88, 1],   // where each sternebra ends, as a fraction of the sternum's length
   xiphoidTip: [0.045, 0.552],
   // rib i: w = greatest half width of the chest at that rib, end = [x, y, z] of its costochondral junction
   rib(i) {
-    const w = [0.045, 0.062, 0.08, 0.098, 0.115, 0.13, 0.143, 0.153, 0.16, 0.162, 0.158, 0.15, 0.138][i - 1];
-    const end = [[0.036, 0.675, 0.425], [0.052, 0.645, 0.385], [0.07, 0.622, 0.335], [0.09, 0.606, 0.28], [0.108, 0.598, 0.222], [0.124, 0.596, 0.162], [0.138, 0.6, 0.1], [0.148, 0.61, 0.04], [0.154, 0.628, -0.015],
-      [0.156, 0.662, -0.065], [0.152, 0.705, -0.105], [0.143, 0.752, -0.138], [0.128, 0.805, -0.16]][i - 1];
+    const w = [0.045, 0.062, 0.078, 0.094, 0.108, 0.121, 0.132, 0.14, 0.144, 0.142, 0.136, 0.128, 0.116][i - 1];
+    const end = [[0.036, 0.675, 0.425], [0.052, 0.645, 0.385], [0.07, 0.622, 0.335], [0.082, 0.61, 0.28], [0.094, 0.606, 0.222], [0.108, 0.604, 0.162], [0.124, 0.606, 0.1], [0.131, 0.618, 0.04], [0.134, 0.638, -0.012],
+      [0.132, 0.678, -0.06], [0.126, 0.72, -0.1], [0.118, 0.762, -0.132], [0.106, 0.81, -0.155]][i - 1];
     return { w, end, bow: [0, 0.004, 0.008, 0.012, 0.016, 0.02, 0.022, 0.024, 0.024, 0.022, 0.02, 0.016, 0.012][i - 1] };
   },
   fore: {
@@ -297,18 +297,18 @@ buildBody.LAYOUT = {
     elbowOut: 0, elbowUp: 0.004, elbowFwd: 0.42, girth: 1,
     mcp: [0.057, 0.037], manusGirth: 1,
     digits: {
-      inner: { mcp: [0.012, 0, 0], pip: [0.001, -0.02, 0.042], dip: [0, -0.012, 0.027], tip: [0, -0.016, 0.024], girth: [1.7, 1.15, 1.2, 1] },
-      outer: { mcp: [0.034, -0.004, -0.014], pip: [0.004, -0.018, 0.036], dip: [0, -0.011, 0.022], tip: [0, -0.014, 0.02], girth: [1.6, 1.15, 1.2, 1] },
+      inner: { mcp: [0.0095, 0, 0], pip: [0.002, -0.02, 0.042], dip: [0, -0.012, 0.027], tip: [0, -0.016, 0.024], girth: [1.7, 1.15, 1.2, 1] },
+      outer: { mcp: [0.027, -0.004, -0.014], pip: [0.006, -0.018, 0.036], dip: [0, -0.011, 0.022], tip: [0, -0.014, 0.02], girth: [1.6, 1.15, 1.2, 1] },
     },
-    dewclaw: [[0.034, -0.05, 0.004], [0.039, -0.068, 0.012], [0.041, -0.084, 0.022]],
+    dewclaw: [[0.024, -0.05, 0.004], [0.027, -0.068, 0.012], [0.028, -0.084, 0.022]],
   },
-  pelvis: { scale: 0.0027, pitch: 40 * Math.PI / 180, socket: [0.03, 0.035], sacral: 0.05 },   // socket: the acetabulum sits this far above and in front of the rig's hip pivot
+  pelvis: { scale: 0.0025, pitch: 40 * Math.PI / 180, socket: [0.014, 0.03], sacral: 0.046 },   // socket: the acetabulum sits this far above and in front of the rig's hip pivot
   hind: {
-    stifleIn: 0.052, stifleUp: 0, stifleBack: 0.07, hockFwd: 0.5, girth: 1,
-    mtp: [0.057, 0.023], pesGirth: 1,
+    stifleIn: 0.052, stifleUp: 0, stifleBack: 0.076, hockFwd: 0.5, girth: 1,
+    mtp: [0.053, 0.023], pesGirth: 1,
     digits: {
-      inner: { mcp: [0.012, 0, 0], pip: [0.001, -0.02, 0.036], dip: [0, -0.012, 0.022], tip: [0, -0.016, 0.02], girth: [2.6, 1.15, 1.2, 1] },
-      outer: { mcp: [0.034, -0.004, -0.012], pip: [0.003, -0.018, 0.032], dip: [0, -0.011, 0.02], tip: [0, -0.014, 0.018], girth: [2.4, 1.15, 1.2, 1] },
+      inner: { mcp: [0.009, 0, 0], pip: [0.002, -0.02, 0.036], dip: [0, -0.012, 0.022], tip: [0, -0.016, 0.02], girth: [1, 1.15, 1.2, 1] },
+      outer: { mcp: [0.024, -0.004, -0.012], pip: [0.003, -0.018, 0.032], dip: [0, -0.011, 0.02], tip: [0, -0.014, 0.018], girth: [0.95, 1.15, 1.2, 1] },
     },
   },
 };
