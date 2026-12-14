@@ -68,7 +68,7 @@ export function advanceJump(A,dt,sound) {
     const foot=f.feet[L.i];
     if (prev<foot.on && f.t>=foot.on && !foot.hold) sound(.47*f.power);
     if (prev<foot.land && f.t>=foot.land) {
-      sound((L.front?1:.7)*f.power);
+      sound((L.front?1:.7)*f.power,foot.landing);
       L.lock.copy(foot.landing);
       L.stance=true;
       L.off=(s.phase-(f.t-foot.land)/A.G.T+1)%1;

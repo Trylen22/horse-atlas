@@ -31,6 +31,16 @@ const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const TEX = {};
 function textures() {
   if (TEX.splat) return TEX;
+  TEX.scuff = canvasTex((g,w,h) => {
+    g.translate(w*.67,h*.5);
+    g.strokeStyle = 'rgba(60,38,19,.87)'; g.lineWidth = 24; g.lineCap = 'round';
+    g.beginPath(); g.ellipse(0,0,55,85,0,-2.14,2.14); g.stroke();
+    for (let i=0;i<60;i++) {
+      const y = (rnd()-.5)*160;
+      g.fillStyle = 'rgba(109,74,37,.38)';
+      g.fillRect(-rnd()*155,y,40+rnd()*75,2+rnd()*9);
+    }
+  });
   TEX.splat = canvasTex((g, w, h) => {
     g.translate(w / 2, h / 2);
     for (let i = 0; i < 26; i++) { const a = rnd() * 7, r = rnd() * 34;
@@ -78,7 +88,7 @@ const DUST = new T.ShaderMaterial({
 
 export function createWrecks(o) {
   const { scene, region, rec, camera, controls, sound, bills, wall, night } = o;
-  const api = { onPeak: null, active: false, state: null, skip, begin, update, frameReplay, release, last: null };
+  const api = { onPeak: null, active: false, state: null, skip, begin, update, touchdown, landingDip, frameReplay, release, last: null };
   const ground = (x, z) => region ? region.height(x, z) : 0;
   let pools = null;
 
@@ -92,13 +102,14 @@ export function createWrecks(o) {
     };
     pools = {
       ground: Array.from({ length: 22 }, (_, i) => decal(i % 3 ? tx.splat : tx.pool, 1, 1)),
+      scuff: Array.from({ length: 24 }, () => decal(tx.scuff, 1, 1)),
       coat: Array.from({ length: 12 }, (_, i) => decal(i % 2 ? tx.rash : tx.smear, 1, 1)),
       wall: Array.from({ length: 6 }, () => decal(tx.smear, 1, 1)),
       drops: Array.from({ length: 28 }, () => { const m = new T.Mesh(new T.SphereGeometry(.011, 6, 4),
         new T.MeshStandardMaterial({ color: 0x5c0b0d, roughness: .25 })); m.visible = false; m.name = 'wreck drop'; scene.add(m); return m; }),
       dust: Array.from({ length: 18 }, () => { const m = new T.Mesh(new T.PlaneGeometry(1, 1), DUST);
         m.visible = false; m.frustumCulled = false; m.renderOrder = 6; m.name = 'wreck dust'; scene.add(m); return m; }),
-      next: { ground: 0, coat: 0, wall: 0, drops: 0, dust: 0 }, live: [],
+      next: { ground: 0, scuff: 0, coat: 0, wall: 0, drops: 0, dust: 0 }, live: [],
     };
     return pools;
   }
@@ -192,16 +203,56 @@ export function createWrecks(o) {
       P.live.push({ m, t: 0, v, drop: true, life: 3 });
     }
   }
-  function dust(A, hit, amount) {
-    const P = build(), base = world(A, _v.copy(hit.p), new T.Vector3());
+  function dust(base, amount) {
+    const P = build();
     for (let i = 0; i < Math.round(1 + amount * 3); i++) {
       const m = take('dust');
       m.position.set(base.x + (Math.random() - .5) * .6, ground(base.x, base.z) + .25 + Math.random() * .25, base.z + (Math.random() - .5) * .6);
-      m.scale.setScalar(.5); m.visible = true;
-      P.live.push({ m, t: 0, dust: true, size: .5 + amount * (1.3 + Math.random()), life: 1.6 + Math.random(),
+      const start = .16 + .42*amount;
+      m.scale.setScalar(start); m.visible = true;
+      P.live.push({ m, t: 0, dust: true, start, size: .5 + amount * (1.3 + Math.random()), life: 1.6 + Math.random(),
         v: new T.Vector3((Math.random() - .5) * .8, .35, (Math.random() - .5) * .8) });
     }
   }
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let dip = 0, age = 1;
+  function kick(speed) {
+    if (speed < 3 || reduced.matches || age < .23) return;
+    dip = Math.min(.085, .035 + .012*(speed-3)); age = 0;
+  }
+  function landingDip(dt) {
+    age += dt;
+    if (age >= .32 || reduced.matches) return 0;
+    const t = age/.32;
+    return dip * (Math.sin(2*Math.PI*t) + .12*Math.sin(8*Math.PI*t)) * (1-t)**2;
+  }
+  function soft(p) {
+    return !region || !(region.wet(p.x,p.z) || region.inBridge(p.x,p.z) || region.onPier(p.x,p.z) ||
+      (p.x>-14 && p.x<-4 && p.z>-35.6 && p.z<-25.6));
+  }
+  function scuff(A,p,k) {
+    const m = take('scuff'), {x,z} = p, e = .16;
+    _n.set(ground(x-e,z)-ground(x+e,z),2*e,ground(x,z-e)-ground(x,z+e)).normalize();
+    m.position.set(x,ground(x,z)+.036,z);
+    m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),_n);
+    m.rotateY(A.state.yaw); m.rotateX(-Math.PI/2);
+    m.scale.set(.26+k*.28,.23,1);
+    m.visible = true; m.material.opacity = 1;
+    pools.live.push({ m, t: 0, life: 14 });
+  }
+  function touchdown(A,f,p) {
+    // The arc rides on the chord between take-off and landing.
+    const speed = Math.max(.5, f.push + (f.launch-f.land)/f.air);
+    const k = Math.min(1,speed/5);
+    if (!f.landed) {
+      f.landed = true;
+      sound('land', .2+.72*k, 1.13-.25*k);
+      if (speed >= 3) thud(k*.65);
+      kick(speed);
+    }
+    if (soft(p)) { scuff(A,p,k); dust(p,k*.7); }
+  }
+
   function tick(dt) {
     if (!pools) return;
     for (const e of pools.live) {
@@ -214,7 +265,7 @@ export function createWrecks(o) {
       } else if (e.dust) {
         e.m.position.addScaledVector(e.v, dt);
         const k = Math.min(1, e.t / e.life);
-        e.m.scale.setScalar(k >= 1 ? 0.0001 : .5 + (e.size + .5) * (1 - (1 - k) ** 2) + 2.2 * Math.max(0, k - .7) / .3);
+        e.m.scale.setScalar(k >= 1 ? 0.0001 : e.start + (e.size + .5) * (1 - (1 - k) ** 2) + 2.2 * Math.max(0, k - .7) / .3);
         if (k >= 1) { e.m.visible = false; e.done = true; }
       } else {
         if (e.grow) e.m.scale.setScalar(e.grow * (.25 + .75 * Math.min(1, e.t / 25)));
@@ -256,7 +307,14 @@ export function createWrecks(o) {
       const hit = d.hits[s.seen], i = classify(hit);
       if (hit.dv > 3.5 && s.phase === 'down') {
         if (performance.now() - s.snap > 70) { thud(Math.min(1, hit.dv / 9)); s.snap = performance.now(); }
-        if (hit.ground) dust(A, hit, Math.min(1, hit.dv / 9));
+      }
+      if (hit.ground && s.phase === 'down') {
+        const p = world(A, hit.p, _v), k = Math.min(1,hit.dv/9);
+        kick(hit.dv);
+        if (soft(p)) {
+          if (hit.dv > 3.5) dust(p,k);
+          if (/hoof[LR]$/.test(hit.name)) scuff(A,p,k);
+        }
       }
       if (!i) continue;
       const r = rank(i);

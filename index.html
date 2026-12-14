@@ -179,12 +179,12 @@
   "./rides.js": "./rides.js?v=20261214t2",
   "./landmarks.js": "./landmarks.js?v=20261214t2",
   "./herons.js": "./herons.js?v=20261214r1",
-  "./jump.js": "./jump.js?v=20261213g",
+  "./jump.js": "./jump.js?v=20261214t3",
   "./landscape.js": "./landscape.js?v=20261214r1",
   "./ragdoll.js": "./ragdoll.js?v=20261214t2",
   "./injuries.js": "./injuries.js?v=20261214b",
   "./vetbill.js": "./vetbill.js?v=20261214b",
-  "./wreck.js": "./wreck.js?v=20261214t1",
+  "./wreck.js": "./wreck.js?v=20261214t3",
   "./registration.js": "./registration.js?v=20261213c",
   "./sound.js": "./sound.js?v=20261214m1",
   "./minimap.js": "./minimap.js?v=20261213m",
@@ -8980,7 +8980,10 @@ function updateAnimal(A, dt) {
   if (A.state.flight) {
     const f = A.state.flight;
     if (!f.voiced) { f.voiced = true; if (soundOn) sounds.play('grunt', 0.45); }
-    advanceJump(A,dt,vol => { hoofSound(vol); if (vol >= 0.7 && !f.landed) { f.landed = true; if (soundOn) sounds.play('land', 0.7 * f.power); } });
+    advanceJump(A,dt,(vol,foot) => {
+      hoofSound(vol);
+      if (foot && A===PLAYER.animal) wrecks.touchdown(A,f,foot);
+    });
   }
   updateLegStates(A, dt, moving);
 
@@ -9675,7 +9678,10 @@ crunch = (...a) => { if (!sndReplay) sndPend.push(['crunch', a]); return SND.cru
 function recSounds(f) { if (!f || !f.snd || !f.snd.length) return; sndReplay = true; try { for (const [k, a] of f.snd) SND[k](...a); } finally { sndReplay = false; } }
 function recClear() { sndPend.length = 0; REC.spare.push(...REC.frames); REC.frames.length = 0; REC.pos = -1; REC.acc = 0; REC.live = null; REC.rt = REC.simAcc = 0; REC.capF = -1; }
 function recCapture(A, dt) {
-  const cap = recCap(); if (!cap) { if (REC.frames.length) recClear(); return; }
+  let cap = recCap(); if (!cap) { if (REC.frames.length) recClear(); return; }
+  // A five-second tumble at 60 Hz fills the default 300 slots. Keep
+  // the approach and first contact until the wreck replay takes over.
+  if (wrecks?.state?.phase === 'down') cap = Math.max(cap, 340);
   const L = recList();
   const N = L.length, uu = recUniforms(A);
   while (REC.frames.length >= cap) REC.spare.push(REC.frames.shift());
@@ -10248,7 +10254,10 @@ function frame(now) { const A = PLAYER.animal;
   if (REC.pos < 0) pmPlanes(A);   // 1.8.16-Recorder: the cuts as they will be drawn, before the recorder keeps them
   recFrame(A, dt, rdt);   // Crossing recorder: keep this frame, or show a recorded one
   const replayShot = wrecks?.frameReplay(rdt);
+  const eyeY = camera.position.y;
+  if (REC.pos < 0) camera.position.y -= wrecks.landingDip(rdt);
   drawView(A);
+  camera.position.y = eyeY;
   if (!replayShot) activeField.restore?.(camera,controls.target);
   benchHud(A);
   updatePerf(A, rdt);
