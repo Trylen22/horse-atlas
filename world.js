@@ -1,5 +1,5 @@
 import {story2,resetStory2,readCheckpoint,writeCheckpoint} from './story.js';
-import {loosePage} from './clues.js';
+import {placePapers} from './clues.js';
 import {motes} from './effects.js';
 import {horizon} from "./horizon.js";
 import {storm,landmarks} from "./landmarks.js";
@@ -343,6 +343,15 @@ export function buildField(scene, random, sunDir) {
     box(-3.9+a*1.26,.65,1,.07,.12,1,0x99a39d);
   }
   const details = batch(stable);
+  // The bench, feed bin and medicine cabinet stay with their papers in the cutaway.
+  box(-12.8,.88,-33,1.54,.1,1.25,oak);
+  for(const x of [-13.43,-12.17])for(const z of [-33.47,-32.53])
+    box(x,.44,z,.1,.88,.1,0x65442d);
+  box(-12.6,.39,-31.5,1.22,.72,1.06,0x647571);
+  box(-12.6,.76,-31.5,1.27,.05,1.11,0x92a29a);
+  box(-5.2,1.42,-35.15,1.12,1.34,.43,0xc4c6b4);
+  box(-5.2,1.42,-34.925,1.01,1.23,.02,0xe0dfc8);
+  batch();
   const broken=new T.Group(),repaired=new T.Group();
   broken.name='Storm gap';repaired.name='North rail';
   fixtures.add(broken,repaired);
@@ -395,7 +404,7 @@ export function buildField(scene, random, sunDir) {
   shade.grid=survey();
   const skyline=horizon(scene),stops=landmarks(scene,random),woods=scenery(scene,random),stream=water(scene),eye=new T.Vector3();
   parkour(scene,random);
-  stops.sites.set('farm',{group:fixtures,page:loosePage(fixtures,'farm')});
+  stops.sites.set('farm',{group:fixtures,papers:placePapers(fixtures,'farm')});
   // Lamplight: window panes, gable louvres and the aisle bulbs warm up
   // after dusk, and one lamp inside the doorway lights the aisle and the apron.
   const glass=new T.MeshBasicMaterial({color:0x263332,toneMapped:false});

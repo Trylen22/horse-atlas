@@ -3,7 +3,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {builder} from './scenery.js';
 import {local} from './effects.js';
 import {ground,solid,ring,marshTrail} from './valley.js';
-import {pages} from './pages.js';
+import {papers} from './papers.js';
+import {story2} from './story.js';
 
 const {cos,sin,PI}=Math;
 const flowerPaint=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
@@ -45,64 +46,44 @@ function write(g,text,y,size,color=ink,center=false,slant=0) {
   const w=g.canvas.width;
   g.save();
   g.font='bold '+size+'px Caveat, "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive';
-  const raw=text.replaceAll('~~','');
-  const span=[...raw].reduce((n,c)=>n+g.measureText(c).width,0);
+  const span=[...text].reduce((n,c)=>n+g.measureText(c).width,0);
   const scale=Math.min(1,(w*.85)/span);
   g.translate(center?(w-span*scale)/2:w*.075,y);
   g.scale(scale,1);g.transform(1,0,slant,1,0,0);
   g.fillStyle=color;
   let x=0;
-  for(const [i,c] of [...raw].entries()) {
+  for(const [i,c] of [...text].entries()) {
     g.fillText(c,x,2*sin(2*i+y)+3*sin(x*.01+y));
     x+=g.measureText(c).width;
   }
-  if(text.includes('~~')) {
-    g.strokeStyle=red;g.lineWidth=size*.074;
-    g.beginPath();g.moveTo(-2,-size*.21);
-    g.lineTo(g.measureText(text.split('~~')[1]).width+3,-size*.38);
-    g.lineTo(2,-size*.32);g.stroke();
-  }
   g.restore();
 }
+const notices={mill:'gus-bill',homestead:'earl-log',orchard:'flyer',forest:'board'};
 function notice(name,r) {
   const board=name==='forest',flyer=name==='orchard';
   const g=canvas(board?1280:864,board?768:1100);
   sheet(g,r,board);
-  const text=pages.find(p=>p.site===name).lines[1].slice(2);
-  const breaks={
-    mill:['OWNS','MARE.','apples,','sandwich','in.','one','my','as','collateral.'],
-    homestead:['horse.','It is not','watched','do not eat','someone','me.'],
-    orchard:['HORSE.','Answers to','apples.','and'],
-    forest:['UPDATE:','Gregory.',"mare.",'hat.','back.']
-  };
-  let rest=text;
-  const lines=breaks[name].map(end=>{
-    const stop=rest.indexOf(end)+end.length,line=rest.slice(0,stop);
-    rest=rest.slice(stop+1);return line;
-  }).concat(rest);
-  if(flyer) {
-    write(g,lines[0],171,131,red,true);
-    // Lily's floppy-eared, wagging, extremely short-legged horse.
-    g.save();g.translate(50,178);g.rotate(-.03);
-    g.lineWidth=11;g.strokeStyle='#562e26';g.fillStyle='#bc6033';
-    const dog=new Path2D('M232 173 Q340 137 522 186 Q588 187 648 96 Q695 113 597 225 Q605 292 566 300 L572 384 L518 386 L510 301 L481 300 L466 382 L412 382 L421 304 L308 304 L307 385 L254 377 L250 308 L224 301 L210 378 L152 375 L170 285 Q112 245 153 196 Q62 205 51 162 L49 126 L106 128 Q103 31 213 52 Q298 66 232 173Z');
-    g.fill(dog);g.stroke(dog);
-    g.fillStyle='#683523';
-    const ear=new Path2D('M203 56 Q289 26 293 196 Q204 226 203 56Z');
-    g.fill(ear);g.stroke(ear);
-    g.fillStyle='#241b1b';
-    for(const [x,y,s] of [[50,135,22],[147,106,13]]){g.beginPath();g.arc(x,y,s,0,7);g.fill();}
-    g.stroke(new Path2D('M92 190 Q120 179 124 161 M68 407 L620 422'));
-    g.restore();
-    lines.slice(1).forEach((line,i)=>write(g,line,704+i*106,82,i===2?red:ink,true));
-  } else {
-    const earl=name==='homestead';
-    lines.forEach((line,i)=>{
-      const heading=i<(name==='mill'?2:1);
-      write(g,line,board?117+i*116:earl?149+i*123:122+i*98,
-        board?(heading?105:90):earl?73:72,heading?red:earl?'#364351':ink,board,earl?-.16:0);
-    });
+  const {lines}=papers.find(p=>p.id===notices[name]);
+  const rows=[];
+  for(const line of lines) {
+    if(line.startsWith('|---') || line==='*Ballpoint*')continue;
+    let row='';
+    for(const word of line.replaceAll('**','').split(' ')) {
+      if(row && row.length+word.length>(board?34:24)){rows.push(row);row='';}
+      row+=(row?' ':'')+word;
+    }
+    rows.push(row);
   }
+  if(flyer) {
+    g.save();g.translate(430,860);g.rotate(-.09);
+    g.strokeStyle='#554b40';g.lineWidth=7;
+    g.stroke(new Path2D('M-55 -90 L-46 13 Q-79 44 -93 102 L95 102 L68 32 L49 6 L55 -90 M-68 39 Q0 18 68 32'));
+    g.fillStyle='#252322';g.beginPath();g.arc(-34,29,16,0,2*PI);g.fill();
+    g.restore();
+  }
+  const size=board?72:flyer?76:66;
+  rows.slice(0,board?8:flyer?7:11).forEach((line,i)=>
+    write(g,line,123+i*(size+10),!i && flyer?110:size,i?ink:red,board||flyer));
   return g.canvas;
 }
 function surface(site,id,cv,x,y,z,w,tilt=0,bend=0) {
@@ -284,8 +265,9 @@ export function leaf(page) {
   const lines=[];
   let line='';
   for(const para of page.lines) {
-    for(const w of para.replace(/^> |\*\*/g,'').split(' ')) {
-      if(line.length+w.length>33 || w.startsWith('~~')) {
+    if(para==='*Ballpoint*' || para.startsWith('|---'))continue;
+    for(const w of para.replaceAll('**','').split(' ')) {
+      if(line.length+w.length>33) {
         if(line)lines.push(line);
         line='';
       }
@@ -301,22 +283,35 @@ export function leaf(page) {
   return g.canvas;
 }
 
-export function loosePage(site,name) {
-  const page=pages.find(p=>p.site===name);
-  if(!page || name==='hidden')return;
+export function placePapers(site,name) {
   const at=(x,z)=>ground(site.position.x+x,site.position.z+z);
   const placements={
-    farm:[.18,.95,-35.865,.38,.17],
-    mill:[-9.18,1.21,-9.46,.46,.14],
-    homestead:[7.23,at(6,2)+1.66,2.12,.41,-.12],
-    orchard:[-1.12,at(0,0)+.951,.03,.48,-.24],
-    meadow:[0,at(0,6.9)+.59,7.37,.43,-.23],
-    lake:[1.78,.68,216.19,.45,.09],
-    forest:[7.1,at(8,-6)+1.12,-3.1,.45,-.18],
-    lookout:[1.68,at(0,0)+1.42,5.57,.44,.09]
+    ann:[-9,1.5,-25.4,.55,-.045,.05],
+    journal:[-12.8,.95,-33,.62,.12,.04],
+    'exam-oct':[-12.6,.8,-31.5,.42,-.18,.04],
+    'invoice-nov':[-5.2,1.4,-34.9,.45,.04,.05],
+    'letter-well':[6,at(6,2)+.35,3.69,.38,-.08,.15],
+    'county-letter':[-11.13,at(-12,-8)+.85,-3.75,.32,-.14,.08],
+    'earl-record':[-10.53,at(-12,-8)+.85,-3.74,.32,.12,.08],
+    'letter-meadow':[0,at(0,6.9)+.59,7.37,.43,-.23,.41],
+    'letter-pier':[1.78,.68,216.19,.45,.09,.41],
+    'lily-lookout':[1.68,at(0,0)+1.42,5.57,.44,.09,.41],
+    'letter-cleft':[2.6,.9,1.3,.43,-.12,.15]
   };
-  const m=surface(site,'page',leaf(page),...placements[name],.41);
-  if(name==='orchard')m.rotation.x=-PI/2;
-  if(name==='meadow')m.rotation.x=-.45;
-  return m;
+  const meshes=[];
+  for(const page of papers) {
+    if(page.site!==name || page.when)continue;
+    const {id}=page;
+    const m=id===notices[name]?site.getObjectByName('notice')
+      :surface(site,'paper',leaf(page),...placements[id]);
+    if(id==='journal' || id==='exam-oct')m.rotation.x=-PI/2;
+    if(id==='letter-meadow')m.rotation.x=-.45;
+    m.userData.paper=id;
+    m.visible=!story2.papers.has(id);
+    meshes.push(m);
+  }
+  return meshes;
 }
+
+// Retain the named import in landmarks.js while streaming arrays of sheets.
+export {placePapers as loosePage};

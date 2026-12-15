@@ -258,7 +258,7 @@ export function landmarks(scene,random) {
         const group=new T.Group();group.position.set(u,0,v);
         const animate=make(group,random(937));scene.add(group);
         const evidence=clues(group,name,random(408));
-        sites.set(name,{group,animate,evidence,page:loosePage(group,name),notice:group.getObjectByName('notice')});
+        sites.set(name,{group,animate,evidence,papers:loosePage(group,name)});
       }
       const site=sites.get(name);
       if(!site) continue;

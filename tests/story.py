@@ -1,5 +1,5 @@
 """Ride the story and photograph the streamed props using the live WebGL camera."""
-import re
+import math
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -79,48 +79,65 @@ def menu():
     p.click('#menuToggle')
     p.click('#openJournal')
 
+def paper_data():
+    return p.evaluate("async ()=>Object.fromEntries((await import('./papers.js')).papers.filter(q=>!q.when).map(q=>[q.id,q]))")
+
 def verify_copy():
-    # Compare the rendered paragraphs, including Lily's edit, with the source.
-    sections=re.split(r'^## [0-9]+\. ',Path('STORY.md').read_text(),flags=re.M)[1:]
-    sites='farm mill homestead orchard meadow lake forest lookout falls'.split()
-    for site,section in zip(sites,sections):
-        if site=='falls':
-            continue
-        story=section.split('\n',1)[1].split('---')[0].split('*(See it:')[0]
-        expected=' '.join(re.sub(r'^> |~~|\*\*','',story,flags=re.M).split())
-        p.click('[data-page='+site+']')
-        actual=' '.join(p.locator('#paperBody p, #paperBody blockquote').all_text_contents())
-        assert expected==actual,(site,expected,actual)
-        if site=='orchard':
-            assert p.locator('#paperBody s').inner_text()=="Grandma's"
+    papers=paper_data()
+    for id in progress()['papers']:
+        paper=papers[id]
+        p.click('[data-page="'+id+'"]')
+        assert p.locator('#paperTitle').text_content()==paper['title']
+        expected=[]
+        for line in paper['lines']:
+            if line=='*Ballpoint*' or line.startswith('|---'):
+                continue
+            if line.startswith('|'):
+                expected.append([cell.strip() for cell in line[1:-1].split('|')])
+            else:
+                expected.append(line.replace('**',''))
+        actual=p.locator('#paperBody p, #paperBody tr').evaluate_all(
+            "els=>els.map(e=>e.cells?[...e.cells].map(c=>c.textContent):e.textContent)")
+        assert expected==actual,(id,expected,actual)
         p.click('#paperBack')
 
 def read_route():
-    # A pointer pickup before riding within the automatic radius.
-    ride(3.25,-30)
-    view(.2,-35.865,.95,.25,.21,2.35)
-    p.mouse.click(800,480)
-    p.wait_for_selector('#journal:not([hidden])')
-    assert progress()['papers']==['farm']
-    p.click('#paperClose')
-    ride(3.25,-35)
-    ride(-8.65,-567)
-    p.click('#paperClose')
-    view(-10,-569.48,2,.5,.1,3)
-    p.mouse.click(800,480)
-    p.wait_for_selector('#paperBody img')
-    p.click('#paperClose')
-    ride(-915,-613)
-    ride(-897,-607)
-    p.click('#paperClose')
-    ride(749,-468)
-    ride(757,-468)
-    shot('reader',749,-471,1.65,1.2,1.6,8)
-    p.click('#paperBack')
-    p.evaluate('frames(24)')
-    shot('partial')
-    p.click('#paperClose')
-    # Deliberately collect two leaves out of order.
+    order=[]
+    def pickup(id,site,x,z,dx=0,dz=2,tap=False):
+        ride(x,z)
+        u,v,h=p.evaluate("""([site,id])=>{
+          const mesh=horse.activeField.sites.get(site).papers.find(m=>m.userData.paper===id);
+          const pos=mesh.getWorldPosition(new THREE_.Vector3());
+          return [pos.x,pos.z,pos.y-horse.region.ground(pos.x,pos.z)];
+        }""",[site,id])
+        ride(u+dx,v+dz,yaw=math.atan2(dz,-dx))
+        assert progress()['papers']==order
+        assert p.locator('#journal').is_hidden()
+        if tap:
+            # Aim the camera straight at this sheet; papers that share a board are told apart by the tap.
+            view(u,v,h,dx*.6,.12,dz*.6+.01)
+            p.mouse.click(800,480)
+        else:
+            p.keyboard.press('Enter')
+        p.wait_for_selector('#journal:not([hidden])')
+        order.append(id)
+        assert progress()['papers']==order
+        assert id in progress()['evidence']
+        p.click('#paperClose')
+
+    ride(-9,-23.4,yaw=-math.pi/2)
+    p.keyboard.press('Enter')
+    assert progress()['papers']==[]
+    pickup('ann','farm',-9,-23.4,tap=True)
+    pickup('journal','farm',-10,-33,2.7,0)
+    pickup('exam-oct','farm',-10,-31.5,2.6,0)
+    pickup('invoice-nov','farm',-8,-34,-2.7,0)
+    pickup('gus-bill','mill',-10,-567)
+    pickup('flyer','orchard',749,-468)
+    pickup('earl-log','homestead',-915,-613,tap=True)
+    pickup('county-letter','homestead',-915,-613,tap=True)
+    pickup('earl-record','homestead',-915,-613,tap=True)
+    pickup('letter-well','homestead',-897,-607)
     ride(-96,-1025)
     ride(-101,-1027)
     assert 'lake' not in progress()['evidence']
@@ -128,28 +145,29 @@ def read_route():
     p.evaluate('daylight.set(.26)')
     p.wait_for_function("JSON.parse(localStorage.horseAtlasValley1).story2.evidence.includes('lake')")
     assert p.evaluate("horse.activeField.sites.get('lake').group.getObjectByName('hoofprints').visible")
-    ride(-870,-1230)
-    ride(-859,-1860)
-    ride(-1040,-2352)
-    ride(486,-2036)
-    p.click('#paperClose')
-    order='farm mill homestead orchard meadow lake forest lookout'.split()
-    print(progress(),flush=True)
-    assert set(progress()['papers'])==set(order)
-    assert set(progress()['evidence'])==set('farm mill letter homestead orchard meadow lake forest board falls'.split())
+    pickup('letter-pier','lake',-101,-1027,0,-2)
+    pickup('letter-meadow','meadow',-870,-1230)
+    pickup('board','forest',-859,-1860)
+    pickup('lily-lookout','lookout',-1040,-2352)
+    pickup('letter-cleft','falls',486,-2036)
+    papers=paper_data()
+    assert set(order)==set(papers)
     p.reload()
     ready()
     menu()
     assert p.locator('#paperBody button').evaluate_all('els=>els.map(e=>e.dataset.page)')==order
     assert p.locator('.torn').count()==0
+    verify_copy()
     p.click('#paperClose')
-    for site,name in [('farm','Skull'),('homestead','Radius'),('orchard','Upper cheek tooth'),('forest','Caudal vertebra')]:
+    for id,paper in papers.items():
+        if 'see' not in paper:continue
+        name=paper['see']
         menu()
-        p.click('[data-page='+site+']')
+        p.click('[data-page="'+id+'"]')
         p.click('.see')
         p.wait_for_selector('#atlas[open] main:not([inert])')
         text=p.locator('#facts h2').inner_text()
-        print(site,text,flush=True)
+        print(id,text,flush=True)
         assert name in text
         assert p.locator('#actions button').nth(1).get_attribute('aria-pressed')=='true'
         p.click('#return')
@@ -214,13 +232,13 @@ def meet():
     assert progress()['mare']['met'] is True
     assert p.evaluate("horse.scene.getObjectByName('Storm gap').visible")
     menu()
-    assert p.locator('[data-page]').evaluate_all('els=>els.map(e=>e.dataset.page)')=='farm mill homestead orchard meadow lake forest lookout'.split()
+    assert p.locator('[data-page]').evaluate_all('els=>els.map(e=>e.dataset.page)')==progress()['papers']
     p.evaluate('frames(24)')
     p.mouse.move(40,400)
-    shot('journal',10,-32,1.22,-2.8,1.25,8.4)
+    shot('papers',10,-32,1.22,-2.8,1.25,8.4)
     verify_copy()
     p.set_viewport_size(dict(width=390,height=844))
-    p.click('[data-page=homestead]')
+    p.click('[data-page=exam-oct]')
     assert p.locator('#paperBody').evaluate('el=>el.scrollWidth<=el.clientWidth')
     p.locator('.see').scroll_into_view_if_needed()
     assert p.locator('.see').bounding_box()['y']<790
