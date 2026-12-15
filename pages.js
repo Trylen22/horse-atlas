@@ -45,10 +45,4 @@ export const pages=[
     "I tied that rope. It was Martha's halter. I don't know why I kept it on the fence all these years.",
     "Lily wants to go look. I told her I'd go with her in the spring.",
   ]},
-  {site:'hidden', title:'Hidden Valley', lines:[
-    "Lily, years later, in different ink, on the last page:",
-    "Grandpa didn't make it to spring. I brought his journal up anyway.",
-    "She was right there, with a foal, like she'd been waiting for somebody who'd walk in instead of chase her. She still leads with the left.",
-    "I didn't put a halter on her. I think she already knows the way home.",
-  ]},
 ];

@@ -73,7 +73,7 @@ def photos():
     shot('thread',483.24,-2038.5,1.19,1.72,.27,2.48)
 
 def progress():
-    return p.evaluate("JSON.parse(localStorage.horseAtlasValley1).story")
+    return p.evaluate("JSON.parse(localStorage.horseAtlasValley1).story2")
 
 def menu():
     p.click('#menuToggle')
@@ -82,7 +82,7 @@ def menu():
 def verify_copy():
     # Compare the rendered paragraphs, including Lily's edit, with the source.
     sections=re.split(r'^## [0-9]+\. ',Path('STORY.md').read_text(),flags=re.M)[1:]
-    sites='farm mill homestead orchard meadow lake forest lookout falls hidden'.split()
+    sites='farm mill homestead orchard meadow lake forest lookout falls'.split()
     for site,section in zip(sites,sections):
         if site=='falls':
             continue
@@ -93,8 +93,6 @@ def verify_copy():
         assert expected==actual,(site,expected,actual)
         if site=='orchard':
             assert p.locator('#paperBody s').inner_text()=="Grandma's"
-        if site=='hidden':
-            assert p.locator('#paperBody .lily').count()==3
         p.click('#paperBack')
 
 def read_route():
@@ -103,7 +101,7 @@ def read_route():
     view(.2,-35.865,.95,.25,.21,2.35)
     p.mouse.click(800,480)
     p.wait_for_selector('#journal:not([hidden])')
-    assert progress()['pages']==['farm']
+    assert progress()['papers']==['farm']
     p.click('#paperClose')
     ride(3.25,-35)
     ride(-8.65,-567)
@@ -125,10 +123,10 @@ def read_route():
     # Deliberately collect two leaves out of order.
     ride(-96,-1025)
     ride(-101,-1027)
-    assert 'lake' not in progress()['clues']
+    assert 'lake' not in progress()['evidence']
     assert not p.evaluate("horse.activeField.sites.get('lake').group.getObjectByName('hoofprints').visible")
     p.evaluate('daylight.set(.26)')
-    p.wait_for_function("JSON.parse(localStorage.horseAtlasValley1).story.clues.includes('lake')")
+    p.wait_for_function("JSON.parse(localStorage.horseAtlasValley1).story2.evidence.includes('lake')")
     assert p.evaluate("horse.activeField.sites.get('lake').group.getObjectByName('hoofprints').visible")
     ride(-870,-1230)
     ride(-859,-1860)
@@ -137,13 +135,13 @@ def read_route():
     p.click('#paperClose')
     order='farm mill homestead orchard meadow lake forest lookout'.split()
     print(progress(),flush=True)
-    assert set(progress()['pages'])==set(order)
-    assert set(progress()['clues'])==set('farm mill letter homestead orchard meadow lake forest board falls'.split())
+    assert set(progress()['papers'])==set(order)
+    assert set(progress()['evidence'])==set('farm mill letter homestead orchard meadow lake forest board falls'.split())
     p.reload()
     ready()
     menu()
     assert p.locator('#paperBody button').evaluate_all('els=>els.map(e=>e.dataset.page)')==order
-    assert p.locator('.torn').count()==1
+    assert p.locator('.torn').count()==0
     p.click('#paperClose')
     for site,name in [('farm','Skull'),('homestead','Radius'),('orchard','Upper cheek tooth'),('forest','Caudal vertebra')]:
         menu()
@@ -191,19 +189,21 @@ def meet():
     assert p.evaluate('''()=>{const [a,b]=horse.activeField.herd.horses;
         return b.z>-2326 && Math.hypot(b.x-a.x,b.z-a.z)<3.5}''')
     shot('touch')
-    p.wait_for_selector('#journal:not([hidden])')
-    assert progress()['ended']
-    assert p.locator('#paperTitle').inner_text()=='Hidden Valley'
+    p.wait_for_function("horse.activeField.herd.phase==='met'")
     p.evaluate('frames(23)')
-    shot('ending')
+    state=progress()
+    assert state['mare']['met'] is True
+    assert state['ending'] is None
+    assert p.locator('#journal').is_hidden()
+    assert p.evaluate("horse.scene.getObjectByName('Storm gap').visible")
     assert p.evaluate('''async ()=>{
         const ctx=new AudioContext();
         const data=await (await fetch('assets/sound/nicker.mp3')).arrayBuffer();
         const nicker=await ctx.decodeAudioData(data);
         await ctx.close();
-        return voices.includes(nicker.duration) && voices.some(t=>Math.abs(t-.36)<.001)
+        // The touch no longer opens a page, so no paper sound (.36 s); the nicker must still play.
+        return voices.includes(nicker.duration) && !voices.some(t=>Math.abs(t-.36)<.001)
     }''')
-    p.click('#paperClose')
     p.reload()
     ready()
     with p.expect_navigation():
@@ -211,13 +211,10 @@ def meet():
         p.click('#homeFarm')
     ready()
     ride(3.25,-24)
-    assert progress()['ended']
-    assert p.evaluate("""horse.scene.getObjectByName('North rail').visible &&
-        !horse.scene.getObjectByName('Storm gap').visible &&
-        horse.activeField.herd.horses[0].rig.wrap.name==='Juniper'""")
-    shot('home',5,-34,1,3,2.5,12.4)
+    assert progress()['mare']['met'] is True
+    assert p.evaluate("horse.scene.getObjectByName('Storm gap').visible")
     menu()
-    assert p.locator('[data-page]').evaluate_all('els=>els.map(e=>e.dataset.page)')=='farm mill homestead orchard meadow lake forest lookout hidden'.split()
+    assert p.locator('[data-page]').evaluate_all('els=>els.map(e=>e.dataset.page)')=='farm mill homestead orchard meadow lake forest lookout'.split()
     p.evaluate('frames(24)')
     p.mouse.move(40,400)
     shot('journal',10,-32,1.22,-2.8,1.25,8.4)
@@ -229,12 +226,6 @@ def meet():
     assert p.locator('.see').bounding_box()['y']<790
     p.set_viewport_size(dict(width=1600,height=960))
     p.click('#paperClose')
-    # The repaired gate opens below 6.5 m/s. Allow a run-up to a gallop.
-    ride(3.25,-10)
-    p.keyboard.press('5')
-    p.wait_for_function('horse.state.crash?.hit?.perimeter')
-    p.wait_for_function('!horse.state.crash')
-    assert p.evaluate('horse.state.z > -36')
     ride(3.25,-24)
     p.keyboard.press('2')
     p.wait_for_function('horse.state.z < -39',timeout=16000)
@@ -244,7 +235,8 @@ def meet():
         p.click('#menuToggle')
         p.click('#resetStory')
     ready()
-    assert progress()==dict(clues=[],pages=[],ended=False)
+    assert progress()==dict(papers=[],evidence=[],ending=None,day=0,
+                            mare=dict(where='hollow',met=False,x=None,z=None))
     assert p.evaluate("horse.scene.getObjectByName('Storm gap').visible")
 
 with sync_playwright() as pw:

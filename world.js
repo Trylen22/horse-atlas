@@ -1,3 +1,4 @@
+import {story2,resetStory2,readCheckpoint,writeCheckpoint} from './story.js';
 import {loosePage} from './clues.js';
 import {motes} from './effects.js';
 import {horizon} from "./horizon.js";
@@ -362,9 +363,10 @@ export function buildField(scene, random, sunDir) {
   const panel=[0,6.5,-36.25,-36.07],contact=Object.assign([...panel,1.45],{perimeter:true});
   let closed=true;
   function fence(s,dt) {
-    if(broken.visible===story.ended) {
-      broken.visible=!story.ended;repaired.visible=story.ended;
-      if(story.ended) {
+    const fixed=!!story2.ending && story2.day>=1;
+    if(repaired.visible!==fixed) {
+      broken.visible=!fixed;repaired.visible=fixed;
+      if(fixed) {
         walls.push(panel);obstacles.push(contact);
         // A checkpoint can fall in the open doorway.
         if(Math.hypot(s.x-3.25,s.z+36)<4) {
@@ -374,7 +376,7 @@ export function buildField(scene, random, sunDir) {
       }
       shadeDirty=true;
     }
-    if(!story.ended)return;
+    if(!fixed)return;
     const distance=Math.hypot(s.x-3.25,s.z+36);
     if(distance>8)closed=true;
     // Opens for anything short of a gallop (it used to need Walk, which nobody could guess); a galloping
@@ -542,26 +544,17 @@ export function receiveShade(mat, map) {
 
 // A checkpoint contains only a grounded pose. Do not persist a mid-air state,
 // an impact or a temporary camera/recorder transform.
-const checkpoint='horseAtlasValley1';
 let resetting=false;
-function readCheckpoint() {
-  try {return JSON.parse(localStorage.getItem(checkpoint))||{};} catch {return {};}
-}
-const savedStory=readCheckpoint().story;
 export const story={
-  pages:new Set(Array.isArray(savedStory?.pages)?savedStory.pages:[]),
-  clues:new Set(Array.isArray(savedStory?.clues)?savedStory.clues:[]),
-  ended:savedStory?.ended===true
+  pages:story2.papers,
+  clues:story2.evidence,
+  get ended(){return !!story2.ending;}
 };
-function write(pose) {
-  const data={...pose,story:{pages:[...story.pages],clues:[...story.clues],ended:story.ended}};
-  try {localStorage.setItem(checkpoint,JSON.stringify(data));} catch {}
-}
 export function saveStory() {
-  if(!resetting)write(readCheckpoint());
+  if(!resetting)writeCheckpoint(readCheckpoint());
 }
 export function resetStory() {
-  story.pages.clear();story.clues.clear();story.ended=false;
+  resetStory2();
   home();
 }
 export function resume(s) {
@@ -578,11 +571,11 @@ export function resume(s) {
 export function save(s) {
   if(!region || resetting || s.flight || s.crash || !region.walkable(s.x,s.z))return;
   const {x,z,yaw}=s;
-  write({x,z,yaw});
+  writeCheckpoint({x,z,yaw});
 }
 export function home() {
   resetting=true;
-  write({});
+  writeCheckpoint({});
   const url=new URL(location.href);
   url.searchParams.delete('map');
   url.searchParams.delete('intro');

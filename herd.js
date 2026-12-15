@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {align,ramp} from './valley.js';
-import {story} from './world.js';
+import {saveStory} from './world.js';
+import {story2} from './story.js';
 
 const {sin,cos,hypot,atan2,min,max}=Math;
 const coats=[
@@ -47,9 +48,9 @@ function dispose(h) {
   for(const resource of a.own)resource.dispose();
 }
 
-export function encounter(create,pose,stop,sound,book) {
+export function encounter(create,pose,stop,sound) {
   const horses=[];
-  let phase='grazing',age=0,touch=0,home=false,far=false;
+  let phase='grazing',age=0,touch=0,far=false;
   function change(next) { phase=next;age=touch=0; }
   function add(i,x,z,yaw) {
     const rig=create(x,z,yaw,coats[i][3]);
@@ -60,22 +61,23 @@ export function encounter(create,pose,stop,sound,book) {
   function update(player,dt,time) {
     const s=player.state;
     const range=hypot(s.x-480,s.z+2330);
-    const atHome=story.ended && hypot(s.x-9,s.z+32)<115;
-    const here=range<166 && (time>=16/24 || time<6/24) && (!story.ended || phase==='met');
+    const here=range<166 && (time>=16/24 || time<6/24) && story2.mare.where==='hollow';
     player.meeting=false;
-    if(atHome!==home || horses.length && !here && !atHome) {
+    if(horses.length && !here) {
       while(horses.length)dispose(horses.pop());
-      change('grazing');far=false;home=atHome;
+      change('grazing');far=false;
     }
-    if(!atHome && !here)return;
+    if(!here)return;
     if(!horses.length) {
-      if(home)add(0,9,-32,-2.84);
-      else pasture.forEach((p,i)=>add(i,...p));
+      pasture.forEach((p,i)=>add(i,...p));
+      if(!story2.evidence.has('hollow')) {
+        story2.evidence.add('hollow');saveStory();
+      }
     }
     const mare=horses[0],d=hypot(s.x-mare.x,s.z-mare.z);
     const fast=s.gait>=3 || s.v>4.5,slow=s.gait<=1 && s.v<2.1;
     age+=dt;
-    if(!home && phase!=='met') {
+    if(phase!=='met') {
       if(phase==='fleeing') {
         if(horses.every(h=>h.speed<.1) && age>2)change('wary');
       } else if(d<38 && fast) {
@@ -122,7 +124,7 @@ export function encounter(create,pose,stop,sound,book) {
       h.speed+=T.MathUtils.clamp(goal-h.speed,-dt*5,dt*3.8);
       const dx=cos(h.yaw)*h.speed*dt,dz=-sin(h.yaw)*h.speed*dt;
       h.x+=dx;h.z+=dz;
-      const eat=home || phase==='grazing' || phase==='met' && (!greeting || i>=2);
+      const eat=phase==='grazing' || phase==='met' && (!greeting || i>=2);
       h.graze=T.MathUtils.damp(h.graze,eat?1:0,eat?1.9:5,dt);
       const distance=hypot(h.x-s.x,h.z-s.z);
       for(const m of a.hairMeshes) {
@@ -153,7 +155,8 @@ export function encounter(create,pose,stop,sound,book) {
         if(phase==='approach') {
           touch=separation<.078 && s.v<.13 ? touch+dt : 0;
           if(touch>1.15) {
-            change('met');book.collect('hidden');
+            change('met');
+            story2.mare.met=true;saveStory();
           }
         }
       }

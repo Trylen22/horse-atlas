@@ -32,8 +32,7 @@ export function journal(field,camera,canvas,closeMenu,examine,sound) {
     for(const [i,line] of page.lines.entries()) {
       const note=line.startsWith('> ');
       const p=document.createElement(note?'blockquote':'p');
-      if(!i && (page.lines[1].startsWith('> ') || page.site==='hidden'))p.className='caption';
-      else if(page.site==='hidden')p.className='lily';
+      if(!i && page.lines[1].startsWith('> '))p.className='caption';
       p.innerHTML=line.replace(/^> /,'').replace(/~~(.+?)~~/g,'<s>$1</s>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
       body.append(p);
     }
@@ -77,7 +76,6 @@ export function journal(field,camera,canvas,closeMenu,examine,sound) {
   function collect(name) {
     if(story.pages.has(name))return;
     story.pages.add(name);
-    if(name==='hidden')story.ended=true;
     saveStory();
     const mesh=field.sites.get(name)?.page;
     if(mesh)mesh.visible=false;
@@ -115,7 +113,7 @@ export function journal(field,camera,canvas,closeMenu,examine,sound) {
     }
     if(!playing)return;
     for(const [id,[x,z]] of Object.entries(points)) {
-      if(id==='lake' && !dawn(t) || id==='farm' && story.ended)continue;
+      if(id==='lake' && !dawn(t))continue;
       if((x-s.x)**2+(z-s.z)**2<36)find(id);
     }
     if(Math.abs(Math.hypot(s.x+870,s.z+1240)-8)<4)find('meadow');

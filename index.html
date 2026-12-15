@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Horse Atlas</title>
-<meta name="description" content="Just a normal looking horse here. What could possibly go wrong? Play with him, then press Examine to study his skeleton.">
+<meta name="description" content="An open valley, an old farm, and a skeleton you can study.">
 <meta property="og:title" content="Horse Atlas">
-<meta property="og:description" content="Just a normal looking horse here. What could possibly go wrong?">
+<meta property="og:description" content="An open valley, an old farm, and a skeleton you can study.">
 <meta property="og:image" content="https://trylen22.github.io/horse-atlas/og.jpg">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:url" content="https://trylen22.github.io/horse-atlas/">
@@ -162,12 +162,13 @@
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-  "./herd.js": "./herd.js?v=20261213m",
+  "./story.js": "./story.js?v=20261215a",
+  "./herd.js": "./herd.js?v=20261215a",
   "./gus.js": "./gus.js?v=20261213u",
   "./pip.js": "./pip.js?v=20261213v",
-  "./journal.js": "./journal.js?v=20261213r",
+  "./journal.js": "./journal.js?v=20261215a",
   "./clues.js": "./clues.js?v=20261213m",
-  "./pages.js": "./pages.js?v=20261213r",
+  "./pages.js": "./pages.js?v=20261215a",
   "./atlas.js": "./atlas.js?v=20261214q3",
   "./daynight.js": "./daynight.js?v=20261213c",
   "./valley.js": "./valley.js?v=20261214k2",
@@ -201,7 +202,7 @@
   "./canine/materials.js": "./canine/materials.js?v=20261213a",
   "./canine/tissue.js": "./canine/tissue.js?v=20261213a",
   "./specimen.js": "./specimen.js?v=20261213c",
-  "./world.js": "./world.js?v=20261214k1",
+  "./world.js": "./world.js?v=20261215a",
   "./xray.js": "./xray.js?v=20261214d",
   "./course.js": "./course.js?v=20261214k3",
   "./parkour.js": "./parkour.js?v=20261214k2",
@@ -210,7 +211,7 @@
 </script>
 </head>
 <body>
-<div id="loader"><div>JUST A NORMAL LOOKING HORSE HERE<small id="loaderSub">What could possibly go wrong?</small></div></div>
+<div id="loader"><div>HORSE ATLAS<small id="loaderSub">Loading the valley</small></div></div>
 <script>
 // A tap anywhere while loading asks for the opening scene (introStart); no tap = he just stands there.
 // Judged by when the finger went down (timeStamp): the build keeps the page busy, so a tap can arrive after loading ended.
