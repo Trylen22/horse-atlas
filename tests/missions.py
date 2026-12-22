@@ -1,4 +1,4 @@
-"""Rides missions 2 and 4 to 7 through: python3 tests/missions.py [gus|flyers|course|tail|storm|hay] [fail] [shots]
+"""Rides missions 2 to 8 through: python3 tests/missions.py [gus|flyers|course|sheep|tail|storm|hay] [fail] [shots]
 Takes the call, plays it on an autopilot, and checks the win is saved. 'fail' first loses it once and checks the way back."""
 import sys
 from pathlib import Path
@@ -26,9 +26,16 @@ DRIVE=dict(
  tail="""drive(c=>{const h=c.mare;if(!h)return;const d=Math.hypot(h.x-S.x,h.z-S.z);steer(h.x,h.z);gaitTo(d>27?2:d>19?1:0)})""",
  storm="""drive(c=>{const w=c.way,[x,z]=w.at(w.along+9),[u,v]=w.at(w.along+10.5);let off=0;const n=Math.hypot(u-x,v-z)||1,nx=-(v-z)/n,nz=(u-x)/n;for(const b of c.rings){if(b.fork)continue;const ahead=(b.x-S.x)*Math.cos(S.yaw)-(b.z-S.z)*Math.sin(S.yaw);if(ahead<-3||ahead>22)continue;const side=(b.x-x)*nx+(b.z-z)*nz,mine=(S.x-x)*nx+(S.z-z)*nz;off=mine>side?side+4.4:side-4.4;if(Math.abs(off)>5.5)off=side>0?side-4.4:side+4.4;break}if(S.v<.4)window.jam=(window.jam||0)+1;else window.jam=0;if(jam>45){jam=0;document.body.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyQ',key:'q',bubbles:true}));return}if(S.turnTo!==null)return;steer(x+nx*off,z+nz*off,3.4);gaitTo(3)})""",
  flyers="""drive(c=>{const p=c.posts.find(p=>!p.up);if(p){const d=Math.hypot(p.x-S.x,p.z-S.z);if(!window.rd)import('./quests.js').then(m=>import('./valley.js').then(v=>{window.rd=m.road(v.trails[2].filter(q=>q[0]>=30))}));else{rd.track(S);steer(...rd.at(rd.along+13));gaitTo(3+(d>30))}}})""",
+ sheep="""drive(c=>{const F=c.flock;if(!F)return;const J=window.jam??={n:0,go:0};if(J.go>0){J.go--;if(J.go<55){S.steer=0;gaitTo(1)}return}
+   J.n=S.gait&&S.v<.3?J.n+1:0;if(J.n>25){J.n=0;J.go=75;gaitTo(0);document.body.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyQ',key:'q',bubbles:true}));return}
+   const L=F.all[3];let m=c.mid,to=c.next;if(c.loose){to=m;m=[L.x,L.z]}
+   const l=Math.hypot(to[0]-m[0],to[1]-m[1])||1,ux=(m[0]-to[0])/l,uz=(m[1]-to[1])/l,bx=m[0]+ux*10,bz=m[1]+uz*10,dx=S.x-m[0],dz=S.z-m[1],front=dx*ux+dz*uz,d=Math.hypot(dx,dz);
+   if(front<2&&d<30){const side=(dx*-uz+dz*ux)<0?-1:1;steer(m[0]+ux*8-uz*side*19,m[1]+uz*8+ux*side*19);gaitTo(2)}
+   else if(front<6){steer(bx,bz);gaitTo(1)}else{steer(m[0],m[1]);gaitTo(d>11?2:1)}})""",
  hay="""drive(c=>{const w=c.way,p=w.at(w.along+9);steer(...p,1.2);gaitTo(2)})""")
 LOSE=dict(flyers="drive(()=>{gaitTo(0);S.steer=0;quests.cur.tick(4)})",gus="drive(()=>{const g=gus.at;steer(g.x,g.z);gaitTo(3)})",course="drive(()=>{steer(-20,-50);gaitTo(2);if(S.x<-14)steer(-14,-70)})",
  tail="drive(c=>{if(c.mare)steer(c.mare.x,c.mare.z);gaitTo(4)})",storm="drive(c=>{const b=c.rings.find(b=>!b.fork);if(b){S.x=b.x;S.z=b.z}gaitTo(0)})",
+ sheep="drive(()=>{gaitTo(0);S.steer=0;if(quests.cur.time<470)quests.cur.tick(4)})",
  hay="drive(()=>{S.steer=Math.sin(performance.now()/700)>0?1:-1;gaitTo(3)})")
 with sync_playwright() as pw:
     b=pw.chromium.launch(channel="chrome",args=["--use-angle=gl","--enable-gpu"])
@@ -59,7 +66,7 @@ with sync_playwright() as pw:
         if 'only' in sys.argv:assert not errors,errors;b.close();sys.exit()
     p.evaluate(DRIVE[which])
     won=False
-    for k in range(60):
+    for k in range(120 if which=='sheep' else 60):        # (a drive takes about three minutes)
         if p.locator('#talk nav button').count():p.keyboard.press('1')
         p.wait_for_timeout(2000);q=p.evaluate("()=>[quests.cur?.id??null,+S.x.toFixed(1),+S.z.toFixed(1),+S.v.toFixed(1),document.querySelector('#meter b').textContent,document.getElementById('meter').hidden,document.querySelector('#clock b').textContent,document.querySelector('#banner h2').textContent,window.leg??null]")
         if 'log' in sys.argv:print(k,q,sorted(set(errors))[:3],flush=True)

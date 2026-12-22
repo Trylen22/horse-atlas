@@ -175,11 +175,12 @@
   "./juniper.js": "./juniper.js?v=20261222a",
   "./firstlight.js": "./firstlight.js?v=20261222h",
   "./opening.js": "./opening.js?v=20261221v",
-  "./missions.js": "./missions.js?v=20261222r",
+  "./missions.js": "./missions.js?v=20261222u",
   "./flyers.js": "./flyers.js?v=20261222e",
-  "./outposts.js": "./outposts.js?v=20261221x1",
-  "./stock.js": "./stock.js?v=20261221x1",
-  "./quests.js": "./quests.js?v=20261222t",
+  "./outposts.js": "./outposts.js?v=20261222u",
+  "./stock.js": "./stock.js?v=20261222u",
+  "./quests.js": "./quests.js?v=20261222u",
+  "./sheep.js": "./sheep.js?v=20261222u",
   "./gusscene.js": "./gusscene.js?v=20261222c",
   "./millyard.js": "./millyard.js?v=20261221w",
   "./papers.js": "./papers.js?v=20261222g",
@@ -205,7 +206,7 @@
   "./registration.js": "./registration.js?v=20261213c",
   "./sound.js": "./sound.js?v=20261222c",
   "./minimap.js": "./minimap.js?v=20261221x1",
-  "./moments.js": "./moments.js?v=20261222q",
+  "./moments.js": "./moments.js?v=20261222u",
   "./thin.js": "./thin.js?v=20261222p",
   "./dog.js": "./dog.js?v=20261222q",
   "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js",
@@ -10616,7 +10617,7 @@ function rideBehind(on, zoom = 1.15) {
   if (on) { ownView ??= [CHASE.on, CHASE.zoom]; Object.assign(CHASE, { on: true, zoom, ready: false, hold: 0 }); }
   else if (ownView) { [CHASE.on, CHASE.zoom] = ownView; ownView = null; }
 }
-const quests = region ? missions({ scene, camera, canvas, film, minimap, sound: playEffect, horse: ANIMALS[0], dog, daylight, create: spare, pose: poseHerd, place: placeHorse, gait: sceneGait,
+const quests = region ? missions({ sites: activeField.posts.sites, say: (...a) => fun?.say(...a), scene, camera, canvas, film, minimap, sound: playEffect, horse: ANIMALS[0], dog, daylight, create: spare, pose: poseHerd, place: placeHorse, gait: sceneGait,
   gus: miller, wrecks: () => wrecks, rain: v => sounds.rain(v), behind: rideBehind, jump: () => manualJump(ANIMALS[0]),
   cue: (...a) => soundOn ? sounds.cue(...a) : null, load: (...a) => sounds.load(...a), headset: on => fun.call(on), splash: p => activeField.splash(p, ANIMALS[0].state.time) }) : null;
 const fun = region ? moments({ scene, camera, canvas, film, horse: ANIMALS[0], dog, sound: playEffect, splash: p => activeField.splash(p, ANIMALS[0].state.time), daylight, quests, show, wrecks: () => wrecks, sites: activeField.posts.sites,

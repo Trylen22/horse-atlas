@@ -49,14 +49,20 @@ export function herdOf(scene,kind,home,count,random) {
     if(!walkable(x,z) || bank(x,z)<3)return false;
     boxes.length=0;return !nearby(x,z,.45,boxes).length;
   }
+  // `steer` (sheep.js) thinks for them when it is set: which way, and how fast. The walls and each other are still minded here.
+  const herd={home,room:kind==='sheep'?7:13,steer:null,place(x,z,room,apart=spread) {
+    herd.home=[x,z];herd.room=room;
+    all.forEach((a,i)=>{const b=i*2.4,r=apart*Math.sqrt(i+1);a.x=x+r*cos(b);a.z=z+r*sin(b);a.v=0;a.go=a.slide=null;a.idle=random()*9;});drawn=false;
+  }};
   function think(a,i,x,z,dt,t) {
-    const dx=a.x-x,dz=a.z-z,d=hypot(dx,dz)||1,far=hypot(a.x-home[0],a.z-home[1]);
+    const home=herd.home,dx=a.x-x,dz=a.z-z,d=hypot(dx,dz)||1,far=hypot(a.x-home[0],a.z-home[1]);
     let u=0,w=0,want=0;
-    if(d<k.shy) {                                            // away from the horse, and in among the others
+    if(herd.steer)({u,w,want}=herd.steer(a,i,dt));
+    else if(d<k.shy) {                                            // away from the horse, and in among the others
       const f=1-d/k.shy;u=dx/d;w=dz/d;want=k.walk+(k.run-k.walk)*min(1,f*1.7);a.go=null;a.idle=2+3*random();
       if(kind==='sheep'){let cx=0,cz=0;for(const b of all){cx+=b.x;cz+=b.z;}u+=.045*(cx/count-a.x);w+=.045*(cz/count-a.z);}
     } else if((a.idle-=dt)<0) {
-      if(!a.go){const r=(kind==='sheep'?7:13)*Math.sqrt(random()),b=random()*6.3;a.go=[home[0]+r*cos(b)*1.4,home[1]+r*sin(b)*1.4];}
+      if(!a.go){const r=herd.room*Math.sqrt(random()),b=random()*6.3;a.go=[home[0]+r*cos(b)*1.4,home[1]+r*sin(b)*1.4];}
       u=a.go[0]-a.x;w=a.go[1]-a.z;const l=hypot(u,w);
       if(l<.8){a.go=null;a.idle=6+16*random();}else{u/=l;w/=l;want=far>30?k.walk*2:k.walk;}
     }
@@ -67,18 +73,18 @@ export function herdOf(scene,kind,home,count,random) {
       let turn=atan2(-w,u)-a.yaw;turn=atan2(sin(turn),cos(turn));
       a.yaw+=turn*(1-exp(-(kind==='sheep'?6:2.2)*dt));
       const pace=a.v*max(.25,cos(turn)),nx=a.x+cos(a.yaw)*pace*dt,nz=a.z-sin(a.yaw)*pace*dt;
-      if(open(nx,nz)){a.x=nx;a.z=nz;a.step+=pace*dt/k.stride*2*PI;}
+      if(a.over || open(nx,nz)){a.x=nx;a.z=nz;a.step+=pace*dt/k.stride*2*PI;}
       else {                                                  // a wall: take the open way along it that leads furthest from the horse
         let best=-1,way=0;
-        for(const q of [.6,-.6,1.2,-1.2,1.8,-1.8,2.6,-2.6]){const h=a.yaw+q,ax=a.x+cos(h)*.9,az=a.z-sin(h)*.9;if(open(ax,az)){const e=hypot(ax-x,az-z)-.25*Math.abs(q);if(e>best){best=e;way=q;}}}
-        a.yaw+=way*(1-exp(-9*dt));a.slide=[a.yaw+way*.6,.7];if(d>k.shy)a.go=null;
+        for(const q of [.6,-.6,1.2,-1.2,1.8,-1.8,2.6,-2.6]){const h=a.yaw+q,ax=a.x+cos(h)*.9,az=a.z-sin(h)*.9;if(open(ax,az)){const e=herd.steer?cos(h)*u-sin(h)*w+2-.1*Math.abs(q):hypot(ax-x,az-z)-.25*Math.abs(q);if(e>best){best=e;way=q;}}}
+        a.yaw+=way*(1-exp(-9*dt));a.slide=[a.yaw+way*.6,herd.steer?.3:.7];if(d>k.shy)a.go=null;
       }
     }
     const watch=d<k.shy*2.1 || a.v>.35 || sin(t*.23+a.nod)>.86;
     a.down+=((watch?0:1)-a.down)*(1-exp(-(watch?5:2)*dt));
   }
   let drawn=false;
-  return {all,meshes,update(x,z,dt,t) {
+  return Object.assign(herd,{all,meshes,update(x,z,dt,t) {
     const d=hypot(x-all[0].x,z-all[0].z),show=d<460;
     for(const mesh of meshes)mesh.visible=show;
     if(!show || d>170 && drawn)return;                       // too far off to see them move
@@ -88,7 +94,8 @@ export function herdOf(scene,kind,home,count,random) {
       const c=cos(a.yaw),n=sin(a.yaw),r=k.hips[0][0]*a.s,g=ground(a.x,a.z);
       const pitch=atan2(ground(a.x+c*r,a.z-n*r)-ground(a.x-c*r,a.z+n*r),2*r),run=min(1,a.v/3);
       flat.setFromEuler(e.set(0,a.yaw,pitch,'YXZ'));
-      root.compose(p.set(a.x,g+(kind==='sheep'?.1:.05)*run*Math.abs(sin(a.step)),a.z),flat,one.setScalar(a.s));
+      const hop=a.hop>0?(a.hop-=dt,6*a.hop*max(0,.42-a.hop)):0;
+      root.compose(p.set(a.x,g+hop+(a.lift||0)+(kind==='sheep'?.1:.05)*run*Math.abs(sin(a.step)),a.z),flat,one.setScalar(a.s));
       body.setMatrixAt(i,root);
       const nod=k.up*(1-a.down)+k.graze*a.down+(a.down>.7?.06*sin(t*3.1+a.nod):.05*sin(a.step*2)*run);
       m.compose(p.set(k.neck[0],k.neck[1],0),q.setFromEuler(e.set(0,0,nod,'YXZ')),one.setScalar(1)).premultiply(root);
@@ -101,5 +108,5 @@ export function herdOf(scene,kind,home,count,random) {
       });
     });
     for(const mesh of meshes)mesh.instanceMatrix.needsUpdate=true;
-  },dispose(){for(const mesh of meshes){scene.remove(mesh);mesh.geometry.dispose();mesh.dispose();}}};
+  },dispose(){for(const mesh of meshes){scene.remove(mesh);mesh.geometry.dispose();mesh.dispose();}}});
 }

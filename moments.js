@@ -52,7 +52,7 @@ export function moments({scene,camera,canvas,film,horse,dog,sound,splash,dayligh
   // ── who is speaking, over their head ──
   const el=document.createElement('div');el.id='aside';el.hidden=true;el.setAttribute('role','status');el.innerHTML='<b></b><span></span>';film.host.append(el);
   const at=new T.Vector3();let line=null,left=0,queue=[],rest=6;
-  function say(who,text,where,wait=0){queue.push({who,text,where,wait});}
+  function say(who,text,where,wait=0){queue.push({who,text,where:where??dogHead,wait});}
   // The dog keeps to the horse's tail, behind the camera. For a line of his the camera drops down beside the two of them.
   let shot=false;
   function aside(text,wait=0) {
@@ -263,7 +263,7 @@ export function moments({scene,camera,canvas,film,horse,dog,sound,splash,dayligh
     const cows=sites.get('pump')?.stock?.all,sheep=sites.get('fold')?.stock?.all;
     const closest=list=>[...list].sort((a,b)=>hypot(a.x-s.x,a.z-s.z)-hypot(b.x-s.x,b.z-s.z));
     if(cows && !seen.cows){const [a,b]=closest(cows);if(near(a,12)){once('cows');say('A cow','Has anyone told him about the milking?',v=>over(a.x,a.z,2.2)(v));say('Another cow','Nobody tell him about the milking.',v=>over(b.x,b.z,2.2)(v),.4);return;}}
-    if(sheep && !seen.sheep){const [a,b]=closest(sheep);if(near(a,24)){once('sheep');const A=v=>over(a.x,a.z,1.5)(v);say('Linda','WOLF!',A);say('Another sheep','That’s a horse, Linda.',v=>over(b.x,b.z,1.5)(v),.3);say('Linda','WOLF!',A,.5);}}
+    if(sheep && !seen.sheep){const a=sheep[3],b=closest(sheep).find(q=>q!==a);if(near(a,24)){once('sheep');const A=v=>over(a.x,a.z,1.5)(v);say('Linda','WOLF!',A);say('Another sheep','That’s a horse, Linda.',v=>over(b.x,b.z,1.5)(v),.3);say('Linda','WOLF!',A,.5);}}
   }
   if(seen.hat){hat.visible=false;kept.hat=true;wear('hat',strawHat,true);worn.hat.y=0;worn.hat.landed=true;}
 

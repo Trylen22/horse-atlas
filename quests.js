@@ -9,6 +9,7 @@ import {trails,ground} from './valley.js';
 import {decks,deck,trough} from './course.js';
 import {DOOR,ROUND,COVER,world} from './millyard.js';
 import {flyers} from './flyers.js';
+import {sheep} from './sheep.js';
 
 const {hypot,atan2,min,max,abs,PI,round,sin,cos,random}=Math;
 const wrap=a=>atan2(sin(a),cos(a));
@@ -129,11 +130,11 @@ function course(c) {
     win:()=>t<=DALE?`${t.toFixed(1)} seconds. Dale wants to know who was timing.`:`${t.toFixed(1)} seconds. Dale says the sandwich slowed him down, too.`};
 }
 
-// ── 5. Behind her at dusk: near enough to see, never near enough to push her ──
+// ── 6. Behind her at dusk: near enough to see, never near enough to push her ──
 function tail(c) {
   const {s}=c,way=road(trails[3].filter(([,z])=>z<-640 && z>-872)),NEAR=11,FAR=48;
   const rests=[70,140];let clock=true,h=null,m=0,wait=0,k=0,nerve=0,lost=0,done=false,call=3;
-  return {id:'tail',view:1.35,n:5,name:'Don’t Crowd Her',sub:'Follow her and see where she goes. Too close and she’ll run.',at:[-909,-632,13],facing:1.45,
+  return {id:'tail',view:1.35,n:6,name:'Don’t Crowd Her',sub:'Follow her and see where she goes. Too close and she’ll run.',at:[-909,-632,13],facing:1.45,
     lead:'Go back to the homestead. Earl says Juniper comes to his well at night to drink.',
     talk:{who:'earl',name:'Earl, on the phone',lines:[
       'This is Earl. I was Walt’s neighbour. I look after the north well, and Juniper’s been drinking at it again.',
@@ -175,7 +176,7 @@ function tail(c) {
     win:()=>'She went to the Wildflower Meadow. She knew the way, as if she goes there every night.'};
 }
 
-// ── 6. The ruins before the storm is on top of you ──
+// ── 7. The ruins before the storm is on top of you ──
 function storm(c) {
   const {s}=c,way=road(trails[3].filter(([,z])=>z<-1960 && z>-2325));
   let clock=true,rain=null,bolts=[],next=0,far=4,hits=0,t=0,done=false,flash=null,pines=[],later=[];const N=1100,LIFE=2.05,calm=matchMedia('(prefers-reduced-motion: reduce)');
@@ -251,7 +252,7 @@ function storm(c) {
     const ahead=(p.x-s.x)*p.dx+(p.z-s.z)*p.dz,straight=cos(s.yaw)*p.dx-sin(s.yaw)*p.dz;
     if(!p.over && ahead<s.v*.42+.25 && ahead>.4 && straight>.7 && s.v>2.3 && abs((p.x-s.x)*p.dz-(p.z-s.z)*p.dx)<5.5){p.over=true;c.jump();}
   }
-  return {id:'storm',view:1.35,n:6,name:'Thunder',sub:'Reach the Lookout Ruins. The ground lights up where lightning is about to hit. Go round it.',at:[-934,-1956,14],facing:2.0,
+  return {id:'storm',view:1.35,n:7,name:'Thunder',sub:'Reach the Lookout Ruins. The ground lights up where lightning is about to hit. Go round it.',at:[-934,-1956,14],facing:2.0,
     lead:'Lily saw wild horses from the Lookout Ruins, up past the pines. Take the trail north from Dale’s whiteboard, and stop where it starts to climb.',
     talk:{who:'dale',name:'Dale, on the phone',lines:[
       'It’s Dale. Walt’s granddaughter, Lily, went up to the old ruins last month with his binoculars. She saw six horses down behind the falls.',
@@ -323,11 +324,11 @@ function storm(c) {
     win:()=>`Up in ${round(t)} seconds. You sat out the storm under the wall. In the morning you could see six horses behind the falls, and one of them is Juniper.`};
 }
 
-// ── 7. Hay up the falls track, on his back ──
+// ── 8. Hay up the falls track, on his back ──
 function hay(c) {
   const {s}=c,way=road(trails[7].filter(([x,z])=>x>430 && z>-2020 && z<-1795)),LIMIT=90;
   let load=null,lean=0,rate=0,t=0,done=false,yaw=0;
-  return {id:'hay',view:1.15,n:7,name:'Six Mouths',sub:'Get Dale’s hay up to the falls. Steady hands: it slides when he turns hard or hurries.',at:[438,-1800,14],facing:-.8,
+  return {id:'hay',view:1.15,n:8,name:'Six Mouths',sub:'Get Dale’s hay up to the falls. Steady hands: it slides when he turns hard or hurries.',at:[438,-1800,14],facing:-.8,
     lead:'Dale takes hay to Juniper every morning. Meet his truck at the bottom of the falls track.',
     talk:{who:'dale',name:'Dale, on the phone',lines:[
       'It’s Dale. Every morning I take hay up to the falls, for Juniper and the five wild horses she’s living with.',
@@ -370,4 +371,4 @@ function hay(c) {
     win:()=>`${round(LIMIT-t)} seconds to spare. Six sets of hoofprints go in behind the waterfall. One of them is Juniper’s.`};
 }
 
-export const chapters=c=>[varga(c),Object.assign(flyers(c),{facing:-.61,view:1.3}),course(c),tail(c),storm(c),hay(c)];
+export const chapters=c=>[varga(c),Object.assign(flyers(c),{facing:-.61,view:1.3}),course(c),sheep(c),tail(c),storm(c),hay(c)];

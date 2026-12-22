@@ -20,7 +20,8 @@ const PLAN=[
   'flyers',
   ['orchard','Lily made a flyer about Juniper. There is one on the orchard gate.',()=>read('flyer')],
   'course',
-  ['homestead','Earl, the neighbour, writes down the weather at the north well. See what he wrote for 14 November, the night Juniper got out.',()=>read('earl-log')],
+  'sheep',
+  ['homestead','Earl has left his weather book out at the north well. See what he wrote for 14 November, the night Juniper got out.',()=>read('earl-log')],
   'tail',
   ['meadow','Juniper has worn a ring in the grass of the Wildflower Meadow. Look at the stone on its edge.',()=>read('letter-meadow')],
   ['lake','Walt wrote letters to his wife, Martha, after she died, and hid them round the valley. Look along the pier at Juniper Lake.',()=>read('letter-pier')],
@@ -49,7 +50,7 @@ function printMap() {
   return new T.CanvasTexture(c);
 }
 
-export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,daylight,create,pose,place,gait,gus,wrecks,rain,behind,jump,cue,load,splash,headset=()=>{}}) {
+export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,daylight,create,pose,place,gait,gus,wrecks,rain,behind,jump,cue,load,splash,sites,say:aloud=()=>{},headset=()=>{}}) {
   const s=horse.state,host=film.host,el=(tag,id,html='')=>{const e=document.createElement(tag);e.id=id;e.innerHTML=html;e.hidden=true;host.append(e);return e;};
   const goal=el('div','goal','<b></b><p></p>'),pin=el('div','pin','<i></i><span></span>'),banner=el('div','banner','<small></small><h2></h2><p></p>');
   const clockEl=el('div','clock','<b></b><small></small>'),meterEl=el('div','meter','<b></b><i><u></u></i>');
@@ -213,14 +214,14 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
     const v=Math.floor(max(0,t)*10)/10;clockEl.firstChild.textContent=`${v/60|0}:${(v%60).toFixed(1).padStart(4,'0')}`;
     clockEl.lastChild.textContent=par?`Dale ${par}`:'';clockEl.classList.toggle('late',!!par && t>par);
   }
-  function meter(label,v=null) {
+  function meter(label,v=null,good=false) {
     meterEl.hidden=v===null;if(v===null)return;
-    meterEl.firstChild.textContent=label;meterEl.lastChild.firstChild.style.transform=`scaleX(${v})`;meterEl.classList.toggle('hot',v>.6);
+    meterEl.firstChild.textContent=label;meterEl.lastChild.firstChild.style.transform=`scaleX(${v})`;meterEl.classList.toggle('hot',!good && v>.6);
   }
   const point=to=>{target=to;if(to && (tick-=1/60)<0){tick=1;minimap.mark(to);}};
   const withers=new T.Vector3();
   const morning=gusScene({film,scene,create,pose,horse,dog,daylight,gus,place,gait,sound,cue,load,ground,splash,step(f){lead=f;}});
-  const list=chapters({s,morning,scene,camera,film,sound,daylight,dog,create,pose,place,gait,gus,rain,jump,aim,card,clock,meter,point,converse,scenePlay,
+  const list=chapters({s,morning,scene,camera,film,sound,daylight,dog,create,pose,place,gait,gus,rain,jump,sites,say:aloud,aim,card,clock,meter,point,converse,scenePlay,
     back(){(horse.B.ribs ?? horse.group).getWorldPosition(withers);withers.y=max(withers.y,ground(s.x,s.z)+1)+.24;return withers;},
     spook(){s.v*=.5;}});
   let was=[0,0],cur=null,start=null,tries=0,spent=0,ending=false,offered=null;
@@ -293,10 +294,10 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
     const m=story2.mare;offered=null;
     if(story2.ending){target=null;goal.hidden=true;minimap.mark(null);return;}
     if(m.where==='following') {
-      if(!('home' in done())){done().home=0;saveStory();card('Mission 8','Bring Her Home','At a walk. She tires, and she won’t be hurried.',4.6);}
+      if(!('home' in done())){done().home=0;saveStory();card('Mission 9','Bring Her Home','At a walk. She tires, and she won’t be hurried.',4.6);}
       return aim('Bring Her Home','She’s following. Take her home, at a walk.'+(s.z>-2034 && hypot(s.x-3,s.z+36)>170?' It’s a long way: the yellow button skips ahead to the farm.':''),[3.25,-36,14]);
     }
-    if(m.where==='barn' && done().home===0){done().home=1;saveStory();card('Mission 8 complete','Bring Her Home','She went to her own stall without being shown.',5.2);}
+    if(m.where==='barn' && done().home===0){done().home=1;saveStory();card('Mission 9 complete','Bring Her Home','She went to her own stall without being shown.',5.2);}
     if(m.where==='barn')return aim('Juniper','She’s in her stall. First light is at six.',null);
     if(m.met) {
       // Left behind, she goes back to the others, and they are only in the hollow from four in the afternoon until six.
@@ -364,7 +365,7 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
       const out=cur.tick(dt);
       if(out==='win')finish(cur);else if(out?.fail)finish(cur,out);
     } else if(!ending) {
-      if((tick-=dt)<0){tick=.5;leads();}
+      if((tick-=dt)<0){tick=.5;leads();for(const q of list)q.tend?.(offered===q,done()[q.id]);}
       offer();
     }
   }
