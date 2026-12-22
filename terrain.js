@@ -165,6 +165,7 @@ export function surfaceShader(mat,shade) {
     sh.uniforms.shade={value:shade.texture};
     sh.uniforms.shadeOn=shade.enabled;
     sh.uniforms.shadeDepth=shade.strength;
+    sh.uniforms.rake=shade.rake;
     sh.uniforms.localGrid={value:shade.grid.texture};
     sh.uniforms.rider={value:shade.grid.center};
     sh.uniforms.gridOrigin={value:shade.grid.origin};
@@ -199,7 +200,7 @@ export function surfaceShader(mat,shade) {
         transformed.y=mix(transformed.y,levels.w,smoothstep(280.,376.,range));
       #endif
       #include <project_vertex>`);
-    sh.fragmentShader=`varying vec2 fieldXZ; uniform sampler2D shade; uniform bool shadeOn; uniform float shadeDepth;
+    sh.fragmentShader=`varying vec2 fieldXZ; uniform sampler2D shade; uniform bool shadeOn; uniform float shadeDepth,rake;
       float grain(vec2 p) {
         vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);
       }
@@ -240,7 +241,19 @@ export function surfaceShader(mat,shade) {
       #endif
       vec2 fieldUV=fieldXZ/vec2(128.,96.)+.5;
       if(shadeOn && max(abs(fieldUV.x-.5),abs(fieldUV.y-.5))<.5)
-        diffuseColor.rgb*=mix(1.,texture2D(shade,fieldUV).r,shadeDepth);`);
+        diffuseColor.rgb*=mix(1.,texture2D(shade,fieldUV).r,shadeDepth);`)
+    // A low sun skims flat ground but strikes standing grass full on, and shines through it
+    // toward the viewer. directLight still holds the sun or moon, with its shadow.
+    .replace('#include <lights_fragment_begin>',`
+      #include <lights_fragment_begin>
+      #if NUM_DIR_LIGHTS > 0
+        float into=max(0.,-dot(geometryViewDir,directLight.direction));
+        float skim=rake*(1.-saturate(dot(geometryNormal,directLight.direction)));
+        #ifdef USE_MAP
+          skim*=1.-.8*crag;
+        #endif
+        reflectedLight.directDiffuse+=directLight.color*BRDF_Lambert(diffuseColor.rgb)*skim*(.17+.6*into*into*into);
+      #endif`);
     // Extend aerial perspective on high ground so the actual relief reads through the haze.
     if(mat.map) sh.fragmentShader=sh.fragmentShader.replace('#include <fog_fragment>',`
       float veil=1.-exp(-.00127*max(0.,vFogDepth-30.));
@@ -255,7 +268,7 @@ export function water(scene) {
   // world space so ripples slide across the image as the horse moves.
   const reflection=new T.WebGLRenderTarget(640,384);
   const reflected=new T.PerspectiveCamera(),aim=new T.Vector3(),matrix=new T.Matrix4();
-  const strength={value:0};
+  const strength={value:0},rake={value:0},sunSky={value:new T.Color()},farSky={value:new T.Color()},toward={value:new T.Vector2(1,0)},behind=new T.Color();
   const mat=new T.MeshLambertMaterial({color:0x24595c});
   function mirror(renderer,camera,x,z) {
     const d=bank(x,z);
@@ -266,12 +279,14 @@ export function water(scene) {
     reflected.updateProjectionMatrix();
     reflected.position.y=-2-camera.position.y;
     camera.getWorldDirection(aim); aim.y*=-1;
+    const facing=.5+.5*(aim.x*toward.value.x+aim.z*toward.value.y)/(Math.hypot(aim.x,aim.z)||1);
     reflected.lookAt(aim.add(reflected.position));
     reflected.updateMatrixWorld();
     matrix.multiplyMatrices(reflected.projectionMatrix,reflected.matrixWorldInverse);
     const old=renderer.getRenderTarget(), background=scene.background,shadow=renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate=false;
-    scene.background=sky.value;
+    behind.copy(farSky.value).lerp(sunSky.value,facing*facing);
+    scene.background=behind.lerpColors(sky.value,behind,Math.min(1,1.6*rake.value));
     renderer.setRenderTarget(reflection);
     renderer.render(scene,reflected);
     renderer.setRenderTarget(old);
@@ -280,7 +295,7 @@ export function water(scene) {
     return renderer.info.render.calls;
   }
   mat.onBeforeCompile=sh=>{
-    Object.assign(sh.uniforms,{waterTime:clock,skyLight:sky,mirrorMatrix:{value:matrix},
+    Object.assign(sh.uniforms,{rake,sunSky,farSky,toward,waterTime:clock,skyLight:sky,mirrorMatrix:{value:matrix},
       reflectedView:{value:reflection.texture},bankStrength:strength});
     sh.vertexShader='varying vec2 waterXZ; varying vec4 projected; uniform mat4 mirrorMatrix;\n'+
       sh.vertexShader.replace('#include <begin_vertex>',`
@@ -289,7 +304,7 @@ export function water(scene) {
         projected=mirrorMatrix*modelMatrix*vec4(position,1.);`);
     sh.fragmentShader=`varying vec2 waterXZ; varying vec4 projected;
       uniform sampler2D reflectedView;
-      uniform float waterTime,bankStrength; uniform vec3 skyLight;
+      uniform float waterTime,bankStrength; uniform vec3 skyLight,sunSky,farSky; uniform vec2 toward; uniform float rake;
       float wave(vec2 v){
         vec3 a=fract(v.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);
       }
@@ -305,9 +320,19 @@ export function water(scene) {
       float fresnel=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
       vec2 uv=.5+.5*projected.xy/projected.w;
       vec3 bankView=texture2D(reflectedView,uv+vec2(.008,.044)*r).rgb;
-      vec3 reflected=mix(skyLight*vec3(.42,.63,.76),bankView*vec3(.73,.92,.98),bankStrength*(1.-smoothstep(46.,125.,length(vViewPosition))));
+      // With a low light the far water takes the sky it faces, and the sun or moon lays a broken path across it.
+      vec3 look=(vec4(vViewPosition,0.)*viewMatrix).xyz;
+      float facing=.5-.5*dot(normalize(look.xz),toward);
+      vec3 skyward=mix(skyLight*vec3(.42,.63,.76),mix(farSky,sunSky,facing*facing)*vec3(.8,.88,.97),min(1.,1.6*rake));
+      vec3 reflected=mix(skyward,bankView*vec3(.73,.92,.98),bankStrength*(1.-smoothstep(46.,125.,length(vViewPosition))));
       outgoingLight=mix(outgoingLight,reflected,.22+.53*fresnel+.11*r);
       outgoingLight+=skyLight*(.44*smoothstep(.41,.67,r));
+      #if NUM_DIR_LIGHTS > 0
+        float chop=ripple(p*vec2(3.1,2.3)-vec2(.3,.6)*t)-.5;
+        vec3 crest=normalize((viewMatrix*vec4(.34*chop,1.,.3*r,0.)).xyz);
+        float glint=pow(max(0.,dot(crest,normalize(directLight.direction+geometryViewDir))),260.);
+        outgoingLight+=directLight.color*glint*min(1.,2.5*rake)*.85*smoothstep(3.,40.,length(vViewPosition));
+      #endif
       vec2 pool=p-vec2(485.,-2025.);
       if(dot(pool,pool)<900.) {
         float l=length(vec2(max(abs(pool.x)-6.,0.),pool.y));
@@ -329,5 +354,9 @@ export function water(scene) {
   lake.receiveShadow=true;scene.add(lake);
   const river=new T.Mesh(new T.PlaneGeometry(400,3300),mat);
   river.rotation.x=-Math.PI/2;river.position.set(-1490,-35,-1150);scene.add(river);
-  return {clock,mirror,time(now){sky.value.copy(now.horizonFar).lerp(now.horizonSun,.35);}};
+  return {clock,mirror,time(now){
+    sky.value.copy(now.horizonFar).lerp(now.sunward,.35);
+    sunSky.value.copy(now.sunward);farSky.value.copy(now.horizonFar);
+    toward.value.copy(now.toward);rake.value=now.rake;
+  }};
 }

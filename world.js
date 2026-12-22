@@ -423,9 +423,18 @@ export function buildField(scene, random, sunDir) {
     burst.start=t;burst.g.position.set(p.x,-.98,p.z);
   }
   const stats={reflectionCalls:0};
-  let fieldRenderer,atFarm=true;
+  let fieldRenderer,palette,atFarm=true;
   function update(camera,x,z,quality,shadow,t,target,examining) {
     atFarm=Math.abs(x)<108 && Math.abs(z)<92;
+    if(palette) {
+      palette.canopy=valley.forest(x,z);
+      // Haze takes the colour of the sky you are facing: warm into a low sun, cool away from it.
+      camera.getWorldDirection(eye);
+      const facing=.5+.5*(eye.x*palette.toward.x+eye.z*palette.toward.y)/(Math.hypot(eye.x,eye.z)||1);
+      scene.fog.color.copy(palette.hazeFar).lerp(palette.hazeSun,facing*facing);
+    }
+    // One lamp serves the barn aisle and the mill porch, whichever is near: a second would cost every material.
+    if(Math.abs(z+560)<230)light.position.set(-5.4,3.3,-548.2);else light.position.set(-9,3.1,-27.5);
     stops.update(x,z,t);
     skyline(x,z,stops.sites);
     woods.update(x,z,t,camera.position);
@@ -478,8 +487,10 @@ export function buildField(scene, random, sunDir) {
     stream.time(now);
     fieldRenderer=now.renderer;
     shade.strength.value=now.shade;
+    shade.rake.value=now.rake;
+    palette=now;
     if(atFarm)shade.cast(now.renderer,now.light);
-    light.intensity=38*now.lamps;
+    light.intensity=70*now.lamps;
     panes.visible=now.lamps>0;
     glass.color.copy(dark).lerp(warm,now.lamps);
   }
@@ -533,7 +544,7 @@ function shadeMap(fixtures, broken, repaired, halfX=64, halfZ=48, elevation=null
     renderer.render(stage,camera);
     renderer.setRenderTarget(screen);
   }
-  return {texture:target.texture,enabled:{value:true},strength:{value:1},cast};
+  return {texture:target.texture,enabled:{value:true},strength:{value:1},rake:{value:0},cast};
 }
 
 export function receiveShade(mat, map) {

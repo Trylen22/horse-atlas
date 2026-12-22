@@ -3,7 +3,6 @@ import * as T from 'three';
 // Time of day as a fraction: 0 midnight, .25 sunrise, .5 noon, .75 sunset.
 // MORNING puts the sun exactly where the fixed light used to be (30° up).
 export const MORNING = .3494;
-const DAY = 360;                      // seconds for a full day at 1×
 const KEY = 'horseAtlasDayNight';
 const deg = Math.PI/180, tau = 2*Math.PI;
 const clamp = (x,a,b) => Math.min(b,Math.max(a,x));
@@ -11,6 +10,37 @@ const lerp = (a,b,t) => a+(b-a)*t;
 const add = (to,c,k) => { to.r += c.r*k; to.g += c.g*k; to.b += c.b*k; return to; };
 // Also runs downhill: ramp(4,-2,x) is 0 at 4 and 1 at -2.
 const ramp = (a,b,x) => { const t = clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); };
+
+// How long an hour of the day lasts, in real seconds at 1×. Light changes fastest around sunrise
+// and sunset, so those hours run at about a third of the speed of night and half that of midday.
+// Only the rate varies: t still passes through every value, in order.
+const NIGHT = 25, MIDDAY = 38, TWILIGHT = 75;
+export function hourLength(t) {
+  const h = 24*t;
+  const dawn = ramp(4.4,5.4,h)*ramp(7.9,6.9,h), dusk = ramp(15.9,17,h)*ramp(20,19,h);
+  return lerp(lerp(NIGHT,MIDDAY,ramp(5.4,7,h)*ramp(19,17.5,h)),TWILIGHT,Math.max(dawn,dusk));
+}
+
+// A colour grade inside the tone curve, so it costs no extra pass. In dim light the eye loses
+// colour, greens and reds first, and shadows take the sky's colour; anything bright keeps its own.
+// rgb: what the shadows lean toward, w: how far. All zero (any material that lacks the uniform, and
+// other renderers, which use plain ACES) leaves the picture alone. A plain object: three clones
+// vectors for each material but shares this one.
+const grade = { x: 1, y: 1, z: 1, w: 0 };
+{
+  const pars = 'vec3 CustomToneMapping( vec3 color ) { return color; }';
+  if (!T.ShaderChunk.tonemapping_pars_fragment.includes(pars)) throw new Error('Tone mapping chunk changed: update daynight.js');
+  T.ShaderChunk.tonemapping_pars_fragment = T.ShaderChunk.tonemapping_pars_fragment.replace(pars,`
+    uniform vec4 grade;
+    vec3 CustomToneMapping( vec3 color ) {
+      color = ACESFilmicToneMapping( color );
+      float l = dot( color, vec3( .2126, .7152, .0722 ) );
+      return mix( color, l*grade.rgb, grade.w*
+        ( 1. - smoothstep( .06, .5, l ) )*( 1. - smoothstep( .12, .34, color.r - color.b ) ) );
+    }`);
+  for (const lib of Object.values(T.ShaderLib))
+    if (lib.fragmentShader.includes('<tonemapping_fragment>')) lib.uniforms.grade = { value: grade };
+}
 
 // The Preetham model from three's Sky.js, evaluated for single directions, and the
 // renderer's ACES curve. The dome draws the sky; this predicts the colour it will put
@@ -77,6 +107,7 @@ function lift(out, from, least) {
    sunDir is the shared direction of the one shadow-casting light: the sun by day,
    the moon at night. It is swapped while the light is dark, so nothing pops. */
 export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
+  renderer.toneMapping = T.CustomToneMapping;
   const model = skyModel(renderer), exposure = renderer.toneMappingExposure;
   const east = new T.Vector3(-.24,0,.97).normalize(), south = new T.Vector3(-.97,0,-.24).normalize();
   const moonEast = new T.Vector3(.2,0,.98).normalize(), moonSouth = new T.Vector3(-.98,0,.2).normalize();
@@ -84,9 +115,10 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
   const a3 = [0,0,0], b3 = [0,0,0], c3 = [0,0,0], sunRGB = [0,0,0];
   const col = (r,g,b) => new T.Color().setRGB(r,g,b);
   const P = {   // linear colours
-    hemiDay: new T.Color(0xc4d8f0), hemiDusk: col(1,.72,.5), hemiNight: new T.Color(0x93a7d6),
+    hemiDay: new T.Color(0xc4d8f0), hemiDusk: col(.62,.62,.86), hemiBlue: col(.50,.60,1), hemiNight: new T.Color(0x93a7d6),
     soilDay: new T.Color(0x5d7038), soilNight: new T.Color(0x2b3a4a),
-    moonLight: col(.60,.73,1), moonFace: col(1,.96,.86),
+    moonLight: col(.62,.76,1), afterglow: col(1,.68,.62),
+    ember: col(1.25,.42,.09), rose: col(.62,.26,.30), moonFace: col(1,.96,.86),
     blueZenith: col(.035,.075,.21), blueHorizon: col(.13,.17,.30),
     deepZenith: col(.016,.028,.075), deepHorizon: col(.040,.058,.115),
   };
@@ -98,7 +130,12 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
     day: 1, golden: 0, night: 0,          // 0..1: daylight on the ground, low warm sun, night proper
     lamps: 0,                             // 0..1: lights that come on at dusk
     light: sunDir, lightPower: 0, moonlit: false, shade: 1,   // the shadow light, and how dark its shadows are
+    lightColor: sun.color,
     sun: sunAt, moon: moonAt, toward: new T.Vector2(1,0),     // true directions; sun's compass heading
+    rake: 0,                              // 0..1: how much a low light rakes through grass and crowns; 0 in the morning
+    canopy: 0, cover: 0,                  // 0..1: tree cover over the rider: set by the map, and as the eye has adjusted to it
+    hazeSun: new T.Color(), hazeFar: new T.Color(),   // fog toward and away from the sun, for materials that mix it after the sRGB curve
+    sunward: new T.Color(),                                   // shown sky behind the hills right under the sun
     horizonSun: new T.Color(), horizonFar: new T.Color(),     // shown sky behind the hills, toward and away from the sun
     ambient: new T.Color(), ambientMorning: new T.Color(),    // shown mid-grey under the current light, and at MORNING
     cloudLit: new T.Color(), cloudShade: new T.Color(), cloudGlow: new T.Color(), drift: new T.Vector2()
@@ -108,22 +145,33 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
   const state = { t: MORNING, playing: true, speed: 1, reach: 3.6, elevation: 0, night: 0, moonlit: false };
   let minute = -1, touched = false, hold = 0;
 
-  // Direct sunlight after its path through the air: redder and weaker toward the horizon.
+  // Direct sunlight after its path through the air: warmer and weaker toward the horizon. The true
+  // path grows without limit and leaves only deep red, which turns green ground to mud, so past
+  // the light of a 19° sun it levels off at amber.
   function sunlight(elevation) {
     const e = Math.max(elevation,0);
-    const mass = 1/(Math.sin(e*deg)+.15*Math.pow(e+3.885,-1.253));
+    let mass = 1/(Math.sin(e*deg)+.15*Math.pow(e+3.885,-1.253));
+    if (mass > 3) mass = 3+5*(1-Math.exp((3-mass)/7.5));
     sunRGB[0] = 1; sunRGB[1] = Math.exp(-.08*mass); sunRGB[2] = Math.exp(-.22*mass);
     return 5.2*Math.exp(-.05*mass)/.905;
+  }
+  // The same bands as twilight() in landscape.js.
+  function twilight(y, facing) {
+    const f = .5+.5*facing;
+    return [Math.exp(-8*y)*f*f*f, Math.exp(-(((y-.17)/.15)**2))*(.3+.7*f)];
   }
   function horizon(azimuthX, azimuthZ, out) {   // sky just above the hills, before tone mapping
     const y = .06, k = Math.sqrt(1-y*y);
     const s = sky.sunPosition.value;
     model.air(y, azimuthX*k*s.x+y*s.y+azimuthZ*k*s.z, out);
-    const d = sky.daylight.value, n = 1-Math.exp(-4*y), w = Math.exp(-2*y), warm = sky.warm.value;
-    out[0] *= lerp(1,warm.r,w); out[1] *= lerp(1,warm.g,w); out[2] *= lerp(1,warm.b,w);
-    out[0] = out[0]*d+lerp(sky.nightHorizon.value.r,sky.nightZenith.value.r,n);
-    out[1] = out[1]*d+lerp(sky.nightHorizon.value.g,sky.nightZenith.value.g,n);
-    out[2] = out[2]*d+lerp(sky.nightHorizon.value.b,sky.nightZenith.value.b,n);
+    const d = sky.daylight.value, n = 1-Math.exp(-4*y), warm = sky.warm.value;
+    const f = .5+.5*(azimuthX*now.toward.x+azimuthZ*now.toward.y), low = (1-warm.b)/.68;
+    const w = Math.exp(-lerp(.7,2,f)*y);
+    out[0] *= lerp(1,lerp(1-.26*low,1,f*f),w); out[1] *= lerp(1,lerp(1-.24*low,warm.g,f*f),w);
+    out[2] *= lerp(1,lerp(1+.1*low,warm.b,f*f),w);
+    const [ember,rose] = twilight(y,azimuthX*now.toward.x+azimuthZ*now.toward.y);
+    for (const [i,c] of ['r','g','b'].entries())
+      out[i] = out[i]*d+lerp(sky.nightHorizon.value[c],sky.nightZenith.value[c],n)+ember*sky.ember.value[c]+rose*sky.rose.value[c];
     return out;
   }
 
@@ -133,6 +181,8 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
     return model.display(a3,out);
   }
 
+  const encode = c => Math.pow(Math.max(c,0),1/2.2);
+  let morningHaze = null;
   function apply() {
     const t = state.t, hour = tau*(t-.25);
     orbit(sunAt, hour, east, south, 32*deg);
@@ -140,7 +190,7 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
     const el = Math.asin(sunAt.y)/deg, moonEl = Math.asin(moonAt.y)/deg;
     const day = ramp(-6,12,el);              // daylight reaching the ground
     const golden = ramp(26,3,el);            // long warm light near the horizon
-    const low = ramp(13,1.5,el);
+    const low = ramp(17,2,el);
     const dark = ramp(-3,-11,el);            // night proper
     const moonUp = ramp(0,9,moonEl);
     state.elevation = el; state.night = dark;
@@ -148,52 +198,76 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
 
     // Sky: hazier, more scattering near the horizon; the scattering dies out by nautical dusk.
     // The eye opens up as the light goes: without it dusk reads darker than moonlight.
-    renderer.toneMappingExposure = exposure*(1+.12*ramp(14,2,el)+.22*ramp(1,-6,el));
-    const turbidity = lerp(2,8.5,golden), rayleigh = lerp(2.8,3,golden), mie = lerp(.004,.0055,golden), G = .8;
+    // It opens up under trees as well, by day.
+    const cover = now.cover;
+    renderer.toneMappingExposure = exposure*(1+.12*ramp(14,2,el)+.22*ramp(1,-6,el))*(1+.2*cover*day);
+    const turbidity = lerp(2,4.2,golden), rayleigh = lerp(2.8,3,golden), mie = lerp(.004,.0045,golden), G = .8;
     lift(sky.sunPosition.value, sunAt, Math.sin(-1.5*deg));
     sky.turbidity.value = turbidity; sky.rayleigh.value = rayleigh;
     sky.mieCoefficient.value = mie; sky.mieDirectionalG.value = G;
-    sky.daylight.value = ramp(-10,-1.5,el);
+    sky.daylight.value = ramp(-10,-1.5,el)*(1-.5*ramp(15,0,el));   // the high sky deepens before the horizon does
     // Preetham's low sun stays pale once tone mapped: redden the air near the horizon, as ozone and dust do.
-    sky.warm.value.setRGB(lerp(1,.92,low),lerp(1,.6,low),lerp(1,.3,low));
+    sky.warm.value.setRGB(1,lerp(1,.62,low),lerp(1,.32,low));
     model.set(sky.sunPosition.value.y, turbidity, rayleigh, mie, G);
     const below = ramp(1.5,-5,el), deep = ramp(-4,-13,el), glow = below*(1+.35*moonUp*dark);
     sky.nightZenith.value.copy(P.blueZenith).lerp(P.deepZenith,deep).multiplyScalar(glow);
     sky.nightHorizon.value.copy(P.blueHorizon).lerp(P.deepHorizon,deep).multiplyScalar(glow);
+    const glowing = ramp(16,2,el)*ramp(-11,-2,el);
+    sky.ember.value.copy(P.ember).multiplyScalar(.62*glowing);
+    sky.rose.value.copy(P.rose).multiplyScalar(.24*ramp(7,-1,el)*ramp(-10,-3,el));
+    const az = Math.hypot(sunAt.x,sunAt.z) || 1, sx = sunAt.x/az, sz = sunAt.z/az;
+    now.toward.set(sx,sz); sky.toward.value.copy(now.toward);
     sky.stars.value = 2.2*ramp(-4,-12,el);
     sky.moonDir.value.copy(moonAt);
     sky.moon.value.copy(P.moonFace).multiplyScalar(ramp(-3,3,moonEl)*ramp(3,-5,el));
     now.drift.set(2*t,t);                    // whole turns of a cloud field per day: no seam at midnight
 
-    // The one directional light.
-    const moonlit = el < -3.5;
-    const sunPower = sunlight(el)*ramp(-3,2.5,el), moonPower = .95*moonUp*ramp(-4,-10,el);
-    lift(sunDir, moonlit ? moonAt : sunAt, Math.sin(6*deg));
+    // The one directional light: the sun, then the afterglow over the hills it set behind, then the moon.
+    const moonlit = el < -7;
+    const direct = ramp(-2,3,el), glowPower = 1.2*ramp(-7,-1.5,el)*(1-direct), moonPower = 2.1*moonUp*ramp(-7,-12,el);
+    const sunPower = sunlight(el)*direct*(1+.25*golden);
+    lift(sunDir, moonlit ? moonAt : sunAt, Math.sin(8*deg));
     if (moonlit) { sun.color.copy(P.moonLight); sun.intensity = moonPower; }
-    else { sun.color.setRGB(sunRGB[0],sunRGB[1],sunRGB[2]); sun.intensity = sunPower; }
+    else {
+      sun.intensity = sunPower+glowPower;
+      const k = glowPower/Math.max(1e-4,sun.intensity);
+      sun.color.setRGB(sunRGB[0],sunRGB[1],sunRGB[2]).lerp(P.afterglow,k);
+    }
     // Soft moon shadows: a wider map spreads the same texels, and the shadow is lighter.
-    // Both change only at the swap, while the light is dark.
-    sun.shadow.intensity = moonlit ? .8 : 1;
+    // Both change only at the swap, while the light is dark. Under trees the crowns leak light.
+    sun.shadow.intensity = (moonlit ? .86 : 1)*(1-.16*cover);
     state.reach = moonlit ? 8 : 3.6; state.moonlit = moonlit;
     now.moonlit = moonlit; now.lightPower = sun.intensity;
-    now.shade = moonlit ? .55*Math.min(1,moonPower/.6) : Math.min(1,sunPower/2.6);
+    now.shade = moonlit ? .6*Math.min(1,moonPower/1.2) : Math.min(1,sun.intensity/2.6);
+    now.rake = moonlit ? .3*Math.min(1,moonPower) : golden;
 
-    // Sky light and bounce. The night floor keeps a bay horse readable.
-    hemi.color.copy(P.hemiNight).lerp(tmp.copy(P.hemiDay).lerp(P.hemiDusk,golden*.7),day);
+    // Sky light and bounce. With a low sun the shadows are lit by the blue sky, not by the sun,
+    // so they go cool against the warm key. The night floor keeps a bay horse readable.
+    const blue = ramp(1,-7,el);
+    hemi.color.copy(P.hemiDay).lerp(tmp.copy(P.hemiDusk).lerp(P.hemiBlue,blue),golden).lerp(P.hemiNight,dark);
     hemi.groundColor.copy(P.soilNight).lerp(P.soilDay,day);
-    const afterglow = ramp(-13,-4,el)*ramp(9,0,el);   // the sky still lights the ground for a while
-    hemi.intensity = lerp(.74,1.25,day)+.42*afterglow+.8*golden*day;
+    const afterglow = ramp(-16,-5,el)*ramp(9,0,el);   // the sky still lights the ground for a while
+    hemi.intensity = (lerp(.74,1.25,day)+(1+.55*blue)*afterglow+.2*golden*day)*(1+.95*cover*lerp(.75,1,day));
     scene.environmentIntensity = .7*lerp(.22,1,day);
+    const dusk = golden*(1-dark);
+    grade.x = lerp(.93,.80,dark); grade.y = lerp(.95,.98,dark); grade.z = lerp(1.35,1.62,dark);
+    grade.w = .16*dusk*ramp(12,-2,el)+.60*dark;
 
     // Fog and far ground take the horizon's radiance; hills can take its displayed colour.
-    const az = Math.hypot(sunAt.x,sunAt.z) || 1, sx = sunAt.x/az, sz = sunAt.z/az;
     const c = Math.cos(28*deg), s = Math.sin(28*deg);
     horizon(sx*c-sz*s, sx*s+sz*c, a3);       // beside the sun, clear of its glare
     horizon(-sx, -sz, b3);
     fog.setRGB(lerp(b3[0],a3[0],.4),lerp(b3[1],a3[1],.4),lerp(b3[2],a3[2],.4));
-    model.display(a3,c3); now.horizonSun.setRGB(c3[0],c3[1],c3[2]);
+    model.display(a3,c3); now.sunward.setRGB(c3[0],c3[1],c3[2]);
     model.display(b3,c3); now.horizonFar.setRGB(c3[0],c3[1],c3[2]);
-    now.toward.set(sx,sz);
+    now.horizonSun.copy(now.sunward).lerp(now.horizonFar,.7*golden);   // for mist seen from every side
+    // Materials that mix fog after the sRGB curve need an encoded colour, or haze goes dark and
+    // muddy as the light drops. Anchored so that the morning keeps the haze it was painted with.
+    morningHaze ??= tmp.copy(now.horizonFar).lerp(now.sunward,.29).clone();
+    for (const c of ['r','g','b']) {
+      const k = .85*morningHaze[c]/encode(morningHaze[c]), even = lerp(now.horizonFar[c],now.sunward[c],.29);
+      now.hazeSun[c] = k*encode(lerp(even,now.sunward[c],golden)); now.hazeFar[c] = k*encode(lerp(even,now.horizonFar[c],golden));
+    }
 
     // For unlit scenery: the light the ground is getting, as a mid-grey would show it.
     tmp.copy(hemi.color).multiplyScalar(hemi.intensity*.55);
@@ -203,11 +277,11 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
 
     // Clouds keep the sun a little after the ground loses it.
     const high = sunlight(Math.max(el,1.5))*ramp(-8,-.5,el);
-    tmp2.setRGB(sunRGB[0],sunRGB[1],sunRGB[2]);
+    tmp2.setRGB(sunRGB[0],sunRGB[1],sunRGB[2]).lerp(P.afterglow,.75*ramp(5,-2,el));   // lit from below, last
     tmp.copy(hemi.color).multiplyScalar(hemi.intensity*lerp(.3,1,day));
     add(add(now.cloudLit.copy(tmp2).multiplyScalar(.3*high),tmp,.5),P.moonLight,.22*moonPower);
     add(now.cloudShade.copy(tmp2).multiplyScalar(.07*high),tmp,.95);
-    now.cloudGlow.copy(tmp2).multiplyScalar(.16*high*(.4+.6*golden));
+    now.cloudGlow.copy(tmp2).multiplyScalar(.2*high*(.4+.6*golden));
 
     now.lamps = ramp(2,-4.5,el);
     if (view) view.classList.toggle('night', el < -.5);
@@ -260,11 +334,13 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
     addEventListener('pagehide', () => { if (touched) save(); });
   }
 
-  let drawn = -1;
+  let drawn = -1, sheltered = 0;
   state.update = dt => {
-    if (state.playing && performance.now() > hold) state.t = (state.t+dt*state.speed/DAY)%1;
-    if (state.t === drawn) return;
-    drawn = state.t;
+    if (state.playing && performance.now() > hold) state.t = (state.t+dt*state.speed/(24*hourLength(state.t)))%1;
+    // Eyes take a second or two to adjust under trees and out in the open again.
+    now.cover += (now.canopy-now.cover)*(1-Math.exp(-1.4*dt));
+    if (state.t === drawn && Math.abs(now.cover-sheltered) < .004) return;
+    drawn = state.t; sheltered = now.cover;
     apply(); showTime();
   };
   state.set = t => { state.t = ((t%1)+1)%1; state.update(0); };

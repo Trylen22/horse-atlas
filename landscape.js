@@ -34,6 +34,7 @@ function atmosphere(scene, sun, noise) {
     nightZenith:{value:new T.Color(0)},nightHorizon:{value:new T.Color(0)},
     cloudLit:{value:new T.Color(2,1.9,1.6)},cloudShade:{value:new T.Color(1.4,1.4,1.45)},
     cloudGlow:{value:new T.Color(0)},warm:{value:new T.Color(1,1,1)},
+    ember:{value:new T.Color(0)},rose:{value:new T.Color(0)},toward:{value:new T.Vector2(1,0)},
     stars:{value:0},moonDir:{value:new T.Vector3(0,-1,0)},moon:{value:new T.Color(0)}
   });
   uniforms.sunPosition.value.copy(sun);
@@ -42,7 +43,8 @@ function atmosphere(scene, sun, noise) {
     vertexShader:base.vertexShader,
     fragmentShader:base.fragmentShader.replace('void main() {',`
     uniform sampler2D field; uniform vec2 drift; uniform float daylight, stars;
-    uniform vec3 nightZenith, nightHorizon, cloudLit, cloudShade, cloudGlow, warm, moonDir, moon;
+    uniform vec3 nightZenith, nightHorizon, cloudLit, cloudShade, cloudGlow, warm, moonDir, moon, ember, rose;
+    uniform vec2 toward;
     float cell(vec3 p){p=fract(p*.3183099+.1)*17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
     vec3 nightSky(vec3 d){
       // One star at most per cell of a grid on the unit sphere.
@@ -55,9 +57,16 @@ function atmosphere(scene, sun, noise) {
       float seas=.55+.45*smoothstep(.4,.62,texture2D(field,d.xy*2.3+d.zx*1.7).r);
       return stars*glint*hue*(1.-disc)+moon*(1.5*disc*seas+.10*pow(max(0.,m),900.)+.035*pow(max(0.,m),40.));
     }
+    // Sunset bands: embers along the horizon under the sun, rose above them and right around the sky.
+    vec3 twilight(vec3 d,float y){
+      float f=.5+.5*dot(d.xz,toward)/max(.001,length(d.xz)), k=(y-.17)/.15;
+      return ember*exp(-8.*y)*f*f*f+rose*exp(-k*k)*(.3+.7*f);
+    }
     vec3 dayNight(vec3 air,vec3 d,float toSun){
       float y=max(.001,d.y);
-      vec3 sky=air*daylight*mix(vec3(1.),warm,exp(-2.*y))+mix(nightHorizon,nightZenith,1.-exp(-4.*y))+nightSky(d);
+      float f=.5+.5*dot(d.xz,toward)/max(.001,length(d.xz)), low=(1.-warm.b)/.68;
+      vec3 tint=mix(vec3(1.-.26*low,1.-.24*low,1.+.1*low),warm,f*f);   // slate away from the sun
+      vec3 sky=air*daylight*mix(vec3(1.),tint,exp(-mix(.7,2.,f)*y))+mix(nightHorizon,nightZenith,1.-exp(-4.*y))+twilight(d,y)+nightSky(d);
       float n=texture2D(field,.24*d.xz/(y+.055)+drift).r;
       float c=smoothstep(.49,.69,n)*smoothstep(.04,.21,y);
       vec3 cloud=mix(cloudShade,cloudLit,smoothstep(.48,.65,n));
@@ -153,21 +162,56 @@ function ranges(scene,noise) {
   }
   scene.add(mesh);
   const time=now=>{
-    tint.sunHaze.value.copy(now.horizonSun);tint.farHaze.value.copy(now.horizonFar);
+    tint.sunHaze.value.copy(now.sunward);tint.farHaze.value.copy(now.horizonFar);
     tint.toward.value.copy(now.toward);
   };
   time.mesh=mesh;
   return time;
 }
+// Light through the canopy: soft bars standing along the sun, only under trees. The bars sit on a
+// repeating patch of world, so they stay put while the rider passes, and fade before they wrap.
+function shafts(scene) {
+  const count=30,patch=56,g=new T.InstancedBufferGeometry(),quad=new T.PlaneGeometry(1,1);
+  g.setIndex(quad.index);g.setAttribute('position',quad.attributes.position);
+  const seeds=new Float32Array(count*4);
+  for(let i=0;i<count*4;i++)seeds[i]=(Math.sin(i*127.1+3.7)*43758.5453%1+1)%1;
+  g.setAttribute('seed',new T.InstancedBufferAttribute(seeds,4));g.instanceCount=count;
+  const uniforms={light:{value:new T.Vector3(0,1,0)},glow:{value:new T.Color()}};
+  const mesh=new T.Mesh(g,new T.ShaderMaterial({
+    uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
+    vertexShader:`attribute vec4 seed; uniform vec3 light; varying vec2 at; varying float strength;
+    void main() {
+      vec2 p=mod(seed.xy*${patch}.-cameraPosition.xz+${patch/2}.,${patch}.)-${patch/2}.;
+      vec3 root=cameraPosition+vec3(p.x,-3.,p.y),eye=normalize(-vec3(p.x,2.,p.y));
+      vec3 across=normalize(cross(light,eye));
+      at=vec2(position.x*2.,position.y+.5);
+      float away=length(p),into=max(0.,-dot(eye,light));
+      strength=smoothstep(5.,12.,away)*(1.-smoothstep(${patch/2-7}.,${patch/2}.,away))*(.45+.55*seed.w)*(.3+.9*into*into);
+      gl_Position=projectionMatrix*viewMatrix*vec4(root+light*(at.y*34.-16.)+across*position.x*(.7+2.1*seed.z),1.);
+    }`,
+    fragmentShader:`uniform vec3 glow; varying vec2 at; varying float strength;
+    void main() {
+      float side=1.-at.x*at.x;
+      gl_FragColor=vec4(glow*(strength*side*side*smoothstep(0.,.42,at.y)*(1.-smoothstep(.5,1.,at.y))),1.);
+    }`}));
+  mesh.frustumCulled=false;mesh.renderOrder=110;mesh.visible=false;
+  scene.add(mesh);
+  return now=>{
+    const k=Math.max(0,now.cover-.3)/.7*Math.min(1,now.lightPower/3)*(now.moonlit ? .5 : 1);
+    mesh.visible=k>.02;
+    uniforms.light.value.copy(now.light);
+    uniforms.glow.value.copy(now.lightColor).multiplyScalar(.62*k);
+  };
+}
 export function landscape(scene,sun,noise) {
   const dome=atmosphere(scene,sun,noise);
-  const ridge=ranges(scene,noise);
+  const ridge=ranges(scene,noise),bars=shafts(scene);
 
   function update(camera) {
     dome.position.copy(camera.position);
     ridge.mesh.position.copy(camera.position);
   }
   update.sky=dome.material.uniforms;
-  update.time=now=>{ dome.time(now); ridge(now); };
+  update.time=now=>{ dome.time(now); ridge(now); bars(now); };
   return update;
 }
