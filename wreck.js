@@ -78,7 +78,7 @@ const DUST = new T.ShaderMaterial({
   transparent: true, depthWrite: false, uniforms: { tint: { value: new T.Color(0xb7a27c) } },
   vertexShader: `varying vec2 q; varying float o;
     void main(){ q=uv*2.-1.; float s=length(modelMatrix[0].xyz);
-      o=s<.001?0.:.5*clamp(1.-(s-.5)/2.2,0.,1.);
+      o=s<.001?0.:.36*clamp(1.-(s-.5)/2.2,0.,1.);
       vec4 e=modelViewMatrix*vec4(0,0,0,1); e.xy+=position.xy*s; gl_Position=projectionMatrix*e; }`,
   fragmentShader: `uniform vec3 tint; varying vec2 q; varying float o;
     void main(){ float f=max(0.,1.-dot(q,q)); gl_FragColor=vec4(tint,o*f*f);
@@ -89,7 +89,7 @@ const DUST = new T.ShaderMaterial({
 
 export function createWrecks(o) {
   const { scene, region, rec, camera, controls, sound, bills, wall, night } = o;
-  const api = { onPeak: null, onGrave: null, active: false, state: null, skip, begin, update, touchdown, landingDip, frameReplay, release, soft, last: null };
+  const api = { onPeak: null, onGrave: null, active: false, state: null, skip, begin, update, touchdown, landingDip, frameReplay, release, soft, slow, jolt, last: null };
   const ground = (x, z) => region ? region.height(x, z) : 0;
   let pools = null;
 
@@ -216,6 +216,17 @@ export function createWrecks(o) {
     }
   }
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  // The blow itself: time all but stops for a few frames, then the camera takes the shock.
+  let stop = 1, shock = 0, shockAge = 9;
+  function slow(rdt) { stop += rdt; return stop < .11 ? .12 : 1; }
+  function jolt(rdt, camera) {
+    shockAge += rdt;
+    if (reduced.matches || shockAge > .7) return;
+    const k = shock * Math.exp(-7 * shockAge), t = shockAge;
+    camera.position.y += k * Math.sin(61 * t); camera.position.x += .7 * k * Math.sin(47 * t + 1); camera.position.z += .7 * k * Math.sin(53 * t + 2);
+    camera.rotateZ(.16 * k * Math.sin(38 * t));
+  }
+  function blow(k) { if (k * .16 > shock * Math.exp(-7 * shockAge)) { shock = .16 * k; shockAge = 0; } }
   let dip = 0, age = 1;
   function kick(speed) {
     if (speed < 3 || reduced.matches || age < .23) return;
@@ -296,7 +307,12 @@ export function createWrecks(o) {
       mill, millPart, jump: !!box[5], night: night(), impact: impact.speed, deform: '', injuries: [], t: 0, snap: 0,
       fall: box.drop || 0, trough: !!(box.drop && o.trough?.(cx, cz)) };
     api.active = api.state.phase === 'down';
-    if (api.active) { d.hold = true; rec.REC.hold = true; sound('grunt', .8, .82); }
+    if (api.active) {
+      d.hold = true; rec.REC.hold = true; sound('grunt', .8, .82);
+      const k = .45 + .55 * d.violence;
+      if (!reduced.matches && d.violence > .25) stop = 0;
+      blow(k); sound('thud_b', k, .58); sound('land', k, .62);
+    }
     else sound('grunt', .35, 1.1);
   }
 
@@ -313,6 +329,7 @@ export function createWrecks(o) {
       if (hit.ground && s.phase === 'down') {
         const p = world(A, hit.p, _v), k = Math.min(1,hit.dv/9);
         kick(hit.dv);
+        if (hit.dv > 3.5 && /^(body|chest|hips|loin|up|side|opposite)$/.test(hit.name)) blow(.7 * k);
         if (soft(p)) {
           if (hit.dv > 3.5) dust(p,k);
           if (/hoof[LR]$/.test(hit.name)) scuff(A,p,k);
@@ -333,8 +350,16 @@ export function createWrecks(o) {
       if (r >= 3 && /[LR]$/.test(i.part) && i.kind !== 'open fracture') markCoat(A, hit.node, hit.n, .15, .11, 'rash');
       if (i.kind === 'open fracture') { spray(A, hit, 14, 3.2); markCoat(A, hit.node, hit.n, .09, .2, 'smear'); s.pool = hit.node; }
       // Hair and blood on a wall; fence rails and posts are too thin to carry a mark.
-      if (!hit.ground && hit.box && hit.dv > 6 && (hit.box[4] ?? Infinity) === Infinity && !hit.box.perimeter &&
+      if (!hit.ground && hit.box && hit.dv > 6 && (hit.box[4] ?? Infinity) === Infinity && !hit.box.perimeter && !hit.box.tree &&
           Math.min(hit.box[1] - hit.box[0], hit.box[3] - hit.box[2]) > .5) markWall(A, hit, hit.box);
+    }
+    // Half a ton sliding: it tears up the ground in front of it.
+    if (s.phase === 'down' && (s.dig = (s.dig || 0) + s.step) > .035) {
+      s.dig = 0;
+      for (const name of ['chest', 'hips', 'body']) {
+        const n = d.byName[name], vx = (n.p.x - n.old.x) * 120, vz = (n.p.z - n.old.z) * 120, v = Math.hypot(vx, vz);
+        if (n.p.y < n.r + (n.fl || 0) + .06 && v > 1.4) { const p = world(A, n.p, _v); o.plough?.(p, vx, vz, Math.min(1, v / 8)); }
+      }
     }
     // Slides: hair scraped off where he skidded on his side.
     for (const n of d.nodes) if (n.scrape > 1.1 && !n.rashed && n.r > .07 && s.phase === 'down') {
@@ -532,6 +557,7 @@ export function createWrecks(o) {
   addEventListener('pointerdown', e => { if (skip()) { e.preventDefault(); e.stopPropagation(); } }, true);
 
   function update(A, rdt) {
+    if (o.light) DUST.uniforms.tint.value.set(0xb7a27c).multiply(o.light());
     tick(rdt * (rec.REC.pos >= 0 ? 0 : 1));
     const s = api.state;
     // At a canter or faster the recording keeps going through scenery
@@ -541,7 +567,7 @@ export function createWrecks(o) {
     const { REC } = rec;
     if (s.phase === 'down' || s.phase === 'stumble') {
       if (A.state.crash !== s.d) { api.state = null; api.active = false; return; }
-      follow(s);
+      s.step = rdt; follow(s);
       if (s.phase === 'down' && settled(s.d)) {
         // Small knocks get up on their own. A real fall with a finding gets the replay and the bill.
         if (s.d.violence > .2 && s.injuries.length) startReplay(s);

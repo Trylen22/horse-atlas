@@ -158,9 +158,12 @@ export function walkable(x,z) {
 }
 export function contain(s,oldX,oldZ,blocked) {
   if(blocked?.(s.x,s.z) && !blocked(oldX,oldZ)) {
+    const want=Math.hypot(s.x-oldX,s.z-oldZ);
     if(!blocked(oldX,s.z))s.x=oldX;
     else if(!blocked(s.x,oldZ))s.z=oldZ;
     else {s.x=oldX;s.z=oldZ;s.v=0;}
+    // Pressed square against a trunk he stops, instead of galloping on the spot.
+    if(Math.hypot(s.x-oldX,s.z-oldZ)<.35*want)s.v*=.7;
   }
   if(walkable(s.x,s.z)) return;
   if(walkable(oldX,s.z)) s.x=oldX;
