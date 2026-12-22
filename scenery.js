@@ -343,13 +343,54 @@ export function scenery(scene,random) {
         continue;
       }
       mesh.castShadow=true;
+      // Kept whole here; cull() below copies the trees in sight to the front of the list.
+      mesh.computeBoundingSphere();
+      mesh.userData.all={m:mesh.instanceMatrix.array.slice(),c:mesh.instanceColor.array.slice(),n:mesh.count,shade:mesh.count};
+      mesh.onBeforeShadow=()=>{mesh.userData.seen=mesh.count;mesh.count=mesh.userData.all.shade;};
+      mesh.onAfterShadow=()=>{mesh.count=mesh.userData.seen;};
     }
-    cell.near=g;scene.add(g);
+    cell.culled=null;cell.near=g;scene.add(g);
   }
   function drop(group) {
     if(!group)return;
     release(group);scene.remove(group);
     for(const m of group.children)m.dispose();
+  }
+  // A cell is 96 m of trees in one draw. Only those the camera can see, or whose shade falls round the horse, are worth
+  // sending: they go to the front of the list, the shade casters first, and the draw stops after them. Called with the
+  // camera about to be used, whatever placed it; redone when it has turned or moved enough to matter.
+  const view={x:Infinity,z:0,yaw:0,wide:0,fx:0,fz:0,lx:0,lz:0,id:0},ahead=new T.Vector3();
+  function cull(camera) {
+    if(!camera)return;
+    const e=camera.matrixWorld.elements;camera.updateMatrixWorld();camera.getWorldDirection(ahead);
+    const x=e[12],z=e[14],level=Math.hypot(ahead.x,ahead.z),yaw=Math.atan2(ahead.z,ahead.x),fx=focus.value.x,fz=focus.value.y;
+    // Half the width of what it sees, as an angle on the ground; looking steeply down it sees all round.
+    const up=Math.tan(camera.fov*Math.PI/360),wide=level<.55?4:Math.atan(up*camera.aspect/Math.max(.2,level-up*Math.sqrt(1-level*level)))+.3;
+    const l=crown.lightAt.value,flat=Math.hypot(l.x,l.z)||1,turn=Math.abs(Math.atan2(Math.sin(yaw-view.yaw),Math.cos(yaw-view.yaw)));
+    if(Math.hypot(x-view.x,z-view.z)>3 || turn>.12 || wide>view.wide+.05 || wide<view.wide-.4 || Math.hypot(fx-view.fx,fz-view.fz)>3 || Math.hypot(l.x/flat-view.lx,l.z/flat-view.lz)>.05)
+      Object.assign(view,{x,z,yaw,wide,fx,fz,lx:l.x/flat,lz:l.z/flat,id:view.id+1});
+    for(const c of cells.values()) {
+      if(!c.near?.visible || c.culled===view.id)continue;
+      c.culled=view.id;
+      for(const mesh of c.near.children) {
+        const all=mesh.userData.all;if(!all)continue;
+        const shade=[],sight=[];
+        for(let i=0;i<all.n;i++) {
+          const u=all.m[16*i+12],v=all.m[16*i+14],h=Math.hypot(all.m[16*i+4],all.m[16*i+5],all.m[16*i+6]);
+          const a=(u-view.fx)*view.lx+(v-view.fz)*view.lz,b=(v-view.fz)*view.lx-(u-view.fx)*view.lz;   // toward the light, and across it
+          if(Math.abs(b)<34+.6*h && a>-38-.6*h && a<96){shade.push(i);continue;}
+          const p=u-view.x,q=v-view.z,d=Math.hypot(p,q);
+          if(d>NEAR[1]+14)continue;
+          if(d<20 || Math.abs(Math.atan2(Math.sin(Math.atan2(q,p)-view.yaw),Math.cos(Math.atan2(q,p)-view.yaw)))<view.wide+.7*h/d)sight.push(i);
+        }
+        all.shade=shade.length;mesh.count=shade.length+sight.length;
+        const M=mesh.instanceMatrix.array,C=mesh.instanceColor.array;let k=0;
+        for(const list of [shade,sight])for(const i of list) {
+          M.set(all.m.subarray(16*i,16*i+16),16*k);C.set(all.c.subarray(3*i,3*i+3),3*k);k++;
+        }
+        mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true;
+      }
+    }
   }
   let lx=Infinity,lz=Infinity,todo=[];
   function update(x,z,t,eye=focus.value) {
@@ -430,5 +471,5 @@ export function scenery(scene,random) {
         }
     return out;
   }
-  return {time,update,cells,blocked,trunks};
+  return {time,update,cull,cells,blocked,trunks};
 }

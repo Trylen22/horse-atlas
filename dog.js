@@ -3,6 +3,7 @@
 // Atlas's skull, nerves, vessels and muscles inside his head. The model is "Realistic Labrador - Rigged & Animated" by FeralMotion (free to
 // use in projects; the asset files may not be redistributed by themselves), textures reduced for the web.
 // He is a separate character from the horse code: his own clips, speeds, steering, follow behaviour and camera.
+import { thin, dress } from './thin.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -53,6 +54,7 @@ function paintCoat(mesh, photo) {
   return m;
 }
 
+const coarse = g => { g.computeBoundingBox(); const b = g.boundingBox; return Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) / 40; };
 export function createDog({ scene, camera, controls, canvas, region, obstacles, horse, standHorse, gaitButtons, examine, host, quiet, wake }) {
   const state = { x: region ? -4.5 : 3, z: region ? -21.5 : -5, yaw: -Math.PI / 2, v: 0, gait: 0, time: 0 };
   const api = { state, active: false, open: false, steer: 0, ready: false };
@@ -67,6 +69,7 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
       if (!o.isMesh) return;
       o.castShadow = o.receiveShadow = true; o.frustumCulled = false;
       const m = o.material; m.metalness = 0;
+      if (o.geometry.index) dress(o, o.geometry.index, [], thin(o.geometry, coarse(o.geometry)), group);   // his shadow from a lighter shape
       if (m.name === 'Labrador_Mat') o.material = paintCoat(o, m.map); else m.envMapIntensity = 0.4;
     });
     mixer = new THREE.AnimationMixer(model);
