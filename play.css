@@ -1,7 +1,28 @@
 :root {
   --edge: 18px;
   --bottom: calc(var(--edge) + env(safe-area-inset-bottom));
+  --lamp: #f0b25c;                 /* the one accent: what is on, what is chosen */
+  --ink: #0c0b0a;
+  --tan: #d8c3a0;
+  --hud: #0c0b0ad9;                /* anything that sits on the picture */
 }
+/* The menu and the papers share one set of colours. Examine keeps its own (atlas.css). */
+#playHeader, #bar, .steerF, #playMenu, #journal, #vetBill {
+  --mint: var(--lamp); --surface: var(--ink); --pill: #1b1917; --line: #d8c3a026; --soft: #b5ac9e;
+}
+@media (hover:hover) { .forTouch { display: none !important } }
+@media (hover:none) {
+  .forKeys, :is(#playMenu,#playHeader,#rideHint,#pausedNote,#minimap) kbd { display: none !important }
+}
+:is(#playMenu,#playHeader,#rideHint,#pausedNote) kbd {
+  background: none; border: 1px solid #d8c3a04d; border-radius: 3px; padding: 0 5px;
+  font: 500 11px/17px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--tan);
+  align-self: center;
+}
+body:not(.kb) :is(#playMenu,#view,#vetBill) :focus-visible, #panel:focus { outline: none }
+body.kb :is(#playMenu,#view,#vetBill) :focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px }
+
+/* ---------- on the picture ---------- */
 #playHeader {
   position: absolute;
   inset: 16px var(--edge) auto;
@@ -11,21 +32,26 @@
   gap: 8px;
   pointer-events: none;
 }
+/* A little shade in the corner, so the title reads over snow, forest and night alike. */
+#playHeader::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: calc(-1 * var(--edge)); top: -16px;
+  width: 340px; height: 130px;
+  background: radial-gradient(farthest-side at 0 0, #0009, #0004 55%, #0000);
+}
 #playHeader h1 {
   margin: 0 auto 0 4px;
   font: 28px/1.12 Georgia, serif;
   letter-spacing: -.5px;
-  color: #14171a;
-  text-shadow: 0 1px 8px #ffffff80;
+  color: var(--paper);
+  text-shadow: 0 1px 2px #000a, 0 0 14px #0008;
 }
-#playHeader h1 { transition: color 1.5s, text-shadow 1.5s }
-#view.night #playHeader h1 { color: var(--paper); text-shadow: 0 1px 8px #0009 }
-#panel #mapRow { flex-basis: 100%; flex-wrap: nowrap }
-#mapRow button { flex: 1 0 auto; padding-inline: 6px }
-#panel #timeOfDay .slide { margin-top: 0 !important }
 #playHeader button, #bar, .steerF {
   pointer-events: auto;
-  background: var(--pill);
+  background: var(--hud);
+  color: var(--paper);
   font-size: 14px;
   min-height: 44px;
 }
@@ -37,27 +63,74 @@
 
 #bar, .steerF { position: absolute; z-index: 3; bottom: var(--bottom); border-radius: 32px }
 #bar { left: 50%; transform: translateX(-50%); display: flex; gap: 5px; padding: 3px }
-#bar button { min-height: 44px; background: transparent; font-weight: 500; padding-inline: 18px }
-.steerF { width: 50px; height: 50px; padding: 0; font-size: 18px; touch-action: none }
+#bar button { position: relative; min-height: 44px; color: #cfc6b8; background: transparent; font-weight: 500; padding-inline: 18px }
+.steerF { display: grid; place-items: center; width: 50px; height: 50px; padding: 0; touch-action: none }
 #steerL { left: var(--edge) }
 #steerR { right: var(--edge) }
 #joy, #mountF { bottom: calc(var(--bottom) + 62px) }
+#joy, #mountF, #toast { background: var(--hud); border-color: #d8c3a026; backdrop-filter: none; -webkit-backdrop-filter: none }
+#toast:not(.show) { visibility: hidden; transition: transform .3s cubic-bezier(.32,.72,0,1), visibility 0s .3s }
+#toastBar { background: var(--lamp) }
 @media (hover:hover) {
-  #playHeader button:hover, #bar button:hover, .steerF:hover { background: var(--line) }
+  #playHeader button:hover, .steerF:hover { background: #26221d }
+  #bar button:hover { background: #d8c3a01a }
 }
-#bar button.on, #panel button.on, .steerF:active { color: #071d1b; background: var(--mint) }
+/* Chosen: lit from below, like a lamp on a shelf. The same mark in the gait bar and the menu. */
+#bar button.on, #panel button.on:not([data-toggle],.plain) {
+  color: var(--lamp);
+  background: radial-gradient(ellipse 60% 90% at 50% 108%, #f0b25c4d, #f0b25c00);
+}
+#bar button.on::after, #panel button.on:not([data-toggle],.plain)::after {
+  content: '';
+  position: absolute;
+  left: 50%; bottom: 7px;
+  width: 20px; height: 2px;
+  margin-left: -10px;
+  border-radius: 2px;
+  background: var(--lamp);
+}
+.steerF:active { color: var(--ink); background: var(--lamp) }
 
+#rideHint, #pausedNote {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: calc(var(--bottom) + 64px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px 22px;
+  margin: 0;
+  padding: 9px 18px;
+  border-radius: 6px;
+  background: var(--hud);
+  color: var(--paper);
+  font-size: 14px;
+  white-space: nowrap;
+}
+#rideHint { pointer-events: none; transition: opacity .6s }
+#rideHint[hidden], #pausedNote[hidden] { display: none }
+#rideHint span { transition: opacity .5s }
+#rideHint .done { opacity: .35 }
+#rideHint.bye, #view:has(~ #say:not([hidden])) #rideHint, #view:is(.scene,.closeup) #rideHint { opacity: 0 }
+#pausedNote { padding: 3px 4px 3px 18px }
+#pausedNote span { font: 20px/1 Georgia, serif }
+#resumeGame { min-height: 44px; background: none; color: var(--lamp) }
+#c { transition: filter .35s }
+.paused #c { filter: grayscale(1) contrast(1.1) brightness(.8) }
+
+/* ---------- the menu ---------- */
 #playMenu {
   position: fixed;
   z-index: 6;
   right: var(--edge);
   top: 72px;
-  width: clamp(310px, var(--drawer, 326px), 55vw);
+  width: clamp(310px, var(--drawer, 336px), 55vw);
   background: var(--surface);
-  color: #f1f3f4;
+  color: #ece5d8;
   font: 14px/1.48 system-ui, sans-serif;
-  border-radius: 18px;
-  box-shadow: 0 8px 30px #0003;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px #d8c3a01f, 0 14px 44px #0008;
 }
 #split { position: absolute; inset: 12px auto 12px -8px; width: 18px; cursor: col-resize; touch-action: none }
 #split::before {
@@ -68,7 +141,7 @@
   width: 3px;
   height: 32px;
   border-radius: 4px;
-  background: #717980;
+  background: #7d7466;
 }
 #panel {
   max-height: calc(100dvh - 136px - var(--bottom));
@@ -76,67 +149,148 @@
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
-  scrollbar-color: #555e64 transparent;
+  scrollbar-color: #5c5548 transparent;
   border-radius: inherit;
   overflow-wrap: anywhere;
 }
-#panel section:not(#dev), .devSub { padding: 15px 20px; border-bottom: 1px solid var(--line) }
-#panel h2 { margin: 0 0 10px; font: 23px/1.15 Georgia, serif; color: var(--paper); letter-spacing: -.4px }
-#speed { float: right; font: 13px/26px system-ui; color: var(--soft); letter-spacing: normal; font-variant-numeric: tabular-nums }
-#panel h3 { margin: 0 0 6px; font-size: 15px }
-#panel button:not(.small) { min-height: 44px; white-space: normal }
-#panel .hint, #ver { color: var(--soft); opacity: 1; font-size: 12px; line-height: 1.48 }
+#panel section:not(#dev,#help) { padding: 16px 20px; border-bottom: 1px solid var(--line) }
+#panel h2 { margin: 0 0 8px; font: 21px/1.15 Georgia, serif; color: var(--paper); letter-spacing: -.3px }
+#speed { float: right; font: 13px/24px system-ui; color: var(--soft); letter-spacing: normal; font-variant-numeric: tabular-nums }
+#panel button:not(.small) {
+  position: relative;
+  min-height: 44px;
+  white-space: normal;
+  color: var(--paper);
+  border-radius: 4px;
+  font-weight: 500;
+}
+#panel button:not(.small,.busy) { background: #d8c3a014 }
+#panel #resetStory { background: none }
+#panel .hint, #ver, #about { color: var(--soft); opacity: 1; font-size: 12.5px; line-height: 1.5 }
 #panel .camTxt { white-space: pre-wrap }
-#panel .slide input { min-width: 0; accent-color: var(--mint) }
-#turns { display: grid; gap: 6px; grid-template-columns: repeat(6,1fr) }
-#turns button { grid-column: span 2; padding: 8px 4px }
-#turns :is(#tK,#rear) { grid-column: span 3 }
-#panel summary, .devToggle {
+
+/* Top row: the three things reached for most. */
+#panel #quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px }
+#quick button, #turns button { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 6px 4px }
+#turns { display: grid; gap: 6px; grid-template-columns: repeat(3, 1fr) }
+#turns button { font-size: 13px; line-height: 1.25 }
+@media (hover:hover) {
+  #turns button { flex-direction: column; gap: 4px; min-height: 58px !important }
+}
+
+/* On / off rows, set like a race card: name, dots, state. */
+#panel .rows { display: grid }
+#panel button[data-toggle] {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 11px 0;
+  background: none;
+  border-radius: 0;
+  text-align: left;
+}
+#panel [data-toggle]::before { content: ''; order: 1; flex: 1; border-bottom: 1.5px dotted #d8c3a059 }
+#panel [data-toggle]::after { content: 'off'; order: 2; min-width: 24px; text-align: right; color: var(--soft) }
+#panel [data-toggle].on::after { content: 'on'; color: var(--lamp); font-weight: 600 }
+#panel [data-toggle] + [data-toggle] { margin-top: -4px }
+#panel .rows + .hint { margin-top: 4px }
+
+/* Controls */
+#panel .keys { display: grid; grid-template-columns: max-content 1fr; gap: 7px 14px; margin: 0; padding: 12px 20px 16px; border-bottom: 1px solid var(--line); font-size: 13px; line-height: 1.45 }
+#panel .keys dt { color: var(--tan) }
+#panel .keys dd { margin: 0; color: #d9d1c3 }
+
+/* Sliders */
+#panel input[type=range] {
+  -webkit-appearance: none; appearance: none;
+  min-width: 0; height: 32px; background: none; cursor: pointer;
+}
+#panel input[type=range]::-webkit-slider-runnable-track { height: 3px; border-radius: 3px; background: var(--track, #d8c3a040) }
+#panel input[type=range]::-moz-range-track { height: 3px; border-radius: 3px; background: var(--track, #d8c3a040) }
+#panel input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -7.5px; border-radius: 50%; background: var(--lamp); box-shadow: 0 0 0 3px var(--ink) }
+#panel input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--lamp); box-shadow: 0 0 0 3px var(--ink) }
+#panel input[type=range]::-webkit-slider-thumb:hover { box-shadow: 0 0 0 3px var(--ink), 0 0 16px 3px #f0b25c80 }
+#panel button.small { background: none; color: var(--tan) }
+/* the track is the day: dark, sunrise, noon, sunset, dark */
+#panel #tod { --track: linear-gradient(90deg, #3a3f55 18%, #c9793e 26%, #eadcb8 38%, #eadcb8 64%, #c9793e 77%, #3a3f55 86%) }
+#panel .jog { border-radius: 4px; background: #d8c3a014 }
+#panel .jog i { background: var(--tan) }
+#panel .jog.dragging i { background: var(--lamp) }
+
+/* Where he is and who you play */
+#panel #timeOfDay .slide { margin-top: 0 !important }
+#panel #mapRow { flex-wrap: nowrap; margin-top: 0 }
+#mapRow button { flex: 1 0 auto; padding-inline: 6px }
+#playAs[hidden] { display: none !important }
+#playAs::before { content: 'Play as'; margin-right: 6px; color: var(--soft) }
+
+/* Folding sections */
+#panel summary, #panel button.devToggle {
   display: flex;
   align-items: center;
   justify-content: space-between;
   cursor: pointer;
-  min-height: 50px;
-  font-size: 15px;
-  font-weight: 600;
-  margin: 0 20px;
-  padding: 0;
-  border-bottom: 1px solid var(--line);
+  width: auto;
+  min-height: 48px;
+  margin: 0;
+  padding: 0 20px;
+  border-radius: 0;
+  background: none;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--paper);
+  text-align: left;
 }
+#panel button.devToggle { width: 100% }
+#panel > details, #help > details, #dev { border-bottom: 1px solid var(--line) }
 #panel summary::-webkit-details-marker { display: none }
-#panel .devToggle { background: transparent; width: calc(100% - 40px); border-radius: 0; min-height: 50px }
-#panel summary::after, .devToggle i { content: '›'; font: 600 22px system-ui; color: var(--soft) }
+#panel summary::after, .devToggle i { content: '›'; font: 400 21px/1 system-ui; color: var(--soft) }
 #panel details[open] > summary::after { transform: rotate(90deg) }
-#panel summary:hover, #panel .devToggle:hover { color: var(--mint) }
-#ver { padding: 12px 20px 16px }
+#panel summary:hover, #panel button.devToggle:hover { color: var(--lamp); background: #d8c3a00d }
+#panel details > section { border-top: 1px solid var(--line); border-bottom: 0 }
+#panel #lengthRow { flex-wrap: nowrap }
+#lengthRow button { padding-inline: 10px; flex: 1 }
+#lengthRow span { flex: none }
+
+#devBody { border-top: 1px solid var(--line); background: #ffffff06 }
+#panel .devSub { padding: 0; border: 0 }
+#panel .devSub + .devSub { border-top: 1px solid var(--line) }
+#panel .devSub > summary { min-height: 44px; font-size: 13.5px; padding-left: 28px }
+#panel .devSub > :not(summary) { margin-left: 28px; margin-right: 20px }
+#panel .devSub > :last-child { margin-bottom: 16px }
+
+#about { margin: 0; padding: 14px 20px 0 }
+#ver { padding: 2px 20px 16px }
+@media (hover:hover) {
+  #panel button:not(.small,.on,.devToggle,[data-toggle]):hover { background: #d8c3a029 }
+  #panel [data-toggle]:hover { color: var(--lamp) }
+}
 @media (max-width:760px) {
   :root { --edge: 10px }
   #playHeader { top: 10px; gap: 5px }
+  #playHeader::before { top: -10px; width: 260px }
   #playHeader h1 { font-size: 23px }
-  #examine kbd { display: none }
   #bar { gap: 0; font-size: clamp(11px, 3.3vw, 14px); width: min(420px, 100% - 128px) }
   #bar button { padding: 0; flex: 1 0 auto }
-  .steerF { width: 44px; height: 44px; bottom: calc(var(--bottom) + 3px); font-size: 15px }
+  .steerF { width: 48px; height: 48px; bottom: calc(var(--bottom) + 1px) }
+  #rideHint { gap: 2px 18px }
   #playMenu {
     inset: auto 0 calc(var(--bottom) + 60px);
     width: auto;
     padding-top: 24px;
+    border-radius: 10px;
   }
   #split { inset: 0 0 auto; width: auto; height: 24px; cursor: row-resize }
   #split::before { width: 38px; height: 4px }
   #panel {
-    height: clamp(140px, var(--sheet, var(--sheet-default, 405px)), 100dvh - 148px - var(--bottom));
-    border-radius: 0 0 18px 18px;
+    height: clamp(140px, var(--sheet, var(--sheet-default, 380px)), 100dvh - 148px - var(--bottom));
+    border-radius: 0 0 10px 10px;
   }
   #panel > section:first-child { padding-top: 0 }
-  #panel #playView { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding-block: 10px }
-  #playView h2, #panel #playView .row { margin: 0 }
-  #panel summary, #panel .devToggle { min-height: 44px }
 }
-@media (min-width:370px) and (max-width:760px) {
-  #turns { display: flex; gap: 5px }
-  #turns button { flex: 1 0 auto; font-size: 13px }
-  #panel { --sheet-default: 353px }
+@media (prefers-reduced-motion: reduce) {
+  #c, #rideHint, #rideHint span { transition: none }
 }
 
 #pip {

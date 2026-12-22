@@ -112,8 +112,6 @@
   #panel b { min-width: 28px; text-align: center; }
   #infoVer { opacity: .9; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
   #perfTxt { font-variant-numeric: tabular-nums; opacity: .9; margin-bottom: 6px; }
-  #info p { margin: 0; opacity: .75; }
-  #info .keys { margin-top: 8px; opacity: .9; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; }
   /* 1.8.7 UI redesign (user, 2026-12-07): Dev section, Info overlay, floating steer, slider reset, iPhone haptics */
   #dev { padding: 0; }
   #dev.open .devToggle i { transform: rotate(90deg); }
@@ -154,8 +152,8 @@
   #loader > div { width: 73.2%; white-space: nowrap; letter-spacing: .08em; line-height: 1.2; overflow-wrap: break-word; }
   #loader small { display: block; white-space: normal; font-size: .8em; opacity: .6; margin-top: .5em; letter-spacing: .02em; }
 </style>
-<link rel="stylesheet" href="play.css?v=20261213r">
-<link rel="stylesheet" href="minimap.css?v=20261213m">
+<link rel="stylesheet" href="play.css?v=20261221u1">
+<link rel="stylesheet" href="minimap.css?v=20261221u1">
 <link rel="stylesheet" href="dog.css?v=20261213o">
 <link rel="stylesheet" href="vetbill.css?v=20261214b">
 <script type="importmap">
@@ -187,7 +185,7 @@
   "./wreck.js": "./wreck.js?v=20261214g1",
   "./registration.js": "./registration.js?v=20261213c",
   "./sound.js": "./sound.js?v=20261214m1",
-  "./minimap.js": "./minimap.js?v=20261213m",
+  "./minimap.js": "./minimap.js?v=20261221u1",
   "./dog.js": "./dog.js?v=20261213r",
   "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js",
   "./canine/study.js": "./canine/study.js?v=20261213d",
@@ -246,7 +244,7 @@ document.addEventListener('pointerdown', e => {
   <header id="playHeader">
     <h1>Horse Atlas</h1>
     <button id="examine" aria-keyshortcuts="E">Examine <kbd>E</kbd></button>
-    <button id="menuToggle" aria-label="Play controls" aria-controls="playMenu" aria-expanded="false">
+    <button id="menuToggle" aria-label="Menu" aria-controls="playMenu" aria-expanded="false">
       <svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
         <path d="M3 5h16M3 11h16M3 17h16"/><path d="M5 5l12 12M5 17L17 5"/>
       </svg>
@@ -258,8 +256,8 @@ document.addEventListener('pointerdown', e => {
   <div id="benchHud"></div>
   <div id="joy" data-when="onfoot" class="glass"><div id="joyK"></div></div>
   <button id="mountF" class="glass" data-when="onfoot">Get on</button>
-  <button id="steerL" class="steerF" data-when="steerFloat" aria-label="Steer left (hold)">◀</button>
-  <button id="steerR" class="steerF" data-when="steerFloat" aria-label="Steer right (hold)">▶</button>
+  <button id="steerL" class="steerF" data-when="steerFloat" aria-label="Steer left (hold)"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M13 3v12L4 9z"/></svg></button>
+  <button id="steerR" class="steerF" data-when="steerFloat" aria-label="Steer right (hold)"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M5 3v12l9-6z"/></svg></button>
   <div id="bar" role="group" aria-label="Gait">
     <button data-g="0" class="on">Stand</button>
     <button data-g="1">Walk</button>
@@ -267,6 +265,15 @@ document.addEventListener('pointerdown', e => {
     <button data-g="3" data-when="fastGaits">Canter</button>
     <button data-g="4" data-when="fastGaits">Gallop</button>
   </div>
+  <!-- First ride: how to drive him, shown until he has been ridden once (see "First ride" in the script) -->
+  <p id="rideHint" hidden>
+    <span class="forKeys" data-do="go"><kbd>W</kbd> <kbd>S</kbd> faster, slower</span>
+    <span class="forKeys" data-do="turn"><kbd>A</kbd> <kbd>D</kbd> turn</span>
+    <span class="forKeys" data-do="jump"><kbd>Space</kbd> jump</span>
+    <span class="forTouch" data-do="go">Tap Walk to set off</span>
+    <span class="forTouch" data-do="turn">Hold an arrow to turn</span>
+  </p>
+  <p id="pausedNote" hidden><span>Paused</span> <button id="resumeGame">Resume <kbd>P</kbd></button></p>
 </div>
 <p id="say" aria-live="polite" hidden></p>
 <aside id="journal" hidden aria-labelledby="paperTitle">
@@ -274,43 +281,89 @@ document.addEventListener('pointerdown', e => {
   <h2 id="paperTitle" aria-live="polite"></h2>
   <div id="paperBody"></div>
 </aside>
-<aside id="playMenu" hidden aria-label="Play controls">
-<div id="split" role="separator" aria-label="Drag to resize controls"></div>
-<div id="panel">
-  <section>
+<aside id="playMenu" hidden aria-label="Menu">
+<div id="split" role="separator" aria-label="Drag to resize the menu"></div>
+<div id="panel" tabindex="-1">
+  <section id="quick">
+    <button id="pauseGame" aria-pressed="false" aria-keyshortcuts="P"><span>Pause</span> <kbd>P</kbd></button>
+    <button id="openMap" aria-keyshortcuts="M">Map <kbd>M</kbd></button>
+    <button id="vetBills">Vet bills</button>
+  </section>
+  <section id="moves">
     <h2>Moves <span id="speed">0 km/h</span></h2>
     <div id="turns">
-      <button id="tL">&#8630; 90&deg;</button>
-      <button id="tR">90&deg; &#8631;</button>
-      <button id="tU">&#10226; 180&deg;</button>
-      <button id="tK">Spook</button>
+      <button id="tL" aria-keyshortcuts="Q">Left 90° <kbd>Q</kbd></button>
+      <button id="tR" aria-keyshortcuts="Shift+E">Right 90° <kbd>⇧E</kbd></button>
+      <button id="tU" aria-keyshortcuts="R">About turn <kbd>R</kbd></button>
+      <button id="jumpMove" aria-keyshortcuts="Space">Jump <kbd>Space</kbd></button>
+      <button id="tK" aria-keyshortcuts="T">Spook <kbd>T</kbd></button>
       <button id="rear" data-when="rear">Giddy up!</button>
     </div>
-    <div class="row"><button id="assist" class="pill on" aria-pressed="true">Steering assist</button><button id="wrecks" class="pill on" aria-pressed="true">Wrecks: on</button><button id="vetBills" class="pill">Vet bills</button></div>
-    <p class="hint">Steering assist: when you aren't driving him (the opening run, riderless after Jump off) he steers and brakes around fences, the barn and hurdles. A gait you pick, steering or a turn always wins, so you can ride him into a rail. Off: never.</p>
-    <p class="hint">Wrecks: a hard fall at a canter or faster goes down for real, is replayed in slow motion and billed. Tap a line on the bill to see the bone. Off: he stumbles and carries on.</p>
+  </section>
+  <section id="help">
+    <details id="controlsHelp">
+    <summary>Controls</summary>
+    <dl class="keys forKeys">
+      <dt><kbd>W</kbd> <kbd>S</kbd></dt><dd>faster, slower (or the up and down arrows)</dd>
+      <dt><kbd>1</kbd> to <kbd>5</kbd></dt><dd>stand, walk, trot, canter, gallop</dd>
+      <dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>turn (or the left and right arrows)</dd>
+      <dt><kbd>Space</kbd></dt><dd>jump; at a trot or faster he takes a hurdle by himself</dd>
+      <dt>drag</dt><dd>look around; scroll to move closer or back</dd>
+      <dt>click him</dt><dd>he rears</dd>
+      <dt>click the dog</dt><dd>play as the dog; click the horse to go back. <kbd>B</kbd> bark, <kbd>G</kbd> bow, <kbd>T</kbd> shake</dd>
+      <dt><kbd>E</kbd></dt><dd>examine his skeleton</dd>
+      <dt><kbd>M</kbd> <kbd>L</kbd> <kbd>X</kbd></dt><dd>map, chase cam, X-ray</dd>
+      <dt><kbd>P</kbd> <kbd>Esc</kbd></dt><dd>pause, menu</dd>
+    </dl>
+    <dl class="keys forKeys">
+      <dt><kbd>C</kbd></dt><dd>hitch or unhitch the cart</dd>
+      <dt><kbd>F</kbd> <kbd>J</kbd></dt><dd>rider gets off or on, rider jumps off at speed</dd>
+      <dt><kbd>V</kbd></dt><dd>steer the horse or the rider, once he is off</dd>
+      <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>walk the rider; hold <kbd>Shift</kbd> to run</dd>
+    </dl>
+    <dl class="keys forTouch">
+      <dt>Gait bar</dt><dd>how fast he goes, from stand to gallop</dd>
+      <dt>Arrows</dt><dd>hold to turn</dd>
+      <dt>Hurdles</dt><dd>he takes them by himself at a trot or faster; Jump is under Moves</dd>
+      <dt>Drag, pinch</dt><dd>look around, move closer or back</dd>
+      <dt>Tap him</dt><dd>he rears</dd>
+      <dt>Tap the dog</dt><dd>play as the dog; tap the horse to go back</dd>
+      <dt>Tap the map</dt><dd>opens the whole valley</dd>
+    </dl>
+    </details>
   </section>
   <section id="storyRow"><button id="openJournal">Journal</button><button id="resetStory">Reset story</button></section>
   <section id="playView">
-    <h2>View</h2>
-    <div class="row">
-      <button id="wire" class="pill">X-ray</button>
-      <button id="sound" class="pill on">Sound</button>
-      <button id="music" class="pill on">Music</button>
-      <button id="chaseCam" class="pill" aria-pressed="false" aria-keyshortcuts="L">Chase cam <kbd>L</kbd></button>
+    <h2>View and sound</h2>
+    <div class="rows">
+      <button id="chaseCam" class="pill" data-toggle aria-pressed="false" aria-keyshortcuts="L">Chase cam <kbd>L</kbd></button>
+      <button id="wire" class="pill" data-toggle aria-pressed="false" aria-keyshortcuts="X">X-ray <kbd>X</kbd></button>
+      <button id="sound" class="pill on" data-toggle aria-pressed="true">Sound</button>
+      <button id="music" class="pill on" data-toggle aria-pressed="true">Music</button>
     </div>
-    <p class="hint">Chase cam: the camera rides behind him and turns with him. It swings wide in a turn, pulls back and widens as he speeds up, and looks ahead. Drag to look around; it settles back behind him when you let go. Scroll to set the distance.</p>
+    <p class="hint">Chase cam rides behind him and turns with him. Drag to look around; it settles back when you let go.</p>
+  </section>
+  <section id="timeOfDay">
+    <div class="slide"><label for="tod">Time of day</label><input id="tod" type="range" min="0" max="24" step="0.05" value="8.4"><output id="todV">8:23 am</output></div>
+    <div class="row"><span>Clock</span><button id="todPlay" class="pill plain on" aria-pressed="true">Pause</button><span>Speed</span><button class="pill on" data-tods="1">1×</button><button class="pill" data-tods="4">4×</button></div>
+  </section>
+  <section id="riding">
+    <h2>Riding</h2>
+    <div class="rows">
+      <button id="wrecks" class="pill on" data-toggle aria-pressed="true">Wrecks</button>
+      <button id="assist" class="pill on" data-toggle aria-pressed="true">Steering assist</button>
+    </div>
+    <p class="hint">Wrecks: a hard fall at a canter or faster is replayed in slow motion and billed. Tap a line on the bill to see the bone. Off, he stumbles and carries on.</p>
+    <p class="hint">Steering assist: when nobody is driving him he keeps clear of fences and buildings. Your own steering always wins.</p>
+  </section>
+  <section id="place">
     <div class="row" id="mapRow">
       <button id="homeFarm" class="pill">Start at the farm</button>
       <button data-map="roam" class="pill">Open pasture</button>
     </div>
   </section>
-  <section id="timeOfDay">
-    <div class="slide"><label for="tod">Time of day</label><input id="tod" type="range" min="0" max="24" step="0.05" value="8.4"><output id="todV">8:23 am</output></div>
-    <div class="row"><button id="todPlay" class="pill on" aria-pressed="true">Pause</button><span>Speed</span><button class="pill on" data-tods="1">1×</button><button class="pill" data-tods="4">4×</button></div>
-  </section>
   <details id="extras">
-  <summary>Extras</summary>
+  <summary>Rider, cart and long horse</summary>
   <section>
     <h2>Rider</h2>
     <div class="row">
@@ -319,19 +372,18 @@ document.addEventListener('pointerdown', e => {
       <button id="trotBtn" class="pill" data-when="rider">Rising trot</button>
       <button id="bodyType" class="pill" data-when="rider">Anthro</button>
       <button id="feedBtn" class="pill" data-when="rider apples">Give apple</button>
-      <button id="dufBtn" class="pill" data-when="duffle h1">🍎 Snack</button>
+      <button id="dufBtn" class="pill" data-when="duffle h1">Snack</button>
     </div>
     <div class="row">
-      <button id="offBtn" class="pill" data-when="rider">Get off (F)</button>
-      <button id="jumpBtn" class="pill" data-when="seated">Jump off (J)</button>
-      <button id="ctrlBtn" class="pill" data-when="riderOff">Steer: Horse (V)</button>
+      <button id="offBtn" class="pill" data-when="rider">Get off <kbd>F</kbd></button>
+      <button id="jumpBtn" class="pill" data-when="seated">Jump off <kbd>J</kbd></button>
+      <button id="ctrlBtn" class="pill" data-when="riderOff">Steer: Horse <kbd>V</kbd></button>
     </div>
-    <p class="hint" data-when="rider">Get off / on: he gets off on the horse's left side (the horse stops first if moving). On foot, walk him back to the ring by the left shoulder and press Get on. Anthro walks on two legs, Horse-like on all fours. Jump off: vaults off at speed and lands running. Steer: who the joystick / WASD moves while he's off (Shift = run).</p>
-    <p class="hint">Add rider: saddles up and adds a rider, or takes him off.</p>
+    <p class="hint" data-when="rider">Get off: he stops first, then the rider climbs down on the left. On foot, walk him back to the ring by the left shoulder and press Get on. Jump off works at speed. Steer picks who you move while he is off.</p>
     <p class="hint" data-why="roomForRider">Add rider: the pushmi-pullyu is squeezed too short for a saddle. The rider and saddle come back by themselves when he grows again.</p>
-    <p class="hint" data-when="duffle">🍎 Snack: he stops, gets off, takes the saddle off and unzips the horse's back like a duffle bag. Inside: the secret apple stash (he feeds one), nothing at all (he shrugs), or a golden light... Then he zips up, saddles up and rides on like nothing happened. Press again to call it off.</p>
+    <p class="hint" data-when="duffle">Snack: he gets off, takes the saddle off and unzips the horse for apples. Press again to call it off.</p>
     <p class="hint" id="feedWhy" data-when="rider" data-why="apples">Give apple: no apples in reach. Turn the basket on or hitch the cart.</p>
-    <p class="hint" data-when="rider">Clothes on / off. Trot: how he rides the trot. Anthro: his body, anthro or shaped like his horse. Basket: apples behind the saddle (off: he reaches to the cart). Give apple: feed the horse now, or as soon as he stands still (the button glows amber until he has eaten it; press again while it waits to cancel). He also does it by himself when standing.</p>
+    <p class="hint" data-when="rider">Give apple feeds the horse now, or as soon as he stands still; press again to cancel. Rising trot changes how he sits the trot. Anthro changes his body: upright, or shaped like his horse.</p>
   </section>
   <section>
     <h2>Accessories</h2>
@@ -345,7 +397,7 @@ document.addEventListener('pointerdown', e => {
   </section>
   <section>
     <h2>Long horse</h2>
-    <div class="row"><span>Body sections</span><button id="lm10" data-when="noPm h1">−10</button><button id="lm1" data-when="noPm h1">−</button><b id="longN">0</b><button id="lp1" data-when="noPm h1">+</button><button id="lp10" data-when="noPm h1">+10</button></div>
+    <div class="row" id="lengthRow"><span>Body sections</span><button id="lm10" data-when="noPm h1">−10</button><button id="lm1" data-when="noPm h1">−</button><b id="longN">0</b><button id="lp1" data-when="noPm h1">+</button><button id="lp10" data-when="noPm h1">+10</button></div>
     <p class="hint" data-why="noPm">With the pushmi-pullyu on, his length goes on Squeeze / stretch (in its own section below).</p>
     <div class="row"><span>Legs</span><b id="longOrder">F B</b></div>
   </section>
@@ -355,7 +407,7 @@ document.addEventListener('pointerdown', e => {
     <p class="hint">A head at both ends. His back half is a second front facing the other way and walks backwards behind him.</p>
     <p class="hint" data-why="pmNoCart">Not with the cart hitched (for now).</p>
     <p class="hint" data-why="pmLieOk">Pushmi-pullyu: wait until he's lying or sitting still - not while he gets down / up, or while he's on his back (Roll, Apple basket, High five).</p>
-    <p class="hint" data-why="pmStillOk">Pushmi-pullyu: stand still first - he can't grow a second head on the move (Dev > Pushmi transitions can).</p>
+    <p class="hint" data-why="pmStillOk">Pushmi-pullyu: stand still first - he can't grow a second head on the move (Workshop, Pushmi transitions can).</p>
     <div class="slide" id="pmJogRow" data-when="pmOn"><label for="pmJog">Length</label><button id="pmJogReset" type="button" class="rs small" aria-label="Reset his length" title="Reset his length">↺</button><div id="pmJog" class="jog" role="slider" aria-label="Squeeze or stretch" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><span class="jogEnd">◀ closer</span><i></i><span class="jogEnd">apart ▶</span></div></div>
     <div class="row" data-when="pmOn"><button id="pmBack" class="pill on">Backing steps</button><button id="pmShort" class="pill" data-when="pmBack">Short steps</button></div>
     <p class="hint" data-when="pmOn">Backing steps (on): the back half steps like a horse backing up - low, fairly straight legs, toe down first, rolling back over the heel, diagonal pairs at walk and trot. Off: the old steps (the front legs' forward step played backwards), to compare. Short steps (off by default): shorter, quicker backing steps on their own beat; at canter and gallop a quick braced scramble (a horse can't canter backwards) - the planted hooves get dragged a little when he goes faster than it can step.</p>
@@ -368,98 +420,79 @@ document.addEventListener('pointerdown', e => {
     <p class="hint" data-when="pmShortBody">Legs up first: keep pushing the squeeze knob left past his shortest and his legs pull up into his body, one pair at a time. This picks which pair goes up first - "back" = the back head's legs, "front" = the front head's. He balances on the other pair, then the second pair goes up and he sinks down.</p>
     <p class="hint" data-when="pmOn">Squeeze / stretch: hold the knob and push it left to pull the two halves together (past the old closest point he keeps squeezing: the first step of shrinking him down to a seed; keep going and his legs pull up into the body, one end's pair and then the other's - "Legs up first" picks which end), right to stretch them apart - the further from the middle, the faster. Stretched all the way, a body section with a pair of legs snaps in (and out again when you squeeze). Let go and it springs back to the middle; he stays as he is.</p>
   </section>
-  <section>
-    <h2>More controls</h2>
-    <div class="row">
-      <button id="left" aria-label="Hold to steer left">◀</button>
-      <button id="right" aria-label="Hold to steer right">▶</button>
-      <button id="slower">Slower</button>
-      <button id="faster">Faster</button>
-    </div>
-    <p class="hint">Hold ◀ or ▶ to steer. Spook spins the horse on his haunches. Giddy up! or a tap on the horse makes him rear.</p>
-    <div class="row">
-      <button id="shapeV" class="pill">Shape view</button>
-      <button id="infoBtn">Camera &amp; fps</button>
-    </div>
-    <div id="infoPanel"><div id="infoFps">-- fps</div><pre id="infoCam" class="camTxt"></pre><button id="infoCopy" class="pill">Copy camera info</button></div>
-    <p class="hint">X-ray shows the skeleton. Shape view colours each surface by the direction it faces, so dents and bumps stand out and coat markings disappear.</p>
-  </section>
   </details>
   <details id="playInfo">
-  <summary>Info</summary>
+  <summary>Graphics</summary>
   <section id="perf">
-    <div id="infoVer"></div><!-- filled from #ver at the bottom: change the version there only -->
-    <div id="perfTxt">-- fps</div>
-    <div class="row"><button id="autoQ" class="pill on">Auto quality</button></div>
-    <p class="hint">Auto quality: when fps drops, thins the grass, then lowers the resolution, then turns off far shadows; and back up when fps recovers.</p>
+    <div class="rows"><button id="autoQ" class="pill on" data-toggle aria-pressed="true">Auto quality</button></div>
+    <p class="hint">When the picture gets choppy, Auto quality thins the grass, then lowers the resolution, and puts them back when it can.</p>
     <div class="slide" data-when="manualQ"><label for="qGr">Grass</label><input id="qGr" type="range" min="0.1" max="1" step="0.05" value="1"><output id="qGrV">1.00</output></div>
     <div class="slide" data-when="manualQ"><label for="qRes">Resolution</label><input id="qRes" type="range" min="0.5" max="3" step="0.25" value="2"><output id="qResV">2.00</output></div>
-    <div class="row" data-when="manualQ"><button id="qSh" class="pill on">Shadows</button></div>
-    <p class="hint" data-when="manualQ">With Auto quality off you set them yourself (user, 2026-12-13): Grass - how many blades are drawn; Resolution - pixels per screen point (lower = faster, softer); Shadows - every shadow on or off.</p>
-    <pre id="camTxt" class="camTxt">camera</pre>
-    <div class="row"><button id="camCopy" class="pill">Copy camera info</button></div>
-    <p class="hint">Camera: where it is, the point it looks at, how far away and from which angle (azimuth / elevation in degrees, world axes). Copy it to paste into a chat.</p>
-  </section>
-  <section id="info">
-    <h2>About</h2>
-    <p>100% procedural horse, meshed from signed-distance fields and auto-rigged when the page loads.</p>
-    <div class="keys">
-      <kbd>1–5</kbd><span>stand · walk · trot · canter · gallop</span>
-      <kbd>A / D</kbd><span>steer</span>
-      <kbd>Space</kbd><span>jump (tap the horse to rear)</span>
-      <kbd>E</kbd><span>examine the skeleton</span>
-      <kbd>Q ⇧E R T</kbd><span>turn 90° left / right, 180°, spook</span>
-      <kbd>C</kbd><span>hitch / unhitch the cart</span>
-      <kbd>F</kbd><span>rider gets off / on</span>
-      <kbd>J</kbd><span>rider jumps off at speed</span>
-      <kbd>V</kbd><span>steer horse or rider (when he's off)</span>
-      <kbd>WASD</kbd><span>walk the rider · Shift to run</span>
-      <kbd>X</kbd><span>x-ray the skeleton</span>
-      <kbd>, .</kbd><span>previous / next frame (also ← → while paused)</span>
-      <kbd>Num 1 3 0</kbd><span>test camera: side · low · free</span>
-      <kbd>drag</kbd><span>orbit · pinch or scroll to zoom</span>
-    </div>
+    <div class="rows" data-when="manualQ"><button id="qSh" class="pill on" data-toggle aria-pressed="true">Shadows</button></div>
+    <p class="hint" data-when="manualQ">Lower resolution is faster and softer.</p>
   </section>
   </details>
   <section id="dev">
-    <button id="devBtn" class="devToggle" aria-expanded="false"><span>Dev</span><i>›</i></button>
+    <button id="devBtn" class="devToggle" aria-expanded="false"><span>Workshop</span><i>›</i></button>
     <div id="devBody">
-    <div class="devSub">
-    <h3>Replay</h3>
+    <details class="devSub" open>
+    <summary>Replay</summary>
     <div id="bFrame"><button id="bViewV" data-when="testCam" title="Switch view (numpad 1 = side, 3 = low, 0 = free)">Side</button><button id="bPrevV" aria-label="Previous frame" title="Previous frame (, or left arrow while paused)">&#10073;&#9664;</button><button id="bPlayV" aria-label="Pause">&#10074;&#10074;</button><button id="bNextV" aria-label="Next frame" title="Next frame (. or right arrow while paused)">&#9654;&#10073;</button><span id="bTime">live</span><input id="bScrub" type="range" min="0" max="0" step="1" value="0" aria-label="Recorded frames"></div>
     <div class="row"><span>Speed</span><button class="pill" data-bs="0.25">¼×</button><button class="pill" data-bs="0.5">½×</button><button class="pill on" data-bs="1">1×</button></div>
     <div class="row"><span>Smoke</span><button id="bPuffRec" class="pill on" title="Off: smoke isn't stored, the replay makes it again">Record smoke</button></div>
     <div class="slide"><label for="bRec">Record</label><input id="bRec" type="range" min="0" max="60" step="1" value="10"><output id="bRecV">10 s</output></div>
     <p class="hint">Replay works in any scene and in normal play. ❙◀ / ▶❙: previous / next frame (also the , and . keys, or ← → while paused); ▶ / ❚❚: play or pause; the bar goes back through the recording. The first button (while Walk over himself runs) switches the test camera. Speed: slow motion. On past frames the game camera stays locked on him (no lag), so he holds still in the picture as you scrub. Record keeps the last seconds of what really happened while his legs are moving (standing still isn't kept, the bar shows "still"; that time is cut out of the replay), 30 frames a second of watching (every frame when you step), 0 = off, up to 60 s; the size is an estimate once full (a phone tab gets well under the phone's memory, keep it to about 150–250 MB). Play from a past frame runs the recording forward and he carries on live from the newest one. Sounds (hooves, skids, whinny) are recorded with their frames and heard again going forward. Nothing is made up: past frames are only replayed, he can't carry on from an earlier one. Views and X-ray work on a past frame; Body and Detail by distance show from the next live frame. A rebuilt body starts a new recording; anything new in the scene (the second horse, the ring, the smoke) joins it, hidden in the frames from before it came. On a frame from a transition the bar also says which one was running and how far in it was. Record smoke (on): the transitions' smoke is stored with each frame, exactly as they were (about 10 KB a frame while Spread's smoke is out). Off: it isn't stored, the replay makes it again - Poof's exactly, Spread's run again from the start of the Spread over the recorded frames, the same smoke in the same order but 30 steps a second instead of every frame, so it sits a little differently.</p>
+    </details>
+    <details class="devSub">
+    <summary>Frame rate and camera</summary>
+    <div id="infoVer"></div><!-- filled from #ver at the bottom: change the version there only -->
+    <div id="perfTxt">-- fps</div>
+    <pre id="camTxt" class="camTxt">camera</pre>
+    <div class="row"><button id="camCopy" class="pill">Copy camera info</button></div>
+    <p class="hint">Camera: where it is, the point it looks at, how far away and from which angle (azimuth / elevation in degrees, world axes). Copy it to paste into a chat.</p>
+    <div class="row"><button id="infoBtn">Camera &amp; fps</button></div>
+    <div id="infoPanel"><div id="infoFps">-- fps</div><pre id="infoCam" class="camTxt"></pre><button id="infoCopy" class="pill">Copy camera info</button></div>
+    </details>
+    <details class="devSub">
+    <summary>Shape view and spare controls</summary>
+    <div class="rows"><button id="shapeV" class="pill" data-toggle aria-pressed="false">Shape view</button></div>
+    <p class="hint">Shape view colours each surface by the direction it faces, so dents and bumps stand out and coat markings disappear.</p>
+    <div class="row">
+      <button id="left" aria-label="Hold to steer left">Left</button>
+      <button id="right" aria-label="Hold to steer right">Right</button>
+      <button id="slower">Slower</button>
+      <button id="faster">Faster</button>
     </div>
-    <div class="devSub">
-    <h3>Test scenes</h3>
+    <p class="hint">Hold Left or Right to steer. Spook spins the horse on his haunches. Giddy up! or a tap on the horse makes him rear.</p>
+    </details>
+    <details class="devSub">
+    <summary>Test scenes</summary>
     <div class="row"><span>Test scene</span><button id="scGallop">Gallop at himself</button><button id="scStuck">Stuck between halves</button><button id="scEight">Figure 8</button><button id="scStack3">Stack 3</button><button id="scStack4">Stack 4</button><button id="bStart">Walk over himself</button><button id="bRepeat" class="pill on" data-when="crossScene">Repeat</button></div>
     <div class="row" data-when="crossScene"><span>Across</span><button class="pill on" data-bm="both">Stoop + jump</button><button class="pill" data-bm="jump">Jump</button><button class="pill" data-bm="stoop">Stoop</button><button class="pill" data-bm="auto">Auto</button></div>
     <div class="row"><span>Stop</span><button class="pill on" data-scstop="none">Don't</button><button class="pill" data-scstop="near">Just before</button><button class="pill" data-scstop="over">Legs over</button><button class="pill" data-scstop="past">Legs past</button></div>
     <div class="row"><span>Angle</span><button class="pill" data-scang="30">30°</button><button class="pill" data-scang="45">45°</button><button class="pill" data-scang="60">60°</button><button class="pill on" data-scang="90">90°</button><button class="pill" data-scang="120">120°</button><button class="pill" data-scang="150">150°</button></div>
     <div class="row"><span>Gap</span><button class="pill on" data-scgap="tight">Tight</button><button class="pill" data-scgap="narrow">Narrow</button><button class="pill" data-scgap="wide">Wide</button></div>
     <p class="hint">Test scene (debug): lays his own body out round him, from where he stands, to try each Cornered option. If his body is too short it adds sections first (Gallop at himself: about 55 m, Stuck between halves: about 40 m). Gallop at himself: a stretch of his body lies across his way 10-25 m ahead and he sets off at a full gallop toward it. Stop: when Stand gets pressed for you - Don't, Just before (his chest 3 m from his body), Legs over (a front hoof over his body), Legs past (both front hooves landed beyond it). Stuck between halves: he stands between two parallel stretches of himself with a dead end ahead; then press 180, Spook, Walk or a gait. Figure 8: his body lies as a figure 8 behind him and he trots into its middle, where the other half of the 8 crosses his way (Cornered as set). Stack 3 / Stack 4: he trots round in a circle until 3 / 4 layers of his body lie on one spot, then Stand is pressed so he rests on top (sets Cornered to Jump, so he goes over instead of round). Angle (Gallop at himself, Walk over himself): the angle between his way and the stretch of body he crosses - 90° = straight across, below 90° it leans away from him, above 90° it leans back toward him. Gap: Tight (about 1 m between his bodies), Narrow (1.6 m), Wide (3.8 m).</p>
-    </div>
-    <div class="devSub">
-    <h3>Herd</h3>
+    </details>
+    <details class="devSub">
+    <summary>Herd</summary>
     <div class="row"><span>Horses</span><button id="addHorse">+ Add horse</button><button id="removeHorse" data-when="herd">− Remove horse</button></div>
     <div class="slide"><label for="hSz">Size</label><input id="hSz" type="range" min="0.5" max="1.2" step="0.05" value="1"><output id="hSzV">1.00</output></div>
     <div class="row"><span>Control</span><span id="herdCtl"><button class="pill on" data-horse="0">Horse 1</button></span></div>
     <p class="hint">Debug (multi-horse rewrite M4): adds a free horse beside him - a duplicate with its own body, legs and state. He stands and idles; no AI yet. Size (M5): how big the next horse is, 0.5-1.2 of him - legs, gaits and hair scale together. Control: which horse the joystick, keys, buttons and camera follow (H: next horse).</p>
     <p class="hint" data-why="h1">Horse 2 and up: rider, Snack, cart, long horse and pushmi-pullyu are horse 1's only for now.</p>
-    </div>
-    <div class="devSub">
-    <h3>Pushmi idles</h3>
+    </details>
+    <details class="devSub">
+    <summary>Pushmi idles</summary>
     <div class="row"><span>Play</span><button id="pmIdle1" data-when="pmIdle">Nuzzle</button><button id="pmIdle2" data-when="pmIdle">Lean and giggle</button><button id="pmIdle3" data-when="pmIdle">Stretch and peek</button><button id="pmIdle4" data-when="pmLie">Lie down</button><button id="pmIdle5" data-when="pmIdle">Sit</button><button id="pmIdle6" data-when="pmBack">Apple basket</button><button id="pmIdle7" data-when="pmBack">High five</button></div>
     <div class="row"><span>Horse</span><button id="pmIdle11" data-when="hIdle">Groom</button><button id="pmIdle12" data-when="hIdle">Rest a hoof</button><button id="pmIdle13" data-when="hIdle">Stretch and look back</button><button id="pmIdle14" data-when="hIdle">Sit</button><button id="pmIdle15" data-when="hLie">Lie down</button><button id="pmIdle16" data-when="hRoll">Roll</button></div>
     <div class="row"><span>Random</span><button id="pmIdleAuto" class="pill on">Random idles</button></div>
     <p class="hint" data-why="hIdle">Horse idles: only for the one-head horse (Pushmi-pullyu off), standing still, with no rider, cart or body sections.</p>
     <p class="hint" data-why="pmIdle" data-when="pmOn">Pushmi idles: only for the short two-headed horse, standing still, with no saddle on (Delete rider takes the saddle off).</p>
     <p class="hint">Pushmi idles (1.8.39-Anim, user 2026-12-11): pose set A. Nuzzle: both heads curl round to one side and rub noses beside the waist, one front hoof paws. Lean and giggle: one end stands tall and relaxed with a hoof rested, the other drops its head and giggles. Stretch and peek: one end stretches its neck long and reaches a front leg forward, the other ducks and peeks back under the belly. Lie down (the base pose for the lying idles): both ends kneel and he sinks onto his belly, rests about 15 s with his heads low, then gets up; moving makes him get up. Sit (user: the arms can act like back legs): one end folds its front legs under like a dog's back legs and sits, the other stands on straight legs, the body tipped up toward it. Lie down is a pose: he stays down (press it again, or pick a gait, and he gets up first, then goes). Apple basket and High five (only while lying): he rolls onto his back (legs folded in the air), then back onto his belly; Apple basket: a basket of apples sits on his belly toward one side and both heads curl round to it, taking turns; High five: both heads peek curiously at each other, then a front hoof from each end meets the other's above his belly with a clop, then he rolls back. Which end does what, and which side, is random. Horse (one-head horse, user 2026-12-11): Groom nibbles his own flank; Rest a hoof rests a hind hoof on its toe, then a snort and a head shake; Stretch and look back is the bow stretch, then a curious look round at his tail; Sit sits like a dog on his hind legs; Lie down is a pose: he lies down and stays down (press it again, or pick a gait, and he gets up first, then goes); Roll (only while lying) rolls him onto his back to wriggle, then he lies down again - Random idles roll him now and then while he lies. Random idles: one plays by itself after he has stood still for 8 to 15 s (pushmi idles for the pushmi-pullyu, horse idles for the one-head horse). Moving ends an idle at once. Press a playing idle again to stop it.</p>
-    </div>
-    <div class="devSub">
-    <h3>Pushmi transitions</h3>
+    </details>
+    <details class="devSub">
+    <summary>Pushmi transitions</summary>
     <div class="row"><span>Turn on / off</span><button id="pmxWipe" data-grey="pmxWipe" data-when="pmUp">Ring out</button><button id="pmxWipeIn" data-grey="pmxWipe" data-when="pmUp">Ring in</button><button id="pmxRear" data-grey="pmxOk" data-when="pmUp">Camera</button><button id="pmxSpread" data-grey="pmxSpread">Magic</button><button id="pmxPinch" data-grey="pmxPinch">Pop</button></div>
     <div class="row"><span>Ring skin</span><button class="pill on" data-ringskin="glow">Glow</button><button class="pill" data-ringskin="gold">Gold</button></div>
     <div class="row"><span>Pushmi-pullyu button</span><button class="pill on" data-pmpick="odds">Random (odds)</button><button class="pill" data-pmpick="last">Last pressed</button></div>
@@ -480,17 +513,17 @@ document.addEventListener('pointerdown', e => {
     <p class="hint" data-why="pmxSpread">Magic: needs no body sections and no cart, and no transition already running.</p>
     <p class="hint" data-why="pmUp">Ring out / Ring in / Camera are hidden while he lies or sits: Ring kicks and Camera rears, which he can't do from there. Pop / Squeeze and Magic play lying down or sitting - he stays down and lies / sits on as the other horse.</p>
     <p class="hint" data-why="pmxWipe">Ring: needs no body sections and no cart, no Giddy up! running, and no transition already running.</p>
-    </div>
-    <div class="devSub">
-    <h3>Neck squeeze / stretch</h3>
+    </details>
+    <details class="devSub">
+    <summary>Neck squeeze / stretch</summary>
     <div class="row"><span>His neck</span><div id="nkJogA" class="jog" role="slider" aria-label="Squeeze or stretch his neck" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><span class="jogEnd">◀ shorter</span><i></i><span class="jogEnd">longer ▶</span></div></div>
     <div class="row" data-when="pmOn"><span>Back head's neck</span><div id="nkJogB" class="jog" role="slider" aria-label="Squeeze or stretch the back head's neck" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><span class="jogEnd">◀ shorter</span><i></i><span class="jogEnd">longer ▶</span></div></div>
     <div class="row"><span>Reset</span><button id="nkReset">Necks back to normal</button><output id="nkV">100% / 100%</output></div>
     <p class="hint">Neck squeeze / stretch (test, pushmi-pullyu.html; user, 2026-12-10 - this is what Pinch will use on the back head's neck): hold a knob and push it left to squeeze that neck shorter (the head comes in toward his chest, the neck bunches up a little thicker), right to stretch it longer (a little thinner). The further you push, the faster. Like Squeeze / stretch for his body. The numbers are each neck's length (his / the back head's).</p>
     <p class="hint" data-why="pmOn">Back head's neck: only while he's a pushmi-pullyu.</p>
-    </div>
-    <div class="devSub">
-    <h3>Squeeze band</h3>
+    </details>
+    <details class="devSub">
+    <summary>Squeeze band</summary>
     <div class="slide"><label for="sqWhere">Where</label><input id="sqWhere" type="range" min="0" max="1" step="0.005" value="0.8"><output id="sqWhereV">0.80</output></div>
     <div class="slide"><label for="sqWidth">Width</label><input id="sqWidth" type="range" min="0.04" max="0.6" step="0.01" value="0.18"><output id="sqWidthV">0.18 m</output></div>
     <div class="slide"><label for="sqThin">Thin</label><input id="sqThin" type="range" min="0" max="0.95" step="0.01" value="0"><output id="sqThinV">0.00</output></div>
@@ -502,19 +535,19 @@ document.addEventListener('pointerdown', e => {
     <div class="slide"><label for="sqWob">Wobble</label><input id="sqWob" type="range" min="0" max="1" step="0.05" value="0.5"><output id="sqWobV">0.50</output></div>
     <div class="slide"><label for="sqTrav">Travel</label><input id="sqTrav" type="range" min="-0.3" max="0.3" step="0.01" value="0"><output id="sqTravV">0.00</output></div>
     <p class="hint">Squeeze band (test, pushmi-pullyu.html): the base for Pinch and for shrinking him to a seed. It thins his body or a neck round its middle line. Where: along his middle line from the back end (0: his tail root, or the back head's nose when he's a pushmi-pullyu) to his head (1). Width: how long a stretch it squeezes (half of it each side, easing out). Thin: how much (0 = off). Flatten: squeezes side to side more than up and down, like a real neck. Parts further from the middle line than the body there (the chest round the base of the neck, the legs) are left alone. The mane and tail hair don't follow it yet. Short horse only (not on body sections). Animation: Play runs the pinch once with the settings above (Thin = how far it gets at its thinnest), Loop repeats it. Squeeze in: how long it takes to squeeze in, with small uneven pulses like muscles working. Shudder time / size: the shake at its thinnest (where Pinch will swap). Wobble: how much it springs back past normal - a little bulge - before it settles. Travel: how far the band moves along his middle line while it squeezes (+ toward his head, - toward the back end), for a swallowing look.</p>
-    </div>
-    <div class="devSub">
-    <h3>Camera</h3>
+    </details>
+    <details class="devSub">
+    <summary>Camera</summary>
     <div class="row" data-when="crossScene"><span>Test camera</span><button class="pill on" data-bv="over">Side</button><button class="pill" data-bv="under">Low</button><button class="pill" data-bv="free">Free</button><button id="bReset">Reset views</button></div>
-    <p class="hint" data-when="crossScene">Test camera (Walk over himself): Side looks at the crossing from the side of the horse going over (the stretch underneath runs toward you). Low sits low beside the stretch underneath, so you watch it pass under while his legs step over it. Free: the normal game camera. The first button of the player (Dev → Replay) (or numpad 1 / 3 / 0, like Blender) switches with a quick swing. Drag to swing a view round the crossing (up / down = higher / lower), pinch or scroll to move closer; each view keeps its angle until Reset views. While Side or Low shows, Info's camera text and Copy describe that camera.</p>
+    <p class="hint" data-when="crossScene">Test camera (Walk over himself): Side looks at the crossing from the side of the horse going over (the stretch underneath runs toward you). Low sits low beside the stretch underneath, so you watch it pass under while his legs step over it. Free: the normal game camera. The first button of the player (Workshop, Replay) (or numpad 1 / 3 / 0, like Blender) switches with a quick swing. Drag to swing a view round the crossing (up / down = higher / lower), pinch or scroll to move closer; each view keeps its angle until Reset views. While Side or Low shows, Info's camera text and Copy describe that camera.</p>
     <div class="row"><span>Close-up</span><button id="camM_off" class="pill">Off</button><button id="camM_fade" class="pill">Fade</button><button id="camM_keep" class="pill">Keep out</button><button id="camM_both" class="pill on">Keep out + fade</button></div>
     <div class="row" data-when="camFade"><span>Fade style</span><button id="camS_0" class="pill">Dots</button><button id="camS_1" class="pill on">See-through</button><button id="camS_2" class="pill">Cut-away</button></div>
     <div class="slide" data-when="camFade"><label for="camNear">Fade starts at</label><input id="camNear" type="range" min="0.3" max="3" step="0.05" value="1.0"><output id="camNearV">1.00 m</output></div>
     <div class="row" data-when="camFade"><button id="camBetween" class="pill">Fade what's in the way</button></div>
     <p class="hint">Close-up - Off: the camera can go right up to and into the body. Fade: body parts the camera is inside or too close to dissolve (and, with "Fade what's in the way", parts between the camera and what it follows), so you can see what's underneath. Keep out: the camera is pushed back out of the body. Keep out + fade: both.</p>
-    </div>
-    <div class="devSub">
-    <h3>Long horse</h3>
+    </details>
+    <details class="devSub">
+    <summary>Long horse</summary>
     <div class="row"><span>Odd count</span><button id="oddB" class="pill">F B B</button><button id="flankB" class="pill on" data-when="longHorse">Flank tuck</button></div>
     <p class="hint" data-when="longHorse">Flank tuck: in front of each pair of hind legs the belly line rises toward the leg, like a real horse's flank. Off: the rounder belly from before.</p>
     <div class="row" data-when="longHorse"><span>Body</span><button id="skinB" class="pill on">One skin</button><button id="reliefB" class="pill on" data-when="oneSkin">Relief</button></div>
@@ -533,20 +566,20 @@ document.addEventListener('pointerdown', e => {
     <div class="row" data-when="longHorse"><span>Cross</span><button id="crossB" class="pill on">Slow down</button></div>
     <p class="hint" data-when="longHorse">Cross: at a trot, canter or gallop, crossing over his own body. Slow down: he drops to a walk before his front goes over and walks until all of him is across. Keep going: he goes over at the speed he's at.</p>
     <div class="row"><button id="lodB" class="pill on">Detail by distance</button><button id="shB" class="pill on">Far shadows</button></div>
-    </div>
-    <div class="devSub" data-when="duffle">
-    <h3>Duffle bag</h3>
+    </details>
+    <details class="devSub" data-when="duffle">
+    <summary>Duffle bag</summary>
     <div class="row"><button class="pill" data-duf="apple">Apple</button><button class="pill" data-duf="empty">Empty</button><button class="pill" data-duf="golden">Golden light</button></div>
     <div class="row"><button class="pill" id="dufRefill">Refill stash</button><span id="dufCount"></span></div>
-    <p class="hint">Duffle bag: play one scene of 🍎 Snack. Apple: he feeds an apple from the stash. Empty: he finds nothing and shrugs. Golden light: golden light floods out; it's only a flashlight, he puts it back and feeds an apple. Refill stash: back to full (it also refills on reload).</p>
-    </div>
-    <div class="devSub" id="handoverSub" data-grey="rider basket"><!-- opted out of Show hidden buttons (user): always shown, only greyed -->
-    <h3>Apple handover</h3>
+    <p class="hint">Duffle bag: play one scene of Snack. Apple: he feeds an apple from the stash. Empty: he finds nothing and shrugs. Golden light: golden light floods out; it's only a flashlight, he puts it back and feeds an apple. Refill stash: back to full (it also refills on reload).</p>
+    </details>
+    <details class="devSub" id="handoverSub" data-grey="rider basket"><!-- opted out of Show hidden buttons (user): always shown, only greyed -->
+    <summary>Apple handover</summary>
     <div class="row"><span>Handover</span><button class="pill on" data-hand="meet">Meet halfway</button><button class="pill" data-hand="wait">Wait, then reach</button><button class="pill" data-hand="old">Old</button></div>
     <p class="hint">Handover: how the apple gets from his hand to the horse's mouth. Meet halfway: his arm only reaches as far as it can and the horse brings his head round to the hand. Wait, then reach: he holds the apple by his thigh until the head is round, the head comes part of the way, then he reaches. Old: his hand goes straight for the mouth (the arm stretches). The long reach to the cart still stretches. Greyed out while the basket is hidden (turn Basket on in the Rider section).</p>
-    </div>
-    <div class="devSub">
-    <h3>Horse extras</h3>
+    </details>
+    <details class="devSub">
+    <summary>Horse extras</summary>
     <div class="row">
       <button id="pivot" class="pill">Back pivots</button>
       <button id="bendBtn" class="pill on">Bend</button>
@@ -558,9 +591,9 @@ document.addEventListener('pointerdown', e => {
     <div class="slide"><label for="slEnd">Walk: slide ends at</label><input id="slEnd" type="range" min="5" max="30" step="1" value="19"><output id="slEndV">19 km/h</output></div>
     <p class="hint">Walk only: the slide stops at this speed and he strides on, slowing to a walk. Stand slides all the way to a stop. Set it at or above "slide from" and the slide is over almost at once.</p>
     <p class="hint">Back pivots: standing turns pivot on the back legs (off: front legs step first). Bend: the spine bends into turns (off: rigid body).</p>
-    </div>
-    <div class="devSub">
-    <h3>Hair</h3>
+    </details>
+    <details class="devSub">
+    <summary>Hair</summary>
     <div class="row"><button id="tailSpr" class="pill on">Tail springs</button><button id="maneSh" class="pill">Mane shadow</button></div>
     <p class="hint">Mane shadow: the mane casts shadows (off by default: its strand shadows on the neck look like hair poking through).</p>
     <p class="hint">The tail lags, bounces and flings out in turns. Off: the old fixed motion, and the sliders do nothing.</p>
@@ -576,14 +609,15 @@ document.addEventListener('pointerdown', e => {
     <div class="slide"><label for="dnF">Forelock</label><input id="dnF" type="range" min="0" max="1" step="0.05" value="1"><output id="dnFV">1.00</output></div>
     <div class="slide"><label for="dnT">Tail density</label><input id="dnT" type="range" min="0.1" max="1" step="0.05" value="0.25"><output id="dnTV">0.25</output></div>
     <p class="hint">Mane / Forelock / Tail density: how many strands are drawn (Forelock: 0 = none, 0.5 = thinned, 1 = all) (1 = all; the defaults are the user's picks on the iPhone, 2026-12-13). Fewer is faster when the hair fills the screen (from behind, close up); far horses draw fewer on top of this.</p>
-    </div>
-    <div class="devSub">
-    <h3>Show hidden buttons</h3>
+    </details>
+    <details class="devSub">
+    <summary>Show hidden buttons</summary>
     <div class="row"><button id="showAll" class="pill">Show hidden buttons</button></div>
     <p class="hint">Shows controls that don't apply right now (like the rider's), greyed out. Every control and hint follows this one switch; their keys do nothing while they're hidden.</p>
-    </div>
+    </details>
     </div>
   </section>
+  <p id="about">The horse is built in code and rigged when the page loads.</p>
   <div id="ver">Version 2.0.04</div>
 </div>
 </aside>
@@ -4205,8 +4239,8 @@ function rfReins(A) {
 function rfUI(R) {
   const off = document.getElementById('offBtn'), jb = document.getElementById('jumpBtn'), cb = document.getElementById('ctrlBtn'), mf = document.getElementById('mountF');
   if (!off) return;
-  off.textContent = R.rf.mode === 'seated' ? 'Get off (F)' : R.rf.mode === 'foot' ? 'Get on (F)' : R.rf.mode === 'mount' ? 'Getting on…' : 'Getting off…';
-  cb.textContent = 'Steer: ' + (R.rf.mode === 'seated' || R.rf.ctrl === 'horse' ? 'Horse' : 'Rider') + ' (V)';
+  off.innerHTML = R.rf.mode === 'seated' ? 'Get off <kbd>F</kbd>' : R.rf.mode === 'foot' ? 'Get on <kbd>F</kbd>' : R.rf.mode === 'mount' ? 'Getting on…' : 'Getting off…';
+  cb.innerHTML = 'Steer: ' + (R.rf.mode === 'seated' || R.rf.ctrl === 'horse' ? 'Horse' : 'Rider') + ' <kbd>V</kbd>';
   if (mf) mf.textContent = R.rf.auto ? 'Cancel' : 'Get on';
   refreshAvail();
 }
@@ -9418,6 +9452,7 @@ function setMenu(open) {
   if(open)book?.close();
   menu.hidden = !open;
   menuToggle.setAttribute('aria-expanded', String(open));
+  menuToggle.setAttribute('aria-label', open ? 'Close menu' : 'Menu');
   frameAboveSheet();
 }
 menuToggle.onclick = e => {
@@ -9434,7 +9469,78 @@ window.addEventListener('keydown', e => {
   if (menu.hidden || e.key !== 'Escape') return;
   setMenu(false);
   menuToggle.focus({preventScroll:true});
+  e.stopImmediatePropagation();
 }, true);
+// Escape opens the menu too, when nothing else is up that Escape belongs to (they stop the event first where they can).
+window.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || !menu.hidden || studying || exchange || dog?.open || wrecks?.state || minimap.open ||
+      viewEl.matches('.scene,.closeup') || document.querySelector('#vetBill:not([hidden]), #journal:not([hidden]), dialog[open]')) return;
+  setMenu(true);
+  document.getElementById('panel').focus({ preventScroll: true });
+});
+// Tab puts the page in keyboard mode (body.kb): focus rings show, and Space presses the focused button instead of
+// making him jump. A mouse or finger ends it, so a clicked button never steals Space from the game.
+window.addEventListener('keydown', e => {
+  if (e.key === 'Tab') document.body.classList.add('kb');
+  else if (e.code === 'Space' && document.body.classList.contains('kb') && e.target.matches?.('button, summary')) e.stopPropagation();
+}, true);
+window.addEventListener('pointerdown', () => document.body.classList.remove('kb'), true);
+// On / off rows: the script behind each one flips its .on class; the word (CSS) and aria-pressed follow that.
+for (const b of document.querySelectorAll('[data-toggle]')) {
+  const say = () => { const on = String(b.classList.contains('on')); if (b.getAttribute('aria-pressed') !== on) b.setAttribute('aria-pressed', on); };
+  say(); new MutationObserver(say).observe(b, { attributes: true, attributeFilter: ['class'] });
+}
+document.getElementById('openMap').onclick = () => { setMenu(false); minimap.toggle(true); };
+document.getElementById('jumpMove').onclick = () => { initAudio();
+  if (dog?.active) { const e = { code: 'Space', preventDefault() {} }; dog.key(e, true); dog.key(e, false); return; }
+  introStop(); manualJump(PLAYER.animal); };
+
+// ── Pause (P, or the menu) ── the replay's own pause (BENCH.paused: no time passes for him or the world), with the
+// picture gone black and white. Riding on in any way ends it.
+const pausedNote = document.getElementById('pausedNote'), pauseBtn = document.getElementById('pauseGame');
+let gamePaused = false;
+function showPause() {
+  if (gamePaused && !BENCH.paused) gamePaused = false;   // Replay's Play button started time again
+  document.body.classList.toggle('paused', gamePaused);
+  pausedNote.hidden = !gamePaused;
+  pauseBtn.firstElementChild.textContent = gamePaused ? 'Resume' : 'Pause';
+  pauseBtn.setAttribute('aria-pressed', gamePaused);
+}
+function setPause(on) {
+  if (on === gamePaused || on && (studying || exchange || dog?.open || wrecks?.state || REC.pos >= 0 || viewEl.matches('.scene,.closeup'))) return;
+  gamePaused = BENCH.paused = on; BENCH.step = 0;
+  benchUI();   // (calls showPause)
+}
+pauseBtn.onclick = () => { setPause(!gamePaused); setMenu(false); };
+document.getElementById('resumeGame').onclick = () => setPause(false);
+window.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target.matches?.('input:not([type=range]):not([type=checkbox]),textarea,select,[contenteditable]')) return;
+  if (e.code === 'KeyP' && !minimap.open) { setPause(!gamePaused); return; }
+  if (gamePaused && /^(Key[WASDQRTFJ]|Arrow\w+|Digit[1-5]|Space)$/.test(e.code) && !(e.code === 'Space' && document.body.classList.contains('kb') && e.target.matches?.('button, summary'))) setPause(false);
+}, true);
+document.addEventListener('pointerdown', e => { if (gamePaused && e.target.closest?.('#bar, .steerF, #turns, #joy, #mountF')) setPause(false); }, true);
+
+// ── First ride ── how to drive him, above the gait bar, until he has been ridden once. Each part dims when done.
+{ const el = document.getElementById('rideHint'), KEY = 'horseAtlasRidden';
+  let seen = false; try { seen = !!localStorage.getItem(KEY); } catch (e) {}
+  if (seen) el.remove();
+  else {
+    let rode = 0, end = 0; const did = {};
+    const mark = what => { if (did[what]) return; did[what] = true; el.querySelectorAll(`[data-do="${what}"]`).forEach(x => x.classList.add('done')); };
+    const timer = setInterval(() => {
+      if (!Number.isFinite(window.introDone)) return;
+      const s = PLAYER.animal.state;
+      el.hidden = studying || !!exchange || !!wrecks?.state || gamePaused;
+      if (el.hidden || INTRO.gait >= 0) return;
+      if (s.gait > 0 && s.v > .3) { mark('go'); rode += .25; }
+      if (s.steer) mark('turn');
+      if (s.flight) mark('jump');
+      if (!end && (did.go && did.turn || rode > 12)) end = performance.now() + 2500;
+      if (!end || performance.now() < end) return;
+      clearInterval(timer); el.classList.add('bye'); setTimeout(() => el.remove(), 700);
+      try { localStorage.setItem(KEY, '1'); } catch (e) {}
+    }, 250);
+  } }
 
 // Shift only the projection so the sheet leaves the horse in view without
 // changing the player's orbit, zoom or the size of the WebGL drawing buffer.
@@ -10029,6 +10135,7 @@ function benchUI() {
   barKey = '';
   const pv = document.getElementById('bPlayV'); pv.innerHTML = BENCH.paused ? '&#9654;' : '&#10074;&#10074;'; pv.setAttribute('aria-label', BENCH.paused ? 'Play' : 'Pause'); pv.classList.toggle('on', BENCH.paused);
   document.getElementById('bRepeat').classList.toggle('on', BENCH.repeat);
+  showPause();
   refreshAvail();
 }
 window.addEventListener('resize', benchUI);
@@ -10058,7 +10165,7 @@ function benchNext() {   // like Mixmo: pauses (if playing) and moves one frame 
 function benchBack() { const A = PLAYER.animal;
   if (!BENCH.paused) { BENCH.paused = true; BENCH.step = 0; }
   const n = REC.frames.length + (REC.pos < 0 && REC.capF !== BENCH.frame && REC.simAcc > 0 ? 1 : 0);
-  if (!recCap()) benchSay('Recording is off (Dev > Replay, Record slider)', 1800);
+  if (!recCap()) benchSay('Recording is off (Workshop, Replay, Record slider)', 1800);
   else if (n < 2 || REC.pos === 0) benchSay(n < 2 ? 'Nothing recorded yet' : 'That is the oldest recorded frame', 1400);
   else {
     if (REC.pos < 0 && REC.capF !== BENCH.frame && REC.simAcc > 0) { recCapture(A, REC.simAcc); REC.simAcc = 0; REC.capF = BENCH.frame; }   // the frame on screen wasn't kept yet
@@ -10190,7 +10297,7 @@ wrecks.onPeak = (A, injuries, { signal }) => {
   return XRAY.show(A, (broke.length ? broke : injuries).slice(0, 3), { onBreak: inj => playEffect('crack', 1, inj.kind === 'contusion' ? 1.3 : .95) });
 };
 { const b = document.getElementById('wrecks');
-  const show = () => { b.classList.toggle('on', WRECKS); b.setAttribute('aria-pressed', WRECKS); b.textContent = 'Wrecks: ' + (WRECKS ? 'on' : 'off'); };
+  const show = () => { b.classList.toggle('on', WRECKS); b.setAttribute('aria-pressed', WRECKS); };
   show(); b.addEventListener('click', () => { WRECKS = !WRECKS; show(); try { localStorage.setItem('horseAtlasWrecks', WRECKS ? 'on' : 'off'); } catch (e) {} });
   document.getElementById('vetBills').addEventListener('click', () => { setMenu(false); vetBills.list(); }); }
 async function openAtlas(focus) {
