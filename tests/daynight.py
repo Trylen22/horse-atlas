@@ -66,7 +66,7 @@ def flow(browser, phone):
     assert abs(start['t'] - .35) < .01 and start['playing'] and start['speed'] == 1 and not start['night']
     press('[data-g="1"]')
     page.wait_for_timeout(1500)
-    assert page.evaluate('daylight.t') > start['t'] + .003
+    assert page.evaluate('daylight.t') > start['t'] + .001   # midday runs at 38 s an hour
     press('#menuToggle')
     page.locator('#timeOfDay').scroll_into_view_if_needed()
     press('[data-tods="4"]')

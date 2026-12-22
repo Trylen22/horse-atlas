@@ -153,7 +153,11 @@ export function turf(scene,region,firm) {
     update(dt,now,live) {
       u.now.value+=dt;
       const a=now.ambient,b=now.ambientMorning;
-      u.light.value.setRGB(a.r/b.r,a.g/b.g,a.b/b.b);
+      // Sky light alone stays high and very blue after sunset, so follow the sun's strength too and
+      // take only a hint of the sky's colour: dust never outshines the ground it came from.
+      const sky=k=>a[k]/b[k], even=.21*sky('r')+.72*sky('g')+.07*sky('b'), sun=.38+.62*Math.min(1,now.lightPower/5.3);
+      const lit=k=>sun*(even+.3*(sky(k)-even));
+      u.light.value.setRGB(lit('r'),lit('g'),lit('b'));
       bits.m.visible=live; prints.m.visible=live;
       for(const pool of [bits,prints]) if(pool.dirty) {
         for(const k in pool.a) pool.a[k].needsUpdate=true;

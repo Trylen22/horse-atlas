@@ -92,7 +92,7 @@ function curtain(site,r) {
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(indices);
   const mesh=local(site,g,mat);mesh.renderOrder=3;mesh.layers.enable(1);
   return (t,now,x,z)=>{
-    flow.value=t;light.value=.04+.96*now.day;
+    flow.value=t;light.value=.04+.96*now.day*Math.min(1,.35+.65*now.day);
     fade.value=.16+.84*ramp(2,10,Math.hypot(x-486,z+2034));
   };
 }

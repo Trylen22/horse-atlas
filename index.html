@@ -170,26 +170,26 @@
   "./cinema.js": "./cinema.js?v=20261221s",
   "./cards.js": "./cards.js?v=20261221s",
   "./juniper.js": "./juniper.js?v=20261221s",
-  "./firstlight.js": "./firstlight.js?v=20261221s",
+  "./firstlight.js": "./firstlight.js?v=20261221r1",
   "./papers.js": "./papers.js?v=20261221s",
   "./atlas.js": "./atlas.js?v=20261214q3",
-  "./daynight.js": "./daynight.js?v=20261221s",
+  "./daynight.js": "./daynight.js?v=20261221r1",
   "./valley.js": "./valley.js?v=20261214k2",
   "./effects.js": "./effects.js?v=20261213g",
-  "./cascade.js": "./cascade.js?v=20261213g",
-  "./terrain.js": "./terrain.js?v=20261214r1",
-  "./scenery.js": "./scenery.js?v=20261214k1",
+  "./cascade.js": "./cascade.js?v=20261221l1",
+  "./terrain.js": "./terrain.js?v=20261221l1",
+  "./scenery.js": "./scenery.js?v=20261221l1",
   "./horizon.js": "./horizon.js?v=20261214r1",
   "./rides.js": "./rides.js?v=20261214t2",
   "./landmarks.js": "./landmarks.js?v=20261221s",
   "./herons.js": "./herons.js?v=20261214r1",
   "./jump.js": "./jump.js?v=20261214k1",
-  "./landscape.js": "./landscape.js?v=20261214r1",
+  "./landscape.js": "./landscape.js?v=20261221l1",
   "./ragdoll.js": "./ragdoll.js?v=20261214g1",
   "./injuries.js": "./injuries.js?v=20261214g1",
   "./vetbill.js": "./vetbill.js?v=20261214g1",
   "./wreck.js": "./wreck.js?v=20261221a",
-  "./turf.js": "./turf.js?v=20261221a",
+  "./turf.js": "./turf.js?v=20261221b",
   "./registration.js": "./registration.js?v=20261213c",
   "./sound.js": "./sound.js?v=20261221r1",
   "./minimap.js": "./minimap.js?v=20261221u1",
@@ -206,7 +206,7 @@
   "./canine/materials.js": "./canine/materials.js?v=20261213a",
   "./canine/tissue.js": "./canine/tissue.js?v=20261213a",
   "./specimen.js": "./specimen.js?v=20261213c",
-  "./world.js": "./world.js?v=20261221s",
+  "./world.js": "./world.js?v=20261221r1",
   "./xray.js": "./xray.js?v=20261214d",
   "./course.js": "./course.js?v=20261214k3",
   "./parkour.js": "./parkour.js?v=20261214k2",
@@ -1107,12 +1107,6 @@ const updateLandscape = landscape(scene,sunDir,vnoise,mulberry);
 // Whatever a map adds (ridges, forest, clouds, barn lamps, baked shade) listens through onTime.
 const daylight = window.daylight = dayNight({ scene, renderer, sun, hemi, sunDir, fog: scene.fog.color, sky: updateLandscape.sky });
 for (const listen of [updateLandscape.time, fieldTime]) if (listen) daylight.onTime(listen);
-// Keep the unlit stretches of trail legible during the sun/moon handoff.
-// dayNight sets the base intensity before each callback.
-if (region) daylight.onTime(now => {
-  scene.fog.color.copy(now.horizonFar).lerp(now.horizonSun,.29).multiplyScalar(.85);
-  hemi.intensity += (1 - now.day) * (.26 + .78 * (1 - now.night));
-});
 
 // grass: a grid of small cells around the horse that leapfrog as he moves. All cells share one set of blades.
 // Cheap tricks: cells past the fade circle aren't drawn, far cells draw fewer blades (dense near, sparse far),

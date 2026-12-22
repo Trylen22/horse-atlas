@@ -1,5 +1,6 @@
 // What the clock does to the story: the walk home by night, the vigil, and what happens at first light.
 // The ending is chosen only by where the mare is and where the player is at 6:00. Nothing here is explained on screen.
+import { hourLength } from './daynight.js';
 import * as T from 'three';
 import {builder} from './scenery.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -306,7 +307,9 @@ export function firstLight({scene,field,mare,film,daylight,sound,hush,place,gait
     // The clock waits for an old horse: one night is enough to bring her home in, and the last hours in the barn
     // or under the tree are long enough to be in.
     const h=evening(t);
-    daylight.rate=busy?0:mare.following?(h<13.4?.13:0):vigil?.55:story2.mare.where==='barn' && !story2.ending && h<14?.34:1;
+    // These waits were timed when every game hour took 15 s; hourLength keeps them that long in real time.
+    const paced=k=>k*hourLength(t)/15;
+    daylight.rate=busy?0:mare.following?(h<13.4?paced(.13):0):vigil?paced(.55):story2.mare.where==='barn' && !story2.ending && h<14?paced(.34):1;
   }
   return {update,walkHome,dawn,get busy(){return busy;},get vigil(){return vigil;},get offered(){return offered();}};
 }
