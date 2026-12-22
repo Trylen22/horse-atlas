@@ -50,6 +50,8 @@ export function rockContact(owner,matrix) {
 }
 
 const clock={value:0},focus={value:new T.Vector2()};
+// Crowns are unlit cards. While the light is low they take a lit and a shaded side from it.
+const crown={rake:{value:0},lightAt:{value:new T.Vector3(0,1,0)},lit:{value:new T.Color()},dim:{value:new T.Color()}};
 // Fade only stems and foliage between the orbit camera and the rider.
 const occlusion=`
   float clearView(vec2 p,float width) {
@@ -59,25 +61,33 @@ const occlusion=`
     return smoothstep(width,width+1.2,distance(p,eye+ray*t));
   }
 `;
-function fade(mat,start,end,wind=false) {
-  mat.customProgramCacheKey=()=>[start,end,wind].join('/');
+function fade(mat,start,end,wind=false,bark=false) {
+  mat.customProgramCacheKey=()=>[start,end,wind,bark].join('/');
   mat.onBeforeCompile=sh=>{
-    sh.uniforms.breeze=clock; sh.uniforms.focus=focus;
-    sh.vertexShader='uniform vec2 focus;'+occlusion+'uniform float breeze; varying float depthFade;\n'+sh.vertexShader.replace('#include <project_vertex>',`
+    sh.uniforms.breeze=clock; sh.uniforms.focus=focus; sh.uniforms.lightAt=crown.lightAt;
+    sh.vertexShader='uniform vec2 focus;'+occlusion+'uniform float breeze; uniform vec3 lightAt; varying float depthFade; varying vec4 grainAt;\n'+sh.vertexShader.replace('#include <project_vertex>',`
       vec3 root=(modelMatrix*instanceMatrix[3]).xyz;
       depthFade=1.-smoothstep(${start}.,${end}.,distance(cameraPosition.xz,root.xz));
       if(depthFade<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
       ${start===67?'depthFade*=clearView(root.xz,.85);':''}
       ${wind?'transformed.x+=.12*sin(root.x*2.+root.z+breeze*1.7)*position.y;':''}
+      ${bark?`grainAt=vec4(position.xz,position.y*instanceMatrix[1].y+root.x,
+        1.+.42*dot(normalize(mat3(instanceMatrix)*vec3(position.x,0.,position.z)+1e-4).xz,normalize(lightAt.xz)));`:''}
       #include <project_vertex>`);
-    sh.fragmentShader='varying float depthFade;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>',`
+    // Bark: ragged vertical plates, and a side toward the light even in deep shade.
+    if(bark)sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      float turn=atan(grainAt.y,grainAt.x)*4.6,strip=floor(turn),edge=abs(fract(turn)-.5)*2.;
+      float plate=fract(sin(strip*12.99+floor(grainAt.z*1.1+fract(strip*.618)*7.)*78.23)*43758.5);
+      diffuseColor.rgb*=grainAt.w*(1.02+.75*plate)*(1.-.5*smoothstep(.72,.98,edge));`);
+    sh.fragmentShader='varying float depthFade; varying vec4 grainAt;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>',`
       #include <clipping_planes_fragment>
       if(depthFade<fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))))discard;`).replace('#include <fog_fragment>',`
       gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*vec3(.69,.77,.84),.7*smoothstep(30.,375.,vFogDepth));`);
   };
   return mat;
 }
-const detail=fade(new T.MeshLambertMaterial(),67,99);
+const detail=fade(new T.MeshLambertMaterial(),67,99,false,true);
 
 const petal=fade(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),36,62,true);
 const far=fade(new T.MeshLambertMaterial(),265,346);
@@ -163,8 +173,8 @@ function canopy(random,pine) {
     mat.shadowSide=T.DoubleSide;
     mat.customProgramCacheKey=()=>[cross,pine].join('/');
     mat.onBeforeCompile=sh=>{
-      sh.uniforms.focus=focus;
-      sh.vertexShader='uniform vec2 focus;'+occlusion+'varying float alphaLOD;\n'+
+      sh.uniforms.focus=focus;Object.assign(sh.uniforms,crown);
+      sh.vertexShader='uniform vec2 focus;uniform float rake;uniform vec3 lightAt,lit,dim;varying vec3 crownLight;'+occlusion+'varying float alphaLOD;\n'+
         (cross?'':'attribute vec4 tree;\n')+sh.vertexShader.replace('#include <project_vertex>',`
         ${cross?'vec3 root=instanceMatrix[3].xyz; float h=instanceMatrix[1].y;':
           'vec3 root=tree.xyz; float h=tree.w;'}
@@ -177,8 +187,15 @@ function canopy(random,pine) {
         float skirt=smoothstep(120.,380.,range)*(1.-position.y)*2.4;
         vec4 mvPosition=modelViewMatrix*vec4(root+vec3(0.,position.y*h-skirt,0.),1.);
         mvPosition.x+=position.x*h*${pine?'.51':'.89'};`}
-        gl_Position=projectionMatrix*mvPosition;`);
-      sh.fragmentShader='varying float alphaLOD;\n'+sh.fragmentShader.replace('#include <alphatest_fragment>',`
+        gl_Position=projectionMatrix*mvPosition;
+        // A round crown: outward from its axis, up at the top, bulging toward the eye.
+        vec3 view=normalize(vec3(cameraPosition.x-root.x,0.,cameraPosition.z-root.z));
+        vec3 side=${cross?'normalize(mat3(instanceMatrix)*vec3(1.,0.,0.))':'vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])'};
+        vec3 out3=normalize(side*position.x*2.+vec3(0.,(position.y-.45)*1.3,0.)+view*.35);
+        crownLight=mix(vec3(1.),mix(dim,lit,smoothstep(-.35,.85,dot(out3,lightAt))),rake);`);
+      sh.fragmentShader='varying float alphaLOD;varying vec3 crownLight;\n'+sh.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        diffuseColor.rgb*=crownLight;`).replace('#include <alphatest_fragment>',`
         if(alphaLOD<fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))))discard;
         #include <alphatest_fragment>`).replace('#include <fog_fragment>',`
         float air=1.-exp(-.00138*max(0.,vFogDepth-48.));
@@ -448,6 +465,13 @@ export function scenery(scene,random) {
     const a=now.ambient,b=now.ambientMorning;
     for(const mat of [oak.bill,oak.cross,pine.bill,pine.cross])
       mat.color.setRGB(a.r/b.r,a.g/b.g,a.b/b.b).multiplyScalar(.52+.55*now.day);
+    crown.rake.value=Math.min(1,now.rake*1.6);
+    crown.lightAt.value.copy(now.light);
+    if(now.moonlit){crown.lit.value.setRGB(2.3,2.7,3.1);crown.dim.value.setRGB(.8,.8,.85);}
+    else {
+      const k=Math.min(1,now.lightPower/2.4);
+      crown.lit.value.setRGB(1+1.5*k,1+.65*k,1-.1*k);crown.dim.value.setRGB(.66,.72,.95);
+    }
   }
   function blocked(x,z) {
     for(let i=Math.floor((x-1.5)/SIZE);i<=Math.floor((x+1.5)/SIZE);i++)
