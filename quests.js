@@ -134,19 +134,20 @@ function course(c) {
 // ── 6. Behind her at dusk: near enough to see, never near enough to push her ──
 function tail(c) {
   const {s}=c,way=road(trails[3].filter(([,z])=>z<-640 && z>-872)),NEAR=11,FAR=48;
-  const rests=[70,140];let clock=true,h=null,m=0,wait=0,k=0,nerve=0,lost=0,done=false,call=3;
-  return {id:'tail',view:1.35,n:6,name:'Don’t Crowd Her',sub:'Follow her and see where she goes. Too close and she’ll run.',at:[-909,-632,13],facing:1.45,
+  // She walks a little way, pricks up, and looks round. While she is looking he has to stand still.
+  const TELL=1.1,GRACE=.55;let clock=true,h=null,m=0,walk=0,stop=0,look=0,k=0,nerve=0,lost=0,done=false;
+  return {id:'tail',view:1.35,n:6,name:'Don’t Crowd Her',sub:'Follow her and see where she goes. When she looks round, stand still.',at:[-909,-632,13],facing:1.45,
     lead:'Go back to the homestead. Earl says Juniper comes to his well at night to drink.',
     talk:{who:'earl',name:'Earl, on the phone',lines:[
-      'This is Earl. I was Walt’s neighbour. I look after the north well, and Juniper’s been drinking at it again.',
+      'This is Earl again. I look after the north well, and Juniper’s been drinking at it.',
       'Eleven-sixteen to eleven-forty at night, by the kitchen clock. It’s her, all right: one white back foot, with a black spot down against the hoof.',
       'Then she goes off up the trail. If we knew where she goes, you’d have a chance of bringing her home.',
       {ask:[['Why hasn’t anyone caught her?','You walk up to her and she leaves. She’s not frightened of you. She just doesn’t want to be brought in.'],['Where does she go?','I don’t know. I keep a rain gauge. I don’t keep a horse. You’ll have to follow her.']]},
-      'Keep well back. When she stops, you stop.']},
+      'Keep well back. She looks round every little while. When she does, stand still, and she’ll take you for scenery.']},
     async begin(){
       if(h===null){clock=c.daylight.playing;c.daylight.playing=false;}
       c.daylight.set(.752);
-      m=16;k=0;wait=1.5;nerve=lost=0;done=false;call=3;
+      m=16;k=0;walk=5;stop=look=0;nerve=lost=0;done=false;
       if(h)dispose(h);const [x,z]=way.at(m),[u,v]=way.at(m+3);h=actor(c.create,0,x,z,atan2(z-v,u-x));
     },
     tick(dt){
@@ -154,25 +155,28 @@ function tail(c) {
       const d=hypot(h.x-s.x,h.z-s.z);
       if(done){const [u,v]=way.at(m+=dt*6);drive(h,c.pose,s,dt,{u:u+8,v,pace:6.5,rate:2.6});return;}
       const [px,pz]=way.at(m);
-      if(wait>0) {
-        wait-=dt;drive(h,c.pose,s,dt,{eat:wait>1.4 && d>NEAR+3,lift:d<NEAR+4?1:wait<1.4?.6:0});
-        if(wait<=0)call=1;
+      const back=atan2(h.z-s.z,s.x-h.x),seen=stop>1.1 && look-stop>TELL+GRACE;   // from a moment after her head is round
+      if(stop>0) {
+        stop-=dt;const t=look-stop;
+        drive(h,c.pose,s,dt,t<TELL?{lift:.55}:stop>1?{turn:back,lift:1}:{eat:k%2===0 && d>NEAR+3,lift:.2});
+        if(t>=TELL && t-dt<TELL){c.sound('snort',.35,.85);if(k===1)c.say('The dog','Act natural.',null);if(k===3)c.say('The dog','I’m a bush.',null);}
+        if(stop<=0)walk=7+5*random();
       } else {
         if(hypot(px-h.x,pz-h.z)<3)m+=dt*4;
         drive(h,c.pose,s,dt,{u:px,v:pz,pace:3.1,rate:1.8});
-        if(m>rests[k]){k++;wait=5.5;if(random()<.7)c.sound('snort',.3,.8);}
+        if((walk-=dt)<0 && m<way.length-22){k++;look=stop=TELL+GRACE+2+1.3*random()+1;}
       }
-      const fast=s.v>4.4;
-      nerve=min(1,max(0,nerve+dt*(d<NEAR?.6+(NEAR-d)*.09:d<20 && fast?.55:-.2)));
+      const fast=s.v>4.4,moving=seen && s.v>.45;
+      nerve=min(1,max(0,nerve+dt*(moving?.42+.2*s.v:d<NEAR?.6+(NEAR-d)*.09:d<20 && fast?.55:-.13)));
       lost=min(1,max(0,lost+dt*(d>FAR?.2:-.4)));
-      c.aim(this.name,wait>0?'She’s stopped. Stop with her.':'Follow her. Walk and trot, and keep well back.',null);
+      c.aim(this.name,stop>1?'She’s looking round. Stand still.':'Follow her at a walk or a trot, and keep well back.',null);
       c.point([h.x,h.z,d>FAR?0:1e9,3]);
-      if(nerve>.02)c.meter('Too close',nerve);else if(lost>.02)c.meter('You’re losing her',lost);else c.meter(null);
-      if(nerve>=1){done=true;c.sound('snort',.7,.8);return {fail:'You crowded her, and she went.',wait:2.6};}
+      if(nerve>.02)c.meter(moving?'She can see you moving':d<NEAR?'Too close':'She’s uneasy',nerve);else if(lost>.02)c.meter('You’re losing her',lost);else c.meter(null);
+      if(nerve>=1){done=true;c.sound('snort',.7,.8);return {fail:d<NEAR?'You crowded her, and she went.':'She saw you coming, and she went.',wait:2.6};}
       if(lost>=1){done=true;return {fail:'She’s gone on without you.',wait:1};}
       if(m>way.length-8){done=true;return 'win';}
     },
-    get mare(){return h;},
+    get mare(){return h;},get wary(){return stop>1;},
     stop(){c.daylight.playing=clock;c.meter(null);if(h)dispose(h);h=null;},
     win:()=>'She went to the Wildflower Meadow. She knew the way, as if she goes there every night.'};
 }

@@ -23,7 +23,7 @@ DRIVE=dict(
    else if(q===0){gaitTo(0);S.steer=0;if(S.v<.15){q=1;document.body.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyQ',key:'q',bubbles:true}))}}
    else if(q===1){if(Math.abs(Math.atan2(Math.sin(S.yaw+Math.PI/2),Math.cos(S.yaw+Math.PI/2)))<.12&&S.turnTo===null)q=2}
    else{steer(-56.8,S.z+7,3);gaitTo(S.z<-47?1:3)}})""",
- tail="""drive(c=>{const h=c.mare;if(!h)return;const d=Math.hypot(h.x-S.x,h.z-S.z);steer(h.x,h.z);gaitTo(d>27?2:d>19?1:0)})""",
+ tail="""drive(c=>{const h=c.mare;if(!h)return;const d=Math.hypot(h.x-S.x,h.z-S.z);steer(h.x,h.z);gaitTo(c.wary?0:d>27?2:d>19?1:0)})""",
  storm="""drive(c=>{const w=c.way,[x,z]=w.at(w.along+9),[u,v]=w.at(w.along+10.5);let off=0;const n=Math.hypot(u-x,v-z)||1,nx=-(v-z)/n,nz=(u-x)/n;for(const b of c.rings){if(b.fork)continue;const ahead=(b.x-S.x)*Math.cos(S.yaw)-(b.z-S.z)*Math.sin(S.yaw);if(ahead<-3||ahead>22)continue;const side=(b.x-x)*nx+(b.z-z)*nz,mine=(S.x-x)*nx+(S.z-z)*nz;off=mine>side?side+4.4:side-4.4;if(Math.abs(off)>5.5)off=side>0?side-4.4:side+4.4;break}if(S.v<.4)window.jam=(window.jam||0)+1;else window.jam=0;if(jam>45){jam=0;document.body.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyQ',key:'q',bubbles:true}));return}if(S.turnTo!==null)return;steer(x+nx*off,z+nz*off,3.4);gaitTo(3)})""",
  flyers="""drive(c=>{const p=c.posts.find(p=>!p.up);if(p){const d=Math.hypot(p.x-S.x,p.z-S.z);if(!window.rd)import('./quests.js').then(m=>import('./valley.js').then(v=>{window.rd=m.road(v.trails[2].filter(q=>q[0]>=30))}));else{rd.track(S);steer(...rd.at(rd.along+13));gaitTo(3+(d>30))}}})""",
  sheep="""drive(c=>{const F=c.flock;if(!F)return;const J=window.jam??={n:0,go:0};if(J.go>0){J.go--;if(J.go<55){S.steer=0;gaitTo(1)}return}

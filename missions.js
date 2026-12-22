@@ -376,6 +376,6 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
       if(story2.ending || story2.papers.size && !story2.mission)story2.mission={n:2,step:'leads'};
       mission();on=true;shown='';
     },
-    get cur(){return cur;},get list(){return list;},get offered(){return offered;},go(id){offered=list.find(q=>q.id===id);return open(offered);},
+    get far(){return target?hypot(target[0]-s.x,target[1]-s.z):0;},get cur(){return cur;},get list(){return list;},get offered(){return offered;},go(id){offered=list.find(q=>q.id===id);return open(offered);},
     get busy(){return hold;},get on(){return on;},morning,get tracks(){return {along,length,line};}};
 }

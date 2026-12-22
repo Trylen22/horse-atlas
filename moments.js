@@ -114,6 +114,33 @@ export function moments({scene,camera,canvas,film,horse,dog,sound,splash,dayligh
     wear('headset',headset,on);
   }
 
+  // ── messages ──
+  // The rides between missions are long, so people leave him messages. They play in his ears as he goes, one to a ride or
+  // two on the longest; nothing in them has to be remembered. None of the callers has worked out that he is a horse.
+  const did=id=>(story2.mission?.done?.[id]??0)>0,past=id=>id in (story2.mission?.done??{}),read=id=>story2.papers.has(id);
+  const MESSAGES=[
+    ['gus','Gus Varga',()=>did('gus') && past('flyers') && !past('course'),['This is Gus Varga. Somebody’s been at my front door.','I found a hoofprint on the step. I’ve put a bucket over it.','I’m not angry. I just want to know who sent a horse.']],
+    ['sandra1','Wrong number',()=>past('flyers') && !past('course'),['Hello, Sandra? It’s about the fish tank.','It’s come. It’s bigger than we said.']],
+    ['dale','Dale',()=>did('course') && !past('sheep'),['It’s Dale. About the ski jump.','That was a ramp for logs. Nobody was meant to go off it.','How was it?']],
+    ['sandra2','Wrong number',()=>past('course') && !read('earl-log') && read('flyer'),['Sandra, it’s the fish tank again.','It’s in your kitchen. We had to take the door off.','And the wall.']],
+    ['earl','Earl',()=>did('sheep') && !past('tail'),['This is Earl. Seventeen in the fold. I’ve counted twice.','Linda’s looking at the gate.',['Sixteen.',7]]],
+    ['ann','Ann Pruitt',()=>past('tail') && !past('ducks'),['It’s Ann. I just wanted to say thank you for doing this.','You don’t say much on the phone. I like that. The last one never stopped.','There’s a pie in the freezer. Help yourself.']],
+    ['lily','Lily Pruitt',()=>read('letter-pier') && !past('storm'),['It’s Lily. I looked up how old horses get.','The oldest one ever was sixty-two. He was called Old Billy.','Juniper’s twenty-six. That’s hardly anything.']],
+    ['dale2','Dale',()=>past('storm') && !past('hay'),['It’s Dale. I’m by the falls with the hay. No rush.','The truck’s making a noise. It might be me.']],
+    ['sandra3','Wrong number',()=>past('storm') && !past('hay'),['Sandra, it’s in. It looks lovely.','We’ve filled it.','Sandra, where did you want the fish?']],
+  ];
+  let riding=0,gap=0,message=null;const ears=new T.Vector3();
+  const overHim=v=>{horse.B.head.getWorldPosition(ears);return v.set(ears.x,ears.y+.75,ears.z);};
+  function messages(dt) {
+    if(message){if(!talking() && !quests.cur && !quests.busy){message=null;gap=22;call(false);}return;}
+    gap-=dt;riding=abs(s.v)>2.6 && !s.swim?riding+dt:0;
+    if(riding<5 || gap>0 || !quests.on || quests.cur || quests.far<230 || story2.ending || story2.mare.where==='following' || dog.active || talking() || busy())return;
+    const next=MESSAGES.find(([id,,when])=>!seen['msg-'+id] && when());
+    if(!next)return;
+    message=next[0];once('msg-'+next[0]);call(true);sound('phone',.2);
+    next[3].forEach((l,i)=>say(next[1],[].concat(l)[0],overHim,i?[].concat(l)[1]??.35:1.5));
+  }
+
   // ── places ──
   function prop([x,z],build,solids) {
     const g=new T.Group();g.position.set(x,ground(x,z),z);g.visible=false;scene.add(g);
@@ -271,8 +298,8 @@ export function moments({scene,camera,canvas,film,horse,dog,sound,splash,dayligh
     for(const p of [crow,privy,radar])p.g.visible=hypot(p.x-s.x,p.z-s.z)<380;
     if(radar.g.visible)speedSign(hypot(radar.x-s.x,radar.z-s.z));
     if((film.active && !shot && !quests.cur?.shot) || film.scene){el.hidden=true;} else {if(line)el.hidden=false;words(dt);}
-    duckling(dt);water(dt);chatter(dt);strangers();
+    duckling(dt);water(dt);chatter(dt);strangers();messages(dt);
     dressing(dt);
   }
-  return {update,call,seen,say,worn,props:{crow,privy,radar},get bird(){return bird;},get line(){return line;}};
+  return {update,call,seen,say,worn,props:{crow,privy,radar},get bird(){return bird;},get line(){return line;},get message(){return message;},idle(){gap=0;rest=60;}};
 }
