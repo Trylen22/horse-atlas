@@ -1,6 +1,7 @@
 // The valley map. A small north-up minimap follows the player; M (or a tap on it) opens the whole valley.
 // Ground he has not been near stays under fog, so the map fills in as he explores and shows how much is left.
-// The picture is painted once from valley.js (height, water, forest, meadow, trails), a few rows per idle slice.
+// The picture is painted once from valley.js (height, water, forest, meadow, trails), a few rows per idle slice,
+// as a print: four inks from black to tan, dithered between them. Water is ruled lines, the forest is dark.
 const NAMES = {
   farm: 'Home Farm', mill: 'Old Mill', homestead: 'Abandoned Homestead', orchard: 'Orchard Hill',
   meadow: 'Wildflower Meadow', lake: 'Juniper Lake', creek: 'Willow Creek', forest: 'Old Pine Forest',
@@ -8,6 +9,9 @@ const NAMES = {
 };
 const CX = 0, CZ = -1170, HALF = 1620;          // the square of world the map covers, metres (north is -Z)
 const N = 512, FOG = 96, CELL = 2 * HALF / FOG;  // map pixels; fog cells (about 34 m each)
+const INK = [[20, 17, 14], [84, 66, 45], [158, 130, 92], [220, 196, 154]];   // darkest to lightest
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];      // 4 x 4 ordered dither
+const DARK = '#0c0b0a', PAPER = '#f5eddf', LAMP = '#f0b25c';
 const SIGHT = 150, STORE = 'horseAtlasFog1', FOUND = 'horseAtlasPlaces1';
 
 export function createMinimap(region, host) {
@@ -24,27 +28,30 @@ export function createMinimap(region, host) {
     for (let j = 0; j < 8; j++) for (let i = 0; i < N; i++) {
       const x = CX - HALF + (i + .5) * step, z = CZ - HALF + (row + j + .5) * step, o = (j * N + i) * 4;
       const h = region.height(x, z), lit = region.height(x - step, z - step) - region.height(x + step, z + step);
-      let r, g, b;
-      if (h < -1) { r = 92; g = 138; b = 160; }                                   // water
+      let v;                                                                       // 0 dark ink, 1 bare paper
+      if (h < -1) v = (row + j) % 4 ? .1 : .62;                                    // water
       else {
         const f = Math.min(1, Math.max(0, region.forest(x, z))), m = Math.min(1, Math.max(0, region.meadow(x, z)));
         const rock = Math.min(1, Math.max(0, (h - 70) / 130));
-        r = 150 + 26 * m - 74 * f; g = 166 + 14 * m - 52 * f; b = 104 - 6 * m - 38 * f;
-        r += (176 - r) * rock; g += (172 - g) * rock; b += (166 - b) * rock;
-        const s = 1 + Math.max(-.32, Math.min(.32, lit * .035));                   // light from the north-west
-        r *= s; g *= s; b *= s;
+        v = .7 + .16 * m - .4 * f;
+        v += (.62 - v) * rock * .7;
+        v *= 1 + Math.max(-.5, Math.min(.4, lit * .06));                           // light from the north-west
       }
-      if (!inside(x, z)) { r = r * .42 + 30; g = g * .42 + 34; b = b * .42 + 40; }  // beyond the valley
-      d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = 255;
+      if (!inside(x, z)) v *= .4;                                                  // beyond the valley
+      const q = Math.min(2.999, Math.max(0, v * 3)), k = Math.floor(q);
+      const ink = INK[k + (q - k > (BAYER[(row + j) % 4 * 4 + i % 4] + .5) / 16 ? 1 : 0)];
+      d[o] = ink[0]; d[o + 1] = ink[1]; d[o + 2] = ink[2]; d[o + 3] = 255;
     }
     lg.putImageData(img, 0, row); row += 8;
     if (row < N) later(paintRows); else { trails(); dirty = true; }
   }
   const later = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 400 }) : f => setTimeout(f, 30);
   function trails() {
-    lg.lineJoin = lg.lineCap = 'round'; lg.setLineDash([3, 3]); lg.lineWidth = 1.3; lg.strokeStyle = 'rgba(250,240,214,.8)';
-    for (const path of region.trails) { lg.beginPath(); path.forEach(([x, z], i) => i ? lg.lineTo(px(x), pz(z)) : lg.moveTo(px(x), pz(z))); lg.stroke(); }
-    lg.setLineDash([]);
+    lg.lineJoin = lg.lineCap = 'round'; 
+    for (const [w, ink] of [[3.4, DARK], [1.3, PAPER]]) {                          // a pale track in a dark edge
+      lg.lineWidth = w; lg.strokeStyle = ink;
+      for (const path of region.trails) { lg.beginPath(); path.forEach(([x, z], i) => i ? lg.lineTo(px(x), pz(z)) : lg.moveTo(px(x), pz(z))); lg.stroke(); }
+    }
   }
   later(paintRows);
 
@@ -54,7 +61,7 @@ export function createMinimap(region, host) {
   let explored = 0, dirty = true, saveIn = 0;
   const found = new Set();
   function redrawFog() {
-    fg.globalCompositeOperation = 'source-over'; fg.fillStyle = '#12151b'; fg.fillRect(0, 0, fog.width, fog.height);
+    fg.globalCompositeOperation = 'source-over'; fg.fillStyle = DARK; fg.fillRect(0, 0, fog.width, fog.height);
     fg.globalCompositeOperation = 'destination-out';
     for (let k = 0; k < seen.length; k++) if (seen[k]) clear(k % FOG, (k / FOG) | 0);
   }
@@ -87,7 +94,7 @@ export function createMinimap(region, host) {
     }
     for (const name in region.places) {
       const [a, b] = region.places[name];
-      if (!found.has(name) && Math.hypot(a - x, b - z) < SIGHT + 40) { found.add(name); dirty = true; toast(NAMES[name]); }
+      if (!found.has(name) && Math.hypot(a - x, b - z) < SIGHT + 40) { found.add(name); dirty = true; toast(name); }
     }
   }
   // the share of the valley floor (inside the boundary) he has uncovered
@@ -101,65 +108,74 @@ export function createMinimap(region, host) {
 
   // ---------- the two views ----------
   const el = document.createElement('div'); el.id = 'minimap';
-  el.innerHTML = `<button id="mmSmall" aria-label="Open the valley map (M)" title="Valley map (M)"><canvas width="264" height="264"></canvas></button>
-    <div id="mmBig" hidden role="dialog" aria-label="Valley map"><div id="mmSheet">
+  el.innerHTML = `<button id="mmSmall" aria-label="Open the valley map" aria-keyshortcuts="M" title="Valley map (M)"><canvas width="264" height="264"></canvas></button>
+    <div id="mmBig" hidden role="dialog" aria-modal="true" aria-label="Valley map"><div id="mmSheet">
       <header><h2>The Valley</h2><p id="mmFacts"></p><button id="mmClose" aria-label="Close the map">Close <kbd>M</kbd></button></header>
       <canvas width="1024" height="1024"></canvas></div></div><div id="mmToast" aria-live="polite"></div>`;
   host.append(el);
   const small = el.querySelector('#mmSmall canvas').getContext('2d'), bigBox = el.querySelector('#mmBig');
   const big = bigBox.querySelector('canvas').getContext('2d'), facts = el.querySelector('#mmFacts'), toastEl = el.querySelector('#mmToast');
-  let open = false, toastT = 0;
-  function toast(name) { toastEl.textContent = 'Found: ' + name; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 3600); }
+  let open = false, toastT = 0, from = null;
+  const places = Object.keys(NAMES).length;
+  function toast(name) {
+    toastEl.replaceChildren(NAMES[name], Object.assign(document.createElement('small'), { textContent: `Found, ${found.size} of ${places} places` })); toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 3600);
+  }
   function toggle(to = !open) {
+    if (to === open) return;
+    if (to) from = document.activeElement;
     open = to; bigBox.hidden = !open;
-    if (open) { facts.textContent = `About 3 km across. ${found.size} of ${Object.keys(NAMES).length} places found, ${share()}% of the valley uncovered.`; drawBig(); }
+    if (open) closeBtn.focus({ preventScroll: true }); else if (from?.isConnected) from.focus({ preventScroll: true });
+    if (open) { facts.textContent = `About 3 km across. ${found.size} of ${places} places found, ${share()}% of the valley uncovered.`; drawBig(); }
   }
   el.querySelector('#mmSmall').onclick = () => toggle(true);
-  el.querySelector('#mmClose').onclick = () => toggle(false);
+  const closeBtn = el.querySelector('#mmClose');
+  closeBtn.onclick = () => toggle(false);
+  bigBox.addEventListener('keydown', e => { if (e.key === 'Tab') e.preventDefault(); });   // Close is the only stop in it
   bigBox.onclick = e => { if (e.target === bigBox) toggle(false); };
 
   let X = 0, Z = 0, YAW = 0;
   function arrow(g, x, y, size) {
     g.save(); g.translate(x, y); g.rotate(-YAW);
     g.beginPath(); g.moveTo(size, 0); g.lineTo(-size * .72, size * .62); g.lineTo(-size * .34, 0); g.lineTo(-size * .72, -size * .62); g.closePath();
-    g.fillStyle = '#fff'; g.strokeStyle = '#12151b'; g.lineWidth = size * .22; g.lineJoin = 'round'; g.stroke(); g.fill(); g.restore();
+    g.fillStyle = PAPER; g.strokeStyle = DARK; g.lineWidth = size * .42; g.lineJoin = 'round'; g.stroke(); g.fill(); g.restore();
   }
   function drawSmall() {
     const g = small, S = 264, span = 520, k = N / (2 * HALF);                // metres shown across the minimap
     const sx = px(X) - span * k / 2, sy = pz(Z) - span * k / 2, sw = span * k;
     g.save(); g.clearRect(0, 0, S, S);
     g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 3, 0, 7); g.clip();
-    g.fillStyle = '#12151b'; g.fillRect(0, 0, S, S);
+    g.fillStyle = DARK; g.fillRect(0, 0, S, S);
     g.imageSmoothingEnabled = true;
     g.drawImage(land, sx, sy, sw, sw, 0, 0, S, S);
     const f = fog.width / N; g.drawImage(fog, sx * f, sy * f, sw * f, sw * f, 0, 0, S, S);
     for (const name of found) {
       const [a, b] = region.places[name], x = (px(a) - sx) / sw * S, y = (pz(b) - sy) / sw * S;
-      g.beginPath(); g.arc(x, y, 6, 0, 7); g.fillStyle = '#ffd98a'; g.strokeStyle = '#12151b'; g.lineWidth = 2.5; g.fill(); g.stroke();
+      g.beginPath(); g.arc(x, y, 7, 0, 7); g.fillStyle = LAMP; g.strokeStyle = DARK; g.lineWidth = 4; g.fill(); g.stroke();
     }
     g.restore();
     arrow(g, S / 2, S / 2, 15);
-    g.fillStyle = '#e9eef0'; g.font = '600 20px system-ui,sans-serif'; g.textAlign = 'center'; g.fillText('N', S / 2, 28);
+    g.font = '600 22px system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 6; g.lineJoin = 'round'; g.strokeStyle = DARK; g.strokeText('N', S / 2, 30); g.fillStyle = PAPER; g.fillText('N', S / 2, 30);
   }
   function drawBig() {
     const g = big, S = 1024, k = S / N;
-    g.imageSmoothingEnabled = true; g.drawImage(land, 0, 0, S, S); g.drawImage(fog, 0, 0, S, S);
+    g.imageSmoothingEnabled = false; g.drawImage(land, 0, 0, S, S); g.imageSmoothingEnabled = true; g.drawImage(fog, 0, 0, S, S);
     // the valley's edge shows through the fog, so its size reads before any of it is uncovered
     g.beginPath();
     for (let z = 298; z >= -2700; z -= 30) { const x = region.gorge(z) + 25; if (z > region.north(x)) g.lineTo(px(x) * k, pz(z) * k); }
     for (let x = -1500; x <= 1500; x += 30) { const z = region.north(x); if (x > region.gorge(z) + 25 && x < region.east(z)) g.lineTo(px(x) * k, pz(z) * k); }
     for (let z = -2700; z <= 298; z += 30) { const x = region.east(z); if (z > region.north(x)) g.lineTo(px(x) * k, pz(z) * k); }
-    g.closePath(); g.setLineDash([10, 9]); g.lineWidth = 2; g.strokeStyle = 'rgba(233,238,240,.38)'; g.stroke(); g.setLineDash([]);
-    g.textAlign = 'center'; g.font = '600 21px system-ui,sans-serif';
+    g.closePath(); g.setLineDash([10, 9]); g.lineWidth = 2; g.strokeStyle = 'rgba(216,195,160,.42)'; g.stroke(); g.setLineDash([]);
+    const f = Math.max(26, 10.5 * S / (big.canvas.clientWidth || S));            // names stay readable on a phone
+    g.textAlign = 'center'; g.font = f + 'px Georgia,serif'; g.lineJoin = 'round';
     for (const name of found) {
       const [a, b] = region.places[name], x = px(a) * k, y = pz(b) * k;
-      g.beginPath(); g.arc(x, y, 7, 0, 7); g.fillStyle = '#ffd98a'; g.strokeStyle = '#12151b'; g.lineWidth = 3; g.fill(); g.stroke();
-      g.lineWidth = 5; g.strokeStyle = 'rgba(18,21,27,.85)'; g.strokeText(NAMES[name], x, y - 14); g.fillStyle = '#fff'; g.fillText(NAMES[name], x, y - 14);
+      g.beginPath(); g.arc(x, y, 8, 0, 7); g.fillStyle = LAMP; g.strokeStyle = DARK; g.lineWidth = 5; g.stroke(); g.fill();
+      g.lineWidth = 8; g.strokeText(NAMES[name], x, y - 16); g.fillStyle = PAPER; g.fillText(NAMES[name], x, y - 16);
     }
     arrow(g, px(X) * k, pz(Z) * k, 17);
     const bar = 500 / (2 * HALF) * S, bx = 40, by = S - 44;                   // scale bar: 500 m
-    g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.moveTo(bx, by - 8); g.lineTo(bx, by); g.lineTo(bx + bar, by); g.lineTo(bx + bar, by - 8); g.stroke();
-    g.textAlign = 'left'; g.lineWidth = 5; g.strokeStyle = 'rgba(18,21,27,.85)'; g.strokeText('500 m', bx + bar + 12, by + 6); g.fillStyle = '#fff'; g.fillText('500 m', bx + bar + 12, by + 6);
+    g.font = '600 20px system-ui,sans-serif'; g.strokeStyle = PAPER; g.lineWidth = 3; g.beginPath(); g.moveTo(bx, by - 8); g.lineTo(bx, by); g.lineTo(bx + bar, by); g.lineTo(bx + bar, by - 8); g.stroke();
+    g.textAlign = 'left'; g.lineWidth = 6; g.strokeStyle = DARK; g.strokeText('500 m', bx + bar + 12, by + 6); g.fillStyle = PAPER; g.fillText('500 m', bx + bar + 12, by + 6);
     g.textAlign = 'center'; g.strokeText('N', S - 48, 62); g.fillText('N', S - 48, 62);
     g.beginPath(); g.moveTo(S - 48, 22); g.lineTo(S - 56, 38); g.lineTo(S - 40, 38); g.closePath(); g.fill();
   }
