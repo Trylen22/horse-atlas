@@ -460,16 +460,16 @@ body.kb :is(#playMenu,#view,#vetBill) :focus-visible { outline: 2px solid var(--
 @keyframes punch { from { transform:translateY(9%) scale(1.12) } 22% { transform:none } to { transform:scale(1.03) } }
 @keyframes name { from { transform:translateX(40%) skewX(-24deg) } 24% { transform:skewX(-10deg) } to { transform:translateX(-1.5%) skewX(-10deg) } }
 @keyframes nameL { from { transform:translateX(-40%) skewX(8deg) } 24% { transform:skewX(-10deg) } to { transform:translateX(1.5%) skewX(-10deg) } }
-:is(#showTitle,#begin h2) { margin:0; font:400 clamp(64px,17vw,270px)/.82 Impact,'Arial Narrow Bold','Roboto Condensed',sans-serif; font-weight:900; text-transform:uppercase; letter-spacing:-.01em; color:#fff; transform:skewX(-9deg) }
-#showTitle { position:absolute; left:4%; font-size:clamp(60px,14vw,230px); top:50%; margin-top:-.86em; text-shadow:.035em .035em 0 #1fb39a,.07em .07em 0 #f0a22e,.1em .1em 0 #14171a; animation:slam .34s cubic-bezier(.2,1.4,.4,1) }
-:is(#showTitle,#begin h2) span { display:block }
-:is(#showTitle,#begin h2) span + span { margin-left:.42em }
-@keyframes slam { from { transform:skewX(-9deg) scale(1.9); opacity:0 } 55% { opacity:1 } }
-#begin { position:fixed; inset:0; z-index:60; display:grid; place-content:center; justify-items:center; gap:26px; background:linear-gradient(160deg,#2aa893,#1c6f86 45%,#24345f); cursor:pointer; transition:opacity .6s }
+/* The name, set the way the game sets it in the corner: one line of plain book type. */
+:is(#showTitle,#begin h2) { margin:0; font:400 clamp(44px,10.6vw,190px)/1 Georgia,'Times New Roman',serif; letter-spacing:-.022em; color:var(--paper); white-space:nowrap; text-shadow:0 .01em .05em #0006,0 0 .5em #0005 }
+:is(#showTitle,#begin h2) span + span { margin-left:.24em }
+#showTitle { position:absolute; left:0; right:0; top:15%; text-align:center; animation:arriveTitle 1.5s cubic-bezier(.16,.8,.3,1) }
+@keyframes arriveTitle { from { opacity:0; letter-spacing:.05em } }
+#begin { position:fixed; inset:0; z-index:60; display:grid; place-content:center; justify-items:center; gap:34px; background:radial-gradient(ellipse at 50% 45%,#0b0f13a6,#0b0f13e0); cursor:pointer; transition:opacity .6s }
+body:has(#begin) #view :is(#bar,#playHeader,.steerF,#minimap,#rideHint,#goal,#pin) { opacity:0 }
 #begin.gone { opacity:0; pointer-events:none }
-#begin h2 { font-size:clamp(56px,12vw,170px); text-shadow:.035em .035em 0 #f0a22e,.07em .07em 0 #14171a }
-#begin button { min-height:54px; padding:10px 46px; font:600 21px system-ui,sans-serif; color:#14171a; background:#ffd98a; border:0; border-radius:30px; animation:breathe 1.8s ease-in-out infinite }
-@keyframes breathe { 50% { transform:scale(1.045) } }
+#begin button { min-height:48px; padding:8px 34px; font:19px Georgia,serif; color:var(--paper); background:#0000; border:1px solid #f3efe280; border-radius:28px }
+#begin button:hover { background:var(--paper); color:#14171a }
 
 /* ---------- missions (missions.js) ---------- */
 #goal { position:absolute; z-index:3; left:var(--edge); top:216px; width:min(236px,46vw); padding:11px 14px 12px; border-left:4px solid #ffb938; border-radius:0 6px 6px 0; background:var(--hud); color:var(--paper); pointer-events:none; transition:opacity .4s }
@@ -504,4 +504,4 @@ body.kb :is(#playMenu,#view,#vetBill) :focus-visible { outline: 2px solid var(--
 #view:has(#playMenu:not([hidden])) #goal { opacity:0 }
 @media (max-width:640px) { #goal { top:164px; padding:8px 10px } #goal p { font-size:13px } }
 @media (hover:none) { #act kbd, #talk > div > kbd, #talk nav kbd { display:none } }
-@media (prefers-reduced-motion:reduce) { .face::before,.face > div,.face b,#showTitle,#begin button,#goal.fresh,#banner,#nameplate { animation:none } }
+@media (prefers-reduced-motion:reduce) { .face::before,.face > div,.face b,#showTitle,#goal.fresh,#banner,#nameplate { animation:none } }

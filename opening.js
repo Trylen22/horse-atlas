@@ -121,12 +121,10 @@ export function opening({film,ground,region,scene,horse,dog,daylight,create,pose
     step=null;clear();
     daylight.set(.742);run(DUSK[0]-20,DUSK[1],.35,0,0);dog.pace=beside(-1.4,2.6);
     dog.pace=(f=>()=>({...f(),v:0}))(dog.pace);
-    shot(rig(4.2,6,.42,-2.1,0,1.95,44),rig(4.5,6.6,.5,-2.2,0,2.05,44),3.4*BAR);
+    shot(rig(3.6,5.6,1.25,.15,0,2.45,56),rig(3.9,6.1,1.35,.15,0,2.55,56),3.4*BAR);
     s.rear=0;sound('whinny',.7,1.05);
     await at(19);if(skipped)return;
-    title.hidden=false;pop();
-    if(!calm.matches){streak='in';stage.animate([{transform:'translate(9px,-7px)'},{transform:'translate(-7px,5px)'},{transform:'translate(4px,3px)'},{transform:'none'}],{duration:260});}
-    await at(19.8);streak=null;
+    title.hidden=false;
     await at(21.3);
     if(!skipped)await film.fade(1,1.3);
   }
