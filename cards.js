@@ -1,5 +1,5 @@
 // The people of the valley: who they are, and what their card says as the player learns more.
-// Copy from story-redesign/CHARACTER-CARDS.md, verbatim. Portraits: portraits/<id>.webp (painted by Astra).
+// First written in story-redesign/CHARACTER-CARDS.md. Portraits: portraits/<id>.webp (painted by Astra).
 import {story2,knows,seen} from './story.js';
 
 const has=id=>story2.evidence.has(id),read=id=>story2.papers.has(id),end=e=>story2.ending===e;
@@ -9,8 +9,8 @@ export const people=[
   {id:'walt',name:'Walt Pruitt',role:'Farmer. Ann’s father.',base:[
     'Two buckets a day. Both by hand.',
     'The last two nights he sat up with her, she slept standing up.'],later:[
-    [()=>knows('cut'),'Oak sawdust on the bench. A bow saw hung back on its nail.'],
-    [()=>knows('martha'),'“I got to thirty-one.”'],
+    [()=>knows('cut'),'There was no storm. He cut the rail himself.'],
+    [()=>knows('martha'),'Martha asked to die at home. He called the ambulance.'],
     [held,'Lily left him a letter under the loose stone at the well.']]},
   {id:'martha',name:'Martha Pruitt',role:'Walt’s wife. Raised stock at the farm.',
     met:()=>has('well-carving') || ['letter-well','letter-pier','letter-meadow','letter-cleft'].some(read),base:[
@@ -21,7 +21,7 @@ export const people=[
   {id:'reyes',name:'Rosa Reyes, DVM',role:'Vet. Valley Large Animal.',base:[
     'Thirty years in practice.',
     'She likes to pick the ground while the horse can still walk to it.'],later:[
-    [()=>knows('why'),'Pruitt mare. Sunday morning at seven, before the cold.'],
+    [()=>knows('why'),'She was booked to put Juniper down that Sunday at seven.'],
     [()=>read('exam-oct'),'Her dog is sixteen and blind. Rosa carries her down the three steps.'],
     [held,'“The hand who brought her in held her for me.”'],
     [gus,'“Gus Varga came up from the mill and held the rope.”'],
@@ -30,19 +30,19 @@ export const people=[
     '“Those were good keepers out of my own cellar.”',
     '“Tell Walt he still owes me.”'],later:[
     [()=>read('gus-bill'),'He stood in the pond holding her until the apple cleared.'],
-    [()=>knows('why') && read('gus-bill'),'Six dollars for the apples. A line through the charge for rope.'],
+    [()=>knows('why') && read('gus-bill'),'Six dollars for the apples. Nothing for going in the pond.'],
     [held,'Three oak rails delivered to the north fence. Labour, none.'],
     [gus,'Gus held her for Reyes and took his rope home again.']]},
   {id:'earl',name:'Earl',role:'Neighbour. Keeps the weather book at the north well.',base:[
     'He takes the wind at the pump house four times a day.',
     'He keeps a carbon of every letter to the county.'],later:[
-    [()=>read('earl-log'),'14th. Out 4.20 with the beans.'],
-    [()=>knows('cut') && read('earl-log'),'14th. Back 4.55 with the jar.']]},
+    [()=>read('earl-log'),'The evening the rail went, he walked over with a jar of beans.'],
+    [()=>knows('cut') && read('earl-log'),'He saw Walt at the fence with a saw. He never told anyone.']]},
   {id:'lily',name:'Lily Pruitt',role:'Walt’s granddaughter. Twelve.',base:[
     'Grandpa took the binocular strap up to the last hole for her.',
     'She ran off thirty copies of the flyer at school.'],later:[
     [()=>read('lily-lookout'),'“I could get six horses in the binoculars at once.”'],
-    [()=>knows('cut') && read('lily-lookout'),'Behind the flyer, a photograph of the flat end of the board.'],
+    [()=>knows('cut') && read('lily-lookout'),'She has a photograph of the rail. She knows it was cut.'],
     [held,'She washed the bucket out. There was still feed in the bottom.']]},
   {id:'dale',name:'Dale',role:'Works on the pine landing crew.',base:[
     'He put the doe down below the second bend and called it in.',

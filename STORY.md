@@ -6,11 +6,11 @@ Locations and atlas links sit outside the papers. The player opens each by hand.
 
 *Barn door, inside the glass · 15 December · No link*
 
-> The gelding and the dog are Dad's. You're on wages for both until the place sells. Ride him as much as you like.
+> The gelding and the dog were my dad's. You're on wages for both until the place sells. Ride him as much as you like.
 >
 > Feed's in the bin.
 >
-> If the chestnut comes in, put her in the end stall. Dr Reyes has my number and arrangements are made for first light.
+> If Juniper comes in, the old chestnut, put her in the end stall. Dr Reyes, the vet, knows to come at first light.
 >
 > I've paid the phone through January.
 >
@@ -25,49 +25,49 @@ Locations and atlas links sit outside the papers. The player opens each by hand.
 **Saturday 14 November, 9 p.m.**  
 *No link*
 
-> Juniper half a bucket left this morning. Picked up six balls of hay under the rack. Soaked the evening lot an hour longer.
+> Juniper left half her bucket this morning. Picked up six balls of hay under the rack that she'd chewed and dropped. Soaked the evening lot an hour longer.
 >
-> Storm took the north rail.
+> Storm took the north rail. Juniper gone.
 
 **Sunday 15 November, 5 p.m.**  
 *No link*
 
-> Reyes here 7. Paid the call.
+> Reyes here at 7 for Juniper. No horse. Paid her for the call.
 >
 > Walked the creek both sides to the county road. Lily took a picture of the gap.
 
 **Wednesday 18 November, 8 p.m.**  
 *No link*
 
-> Gus rang before six. Mare at the mill. Gone up past the orchard by the time I got there.
+> Gus rang before six. Juniper at the mill. She'd gone up past the orchard by the time I got there.
 >
-> Returned his rope.
+> Took Gus his rope back.
 
 **Sunday 22 November, 6 p.m.**  
 *See it — Patella, left*
 
-> Turned out the end stall. Hadn't had to pick shavings out of her tail since the first week in October. Last two nights I sat up with her she slept on her feet.
+> Cleaned out Juniper's stall. Hadn't had to pick shavings out of her tail since the first week in October. She'd quit lying down. Last two nights I sat up with her she slept on her feet.
 
 **Friday 27 November, 5 p.m.**  
 *No link*
 
-> Lily over with the glasses. Adjusted the strap down to the last hole.
+> Lily over for the binoculars. Took the strap up to the last hole for her.
 >
 > Truck needs gas.
 
 **Monday 30 November, 7 p.m.**  
 *No link*
 
-> Gas 11 gal. Air in spare.
+> Lily says there's a chestnut with the wild ones behind the falls. Gas 11 gal. Air in spare.
 >
-> Got the red halter off the north post. Worked oil into the buckle.
+> Got Juniper's red halter off the north post. Worked oil into the buckle. I'll go up in the morning and bring her home.
 
 **Tuesday 1 December, 1 p.m.**  
 *No link*
 
 > Left here 8.20. Timber road 8.45.
 >
-> Back at truck 12.10. Home 12.35.
+> Back at truck 12.10. Home 12.35. Didn't bring her.
 
 ### Walt's letter at the well
 
@@ -75,7 +75,7 @@ Locations and atlas links sit outside the papers. The player opens each by hand.
 
 > Martha,
 >
-> Fifty years today. Lily made a rubbing and got the J in with our initials. I told her that one came along in 2001 when you bought the yearling.
+> Fifty years married today. Lily made a rubbing of the well and got the J in with our initials. I told her the J came along in 2001, when you bought Juniper.
 >
 > She wanted to know what you cut it with. I showed her the little screwdriver. It's still got the end turned over.
 >
@@ -93,7 +93,7 @@ Locations and atlas links sit outside the papers. The player opens each by hand.
 >
 > That last night I stood by the bed and counted between breaths. I got to thirty-one and I went and called the ambulance.
 >
-> They had your bed in town up against a wall. I could only get at you from the one side.
+> They had your bed in town up against a wall. I could only get at you from the one side. You died there. You'd only asked me for the one thing.
 >
 > Walt
 
@@ -103,9 +103,9 @@ Locations and atlas links sit outside the papers. The player opens each by hand.
 
 > Martha,
 >
-> A year this week I've been doing up those two buckets a day. I can get my hand round the point of her hip now.
+> A year this week I've been soaking Juniper's feed, two buckets a day. She still can't keep the weight on. I can get my hand round the point of her hip now.
 >
-> Rosa's coming Sunday morning. I asked her whereabouts I'd stand. She said if I liked I could go round the other side of the barn.
+> Rosa's coming Sunday morning to put her down. I asked her whereabouts I'd stand. She said if I liked I could go round the other side of the barn.
 >
 > I tried it this evening. She came round after me.
 >
@@ -117,11 +117,11 @@ Locations and atlas links sit outside the papers. The player opens each by hand.
 
 > Martha,
 >
-> I can hear several of them getting a drink round the corner. One blows twice through her nose the way yours does.
+> I can hear several of them getting a drink round the corner. One blows twice through her nose the way Juniper does.
 >
-> When I took the halter off her at the north fence she stood there. I had to go through first.
+> Rosa was coming in the morning to put her down, and I couldn't stand and watch another one go. So I cut the rail. When I took the halter off her she stood there. I had to go through first.
 >
-> I brought your halter all this way and I haven't been round the corner.
+> I told everybody it was the storm. I brought the halter all this way to fetch her home, and I haven't been round the corner.
 >
 > Walt
 
@@ -136,11 +136,11 @@ Locations and atlas links sit outside the papers. The player opens each by hand.
 >
 > Two episodes of esophageal obstruction on dry feed. Continuing weight loss despite soaked ration.
 >
-> Recommend euthanasia before cold weather. Booked 15 November, 7 a.m.
+> She is slowly starving. Recommend euthanasia before cold weather. Booked 15 November, 7 a.m.
 >
 > *Ballpoint*
 >
-> Walt, I can come earlier if necessary.
+> Walt, I know she was Martha's. I can come earlier if necessary.
 >
 > You asked about my old dog while I was doing Juniper's mouth. Sixteen now. Blind. Wet through both beds yesterday. She still knows the sound of the drawer I keep her lead in.
 >
@@ -154,7 +154,7 @@ Locations and atlas links sit outside the papers. The player opens each by hand.
 > W. Pruitt · Juniper
 >
 > Farm call — $85.00  
-> Procedure — $0.00  
+> Euthanasia, not done — $0.00  
 > Paid cash — $85.00
 >
 > Mare missing on arrival. Owner reports storm damage to fence.
@@ -169,7 +169,7 @@ Locations and atlas links sit outside the papers. The player opens each by hand.
 > Half peck keeping apples — $6  
 > One lead rope — returned
 >
-> I put the apples out for her about four. By five she had spit and apple coming out both nostrils. Called Reyes. She went in the pond and I went in after her.
+> I put the apples out for her about four. By five she was choking, spit and apple coming out both nostrils. Called Reyes. She went in the pond and I went in after her.
 >
 > Stood there holding her till it cleared. Reyes came back in the afternoon to listen to her lungs.
 >
@@ -188,9 +188,9 @@ Locations and atlas links sit outside the papers. The player opens each by hand.
 > | 14 | Light NW | Calm | Calm | Calm | .00 |
 > | 15 | Calm | S | S | SW | .00 |
 >
-> 14th. Walked over to Pruitts' 4.20 with a jar of pickled beans for Walt. Back 4.55 with the jar.
+> 14th. Walked over to Pruitts' 4.20 with a jar of pickled beans for Walt. He was at the north fence with a saw. I didn't call out. Back 4.55 with the jar.
 >
-> Burned leaves after supper. Smoke straight up until I wet it down at 8.10.
+> Burned leaves after supper. Smoke straight up until I wet it down at 8.10. No storm here.
 
 ### Earl's county letter
 
@@ -199,7 +199,7 @@ Locations and atlas links sit outside the papers. The player opens each by hand.
 > **24 November 2026**  
 > County Roads Department
 >
-> The loose horse reported at the mill bridge is the same one I reported here on the 20th. White left hind with a black spot down against the hoof.
+> The loose horse reported at the mill bridge is the same one I reported here on the 20th. She is Walter Pruitt's mare, Juniper. White left hind with a black spot down against the hoof.
 >
 > Last night she stood at the well from 11.16 to 11.40 and crossed the road going toward the pines.
 >
@@ -255,9 +255,9 @@ Locations and atlas links sit outside the papers. The player opens each by hand.
 >
 > From the broken end of the wall you can see down behind the falls. I could get six horses in the binoculars at once. There's a tree down there with little apples still on it.
 >
-> I couldn't see their feet.
+> One's a chestnut. I couldn't see her feet, so I don't know if it's Juniper.
 >
-> I got my pictures back. The end of the board is flat all the way across. Did the storm take the other piece clear away?
+> I got my pictures of the fence back. The end of the rail is flat all the way across, like somebody cut it. Can a storm do that?
 >
 > Lily
 
@@ -273,7 +273,7 @@ Locations and atlas links sit outside the papers. The player opens each by hand.
 >
 > **SAT NOV 28, 4 PM**
 >
-> GREGORY IS A MARE. WHITE SOCK BEHIND.
+> GREGORY IS A MARE. WHITE SOCK BEHIND. SHE'S PRUITT'S JUNIPER.
 >
 > I'LL TAKE A FLAKE UP THE FALLS TRACK FIRST THING EVERY DAY. I'VE GOT HER HAY COVERED.
 >
