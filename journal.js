@@ -55,6 +55,7 @@ export function journal(field,camera,canvas,closeMenu,examine,sound,film) {
     back.onclick=()=>index();
     sound('paper',.087);
     body.className=page.kind;
+    const when=document.createElement('time');when.textContent=page.dated;body.append(when);
     const met=meetPeople(page.who);
     let pen=false,table;
     for(const line of page.lines) {
@@ -112,7 +113,8 @@ export function journal(field,camera,canvas,closeMenu,examine,sound,film) {
       if(!page)continue;
       const row=document.createElement('button');
       row.dataset.page=id;
-      row.append(leaf(page),page.title);
+      const name=document.createElement('span'),when=document.createElement('small');
+      when.textContent=page.dated;name.append(page.title,when);row.append(leaf(page),name);
       row.onclick=()=>{read(page);back.focus();};
       body.append(row);
     }

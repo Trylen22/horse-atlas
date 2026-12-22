@@ -76,14 +76,14 @@ export function flyers(c) {
   }
   const start=spot(22);
   return {
-    id:'flyers',n:3,name:NAME,sub:'Eight posts, before Lily has to give the phone back.',
-    at:[start.x,start.z,6],lead:'Lily is on the phone. Meet her call where the orchard road leaves the mill.',
+    id:'flyers',n:3,name:NAME,sub:'Put a flyer on all eight posts before Lily has to give the phone back.',
+    at:[start.x,start.z,6],lead:'Walt’s granddaughter, Lily, wants to talk to you. Go to where the orchard road leaves the mill.',
     talk:{who:'lily',name:'Lily Pruitt, on the phone',lines:[
-      'Hi. This is Lily. Walt Pruitt was my grandpa.',
-      'I ran off thirty flyers for Juniper. The one at school is under glass. There’s one at the orchard, too.',
-      'There’s none on the road, and she went right up it. Gus saw her.',
-      {ask:[['Where do they go?','There’s eight posts. They’ve got red on them. They go left, right, left, right.'],
-        ['How will I know her?','Her back left foot is white. It’s got a black spot right down at the bottom. I drew it.']]},
+      'Hi. This is Lily. I’m twelve. Walt Pruitt was my grandpa.',
+      'I made flyers so people will look out for Juniper. There’s one at school and one at the orchard.',
+      'But there aren’t any on the orchard road, and that’s the way she went when she left the mill. Can you put some up?',
+      {ask:[['Where do they go?','On the eight posts with red on them. They go left, right, left, right.'],
+        ['How will I know her?','Her back left foot is white, with a black spot right at the bottom. I drew it on the flyer.']]},
       'I’ve only got the phone for a minute and a half. A bit more if nobody looks. Stay on and I’ll count.'
     ]},
     begin(){left=TIME;up=0;won=false;for(const p of posts){p.up=false;p.t=-1;p.m.visible=false;}c.clock(left);next();},

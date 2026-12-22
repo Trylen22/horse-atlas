@@ -36,10 +36,10 @@ function varga(c) {
   return {id:'gus',view:1.7,n:2,name:'Gus Varga',sub:'Get to his door without him seeing you. Keep to a walk: he can hear a trot.',at:[-3,-624,13],facing:-1.45,
     lead:'Cross the mill bridge and pull up past the yard, where the trail climbs.',
     talk:{who:'ann',name:'Ann Pruitt, on the phone',lines:[
-      'You’re at the mill. Good. Gus had her down there, the eighteenth. He rang Dad before six in the morning.',
-      'He won’t talk to me. He writes everything up, though, and he nails it to his front door.',
-      {ask:[['Can’t I just knock?','He met the feed rep with a shotgun. You can knock if you like.'],['What am I looking for?','A bill. It’ll have Dad’s name on it.']]},
-      'He walks the yard about now. Wait until he’s looking the other way, and stay behind the cordwood.']},
+      'It’s Ann again. Juniper was at that mill on the eighteenth of November, four days after she got out.',
+      'It belongs to Gus Varga. He rang Dad about her before six that morning. He won’t tell me what happened, but he wrote Dad a bill for it and nailed it to his front door.',
+      {ask:[['Can’t I just knock?','He met the last visitor with a shotgun. You can knock if you like.'],['What am I looking for?','The bill on his door, with Dad’s name on it. It’ll say what happened to Juniper there.']]},
+      'He walks round the yard about now. Wait until he’s looking the other way, and hide behind the stacks of firewood.']},
     begin(){
       seen=0;got=ran=done=false;c.gus.patrol(ROUND);c.morning.ready();
       if(!fan) {
@@ -89,9 +89,10 @@ function course(c) {
   const marks=[mid('stack'),mid('towerA'),mid('towerB'),mid('roof1'),mid('nest'),[-56.8,-28,.6]],START=[-1.5,-50];
   let i=0,t=0,going=false,ground0=0,rings=[],done=false;
   return {id:'course',view:1.3,n:4,name:'Dale’s Course',sub:`Up the bales, along the beam, off the ski jump. Dale says ${DALE} seconds.`,at:[1,-50,8],facing:PI,
-    lead:'Dale’s crew built something behind the farm on their lunch breaks. Go and look at it.',
+    lead:'Dale’s logging crew built a jumping course behind the farm. Go and look at it.',
     talk:{who:'dale',name:'Dale, on the phone',lines:[
-      'You’re the one with the gelding. We built that on our lunch breaks. It’s not inspected.',
+      'This is Dale. I’m on the logging crew up in the pines. If you’re going after Juniper, that horse of Walt’s will need to jump.',
+      'So try our course. We built it on our lunch breaks. It’s not inspected.',
       `I’ve been round it in ${DALE} seconds. On foot. I had a sandwich in one hand.`,
       {ask:[['Has a horse ever done it?','A horse has never been asked.'],['What happens if we fall off?','You go round and start again. The trough’s softer than it looks. No, it isn’t.']]},
       'Clock starts when you hit the first bale.']},
@@ -133,11 +134,12 @@ function tail(c) {
   const {s}=c,way=road(trails[3].filter(([,z])=>z<-640 && z>-872)),NEAR=11,FAR=48;
   const rests=[70,140];let clock=true,h=null,m=0,wait=0,k=0,nerve=0,lost=0,done=false,call=3;
   return {id:'tail',view:1.35,n:5,name:'Don’t Crowd Her',sub:'Follow her and see where she goes. Too close and she’ll run.',at:[-909,-632,13],facing:1.45,
-    lead:'Back to the homestead at dusk. Earl says she drinks at his well.',
+    lead:'Go back to the homestead. Earl says Juniper comes to his well at night to drink.',
     talk:{who:'earl',name:'Earl, on the phone',lines:[
-      'She’s been at my well again. Eleven-sixteen to eleven-forty, by the kitchen clock.',
-      'Then she goes off up the trail. White sock behind, with a black spot down against the hoof.',
-      {ask:[['Why hasn’t anyone caught her?','You walk up to her and she goes. She’s not frightened of you. She’s just not finished.'],['Where does she go?','I keep a rain gauge. I don’t keep a horse. Follow her and see.']]},
+      'This is Earl. I was Walt’s neighbour. I look after the north well, and Juniper’s been drinking at it again.',
+      'Eleven-sixteen to eleven-forty at night, by the kitchen clock. It’s her, all right: one white back foot, with a black spot down against the hoof.',
+      'Then she goes off up the trail. If we knew where she goes, you’d have a chance of bringing her home.',
+      {ask:[['Why hasn’t anyone caught her?','You walk up to her and she leaves. She’s not frightened of you. She just doesn’t want to be brought in.'],['Where does she go?','I don’t know. I keep a rain gauge. I don’t keep a horse. You’ll have to follow her.']]},
       'Keep well back. When she stops, you stop.']},
     async begin(){
       if(h===null){clock=c.daylight.playing;c.daylight.playing=false;}
@@ -170,7 +172,7 @@ function tail(c) {
     },
     get mare(){return h;},
     stop(){c.daylight.playing=clock;c.meter(null);if(h)dispose(h);h=null;},
-    win:()=>'She was heading for the Wildflower Meadow, the way you’d walk home from work.'};
+    win:()=>'She went to the Wildflower Meadow. She knew the way, as if she goes there every night.'};
 }
 
 // ── 6. The ruins before the storm is on top of you ──
@@ -189,10 +191,12 @@ function storm(c) {
     const m=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts,false,'catmullrom',.02),44,.24,5),glow(0xf2fbff,1));m.frustumCulled=false;c.scene.add(m);return m;
   }
   return {id:'storm',view:1.35,n:6,name:'Thunder',sub:'Reach the Lookout Ruins. Lightning marks the ground before it hits.',at:[-934,-1956,14],facing:2.0,
-    lead:'The Lookout is up past the pines. Take the trail north from Dale’s whiteboard, and stop where it starts to climb.',
+    lead:'Lily saw wild horses from the Lookout Ruins, up past the pines. Take the trail north from Dale’s whiteboard, and stop where it starts to climb.',
     talk:{who:'dale',name:'Dale, on the phone',lines:[
-      'If you’re going up to the ruins, go now. There’s weather coming over the ridge.',
-      {ask:[['Can’t it wait?','The kid saw six horses from up there. One of them had a white sock. You tell me.'],['How bad?','I’ve got the crew sitting in the truck with the windows up.']]},
+      'It’s Dale. Walt’s granddaughter, Lily, went up to the old ruins last month with his binoculars. She saw six horses down behind the falls.',
+      'I’ve seen them too, and one’s got a white back foot. That’ll be Juniper. You can see where they live from up there.',
+      'If you’re going, go now. There’s a storm coming over the ridge.',
+      {ask:[['Can’t it wait?','She’s an old horse and it’s December. I wouldn’t.'],['How bad?','I’ve got the crew sitting in the truck with the windows up.']]},
       'There’s a roof on one end. Get under it, and don’t stop beneath anything tall.']},
     begin(){
       if(!rain)clock=c.daylight.playing;c.daylight.playing=false;c.daylight.set(.768);hits=0;t=0;next=2.4;done=false;way.reset();c.rain(1);
@@ -237,7 +241,7 @@ function storm(c) {
     get rings(){return bolts;},get way(){return way;},get time(){return t;},
     stop(){c.daylight.playing=clock;c.rain(0);c.clock(null);for(const b of bolts){free(b.g);free(b.fork);}bolts=[];free(rain);rain=null;flash?.remove();flash=null;},
     after(){c.daylight.set(.29);},
-    win:()=>`Up in ${round(t)} seconds. You sat it out under the wall, and in the morning there were six horses behind the falls.`};
+    win:()=>`Up in ${round(t)} seconds. You sat out the storm under the wall. In the morning you could see six horses behind the falls, and one of them is Juniper.`};
 }
 
 // ── 7. Hay up the falls track, on his back ──
@@ -245,11 +249,12 @@ function hay(c) {
   const {s}=c,way=road(trails[7].filter(([x,z])=>x>430 && z>-2020 && z<-1795)),LIMIT=90;
   let load=null,lean=0,rate=0,t=0,done=false,yaw=0;
   return {id:'hay',view:1.15,n:7,name:'Six Mouths',sub:'Get Dale’s hay up to the falls. Steady hands: it slides when he turns hard or hurries.',at:[438,-1800,14],facing:-.8,
-    lead:'Dale takes hay up the falls track every morning. Meet his truck at the bottom.',
+    lead:'Dale takes hay to Juniper every morning. Meet his truck at the bottom of the falls track.',
     talk:{who:'dale',name:'Dale, on the phone',lines:[
-      'I’ve put two bales on the bank for you. My knee’s gone. It’s the course. Don’t say anything.',
-      {ask:[['Who’s it for?','Gregory. Well. She’s a mare, it turns out. And the five she’s taken up with.'],['Can she even eat it?','She chews it up and drops it. I bring it anyway.']]},
-      `Rope’s old, so ride it level. And get it there before the frost’s off, or they’ll have gone back in. Call it a minute and a half.`]},
+      'It’s Dale. Every morning I take hay up to the falls, for Juniper and the five wild horses she’s living with.',
+      'You’ll have to do it today. My knee’s gone. It’s the course. Don’t say anything. I’ve put two bales on the bank for you.',
+      {ask:[['Why do you call her Gregory?','I named her before I got a proper look. Turns out she’s a mare.'],['Can she even eat it?','Not really. Her teeth are too worn. She chews it up and drops it. I bring it anyway.']]},
+      `Rope’s old, so ride it level. You’ve got about a minute and a half before they go back in behind the falls.`]},
     begin(){
       lean=rate=t=0;done=false;yaw=s.yaw;way.reset();
       if(!load) {
@@ -283,7 +288,7 @@ function hay(c) {
     },
     get lean(){return lean;},get way(){return way;},get time(){return t;},
     stop(){c.clock(null);c.meter(null);free(load);load=null;},
-    win:()=>`${round(LIMIT-t)} seconds to spare. Six sets of prints go in behind the water. One of them has a chip in it.`};
+    win:()=>`${round(LIMIT-t)} seconds to spare. Six sets of hoofprints go in behind the waterfall. One of them is Juniper’s.`};
 }
 
 export const chapters=c=>[varga(c),Object.assign(flyers(c),{facing:-.61,view:1.3}),course(c),tail(c),storm(c),hay(c)];

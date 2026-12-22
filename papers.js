@@ -11,8 +11,9 @@ const charges=[
   "Balance to account — $635",
 ];
 
+// `dated` is shown over the paper and under its name in the list; the lines are the paper's own words.
 export const papers=[
-  {id:'ann',site:'farm',kind:'note',who:'ann',title:"Ann's note",evidence:['ann'],lines:[
+  {id:'ann',dated:'Tuesday 15 December 2026, 7 a.m.',site:'farm',kind:'note',who:'ann',title:"Ann's note",evidence:['ann'],lines:[
     "The gelding and the dog are Dad's. You're on wages for both until the place sells. Ride him as much as you like.",
     "Feed's in the bin.",
     "If the chestnut comes in, put her in the end stall. Dr Reyes has my number and arrangements are made for first light.",
@@ -20,37 +21,37 @@ export const papers=[
     "Ann Pruitt",
     "Shut the truck up at night. He'll sleep in the truck if you leave it open.",
   ]},
-  {id:'journal',site:'farm',kind:'journal',who:'walt',title:"Walt's journal",evidence:['journal'],
+  {id:'journal',dated:'14 November to 1 December 2026',site:'farm',kind:'journal',who:'walt',title:"Walt's journal",evidence:['journal'],
     see:'Patella, left',lines:[
-    "**14 November**",
+    "**Saturday 14 November, 9 p.m.**",
     "Juniper half a bucket left this morning. Picked up six balls of hay under the rack. Soaked the evening lot an hour longer.",
     "Storm took the north rail.",
-    "**15 November**",
+    "**Sunday 15 November, 5 p.m.**",
     "Reyes here 7. Paid the call.",
     "Walked the creek both sides to the county road. Lily took a picture of the gap.",
-    "**18 November**",
+    "**Wednesday 18 November, 8 p.m.**",
     "Gus rang before six. Mare at the mill. Gone up past the orchard by the time I got there.",
     "Returned his rope.",
-    "**22 November**",
+    "**Sunday 22 November, 6 p.m.**",
     "Turned out the end stall. Hadn't had to pick shavings out of her tail since the first week in October. Last two nights I sat up with her she slept on her feet.",
-    "**27 November**",
+    "**Friday 27 November, 5 p.m.**",
     "Lily over with the glasses. Adjusted the strap down to the last hole.",
     "Truck needs gas.",
-    "**30 November**",
+    "**Monday 30 November, 7 p.m.**",
     "Gas 11 gal. Air in spare.",
     "Got the red halter off the north post. Worked oil into the buckle.",
-    "**1 December**",
+    "**Tuesday 1 December, 1 p.m.**",
     "Left here 8.20. Timber road 8.45.",
     "Back at truck 12.10. Home 12.35.",
   ]},
-  {id:'letter-well',site:'homestead',kind:'letter',who:'walt',evidence:['letter-well'],
+  {id:'letter-well',dated:'Saturday 8 June 2024, 4 p.m.',site:'homestead',kind:'letter',who:'walt',evidence:['letter-well'],
     title:"Walt's letter at the well",lines:[
     "Martha,",
     "Fifty years today. Lily made a rubbing and got the J in with our initials. I told her that one came along in 2001 when you bought the yearling.",
     "She wanted to know what you cut it with. I showed her the little screwdriver. It's still got the end turned over.",
     "Walt",
   ]},
-  {id:'letter-pier',site:'lake',kind:'letter',who:'walt',evidence:['letter-pier'],
+  {id:'letter-pier',dated:'Wednesday 3 September 2025, 6 a.m.',site:'lake',kind:'letter',who:'walt',evidence:['letter-pier'],
     title:"Walt's letter at the pier",lines:[
     "Martha,",
     "I was washing your back when you said you wanted to die at home. You had to say it twice on account of the water running.",
@@ -59,7 +60,7 @@ export const papers=[
     "They had your bed in town up against a wall. I could only get at you from the one side.",
     "Walt",
   ]},
-  {id:'letter-meadow',site:'meadow',kind:'letter',who:'walt',evidence:['letter-meadow'],
+  {id:'letter-meadow',dated:'Monday 9 November 2026, 7 p.m.',site:'meadow',kind:'letter',who:'walt',evidence:['letter-meadow'],
     title:"Walt's letter in the meadow",see:'Os coxae (hip bone: ilium, ischium, pubis), left',lines:[
     "Martha,",
     "A year this week I've been doing up those two buckets a day. I can get my hand round the point of her hip now.",
@@ -67,7 +68,7 @@ export const papers=[
     "I tried it this evening. She came round after me.",
     "Walt",
   ]},
-  {id:'letter-cleft',site:'falls',kind:'letter',who:'walt',evidence:['letter-cleft'],
+  {id:'letter-cleft',dated:'Tuesday 1 December 2026, 10.30 a.m.',site:'falls',kind:'letter',who:'walt',evidence:['letter-cleft'],
     title:"Walt's letter at the cleft",lines:[
     "Martha,",
     "I can hear several of them getting a drink round the corner. One blows twice through her nose the way yours does.",
@@ -75,7 +76,7 @@ export const papers=[
     "I brought your halter all this way and I haven't been round the corner.",
     "Walt",
   ]},
-  {id:'exam-oct',site:'farm',kind:'invoice',who:'reyes',evidence:['exam-oct'],
+  {id:'exam-oct',dated:'Friday 23 October 2026, 2 p.m.',site:'farm',kind:'invoice',who:'reyes',evidence:['exam-oct'],
     title:'October examination',see:'Upper cheek tooth 4 (rostral to caudal), left',lines:[
     "**Rosa Reyes, DVM · 23 October 2026**",
     "W. Pruitt · Juniper · Chestnut mare · 26",
@@ -87,7 +88,7 @@ export const papers=[
     "You asked about my old dog while I was doing Juniper's mouth. Sixteen now. Blind. Wet through both beds yesterday. She still knows the sound of the drawer I keep her lead in.",
     "Rosa",
   ]},
-  {id:'invoice-nov',site:'farm',kind:'invoice',who:'reyes',evidence:['invoice-nov'],
+  {id:'invoice-nov',dated:'Sunday 15 November 2026, 7 a.m.',site:'farm',kind:'invoice',who:'reyes',evidence:['invoice-nov'],
     title:'November invoice',lines:[
     "**Rosa Reyes, DVM · 15 November 2026**",
     "W. Pruitt · Juniper",
@@ -97,7 +98,7 @@ export const papers=[
     "Mare missing on arrival. Owner reports storm damage to fence.",
     "R. Reyes",
   ]},
-  {id:'gus-bill',site:'mill',kind:'invoice',who:'gus',title:"Gus's bill",evidence:['gus-bill'],lines:[
+  {id:'gus-bill',dated:'Wednesday 18 November 2026, 6 p.m.',site:'mill',kind:'invoice',who:'gus',title:"Gus's bill",evidence:['gus-bill'],lines:[
     "**Walt Pruitt · 18 Nov**",
     "Half peck keeping apples — $6",
     "One lead rope — returned",
@@ -105,7 +106,7 @@ export const papers=[
     "Stood there holding her till it cleared. Reyes came back in the afternoon to listen to her lungs.",
     "Gus Varga",
   ]},
-  {id:'earl-log',site:'homestead',kind:'log',who:'earl',title:"Earl's weather book",evidence:['earl-log'],lines:[
+  {id:'earl-log',dated:'13 to 15 November 2026',site:'homestead',kind:'log',who:'earl',title:"Earl's weather book",evidence:['earl-log'],lines:[
     "**November 2026 · North well**",
     "Rain in inches. Wind at the vane on the pump house.",
     "| Date | 6 a.m. | Noon | 6 p.m. | Midnight | Rain |",
@@ -116,7 +117,7 @@ export const papers=[
     "14th. Walked over to Pruitts' 4.20 with a jar of pickled beans for Walt. Back 4.55 with the jar.",
     "Burned leaves after supper. Smoke straight up until I wet it down at 8.10.",
   ]},
-  {id:'county-letter',site:'homestead',kind:'letter',who:'earl',evidence:['county-letter'],
+  {id:'county-letter',dated:'Tuesday 24 November 2026, 9 a.m.',site:'homestead',kind:'letter',who:'earl',evidence:['county-letter'],
     title:"Earl's county letter",lines:[
     "**24 November 2026**",
     "County Roads Department",
@@ -126,8 +127,8 @@ export const papers=[
     "I renew my request for a temporary sign.",
     "Earl",
   ]},
-  {id:'earl-record',site:'homestead',kind:'log',who:'earl',title:"Earl's record",evidence:['earl-record'],lines:[
-    "**4 December**",
+  {id:'earl-record',dated:'Friday 4 December 2026, 8.05 to 9.06 a.m.',site:'homestead',kind:'log',who:'earl',title:"Earl's record",evidence:['earl-record'],lines:[
+    "**Friday 4 December**",
     "8.05. Took the dog home in the truck.",
     "8.09. Found Walter Pruitt seated at the kitchen table, head down on his right arm. No response. Called 911 from the wall phone.",
     "8.11. I moved the chair and got him down on the floor as directed.",
@@ -135,7 +136,7 @@ export const papers=[
     "9.06. Spoke to Ann.",
     "The dog was in the house when I left.",
   ]},
-  {id:'flyer',site:'orchard',kind:'flyer',who:'lily',title:"Lily's flyer",evidence:['flyer'],lines:[
+  {id:'flyer',dated:'Monday 16 November 2026, 8 a.m.',site:'orchard',kind:'flyer',who:'lily',title:"Lily's flyer",evidence:['flyer'],lines:[
     "**LOST HORSE**",
     "JUNIPER",
     "Chestnut mare, 26 years old",
@@ -145,7 +146,7 @@ export const papers=[
     "Pruitt farm · 555-0146",
     "Lily Pruitt, age 12",
   ]},
-  {id:'lily-lookout',site:'lookout',kind:'note',who:'lily',evidence:['lily-lookout'],
+  {id:'lily-lookout',dated:'Saturday 28 November 2026, 3 p.m.',site:'lookout',kind:'note',who:'lily',evidence:['lily-lookout'],
     title:"Lily's Lookout note",lines:[
     "Grandpa,",
     "From the broken end of the wall you can see down behind the falls. I could get six horses in the binoculars at once. There's a tree down there with little apples still on it.",
@@ -153,19 +154,19 @@ export const papers=[
     "I got my pictures back. The end of the board is flat all the way across. Did the storm take the other piece clear away?",
     "Lily",
   ]},
-  {id:'board',site:'forest',kind:'board',who:'dale',title:'Crew whiteboard',evidence:['board'],lines:[
-    "**NOV 19 · HAUL ROAD**",
+  {id:'board',dated:'19 to 30 November 2026',site:'forest',kind:'board',who:'dale',title:'Crew whiteboard',evidence:['board'],lines:[
+    "**THU NOV 19, 6 PM · HAUL ROAD**",
     "HIT DOE BELOW SECOND BEND. BOTH BACK LEGS BROKEN. I PUT HER DOWN WITH MY PISTOL. CALLED IT IN.",
     "DALE",
-    "**NOV 28**",
+    "**SAT NOV 28, 4 PM**",
     "GREGORY IS A MARE. WHITE SOCK BEHIND.",
     "I'LL TAKE A FLAKE UP THE FALLS TRACK FIRST THING EVERY DAY. I'VE GOT HER HAY COVERED.",
     "DALE",
-    "**NOV 30**",
+    "**MON NOV 30, 7 AM**",
     "FOUND MOST OF IT CHEWED UP IN LITTLE BUNCHES. LEFT IT THERE FOR REYES TO SEE.",
   ]},
 
-  {id:'invoice-stayed',site:'farm',kind:'invoice',who:'reyes',title:'First light · Invoice',evidence:[],
+  {id:'invoice-stayed',dated:'The morning after Juniper came home, 6.48 a.m.',site:'farm',kind:'invoice',who:'reyes',title:'First light · Invoice',evidence:[],
     when:s=>s.ending==='home-stayed',lines:[
     ...charges,
     "Owner's representative Ann Pruitt confirmed consent by telephone.",
@@ -174,7 +175,7 @@ export const papers=[
     "Death confirmed 6.48 a.m.",
     "R. Reyes",
   ]},
-  {id:'lily-letter',site:'homestead',kind:'letter',who:'lily',title:"Lily's letter",evidence:[],
+  {id:'lily-letter',dated:'The day after Juniper came home, 4 p.m.',site:'homestead',kind:'letter',who:'lily',title:"Lily's letter",evidence:[],
     when:s=>s.ending==='home-stayed' && !s.papers.has('lily-lookout'),lines:[
     "Dear Grandpa,",
     "She came home last night.",
@@ -183,7 +184,7 @@ export const papers=[
     "I'll get it Monday.",
     "Lily",
   ]},
-  {id:'lily-letter-board',site:'homestead',kind:'letter',who:'lily',title:"Lily's letter",evidence:[],
+  {id:'lily-letter-board',dated:'The day after Juniper came home, 4 p.m.',site:'homestead',kind:'letter',who:'lily',title:"Lily's letter",evidence:[],
     when:s=>s.ending==='home-stayed' && s.papers.has('lily-lookout'),lines:[
     "Dear Grandpa,",
     "She came home last night.",
@@ -192,7 +193,7 @@ export const papers=[
     "I took the paper down at the store.",
     "Lily",
   ]},
-  {id:'invoice-left',site:'farm',kind:'invoice',who:'reyes',title:'First light · Invoice',evidence:[],
+  {id:'invoice-left',dated:'The morning after Juniper came home, 6.48 a.m.',site:'farm',kind:'invoice',who:'reyes',title:'First light · Invoice',evidence:[],
     when:s=>s.ending==='home-left',get lines(){
       const held=story2.papers.has('gus-bill')
         ?"Gus Varga held her for me. He brought the same rope he had on her in the pond and took it home again."
@@ -205,7 +206,7 @@ export const papers=[
         "R. Reyes",
       ];
     }},
-  {id:'gus-rails',site:'mill',kind:'invoice',who:'gus',title:"Gus's bill for the rails",evidence:[],
+  {id:'gus-rails',dated:'Two days after Juniper came home, 8 a.m.',site:'mill',kind:'invoice',who:'gus',title:"Gus's bill for the rails",evidence:[],
     when:s=>['home-stayed','home-left'].includes(s.ending) && s.day>=1,lines:[
     "**Estate of Walter Pruitt**",
     "Three oak fence rails @ $18 — $54",
@@ -215,7 +216,7 @@ export const papers=[
     "Delivered to north fence.",
     "Gus Varga",
   ]},
-  {id:'board-last',site:'forest',kind:'board',who:'dale',title:'Crew whiteboard · Falls track',evidence:[],
+  {id:'board-last',dated:'The morning after the night in the hollow, 7 a.m.',site:'forest',kind:'board',who:'dale',title:'Crew whiteboard · Falls track',evidence:[],
     when:s=>s.ending==='hollow',lines:[
     "**FALLS TRACK**",
     "FOUND GREGORY DOWN UNDER THE APPLE TREE. COULDN'T GET UP. FARM HAND WITH HER. I PUT HER DOWN WITH MY PISTOL. CALLED REYES.",

@@ -22,47 +22,47 @@ Locations and atlas links sit outside the papers. The player opens each by hand.
 
 *Barn bench, open beside the feed scales · One spread*
 
-**14 November**  
+**Saturday 14 November, 9 p.m.**  
 *No link*
 
 > Juniper half a bucket left this morning. Picked up six balls of hay under the rack. Soaked the evening lot an hour longer.
 >
 > Storm took the north rail.
 
-**15 November**  
+**Sunday 15 November, 5 p.m.**  
 *No link*
 
 > Reyes here 7. Paid the call.
 >
 > Walked the creek both sides to the county road. Lily took a picture of the gap.
 
-**18 November**  
+**Wednesday 18 November, 8 p.m.**  
 *No link*
 
 > Gus rang before six. Mare at the mill. Gone up past the orchard by the time I got there.
 >
 > Returned his rope.
 
-**22 November**  
+**Sunday 22 November, 6 p.m.**  
 *See it — Patella, left*
 
 > Turned out the end stall. Hadn't had to pick shavings out of her tail since the first week in October. Last two nights I sat up with her she slept on her feet.
 
-**27 November**  
+**Friday 27 November, 5 p.m.**  
 *No link*
 
 > Lily over with the glasses. Adjusted the strap down to the last hole.
 >
 > Truck needs gas.
 
-**30 November**  
+**Monday 30 November, 7 p.m.**  
 *No link*
 
 > Gas 11 gal. Air in spare.
 >
 > Got the red halter off the north post. Worked oil into the buckle.
 
-**1 December**  
+**Tuesday 1 December, 1 p.m.**  
 *No link*
 
 > Left here 8.20. Timber road 8.45.
@@ -215,7 +215,7 @@ Locations and atlas links sit outside the papers. The player opens each by hand.
 
 *Back of the weather book, on a sheet ruled for telephone calls · No link*
 
-> **4 December**
+> **Friday 4 December**
 >
 > 8.05. Took the dog home in the truck.
 >
@@ -265,13 +265,13 @@ Locations and atlas links sit outside the papers. The player opens each by hand.
 
 *Pine landing, beside the start of Dale's course · No link*
 
-> **NOV 19 · HAUL ROAD**
+> **THU NOV 19, 6 PM · HAUL ROAD**
 >
 > HIT DOE BELOW SECOND BEND. BOTH BACK LEGS BROKEN. I PUT HER DOWN WITH MY PISTOL. CALLED IT IN.
 >
 > DALE
 >
-> **NOV 28**
+> **SAT NOV 28, 4 PM**
 >
 > GREGORY IS A MARE. WHITE SOCK BEHIND.
 >
@@ -279,6 +279,6 @@ Locations and atlas links sit outside the papers. The player opens each by hand.
 >
 > DALE
 >
-> **NOV 30**
+> **MON NOV 30, 7 AM**
 >
 > FOUND MOST OF IT CHEWED UP IN LITTLE BUNCHES. LEFT IT THERE FOR REYES TO SEE.
