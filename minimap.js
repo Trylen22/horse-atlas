@@ -1,17 +1,15 @@
 // The valley map. A small north-up minimap follows the player; M (or a tap on it) opens the whole valley.
 // Ground he has not been near stays under fog, so the map fills in as he explores and shows how much is left.
-// The picture is painted once from valley.js (height, water, forest, meadow, trails), a few rows per idle slice,
-// as a print: four inks from black to tan, dithered between them. Water is ruled lines, the forest is dark.
+// The picture is painted once from valley.js (height, water, forest, meadow, trails), a few rows per idle slice.
 const NAMES = {
   farm: 'Home Farm', mill: 'Old Mill', homestead: 'Abandoned Homestead', orchard: 'Orchard Hill',
   meadow: 'Wildflower Meadow', lake: 'Juniper Lake', creek: 'Willow Creek', forest: 'Old Pine Forest',
-  lookout: 'Lookout Ruins', falls: 'Cascade Falls', hidden: 'Hidden Valley', upper: 'Upper Meadow', ridge: 'Granite Ridge'
+  lookout: 'Lookout Ruins', falls: 'Cascade Falls', hidden: 'Hidden Valley', upper: 'Upper Meadow', ridge: 'Granite Ridge',
+  westFord: 'West Ford', southFord: 'South Ford', northFord: 'North Ford'
 };
 const CX = 0, CZ = -1170, HALF = 1620;          // the square of world the map covers, metres (north is -Z)
 const N = 512, FOG = 96, CELL = 2 * HALF / FOG;  // map pixels; fog cells (about 34 m each)
-const INK = [[20, 17, 14], [84, 66, 45], [158, 130, 92], [220, 196, 154]];   // darkest to lightest
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];      // 4 x 4 ordered dither
-const DARK = '#0c0b0a', PAPER = '#f5eddf', LAMP = '#f0b25c';
+const DARK = '#12151b', PAPER = '#fff', LAMP = '#ffd98a';
 const SIGHT = 150, STORE = 'horseAtlasFog1', FOUND = 'horseAtlasPlaces1';
 
 export function createMinimap(region, host) {
@@ -28,19 +26,18 @@ export function createMinimap(region, host) {
     for (let j = 0; j < 8; j++) for (let i = 0; i < N; i++) {
       const x = CX - HALF + (i + .5) * step, z = CZ - HALF + (row + j + .5) * step, o = (j * N + i) * 4;
       const h = region.height(x, z), lit = region.height(x - step, z - step) - region.height(x + step, z + step);
-      let v;                                                                       // 0 dark ink, 1 bare paper
-      if (h < -1) v = (row + j) % 4 ? .1 : .62;                                    // water
+      let r, g, b;
+      if (h < -1) { r = 74; g = 146; b = 178; }                                   // water
       else {
         const f = Math.min(1, Math.max(0, region.forest(x, z))), m = Math.min(1, Math.max(0, region.meadow(x, z)));
         const rock = Math.min(1, Math.max(0, (h - 70) / 130));
-        v = .7 + .16 * m - .4 * f;
-        v += (.62 - v) * rock * .7;
-        v *= 1 + Math.max(-.5, Math.min(.4, lit * .06));                           // light from the north-west
+        r = 146 + 48 * m - 92 * f; g = 178 + 14 * m - 58 * f; b = 92 - 10 * m - 18 * f;
+        r += (176 - r) * rock; g += (172 - g) * rock; b += (166 - b) * rock;
+        const s = 1 + Math.max(-.32, Math.min(.32, lit * .035));                   // light from the north-west
+        r *= s; g *= s; b *= s;
       }
-      if (!inside(x, z)) v *= .4;                                                  // beyond the valley
-      const q = Math.min(2.999, Math.max(0, v * 3)), k = Math.floor(q);
-      const ink = INK[k + (q - k > (BAYER[(row + j) % 4 * 4 + i % 4] + .5) / 16 ? 1 : 0)];
-      d[o] = ink[0]; d[o + 1] = ink[1]; d[o + 2] = ink[2]; d[o + 3] = 255;
+      if (!inside(x, z)) { r = r * .42 + 30; g = g * .42 + 34; b = b * .42 + 40; }  // beyond the valley
+      d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = 255;
     }
     lg.putImageData(img, 0, row); row += 8;
     if (row < N) later(paintRows); else { trails(); dirty = true; }
@@ -48,7 +45,7 @@ export function createMinimap(region, host) {
   const later = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 400 }) : f => setTimeout(f, 30);
   function trails() {
     lg.lineJoin = lg.lineCap = 'round'; 
-    for (const [w, ink] of [[3.4, DARK], [1.3, PAPER]]) {                          // a pale track in a dark edge
+    for (const [w, ink] of [[3.2, '#5b431fb0'], [1.6, '#f6e3b0']]) {               // a sandy track in an earth edge
       lg.lineWidth = w; lg.strokeStyle = ink;
       for (const path of region.trails) { lg.beginPath(); path.forEach(([x, z], i) => i ? lg.lineTo(px(x), pz(z)) : lg.moveTo(px(x), pz(z))); lg.stroke(); }
     }
@@ -158,13 +155,13 @@ export function createMinimap(region, host) {
   }
   function drawBig() {
     const g = big, S = 1024, k = S / N;
-    g.imageSmoothingEnabled = false; g.drawImage(land, 0, 0, S, S); g.imageSmoothingEnabled = true; g.drawImage(fog, 0, 0, S, S);
+    g.imageSmoothingEnabled = true; g.drawImage(land, 0, 0, S, S); g.imageSmoothingEnabled = true; g.drawImage(fog, 0, 0, S, S);
     // the valley's edge shows through the fog, so its size reads before any of it is uncovered
     g.beginPath();
     for (let z = 298; z >= -2700; z -= 30) { const x = region.gorge(z) + 25; if (z > region.north(x)) g.lineTo(px(x) * k, pz(z) * k); }
     for (let x = -1500; x <= 1500; x += 30) { const z = region.north(x); if (x > region.gorge(z) + 25 && x < region.east(z)) g.lineTo(px(x) * k, pz(z) * k); }
     for (let z = -2700; z <= 298; z += 30) { const x = region.east(z); if (z > region.north(x)) g.lineTo(px(x) * k, pz(z) * k); }
-    g.closePath(); g.setLineDash([10, 9]); g.lineWidth = 2; g.strokeStyle = 'rgba(216,195,160,.42)'; g.stroke(); g.setLineDash([]);
+    g.closePath(); g.setLineDash([10, 9]); g.lineWidth = 2; g.strokeStyle = 'rgba(233,238,240,.42)'; g.stroke(); g.setLineDash([]);
     const f = Math.max(26, 10.5 * S / (big.canvas.clientWidth || S));            // names stay readable on a phone
     g.textAlign = 'center'; g.font = f + 'px Georgia,serif'; g.lineJoin = 'round';
     for (const name of found) {
