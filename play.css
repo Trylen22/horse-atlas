@@ -527,3 +527,8 @@ body:has(#begin) #view :is(#bar,#playHeader,.steerF,#minimap,#rideHint,#goal,#pi
 @media (max-width:640px) { #clock { top:66px; left:auto; right:12px; transform:none } #goal { top:164px; padding:8px 10px } #goal p { font-size:13px } }
 @media (hover:none) { #act kbd, #talk > div > kbd, #talk nav kbd { display:none } }
 @media (prefers-reduced-motion:reduce) { .face::before,.face > div,.face b,#showTitle,#goal.fresh,#banner,#nameplate { animation:none } }
+
+/* A passing remark (moments.js): it follows whoever said it, and needs no answer. */
+#aside { position:absolute; left:0; top:0; z-index:4; width:max-content; max-width:min(300px,72vw); padding:9px 15px 11px; background:#fff8e6; color:#1d2b27; border-radius:14px; font:18px/1.32 Georgia,serif; pointer-events:none; box-shadow:0 4px 16px #162c2533 }
+#aside[hidden] { display:none }
+#aside b { display:block; margin-bottom:2px; font:600 13px/1.4 system-ui,sans-serif; color:#266454 }

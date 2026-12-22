@@ -263,6 +263,11 @@ export function surfaceShader(mat,shade) {
 }
 
 export function water(scene) {
+  const swimmer={value:new T.Vector4()}, travel={value:new T.Vector2()};
+  function wake(s) {
+    swimmer.value.set(s.x,s.z,s.swim||0,Math.min(1,Math.abs(s.v)/1.7));
+    travel.value.set(Math.cos(s.yaw),-Math.sin(s.yaw)).multiplyScalar(s.v<0?-1:1);
+  }
   const clock={value:0},sky={value:new T.Color()};
   // A small second view of the bank, sky and structures only. Project in
   // world space so ripples slide across the image as the horse moves.
@@ -295,7 +300,7 @@ export function water(scene) {
     return renderer.info.render.calls;
   }
   mat.onBeforeCompile=sh=>{
-    Object.assign(sh.uniforms,{rake,sunSky,farSky,toward,waterTime:clock,skyLight:sky,mirrorMatrix:{value:matrix},
+    Object.assign(sh.uniforms,{swimmer,travel,rake,sunSky,farSky,toward,waterTime:clock,skyLight:sky,mirrorMatrix:{value:matrix},
       reflectedView:{value:reflection.texture},bankStrength:strength});
     sh.vertexShader='varying vec2 waterXZ; varying vec4 projected; uniform mat4 mirrorMatrix;\n'+
       sh.vertexShader.replace('#include <begin_vertex>',`
@@ -303,7 +308,7 @@ export function water(scene) {
         waterXZ=(modelMatrix*vec4(position,1.)).xz;
         projected=mirrorMatrix*modelMatrix*vec4(position,1.);`);
     sh.fragmentShader=`varying vec2 waterXZ; varying vec4 projected;
-      uniform sampler2D reflectedView;
+      uniform sampler2D reflectedView; uniform vec4 swimmer; uniform vec2 travel;
       uniform float waterTime,bankStrength; uniform vec3 skyLight,sunSky,farSky; uniform vec2 toward; uniform float rake;
       float wave(vec2 v){
         vec3 a=fract(v.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);
@@ -333,6 +338,17 @@ export function water(scene) {
         float glint=pow(max(0.,dot(crest,normalize(directLight.direction+geometryViewDir))),260.);
         outgoingLight+=directLight.color*glint*min(1.,2.5*rake)*.85*smoothstep(3.,40.,length(vViewPosition));
       #endif
+      // Ripples while treading, and two broken foam trails behind the shoulders.
+      vec2 delta=p-swimmer.xy;
+      if(swimmer.z>0. && dot(delta,delta)<49.) {
+        float back=-dot(delta,travel);
+        float side=abs(dot(delta,vec2(-travel.y,travel.x)));
+        float radius=length(delta*1.25)+.12*r;
+        float rings=pow(.5+.5*cos(14.*radius-6.*t),5.)*(1.-smoothstep(.6,2.7,radius));
+        float edge=side-.34-.29*(back+.65)+.18*r;
+        float wake=(1.-smoothstep(.0,.32,abs(edge)))*smoothstep(-.95,-.45,back)*(1.-smoothstep(.0,6.,back));
+        outgoingLight+=skyLight*swimmer.z*(.19*rings+swimmer.w*wake*(.32+.42*r));
+      }
       vec2 pool=p-vec2(485.,-2025.);
       if(dot(pool,pool)<900.) {
         float l=length(vec2(max(abs(pool.x)-6.,0.),pool.y));
@@ -354,7 +370,7 @@ export function water(scene) {
   lake.receiveShadow=true;scene.add(lake);
   const river=new T.Mesh(new T.PlaneGeometry(400,3300),mat);
   river.rotation.x=-Math.PI/2;river.position.set(-1490,-35,-1150);scene.add(river);
-  return {clock,mirror,time(now){
+  return {clock,mirror,wake,time(now){
     sky.value.copy(now.horizonFar).lerp(now.sunward,.35);
     sunSky.value.copy(now.sunward);farSky.value.copy(now.horizonFar);
     toward.value.copy(now.toward);rake.value=now.rake;

@@ -98,9 +98,11 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
     if (current) current.crossFadeTo(next, fade, false);             // always from a pose he is in, never from the rest pose
     current = next; return next;
   }
-  const ground = (x, z) => region ? Math.max(region.height(x, z), -0.25) : 0;
+  // Water is at -1 m. In over his depth he swims, back and head out of it.
+  const deep = (x, z) => !!region && region.height(x, z) < -1.4;
+  const ground = (x, z) => region ? Math.max(region.height(x, z), -1.42 + 0.02 * Math.sin(state.time * 7)) : 0;
   function free(x, z) {
-    if (region && !region.walkable(x, z)) return false;
+    if (region && !region.walkable(x, z, true)) return false;
     for (const b of boxes) if (x > b[0] - 0.28 && x < b[1] + 0.28 && z > b[2] - 0.28 && z < b[3] + 0.28) return false;
     return true;
   }
@@ -135,6 +137,8 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
       if (jump.t >= jump.clip.duration - 0.05) { jump.on = false; state.v = Math.min(state.v, GAITS[2]); band = state.gait ? 2 : 0; play(state.gait ? 'Trot' : 'Idle', 0.3); }
       place(); return;
     }
+    const wet = deep(state.x, state.z); api.swimming = wet; state.time += dt;
+    if (wet) target = Math.min(target, 2.5);
     const rate = 2.6 - 1.1 * Math.min(1, state.v / 6);
     if (wantYaw !== null) { const d = wrap(wantYaw - state.yaw); state.yaw += Math.sign(d) * Math.min(Math.abs(d), rate * dt); }
     else state.yaw += turn * rate * dt;
@@ -149,14 +153,15 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
       if (v < 0.08) band = 0; else if (band === 0) band = 1;
       if (band === 1 && v > 1.55) band = 2; else if (band === 2 && v < 1.25) band = 1;
       if (band === 2 && v > 2.9) band = 3; else if (band === 3 && v < 2.55) band = 2;
-      const name = ['Idle', 'Walk', 'Trot', 'Gallop'][band];
+      const name = wet ? 'Trot' : ['Idle', 'Walk', 'Trot', 'Gallop'][band];   // a dog paddles at a trot
       if (!(name === 'Idle' && current && ['Sit', 'Sit_Idle', 'Lie_Down', 'Lie_Idle'].includes(current.getClip().name) && mode !== 'player' && target === 0))
         play(name, name === 'Idle' ? 0.3 : 0.22);
-      if (NATURAL[name]) current.timeScale = Math.min(2.0, Math.max(0.75, v / NATURAL[name])); else if (current) current.timeScale = 1;
+      if (wet) current.timeScale = 0.9; else if (NATURAL[name]) current.timeScale = Math.min(2.0, Math.max(0.75, v / NATURAL[name])); else if (current) current.timeScale = 1;
     }
     place();
     // lean into the slope a little so he does not float or sink on hills
-    if (region && state.v > 0.05) {
+    if (wet) group.rotation.x += (-0.2 - group.rotation.x) * Math.min(1, 5 * dt);   // nose up
+    else if (region && state.v > 0.05) {
       const f = 0.45, rise = ground(state.x + Math.cos(state.yaw) * f, state.z - Math.sin(state.yaw) * f) - ground(state.x - Math.cos(state.yaw) * f, state.z + Math.sin(state.yaw) * f);
       group.rotation.x = -Math.atan2(rise, 2 * f) * 0.8;
     } else group.rotation.x *= 0.9;
@@ -189,6 +194,8 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
   // api.pace: a scene carries him along (opening.js). api.guide {x,z,v}: he runs ahead to a moving point (missions.js).
   api.pace = null; api.guide = null;
   api.speak = () => action('Bark');
+  api.shake = () => { if (once || jump.on || current?.getClip().name !== 'Idle') return false; action('Shake'); return true; };
+  api.height = () => group.position.y;
   function companion(dt) {
     if (api.pace) {
       const p = api.pace(); once = null; mode = 'follow'; still = 0;
@@ -220,7 +227,7 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
   }
   function rest(dt) {
     still += dt;
-    if (state.v > 0.05 || once || jump.on) return;
+    if (state.v > 0.05 || once || jump.on || api.swimming) return;
     const name = current?.getClip().name;
     if (still > 7 && name === 'Idle') action('Sit', 'Sit_Idle');
   }

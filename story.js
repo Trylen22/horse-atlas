@@ -9,6 +9,7 @@ export const story2={
   papers:new Set(Array.isArray(saved?.papers)?saved.papers:[]),
   evidence:new Set(Array.isArray(saved?.evidence)?saved.evidence:[]),
   mare:{...freshMare(),...saved?.mare},
+  moments:{...saved?.moments},  // moments.js: the small things that have already happened
   mission:saved?.mission??null,opened:!!saved?.opened,    // missions.js; the opening has been seen
   cards:{...saved?.cards},     // people met, in order: how many lines of each card have been looked at
   ending:saved?.ending??null,
@@ -26,7 +27,7 @@ export const seen=()=>['hollow','lookout-view','lily-lookout','letter-cleft'].so
 
 export function resetStory2() {
   story2.papers.clear();story2.evidence.clear();story2.cards={};story2.mission=null;story2.opened=false;
-  story2.mare=freshMare();story2.ending=null;story2.day=0;
+  story2.mare=freshMare();for(const k in story2.moments)delete story2.moments[k];story2.ending=null;story2.day=0;
 }
 export function writeCheckpoint(pose) {
   const data={...pose,story2:{...story2,papers:[...story2.papers],evidence:[...story2.evidence]}};

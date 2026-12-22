@@ -152,7 +152,7 @@
   #loader > div { width: 73.2%; white-space: nowrap; letter-spacing: .08em; line-height: 1.2; overflow-wrap: break-word; }
   #loader small { display: block; white-space: normal; font-size: .8em; opacity: .6; margin-top: .5em; letter-spacing: .02em; }
 </style>
-<link rel="stylesheet" href="play.css?v=20261222h">
+<link rel="stylesheet" href="play.css?v=20261222q">
 <link rel="stylesheet" href="minimap.css?v=20261221c1">
 <style>
 .playing-gus :is(#examine,#jumpMove,#rear,#tK,#rideHint) { display:none !important }
@@ -163,7 +163,7 @@
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-  "./story.js": "./story.js?v=20261221t",
+  "./story.js": "./story.js?v=20261222q",
   "./herd.js": "./herd.js?v=20261221s",
   "./gus.js": "./gus.js?v=20261222d",
   "./pip.js": "./pip.js?v=20261213v",
@@ -175,7 +175,7 @@
   "./juniper.js": "./juniper.js?v=20261222a",
   "./firstlight.js": "./firstlight.js?v=20261222h",
   "./opening.js": "./opening.js?v=20261221v",
-  "./missions.js": "./missions.js?v=20261222h",
+  "./missions.js": "./missions.js?v=20261222r",
   "./flyers.js": "./flyers.js?v=20261222e",
   "./outposts.js": "./outposts.js?v=20261221x1",
   "./stock.js": "./stock.js?v=20261221x1",
@@ -185,10 +185,10 @@
   "./papers.js": "./papers.js?v=20261222g",
   "./atlas.js": "./atlas.js?v=20261214q3",
   "./daynight.js": "./daynight.js?v=20261221r1",
-  "./valley.js": "./valley.js?v=20261221x1",
+  "./valley.js": "./valley.js?v=20261222q",
   "./effects.js": "./effects.js?v=20261213g",
   "./cascade.js": "./cascade.js?v=20261221l1",
-  "./terrain.js": "./terrain.js?v=20261221l1",
+  "./terrain.js": "./terrain.js?v=20261222q",
   "./scenery.js": "./scenery.js?v=20261222p",
   "./trees.js": "./trees.js?v=20261221t1",
   "./horizon.js": "./horizon.js?v=20261214r1",
@@ -205,8 +205,9 @@
   "./registration.js": "./registration.js?v=20261213c",
   "./sound.js": "./sound.js?v=20261222c",
   "./minimap.js": "./minimap.js?v=20261221x1",
+  "./moments.js": "./moments.js?v=20261222q",
   "./thin.js": "./thin.js?v=20261222p",
-  "./dog.js": "./dog.js?v=20261222p",
+  "./dog.js": "./dog.js?v=20261222q",
   "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js",
   "./canine/study.js": "./canine/study.js?v=20261213d",
   "./canine/skeleton.js": "./canine/skeleton.js?v=20261213a",
@@ -219,7 +220,7 @@
   "./canine/materials.js": "./canine/materials.js?v=20261213a",
   "./canine/tissue.js": "./canine/tissue.js?v=20261213a",
   "./specimen.js": "./specimen.js?v=20261213c",
-  "./world.js": "./world.js?v=20261222f",
+  "./world.js": "./world.js?v=20261222q",
   "./xray.js": "./xray.js?v=20261214d",
   "./course.js": "./course.js?v=20261214k3",
   "./parkour.js": "./parkour.js?v=20261214k2",
@@ -326,6 +327,7 @@ document.addEventListener('pointerdown', e => {
     <dl class="keys forKeys">
       <dt><kbd>W</kbd> <kbd>S</kbd></dt><dd>faster, slower (or the up and down arrows)</dd>
       <dt>hold <kbd>S</kbd></dt><dd>back up, once he is standing (or hold the down arrow)</dd>
+      <dt>deep water</dt><dd>ride in and he swims; stand to float</dd>
       <dt><kbd>1</kbd> to <kbd>5</kbd></dt><dd>stand, walk, trot, canter, gallop</dd>
       <dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>turn (or the left and right arrows)</dd>
       <dt><kbd>Space</kbd></dt><dd>jump; at a trot or faster he takes a hurdle by himself</dd>
@@ -664,6 +666,7 @@ import { juniper } from "./juniper.js";
 import { firstLight } from "./firstlight.js";
 import { opening as openingShow } from "./opening.js";
 import { missions } from "./missions.js";
+import { moments } from "./moments.js";
 import { story2 } from "./story.js";
 import { gus } from "./gus.js";
 import { pip } from "./pip.js";
@@ -1944,7 +1947,7 @@ function sampleGait(A, v) {
     if (m > 0.5) { A.G.off[0] = A.G.off[2] = 0; A.G.off[1] = A.G.off[3] = 0.5; A.G.duty = Math.min(A.G.duty, lerp(0.6, 0.35, t * (i + 1) / (A.type.keys.length - 1))); A.G.hF *= 1.5; A.G.knee *= 1.3; A.G.T *= 0.8; }
   }
 }
-A.state = (FRESH['state'] = A => ({ x: 0, z: 0, yaw: 0, v: 0, omega: 0, accel: 0, gait: 0, steer: 0, phase: 0.1, idle: true, act: 0,
+A.state = (FRESH['state'] = A => ({ x: 0, z: 0, yaw: 0, v: 0, omega: 0, accel: 0, gait: 0, steer: 0, swim: 0, stroke: 0, waterHead: 0, wet: 0, phase: 0.1, idle: true, act: 0,
   dropF: 0, dropH: 0, time: 0, rear: -1, pendingRear: false, resume: -1, rearR: 0, rearOff: 0,
   lookYaw: 0, lookPitch: 0, wind: 0, swish: 9, nextSwish: 3, earT: [2, 3.5], earF: [9, 9], pitch: 0,
   headF: 0, omegaF: 0, bend: 0, bendRate: 0, turnTo: null, turnDir: 0, turnWait: false, turnResume: -1, skid: 0, sliding: null, skidV: 0,
@@ -2092,7 +2095,7 @@ function updateLegStates(A, dt, moving) {
       if (!A.state.idle && A.state.rear < 0 && p >= A.G.duty && A.state.skid < 0.3) {
         const sExp = (p - A.G.duty) / (1 - A.G.duty);
         if (sExp < 0.4 && (moving || far > 0.045)) {
-          if (A.state.v > 2.5 && !A.wrap && !A.long.n) hoofGround(L.gNow, A, true);   // turf.js: he digs in and throws dirt
+          if (!A.state.swim && A.state.v > 2.5 && !A.wrap && !A.long.n) hoofGround(L.gNow, A, true);   // turf.js: he digs in and throws dirt
           L.stance = false; L.sw = sExp; L.p0.copy(L.gNow); L.stepScale = Math.abs(A.state.v) > 0.3 ? 1 : clamp(far / 0.3, 0.2 + 0.5 * A.state.spook, 1);
         }
       }
@@ -2113,7 +2116,7 @@ function updateLegStates(A, dt, moving) {
         if (mt && mt.stance && frac(A.state.phase - mt.off) < pmin) L.sw = 0.999; }
       if (L.sw >= 1) { L.stance = true; L.sw = 0; L.u = 0; L.off = frac(A.state.phase); L.p = 0;
         homeWorld(A, L, L.lock, 0, A.state.v * A.G.duty * A.G.T * 0.5);
-        if (!A.wild && !A.state.flight && !(A.pm.on && (!L.front || (L.shr ?? 1) < 0.5))) {
+        if (!A.wild && !A.state.swim && !A.state.flight && !(A.pm.on && (!L.front || (L.shr ?? 1) < 0.5))) {
           hoofSound(0.25 + 0.75 * clamp(A.state.v / 9, 0, 1) * L.stepScale + (moving ? 0 : -0.1));
           if (region && A===PLAYER.animal && region.wet(L.lock.x,L.lock.z)) activeField.splash(L.lock,A.state.time);
           if (!A.wrap && !A.long.n) hoofGround(L.lock, A, false);
@@ -2226,6 +2229,16 @@ function solveAllLegs(A) {
       kappa+=L.front ? .94*lift+.86*d.severity*(1-sstep(0,.35,u)) : 0;
       swing=lift>.005 || kappa>0;
     }
+    if (A.state.swim) {   // he paddles: each leg reaches, pulls and folds up again, the sides taking turns
+      const w=A.state.swim, p=A.state.stroke+(L.s>0?Math.PI:0)+(L.front?0:2.65);
+      const recover=.5+.5*Math.sin(p);
+      _g.x=lerp(_g.x,L.home.x-.08-.32*Math.cos(p),w);
+      _g.y=lerp(_g.y,.13+.39*recover,w);
+      psi=lerp(psi,-.45-.7*recover,w);
+      thPas=lerp(thPas,-.32,w);
+      if(L.front) kappa=lerp(kappa,.28+1.1*recover,w);
+      swing=true;
+    }
     let over = solveLeg(A, L, _g, psi, thPas, kappa, swing);
     if (L.front && L.shr < 0.999) { over = 0; L.glideW = 0; }   // P6: a pair going up into the body isn't meant to reach the ground (its 'over-reach' was sinking his whole body)
     if (L.front && wFK > 0) {                          // rearing: forelegs fold up and paw
@@ -2298,6 +2311,12 @@ function poseSecondary(A, dt) {
   A.B.neck2.rotation.set(fy * 0.1, ly * 0.24 + A.state.bend * 0.25 + fy * 0.6, -low * 0.3 + nod * 0.4 + lp * 0.25 - r * 0.2);
   A.B.neck3.rotation.set(0, ly * 0.24 + fy * 0.5, ff * 0.1 - low * 0.15 + lp * 0.2 - r * 0.1);
   A.B.head.rotation.set(ly * 0.12 + fy * 0.3, ly * 0.3 + A.state.bend * 0.1 + fy * 0.45, chew - A.state.rein * 0.32 * (1 - 0.6 * ff) + low * 0.75 - nod * 0.9 + lp * 0.25 + comp * 0.4 - r * 0.08);
+  if (A.state.waterHead) {
+    const w=A.state.waterHead;
+    A.B.neck1.rotation.z=lerp(A.B.neck1.rotation.z,.10+.03*Math.sin(2*A.state.stroke),w);
+    A.B.neck2.rotation.z*=1-w; A.B.neck3.rotation.z*=1-w;
+    A.B.head.rotation.z=lerp(A.B.head.rotation.z,.27,w);
+  }
   // ears: track the cursor, pin back at speed, flick now and then
   for (let i = 0; i < 2; i++) {
     const s = i ? -1 : 1, bone = i ? A.B.earL : A.B.earR;
@@ -6152,7 +6171,7 @@ function pmIdleOk(A = PLAYER.animal) {   // pose set A can play: short two-heade
     && (A.idle.xLie || (!PMX.style && A.pm.Q < 1e-4)) && !A.pm.decide && A.state.rearR <= 0 && pmStill(A) && A.state.idle;   // 1.8.40-Anim: a transition while lying keeps the pose
 }
 function hIdleOk(A = PLAYER.animal) {   // one-head horse: standing still, no rider (saddle), no cart, no body sections, nothing else going on
-  return !A.meeting && !A.pm.on && !A.long.n && !longBusy && !A.cart.on && !A.riderAdded && !A.state.ridden && (!PMX.style || A.idle.xLie) && A.state.rearR <= 0 && pmStill(A) && A.state.idle;
+  return !A.state.swim && !A.meeting && !A.pm.on && !A.long.n && !longBusy && !A.cart.on && !A.riderAdded && !A.state.ridden && (!PMX.style || A.idle.xLie) && A.state.rearR <= 0 && pmStill(A) && A.state.idle;
 }
 // Pushmi-pullyu transitions while lying (1.8.40-Anim, user 2026-12-12): Pop / Squeeze and Magic play lying down - he stays
 // down and lies on as the other horse (pmSet maps Lie down 15 <-> 4, fully down). Only from the plain lying pose.
@@ -8962,7 +8981,7 @@ function leaveLedge(A) {
   s.supX=s.x; s.supZ=s.z;
   const can=A===PLAYER.animal && !A.long.n && !A.pm.on && !A.cart.on && REC.pos<0;
   const airborne=f && f.t>=0 && f.t<f.air;
-  if (can && !airborne && sup-h>FALL_MIN) {
+  if (can && !s.swim && !airborne && sup-h>FALL_MIN) {
     // A lip launches along its tangent. A late jump still gathering at
     // the edge has no takeoff impulse.
     const c=Math.cos(s.yaw), n=-Math.sin(s.yaw);
@@ -9036,11 +9055,14 @@ function updateAnimal(A, dt) {
   updateRear(A, dt);
   const cornerCmd = CORNER.H ? cornerUpdate(A, dt) : null;   // 1.7.10-Long: cornered by his own body (wall-following)
   const back = A === PLAYER.animal && reinBack(A);
-  const target = (A.state.rear >= 0 || A.state.pendingRear) ? 0 : back ? -BACK_UP * (region?.wet(A.state.x, A.state.z) ? 0.6 : 1) : CORNER.R ? -BACKV : CORNER.H ? CORNER.H.v : Math.min(A.type.gaits[A.state.gait].v * (region ? region.pace(A.state) : 1), CORNER.fenceV ?? 99, CORNER.hump && CORNER.slow ? A.type.gaits[1].v : 99), v0 = A.state.v;   // hump: walk while his body crosses itself
+  const canSwim = region && !A.wrap && !A.cart.on && !A.long.n && !A.pm.on && !A.wild;
+  let target = (A.state.rear >= 0 || A.state.pendingRear) ? 0 : back ? -BACK_UP * (region?.wet(A.state.x, A.state.z) ? 0.6 : 1) : CORNER.R ? -BACKV : CORNER.H ? CORNER.H.v : Math.min(A.type.gaits[A.state.gait].v * (region ? region.pace(A.state) : 1), CORNER.fenceV ?? 99, CORNER.hump && CORNER.slow ? A.type.gaits[1].v : 99), v0 = A.state.v;   // hump: walk while his body crosses itself
+  if (A.state.swim) target = lerp(target, back ? -.48 : [0,.88,1.35,1.8,2.15][A.state.gait], A.state.swim);
   const acc = A.state.v < 0 && target > A.state.v ? 3 : (target > A.state.v ? (A.state.gait >= 3 && !A.cart.on ? 2.5 : 1.3) + A.state.v * 0.4 : 2.4 + A.state.v * 0.55) * (slowing(A) ? 2.3 : 1);
   const e2v = A.pm.on && !A.long.n ? sstep(0.31, 0.4, A.pm.shrink) : 0, vCap = PM_CRAWL_V + 12 * (1 - e2v) * (1 - e2v);   // (user: 40 km/h on stubs is impossible) slower as the last pair shortens
   const tgtC = e2v > 0 ? Math.sign(target) * Math.min(Math.abs(target), vCap) : target;   // P6: legless = a slow wiggle
   A.state.v = A.state.v < tgtC ? Math.min(tgtC, A.state.v + acc * dt) : Math.max(tgtC, A.state.v - acc * dt);
+  if (A.state.swim && A.state.v>2.15) A.state.v=damp(A.state.v,2.15,5*A.state.swim,dt);
   if (exchange?.enter && A === PLAYER.animal)
     A.state.v = exchange.skip ? 0 : exchange.speed * (1 - sstep(0, 640, performance.now() - exchange.start));
   A.state.v = A.state.flight?.speed ?? Math.min(A.state.v, A.state.fieldCap ?? Infinity);
@@ -9129,7 +9151,19 @@ function updateAnimal(A, dt) {
     A.state.sliding = null;
   }
   if (CORNER.R) reverseStep(A, dt);   // 1.7.11-Long: backing up along his own path
-  if (region && !A.wrap) region.contain(A.state,oldX,oldZ,activeField.woods.blocked);
+  if (region && !A.wrap) region.contain(A.state,oldX,oldZ,activeField.woods.blocked,canSwim);
+  const water = canSwim && !A.state.flight ? region.immersion(A.state.x,A.state.z) : 0;
+  A.state.swim = water;
+  A.state.waterHead = canSwim && !A.state.flight ? sstep(1.14,1.78,-region.height(A.state.x,A.state.z)) : 0;
+  if (water) {
+    const s=A.state, last=s.stroke;
+    s.stroke += dt*(3.6+1.35*Math.abs(s.v));
+    if (A===PLAYER.animal && Math.floor(last/Math.PI)!==Math.floor(s.stroke/Math.PI)) {
+      const side=Math.sin(last)>0 ? .34 : -.34;
+      activeField.splash({x:s.x+.55*Math.cos(s.yaw)+side*Math.sin(s.yaw), z:s.z-.55*Math.sin(s.yaw)+side*Math.cos(s.yaw)},s.time);
+      if(soundOn) sounds.play('water',.18*water,.9+.15*Math.random());
+    }
+  }
   A.group.position.set(A.state.x + Math.cos(A.state.yaw) * CORNER.offF, CORNER.liftF, A.state.z - Math.sin(A.state.yaw) * CORNER.offF); A.group.rotation.set(0, A.state.yaw, CORNER.pitchF);   // 1.7.11-Long: + his jump over his own body
   A.group.updateMatrixWorld(true); _gqi.copy(A.group.quaternion).invert();
   A.state.skid = damp(A.state.skid, slowing(A) && A.state.v > 0.4 ? 1 : 0, slowing(A) ? 9 : target > A.state.v + 0.5 || A.state.skidEnd ? 16 : 4, dt);
@@ -9197,7 +9231,7 @@ function updateAnimal(A, dt) {
   // Off a ledge: from here he falls (fall.js) instead of following the ground down.
   if (region && !A.wrap && !A.state.crash) leaveLedge(A);
   // Keep IK and jump contacts in their level simulation frame, then place the rig on the tangent plane.
-  if (region && !A.wrap && !A.state.fall) region.align(A.group,A.state.flight);
+  if (region && !A.wrap && !A.state.fall) region.align(A.group,A.state.flight,A.state.swim,A.state.stroke);
   updateTack(A, dt);
   if (!A.long.n) { pmUpdate(A, dt); pmReinsAfter(A); }   // 1.8.8-Pushmi (with body sections: at the end of updateLong, after his hindquarters are placed); 1.8.23-Pushmi: reins redrawn once the back head is posed / after a lead flip
 }
@@ -9699,6 +9733,7 @@ document.getElementById('mountF').addEventListener('click', () => { rfToggle(); 
 })();
 bendBtn.addEventListener('click', () => { PLAYER.animal.state.bendOn = !PLAYER.animal.state.bendOn; bendBtn.classList.toggle('on', PLAYER.animal.state.bendOn); });
 function rearUp() { const A = PLAYER.animal;
+  if (A.state.swim) return;
   if (A.state.flight || A.state.crash || A.state.fall) return;
   if (A.state.rear >= 0 || A.state.pendingRear || !AVAIL.rear()) return;   // no rearing in the shafts (1.8.3: unless the cart is behind his body sections)
   if (A.state.gait !== 0) { const g = A.state.gait; setGait(0); A.state.resume = g; }
@@ -10583,7 +10618,10 @@ function rideBehind(on, zoom = 1.15) {
 }
 const quests = region ? missions({ scene, camera, canvas, film, minimap, sound: playEffect, horse: ANIMALS[0], dog, daylight, create: spare, pose: poseHerd, place: placeHorse, gait: sceneGait,
   gus: miller, wrecks: () => wrecks, rain: v => sounds.rain(v), behind: rideBehind, jump: () => manualJump(ANIMALS[0]),
-  cue: (...a) => soundOn ? sounds.cue(...a) : null, load: (...a) => sounds.load(...a), splash: p => activeField.splash(p, ANIMALS[0].state.time) }) : null;
+  cue: (...a) => soundOn ? sounds.cue(...a) : null, load: (...a) => sounds.load(...a), headset: on => fun.call(on), splash: p => activeField.splash(p, ANIMALS[0].state.time) }) : null;
+const fun = region ? moments({ scene, camera, canvas, film, horse: ANIMALS[0], dog, sound: playEffect, splash: p => activeField.splash(p, ANIMALS[0].state.time), daylight, quests, show, wrecks: () => wrecks, sites: activeField.posts.sites,
+  quiet: () => gusPlayer?.active || dog.active || !document.getElementById('journal').hidden || !menu.hidden || !!exchange || PLAYER.animal !== ANIMALS[0] }) : null;
+window.fun = fun;
 window.show = show; window.quests = quests; window.placeHorse = placeHorse;
 const playShow = then => { if (show.busy || film.scene || quests?.busy) return; setMenu(false); book.close(); introStop(); show.play({ jump: manualJump, then }); };
 document.getElementById('watchOpening').onclick = () => playShow();
@@ -10605,7 +10643,7 @@ let lastInput = performance.now(), lastDraw = 0, resting = false;
 for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, () => { lastInput = performance.now(); }, { passive: true, capture: true });
 function idleSkip(now, A) {
   const s = A.state, still = now - lastInput;
-  if (gusPlayer?.active || still < 8000 || s.v > .05 || s.gait || s.crash || s.flight || s.fall || REC.pos >= 0 || wrecks?.active || XRAY.slow < 1 ||
+  if (s.swim || gusPlayer?.active || still < 8000 || s.v > .05 || s.gait || s.crash || s.flight || s.fall || REC.pos >= 0 || wrecks?.active || XRAY.slow < 1 ||
       (miller && miller.state !== 'inside')) return resting = false;
   resting = true;
   if (now - lastDraw < (still > 60000 ? 66 : 33) - 2) return true;
@@ -10653,7 +10691,7 @@ function chaseCam(A, dt) {
   const fx = Math.cos(CHASE.yaw), fz = -Math.sin(CHASE.yaw);
   const port = Math.max(1, 0.69 / camera.aspect);   // portrait phone: further back, as the orbit does
   const dist = (foot ? 3.8 + 1.2 * s : 5.6 + 1.9 * s) * CHASE.zoom * port;
-  const up = (foot ? 1.55 : 1.85) + 0.45 * s + 0.25 * (CHASE.zoom - 1);
+  const up = (foot ? 1.55 : 1.85 + .4*A.state.swim) + 0.45 * s + 0.25 * (CHASE.zoom - 1);
   // turning: aim a little into the turn, bank the horizon a touch
   const turn = clamp(CHASE.rate, -2, 2);
   const lead = (foot ? 0.5 : 0.9) + 2.4 * s, side = -turn * (0.35 + 0.5 * s);
@@ -10703,6 +10741,7 @@ function frame(now) { const A = PLAYER.animal;
   // the world follows whoever you steer (the horse, or the rider on foot): camera, light, ground, grass, hills
   if (REC.pos < 0) {   // Crossing: on a recorded frame the camera is locked on him in recFrame instead
   const key0 = camKey; camTarget(A, _camT);
+  if (A.state.swim && camKey === 'horse') _camT.y+=.72*A.state.swim;
   if (A.state.crash && camKey === 'horse') _camT.copy(A.state.crash.camera).setY(A.state.crash.camera.y+A.group.position.y);
   if (A.state.flight && camKey === 'horse') _camT.set(A.state.x, (region ? A.group.position.y : 0) + Math.max(0,A.state.flight.lift)*.38, A.state.z);
   if (!gusPlayer.active && dog.following()) dog.camTarget(_camT);   // the camera goes to the Lab while he is played, and eases back
@@ -10743,7 +10782,7 @@ function frame(now) { const A = PLAYER.animal;
   const filmed=REC.pos<0 && !exchange && !studying && film?.shoot(camera,rdt);   // a scene has the camera for this frame (cinema.js)
   updateLandscape(camera,grassQ.density);
   updateField(camera,hx,hz,grassQ.density,sun.castShadow,A.state.time,controls.target,exchange || studying || filmed,filmed);
-  if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on){activeField.herd?.update(A,dt,daylight.t);if(show?.busy)show.update(dt);else{oldMare?.update(ANIMALS[0],dt,daylight.t);dawnTales?.update(dt);quests?.update(dt);}besideHer();}
+  if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on){activeField.herd?.update(A,dt,daylight.t);if(show?.busy)show.update(dt);else{oldMare?.update(ANIMALS[0],dt,daylight.t);dawnTales?.update(dt);quests?.update(dt);fun?.update(dt);}besideHer();}
   if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on && !gusPlayer.active && !dog.following())rideLanes?.(A.state,dt);
   if (!show?.busy) book?.update(A.state,daylight.t,!exchange && !studying && REC.pos<0 && !BENCH.on);
   if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on){ tickBolt(A,dt); miller?.update(A,dt,daylight.t); pipEgg?.update(A,dt,daylight.t,true); }
@@ -10754,7 +10793,9 @@ function frame(now) { const A = PLAYER.animal;
     save(ANIMALS[0].state);lastSave=now;
   }
   const kmh = Math.round(Math.abs(gusPlayer.active ? gusPlayer.state.v : dog.active ? dog.state.v : A.state.v) * 3.6);
-  if (kmh !== shownKmh) { shownKmh = kmh; speedEl.textContent = kmh + ' km/h'; }
+  activeField.wake?.(A.state);
+  const pace = (!gusPlayer.active && !dog.active && A.state.swim > .5 ? (kmh ? 'Swimming, ' : 'Floating, ') : '') + kmh + ' km/h';
+  if (pace !== shownKmh) { shownKmh = pace; speedEl.textContent = pace; }
   if (dt > 0) { updateLong(dt); updateCart(dt); }
   if (dt > 0) pmxUpdate(dt);   // Pushmi transitions (Dev)
   camClose(dt);

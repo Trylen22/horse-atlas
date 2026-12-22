@@ -147,7 +147,13 @@ export function pace(s) {
   const grade=height(x+cos(yaw),z-sin(yaw))-height(x,z);
   return (wet(x,z)?.46:1)*max(.42,1-.56*max(0,grade));
 }
-export function walkable(x,z) {
+// Water is at -1 m. Only the riding horse can cross a submerged bank.
+// Keep the gorge, cliffs, bridge trusses and mill machinery solid.
+export function immersion(x,z) {
+  const h=height(x,z);
+  return h< -1.45 && bank(x,z)<0 ? ramp(-1.45,-2.15,h) : 0;
+}
+export function walkable(x,z,swimmer=false) {
   if(z>298 || x<gorge(z)+25 || x>east(z) || z<north(x)) return false;
   // Buildings, trusses and the wheel pit are solid in either direction.
   if(x>-20.8 && x<-7.4 && z>-581 && z<-569 ||
@@ -155,13 +161,13 @@ export function walkable(x,z) {
      abs(abs(x)-3.43)<.64 && abs(z+560)<10.38 ||
      abs(x+916)<5 && abs(z+620)<4.1 ||
      abs(Math.hypot(x+1040,z+2360)-5)<1 && (abs(x+1040)>1.16 || z<-2360)) return false;
-  if(height(x,z)<-1.58) return false;
+  if(height(x,z)<-1.58) return swimmer && bank(x,z)<0 && x>gorge(z)+30;
   // On the course an edge is a drop he can take (or a side the boxes hold), not a slope.
   if(onCourse(x,z,2)) return true;
   const dx=height(x+.7,z)-height(x-.7,z),dz=height(x,z+.7)-height(x,z-.7);
   return dx*dx+dz*dz<1.21;
 }
-export function contain(s,oldX,oldZ,blocked) {
+export function contain(s,oldX,oldZ,blocked,swimmer=false) {
   if(blocked?.(s.x,s.z) && !blocked(oldX,oldZ)) {
     const want=Math.hypot(s.x-oldX,s.z-oldZ);
     if(!blocked(oldX,s.z))s.x=oldX;
@@ -170,9 +176,9 @@ export function contain(s,oldX,oldZ,blocked) {
     // Pressed square against a trunk he stops, instead of galloping on the spot.
     if(Math.hypot(s.x-oldX,s.z-oldZ)<.35*want)s.v*=.7;
   }
-  if(walkable(s.x,s.z)) return;
-  if(walkable(oldX,s.z)) s.x=oldX;
-  else if(walkable(s.x,oldZ)) s.z=oldZ;
+  if(walkable(s.x,s.z,swimmer)) return;
+  if(walkable(oldX,s.z,swimmer)) s.x=oldX;
+  else if(walkable(s.x,oldZ,swimmer)) s.z=oldZ;
   else {s.x=oldX;s.z=oldZ;s.v=0;}
 }
 // Rise over 1 m along (dx,dz). Across a ledge (a step of over .45 m in half
@@ -185,7 +191,7 @@ function slope(x,z,dx,dz) {
   return a+b;
 }
 const up=new T.Vector3(0,1,0), normal=new T.Vector3(), tilt=new T.Quaternion();
-export function align(group,flight) {
+export function align(group,flight,swim=0,stroke=0) {
   const {x,z}=group.position;
   let y=height(x,z);
   // Use the takeoff-to-landing chord while airborne: don't follow hollows mid-jump.
@@ -194,6 +200,14 @@ export function align(group,flight) {
     y=mix(flight.launch,flight.land,u);
   }
   normal.set(-slope(x,z,.5,0),1,-slope(x,z,0,.5)).normalize();
+  // Once the water carries his forequarters, the bottom no longer
+  // dictates the body's full pitch. Ease out before the muzzle dips.
+  if(swim || (!flight && y< -1.2 && bank(x,z)<0))
+    normal.lerp(up,max(swim,.65*ramp(-1.2,-1.84,y))).normalize();
+  if(swim) {
+    // Float at chest depth. Fade the stream bed's tilt as the hooves unload.
+    y=mix(y,-2.27+.036*sin(stroke*2),swim);
+  }
   group.position.y+=y;
   group.quaternion.premultiply(tilt.setFromUnitVectors(up,normal));
   group.updateMatrixWorld(true);

@@ -128,6 +128,7 @@ export function tickRails(A,dt) {
 // Space commits to the full arc, even while guidance is braking.
 export function manualJump(A) {
   const s=A.state;
+  if(s.swim)return;
   if(s.v<0)s.v=0;
   startJump(A,jumpPlan(s,s.gait>=2 && s.v>=2.3 && hurdleAhead(s)<=4),region?.height);
 }
@@ -497,7 +498,7 @@ export function buildField(scene, random, sunDir) {
         p.y=Math.min(p.y,target.y+2.6);
         if(p.z>-2033 && z<-2034)p.lerp(target,1-(-2033-z)/(p.z-z));
       }
-      p.y=Math.max(p.y,region.height(p.x,p.z)+.55);
+      p.y=Math.max(p.y,-.68,region.height(p.x,p.z)+.55);
       for(let i=1;i<=10;i++) {
         const a=i/10,u=target.x+(p.x-target.x)*a,v=target.z+(p.z-target.z)*a;
         if(region.height(u,v)+.28>target.y+(p.y-target.y)*a){
@@ -535,7 +536,7 @@ export function buildField(scene, random, sunDir) {
     panes.visible=lamps>0;
     glass.color.copy(dark).lerp(warm,lamps);
   }
-  return {update,shade,time,lampHold,woods,splash,stats,fence,sites:stops.sites,posts,restore(camera,target){
+  return {update,shade,time,lampHold,woods,splash,wake:stream.wake,stats,fence,sites:stops.sites,posts,restore(camera,target){
     camera.position.copy(eye);camera.lookAt(target);
   }};
 }

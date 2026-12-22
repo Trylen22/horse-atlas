@@ -49,7 +49,7 @@ function printMap() {
   return new T.CanvasTexture(c);
 }
 
-export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,daylight,create,pose,place,gait,gus,wrecks,rain,behind,jump,cue,load,splash}) {
+export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,daylight,create,pose,place,gait,gus,wrecks,rain,behind,jump,cue,load,splash,headset=()=>{}}) {
   const s=horse.state,host=film.host,el=(tag,id,html='')=>{const e=document.createElement(tag);e.id=id;e.innerHTML=html;e.hidden=true;host.append(e);return e;};
   const goal=el('div','goal','<b></b><p></p>'),pin=el('div','pin','<i></i><span></span>'),banner=el('div','banner','<small></small><h2></h2><p></p>');
   const clockEl=el('div','clock','<b></b><small></small>'),meterEl=el('div','meter','<b></b><i><u></u></i>');
@@ -170,7 +170,13 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
       const y=post.position.y,v=(a,b,c)=>new T.Vector3(PHONE[0]+a,y+b,PHONE[1]+c),d=hypot(s.x-PHONE[0],s.z-PHONE[1])||1;
       const a=(s.x-PHONE[0])/d,c=(s.z-PHONE[1])/d;
       film.play({from:{pos:v(a*1.2-c*2.4,1.9,c*1.2+a*2.4),look:v(a*.6,1.5,c*.6),fov:44},to:{pos:v(a*1-c*2,1.85,c*1+a*2),look:v(a*.6,1.55,c*.6),fov:40},secs:90,easeIn:.9});
+      await new Promise(r=>setTimeout(r,1300));
+      // From beside the phone, back at him: the headset comes down as Ann starts talking.
+      const face=k=>()=>{const h=horse.B.head.getWorldPosition(new T.Vector3());return {pos:new T.Vector3(h.x-a*(2.5-k)-c*1.5,h.y+.12,h.z-c*(2.5-k)+a*1.5),look:new T.Vector3(h.x+a*.25,h.y-.12,h.z+c*.25),fov:40};};
+      film.play({from:face(0),to:face(.3),secs:90});
+      headset(true);
       await converse('ann','Ann Pruitt',TALK);
+      headset(false);
     });
     meetPeople('ann');story2.evidence.add('phone');go('gap');
     card('Mission 1',N1,'Find out how Juniper got out.');
@@ -228,7 +234,9 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
     await scenePlay(async()=>{
       const y=ground(s.x,s.z),f=(a,b,u)=>new T.Vector3(s.x+cos(s.yaw)*a+sin(s.yaw)*b,y+u,s.z-sin(s.yaw)*a+cos(s.yaw)*b);
       film.play({from:{pos:f(3.4,2.6,1.75),look:f(.7,0,1.45),fov:38},to:{pos:f(3.1,2.2,1.8),look:f(.8,0,1.5),fov:34},secs:80,easeIn:.9});
+      headset(true);
       await converse(ch.talk.who,ch.talk.name,ch.talk.lines);
+      headset(false);
       await film.fade(1,.5);
     });
     meetPeople(ch.talk.who);saveStory();
