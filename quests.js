@@ -41,7 +41,7 @@ function varga(c) {
       {ask:[['Can’t I just knock?','He met the feed rep with a shotgun. You can knock if you like.'],['What am I looking for?','A bill. It’ll have Dad’s name on it.']]},
       'He walks the yard about now. Wait until he’s looking the other way, and stay behind the cordwood.']},
     begin(){
-      seen=0;got=ran=done=false;c.gus.patrol(ROUND);
+      seen=0;got=ran=done=false;c.gus.patrol(ROUND);c.morning.ready();
       if(!fan) {
         const shape=new T.Shape();shape.moveTo(0,0);for(let i=0;i<=20;i++){const a=PI/2-WIDE+2*WIDE*i/20;shape.lineTo(SEE*cos(a),SEE*sin(a));}
         fan=flat(shape,glow(0xffd257,.3));fan.name='What Gus can see';c.scene.add(fan);
@@ -77,7 +77,9 @@ function varga(c) {
       }
     },
     stop(){c.gus.patrol(null);c.meter(null);free(fan);free(mark);fan=mark=null;},
-    win:()=>ran?'Out of the yard with the bill and most of your tail. She choked on his apples; he stood in the pond holding her until it cleared.':'He never knew. She choked on his apples, and he stood in the pond holding her until it cleared.'};
+    // What the bill says happened, seen (gusscene.js).
+    scene:true,after:()=>c.morning.play(),
+    win:()=>ran?'Out of the yard with the bill and most of your tail.':'You have his bill, and he never knew you were there.'};
 }
 
 // ── 4. Dale's course against Dale's time ──

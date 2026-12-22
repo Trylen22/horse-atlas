@@ -152,7 +152,7 @@
   #loader > div { width: 73.2%; white-space: nowrap; letter-spacing: .08em; line-height: 1.2; overflow-wrap: break-word; }
   #loader small { display: block; white-space: normal; font-size: .8em; opacity: .6; margin-top: .5em; letter-spacing: .02em; }
 </style>
-<link rel="stylesheet" href="play.css?v=20261221w">
+<link rel="stylesheet" href="play.css?v=20261222c">
 <link rel="stylesheet" href="minimap.css?v=20261221c1">
 <style>
 .playing-gus :is(#examine,#jumpMove,#rear,#tK,#rideHint) { display:none !important }
@@ -165,7 +165,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
   "./story.js": "./story.js?v=20261221t",
   "./herd.js": "./herd.js?v=20261221s",
-  "./gus.js": "./gus.js?v=20261221w",
+  "./gus.js": "./gus.js?v=20261222d",
   "./pip.js": "./pip.js?v=20261213v",
   "./journal.js": "./journal.js?v=20261221w",
   "./clues.js": "./clues.js?v=20261221w",
@@ -175,11 +175,12 @@
   "./juniper.js": "./juniper.js?v=20261222a",
   "./firstlight.js": "./firstlight.js?v=20261222a",
   "./opening.js": "./opening.js?v=20261221v",
-  "./missions.js": "./missions.js?v=20261222b",
+  "./missions.js": "./missions.js?v=20261222c",
   "./flyers.js": "./flyers.js?v=20261221w",
   "./outposts.js": "./outposts.js?v=20261221x1",
   "./stock.js": "./stock.js?v=20261221x1",
-  "./quests.js": "./quests.js?v=20261221w",
+  "./quests.js": "./quests.js?v=20261222c",
+  "./gusscene.js": "./gusscene.js?v=20261222c",
   "./millyard.js": "./millyard.js?v=20261221w",
   "./papers.js": "./papers.js?v=20261221s",
   "./atlas.js": "./atlas.js?v=20261214q3",
@@ -194,15 +195,15 @@
   "./rides.js": "./rides.js?v=20261214t2",
   "./landmarks.js": "./landmarks.js?v=20261221w",
   "./herons.js": "./herons.js?v=20261214r1",
-  "./jump.js": "./jump.js?v=20261214k1",
-  "./landscape.js": "./landscape.js?v=20261221l1",
+  "./jump.js": "./jump.js?v=20261222d",
+  "./landscape.js": "./landscape.js?v=20261222d",
   "./ragdoll.js": "./ragdoll.js?v=20261221w2",
   "./injuries.js": "./injuries.js?v=20261214g1",
   "./vetbill.js": "./vetbill.js?v=20261221w4",
   "./wreck.js": "./wreck.js?v=20261221w4",
   "./turf.js": "./turf.js?v=20261221w3",
   "./registration.js": "./registration.js?v=20261213c",
-  "./sound.js": "./sound.js?v=20261221w",
+  "./sound.js": "./sound.js?v=20261222c",
   "./minimap.js": "./minimap.js?v=20261221x1",
   "./dog.js": "./dog.js?v=20261221gus",
   "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js",
@@ -8952,7 +8953,7 @@ function leaveLedge(A) {
     const grade=Math.abs(here-sup)<.3 && Math.abs(back-here)<.6 ? (here-back)/.8 : 0;
     s.flight=null;
     startFall(A,{y:sup,vy:grade*s.v,pitch:Math.atan(grade),fid:REC.fid});
-  } else if (can && airborne && f.land<f.launch-FALL_MIN) {
+  } else if (can && airborne && !f.slope && f.land<f.launch-FALL_MIN) {
     // jumpPose already applied the initial lift to the body.
     s.flight=null;
     startFall(A,{y:f.launch,vy:f.push-9.81*f.t,fid:REC.fid});
@@ -10546,14 +10547,16 @@ function rideBehind(on, zoom = 1.15) {
   else if (ownView) { [CHASE.on, CHASE.zoom] = ownView; ownView = null; }
 }
 const quests = region ? missions({ scene, camera, canvas, film, minimap, sound: playEffect, horse: ANIMALS[0], dog, daylight, create: spare, pose: poseHerd, place: placeHorse, gait: sceneGait,
-  gus: miller, wrecks: () => wrecks, rain: v => sounds.rain(v), behind: rideBehind, jump: () => manualJump(ANIMALS[0]) }) : null;
+  gus: miller, wrecks: () => wrecks, rain: v => sounds.rain(v), behind: rideBehind, jump: () => manualJump(ANIMALS[0]),
+  cue: (...a) => soundOn ? sounds.cue(...a) : null, load: (...a) => sounds.load(...a), splash: p => activeField.splash(p, ANIMALS[0].state.time) }) : null;
 window.show = show; window.quests = quests; window.placeHorse = placeHorse;
 const playShow = then => { if (show.busy || film.scene || quests?.busy) return; setMenu(false); book.close(); introStop(); show.play({ jump: manualJump, then }); };
 document.getElementById('watchOpening').onclick = () => playShow();
 // A new player gets the title, the opening, then a ringing phone. Test browsers go straight in unless the address asks (?opening).
 function beginStory() {
   if (!region) return;
-  const asked = new URLSearchParams(location.search).has('opening');
+  const q = new URLSearchParams(location.search), asked = q.has('opening');
+  if (q.get('scene') === 'gus') return show.door(() => { quests.start(); quests.morning.play().then(() => film.fade(0, 1)); });   // to watch it by itself
   if (navigator.webdriver && !asked) return;
   if (story2.opened && !asked) return quests.start();
   show.door(() => playShow(() => {

@@ -9,6 +9,7 @@ import {places,ground,trails} from './valley.js';
 import {saveStory} from './world.js';
 import {meetPeople} from './cards.js';
 import {chapters} from './quests.js';
+import {gusScene} from './gusscene.js';
 
 const {hypot,atan2,min,max,PI,round,sin,cos}=Math;
 const PHONE=[-16.6,-23.6],GAP=[3.25,-36.5],MARE=[27,-497];
@@ -47,7 +48,7 @@ function printMap() {
   return new T.CanvasTexture(c);
 }
 
-export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,daylight,create,pose,place,gait,gus,wrecks,rain,behind,jump}) {
+export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,daylight,create,pose,place,gait,gus,wrecks,rain,behind,jump,cue,load,splash}) {
   const s=horse.state,host=film.host,el=(tag,id,html='')=>{const e=document.createElement(tag);e.id=id;e.innerHTML=html;e.hidden=true;host.append(e);return e;};
   const goal=el('div','goal','<b></b><p></p>'),pin=el('div','pin','<i></i><span></span>'),banner=el('div','banner','<small></small><h2></h2><p></p>');
   const clockEl=el('div','clock','<b></b><small></small>'),meterEl=el('div','meter','<b></b><i><u></u></i>');
@@ -211,7 +212,8 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
   }
   const point=to=>{target=to;if(to && (tick-=1/60)<0){tick=1;minimap.mark(to);}};
   const withers=new T.Vector3();
-  const list=chapters({s,scene,camera,film,sound,daylight,dog,create,pose,place,gait,gus,rain,jump,aim,card,clock,meter,point,converse,scenePlay,
+  const morning=gusScene({film,scene,create,pose,horse,dog,daylight,gus,place,gait,sound,cue,load,ground,splash,step(f){lead=f;}});
+  const list=chapters({s,morning,scene,camera,film,sound,daylight,dog,create,pose,place,gait,gus,rain,jump,aim,card,clock,meter,point,converse,scenePlay,
     back(){(horse.B.ribs ?? horse.group).getWorldPosition(withers);withers.y=max(withers.y,ground(s.x,s.z)+1)+.24;return withers;},
     spook(){s.v*=.5;}});
   let was=[0,0],cur=null,start=null,tries=0,spent=0,ending=false,offered=null;
@@ -260,7 +262,7 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
     if(ch.after){hold=true;await film.fade(1,.8);}
     cur=null;ch.stop();point(null);behind(false);
     done()[ch.id]=why?-1:+spent.toFixed(1);
-    if(ch.after){ch.after();await pause(.3);hold=false;film.fade(0,1.1);}
+    if(ch.after){saveStory();if(!why || !ch.scene)await ch.after();await pause(.3);hold=false;film.fade(0,1.1);}
     saveStory();shown='';minimap.mark(null);
     if(!why)sound('nicker',.4);
     card(why?`Mission ${ch.n}`:`Mission ${ch.n} complete`,ch.name,text,5.2);
@@ -364,5 +366,5 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
       mission();on=true;shown='';
     },
     get cur(){return cur;},get list(){return list;},get offered(){return offered;},go(id){offered=list.find(q=>q.id===id);return open(offered);},
-    get busy(){return hold;},get on(){return on;},get tracks(){return {along,length,line};}};
+    get busy(){return hold;},get on(){return on;},morning,get tracks(){return {along,length,line};}};
 }

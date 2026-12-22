@@ -471,6 +471,10 @@ body:has(#begin) #view :is(#bar,#playHeader,.steerF,#minimap,#rideHint,#goal,#pi
 #begin button { min-height:48px; padding:8px 34px; font:19px Georgia,serif; color:var(--paper); background:#0000; border:1px solid #f3efe280; border-radius:28px }
 #begin button:hover { background:var(--paper); color:#14171a }
 
+/* When a scene is set (gusscene.js) */
+#when { position:absolute; z-index:9; left:7%; bottom:17%; font:400 clamp(20px,2.5vw,38px)/1.2 Georgia,'Times New Roman',serif; letter-spacing:-.01em; color:var(--paper); text-shadow:0 1px 10px #000a; opacity:0; transition:opacity 1.1s; pointer-events:none }
+#when.on { opacity:1 }
+
 /* ---------- missions (missions.js) ---------- */
 #goal { position:absolute; z-index:3; left:var(--edge); top:216px; width:min(236px,46vw); padding:11px 14px 12px; border-left:4px solid #ffb938; border-radius:0 6px 6px 0; background:var(--hud); color:var(--paper); pointer-events:none; transition:opacity .4s }
 #goal b { font:600 12px/1.2 system-ui,sans-serif; color:#ffcf6b }

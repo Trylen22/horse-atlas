@@ -22,11 +22,31 @@ export function jumpPlan(s, hurdle=false) {
   return {power,speed,push,air,support,prep,recover,t:-prep,u:0,lift:0};
 }
 
+// Down a slope he is in the air until the hill comes up to him, not for the time a jump on the flat takes.
+// f.push stays the take-off speed measured from the line between take-off and landing, which is what the pose and
+// the landing are drawn from; f.vy is the real one. Ground that drops away in a step is a ledge: that is a fall.
+const LEAP=1.65;
+function downhill(f,groundAt) {
+  const step=.025;let last=f.launch;
+  for(let t=step;t<=LEAP;t+=step) {
+    const y=groundAt(f.prep+t);
+    if(last-y>Math.max(.12,.85*f.speed*step))return;                // steeper than about 40 degrees, or a lip
+    last=y;
+    if(t<f.air*.8 || f.launch+f.push*t-gravity*t*t/2>y)continue;
+    f.vy=f.push;f.air=t;f.land=y;f.push=gravity*t/2;f.slope=true;
+    return;
+  }
+}
+
 export function startJump(A, f=jumpPlan(A.state), height=()=>0) {
   const s=A.state;
   if (s.flight || s.crash || s.fall || A.cart.on || A.long.n || A.pm.on || A.idle.id ||
       s.turnTo!==null || s.rear>=0 || s.pendingRear || s.spookT>=0 || s.sliding!==null) return;
-  const {speed:v,support:d,air}=f;
+  const v=f.speed,d=f.support;
+  const groundAt=t=>height(s.x+Math.cos(s.yaw)*v*t,s.z-Math.sin(s.yaw)*v*t);
+  f.launch=groundAt(f.prep);f.land=groundAt(f.prep+f.air);
+  if(f.land<f.launch-.02)downhill(f,groundAt);
+  const air=f.air;
   // Right fore is the later (leading) beat in the canter and gallop tables.
   f.feet=A.legs.map(L=>{
     const lead=L.i%2, front=L.front;
@@ -47,8 +67,6 @@ export function startJump(A, f=jumpPlan(A.state), height=()=>0) {
     return {hold,release,on,off,land,gather,landing,from:L.gNow.clone(),planted:L.stance,
       angles:L.ang.slice(),phi:L.phi,glide:[L.gx,L.gy]};
   });
-  const groundAt=t=>height(s.x+Math.cos(s.yaw)*v*t,s.z-Math.sin(s.yaw)*v*t);
-  f.launch=groundAt(f.prep); f.land=groundAt(f.prep+air);
   s.flight=f;
   s.v=v;
   s.omegaF=0;

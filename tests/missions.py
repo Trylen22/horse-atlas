@@ -51,7 +51,8 @@ with sync_playwright() as pw:
         
         for _ in range(60):                                 # a crash on the way: skip its replay and shut the bill, as a player would
             if p.evaluate("quests.busy || quests.cur && Math.hypot(S.x-quests.cur.at[0],S.z-quests.cur.at[1])<4"):break
-            p.keyboard.press('Space');p.wait_for_timeout(250);b_=p.locator('button:visible',has_text='Close')
+            if p.evaluate("!!S.crash"):p.keyboard.press('Space')   # (on his feet it would only make him jump, and the start waits for that)
+            p.wait_for_timeout(250);b_=p.locator('button:visible',has_text='Close')
             if b_.count():b_.first.click(timeout=2000)
         p.wait_for_function("quests.cur && !quests.busy",timeout=20000);p.wait_for_timeout(500)
         at=p.evaluate("[S.x,S.z,quests.cur.at[0],quests.cur.at[1]]");assert abs(at[0]-at[2])<4 and abs(at[1]-at[3])<4,at;print(which,'back at the start')

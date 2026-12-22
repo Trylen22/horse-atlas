@@ -90,6 +90,14 @@ export function createSounds() {
     return true;
   }
 
+  // A scene's music: one take, and the way to end it early.
+  function cue(name, vol = 1) {
+    if (!actx || !buf[name]) return null;
+    const src = actx.createBufferSource(), g = actx.createGain();
+    src.buffer = buf[name]; g.gain.value = vol; src.connect(g).connect(out); src.start();
+    return () => { g.gain.setTargetAtTime(0, actx.currentTime, .12); src.stop(actx.currentTime + .8); };
+  }
+
   // One of three takes, never the same twice running, with a little pitch spread so a gallop is not a drum loop.
   // under: 'grass', 'dirt' (packed trail: shorter, brighter) or 'wood' (planks: a hollow knock over the thud).
   function hoof(vol, under = 'grass') {
@@ -166,13 +174,13 @@ export function createSounds() {
 
   // Load a recording on demand (Gus's voice loads with Gus, near the mill). No-op before audio starts.
   function load(name, url) {
-    if (!actx || name in buf) return;
+    if (!actx || name in buf) return !!buf[name];
     buf[name] = null;
     fetch(url).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(d => actx.decodeAudioData(d))
       .then(b => { buf[name] = b; }).catch(e => { delete buf[name]; console.warn('sound', name, e); });
   }
 
-  return { rain: v => { raining = v; }, init, play, hoof, breathe, update, load, music: on => { musicOn = on; }, hush: on => { hushed = on; }, quiet: () => update(0, false, 0, 0, false) };
+  return { rain: v => { raining = v; }, init, play, cue, hoof, breathe, update, load, music: on => { musicOn = on; }, hush: on => { hushed = on; }, quiet: () => update(0, false, 0, 0, false) };
 }
 
 // Gus's door and shotgun, synthesized (no recorded takes): a muzzle crack over a low thump, then the valley

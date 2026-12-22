@@ -2,8 +2,9 @@
 // door, or crashing into his property. The first time is a warning shot into the air; after that, rock salt
 // into the horse's hindquarters, and the horse bolts. Gus and the gun load only near the mill.
 //
-// The farmer is a rigged Sketchfab model with no animations; every pose here is solved at run time:
-// two-bone IK puts his hands on the gun, and the legs swing on a simple walk cycle.
+// He is the same man as the playable Gus (assets/gus-player.glb: Quaternius base, CC0). His moves with the gun, carry,
+// patrol and raise, are assets/gus-gun-moves.glb (tools/gus_gun_moves.py), on the same bones. Only a scene bends his
+// arms at run time, to put his hands where a horse is.
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {ground} from './valley.js';
@@ -14,7 +15,7 @@ import {DOOR as DOORWAY,PORCH as STEP} from './millyard.js';
 const {sin,cos,atan2,hypot,min,max,abs,PI,random}=Math;
 const DOOR=new T.Vector3(DOORWAY[0],0,DOORWAY[1]), PORCH=new T.Vector3(STEP[0],0,STEP[1]);
 const LANDING=.02;                         // top of the flags in front of the door
-const HEIGHT=1.78;
+const STRIDE=1.13;                          // m/s at which the walk's feet stay planted
 const LOAD=210, UNLOAD=320;                // m from the door
 const SALT_RANGE=36;
 
@@ -50,35 +51,21 @@ function puff(size) {
   return new T.CanvasTexture(cv);
 }
 
-// The valley is flat-shaded with painted solid colors (the mill, the trees, the horses), so Gus and the gun
-// are too: one color per part, no textures (stripped at export), matte, faceted.
-const PALETTE={Top:0x8e3322,Bottom:0x3d5170,Hat:0xb39257,Moustache:0x8c8780,Shoes:0x3a2a1e,Body:0xc98d6b};
-const GUN={steel:[0x2b2e31,.42,.55],wood:[0x6e3b1d,.7,0],eye:[0x1d1a17,.35,0]};
-const mats=new Map();
-function flat(src,kind) {
-  const one=mat=>{
-    const key=kind??mat.name;
-    if(mats.has(key))return mats.get(key);
-    const [color,rough,metal]=GUN[key]??[PALETTE[mat.name]??mat.color,.9,0];
-    const m=new T.MeshStandardMaterial({color,roughness:rough,metalness:metal,flatShading:true});
-    mats.set(key,m);return m;
-  };
-  return Array.isArray(src)?src.map(one):one(src);
-}
+const STEEL={color:0x2b2e31,roughness:.42,metalness:.55},WOOD={color:0x6e3b1d,roughness:.7,metalness:0};
 
 export function gus(scene,{sound,say,spook,bolt,load:loadSound}) {
-  let moves=null,clock=0,rig=null,loading=false,root=null,gun=null,bones=null,rest=null,notes=null,effects=null;
+  let rig=null,loading=false,root=null,gun=null,bones=null,mixer=null,moves=null,notes=null,effects=null;
   let state='inside',t=0,cool=20,grudge=0,loiter=0,wasCrash=false,crashAt=-1,plan=null,walked=0;
   const pos=PORCH.clone(),aimAt=new T.Vector3(),look=new T.Vector3();
-  let palm={},fRest={},legLen=.85,yaw=0,fireT=-1,smoke=[],forced=false,forceSalt=false;
+  let yaw=0,armed=1,raised=0,going=0,fireT=-1,smoke=[],forced=false,forceSalt=false;
   const own=[];
 
   function load() {
     loading=true;
     const loader=new GLTFLoader();
-    Promise.all([loader.loadAsync('assets/gus.glb'),loader.loadAsync('assets/shotgun.glb'),fetch('assets/gus-moves.json').then(r=>r.json())]).then(([a,b,m])=>{
-      if(!loading){dispose(a.scene);dispose(b.scene);return;}
-      moves=m;build(a.scene,b.scene);
+    Promise.all(['gus-player','gus-gun-moves','shotgun'].map(f=>loader.loadAsync(`assets/${f}.glb`))).then(([man,m,g])=>{
+      if(!loading){for(const x of [man,m,g])dispose(x.scene);return;}
+      build(man,m,g.scene);
       for(const note of Object.values(notes??{}))note.removeFromParent();
     }).catch(e=>{console.warn('gus',e);loading=false;});
   }
@@ -89,60 +76,25 @@ export function gus(scene,{sound,say,spook,bolt,load:loadSound}) {
       if(m.isSkinnedMesh)m.skeleton.dispose();
     });
   }
-  function build(man,shotgun) {
+  function build(man,with_gun,shotgun) {
     root=new T.Group();root.name='gus';root.visible=false;
-    const box=new T.Box3().setFromObject(man);
-    const k=HEIGHT/(box.max.y-box.min.y);
-    man.scale.setScalar(k);man.position.y=-box.min.y*k;
-    man.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;m.material=flat(m.material,/^eyes/.test(m.name)||/^eyes/.test(m.parent?.name)?'eye':undefined);}});
-    root.add(man);
-    const B=name=>man.getObjectByName(T.PropertyBinding.sanitizeNodeName(name));
-    bones={};
-    for(const n of ['root.x','spine_01.x','spine_02.x','neck.x','head.x',
-      ...['l','r'].flatMap(s=>['shoulder','c_arm_twist_offset','arm_stretch','forearm_stretch','forearm_twist','hand','thigh_twist','thigh_stretch','leg_stretch','leg_twist','foot','toes_01',
-        ...['index','middle','ring','pinky'].flatMap(f=>[`c_${f}1_base`,`${f}1`,`c_${f}2`,`c_${f}3`]),'thumb1','c_thumb2','c_thumb3'].map(b=>`${b}.${s}`))]) {
-      const b=B(n);if(b)bones[n]=b;
+    // The baked moves' own tree: GusPlacement holds the body and, beside it, the gun.
+    const lift=new T.Group(),body=man.scene,stock=new T.Group();lift.name='GusPlacement';
+    gun=new T.Group();gun.name='GusShotgun';
+    const put=with_gun.scene.getObjectByName('StockAlignment');stock.position.copy(put.position);stock.quaternion.copy(put.quaternion);stock.scale.copy(put.scale);
+    while(shotgun.children.length)stock.add(shotgun.children[0]);
+    stock.traverse(m=>{if(!m.isMesh)return;m.material=new T.MeshStandardMaterial({...(/base(_upper)?_Shotgun/.test(m.name)?WOOD:STEEL),flatShading:true,side:T.DoubleSide});
+      m.castShadow=true;m.visible=!/shell/i.test(m.name);});
+    gun.add(stock);gun.updateMatrixWorld(true);
+    gun.userData.length=new T.Box3().setFromObject(gun).max.z;   // from the grip to the muzzle
+    lift.add(body,gun);root.add(lift);
+    body.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false;}});
+    bones={};body.traverse(o=>{if(o.isBone)bones[o.name]=o;});
+    mixer=new T.AnimationMixer(lift);moves={};
+    const clips=[...man.animations,...with_gun.animations];
+    for(const [k,name] of Object.entries({idle:'Idle_Loop',walk:'Walk_Loop',carry:'Shotgun_Carry',patrol:'Shotgun_Patrol',raise:'Shotgun_Raise'})) {
+      const a=moves[k]=mixer.clipAction(T.AnimationClip.findByName(clips,name));a.play();a.timeScale=0;a.setEffectiveWeight(0);
     }
-    // The export left every chain flat under the armature. Rebuild the hierarchy (world transforms kept) so
-    // a rotated thigh carries the shin and foot, and a shoulder carries the arm.
-    man.updateMatrixWorld(true);
-    const tree={'spine_01.x':'root.x','spine_02.x':'spine_01.x','neck.x':'spine_02.x','head.x':'neck.x'};
-    for(const x of ['l','r'])Object.assign(tree,{[`shoulder.${x}`]:'spine_02.x',[`arm_stretch.${x}`]:`shoulder.${x}`,
-      [`c_arm_twist_offset.${x}`]:`arm_stretch.${x}`,[`forearm_stretch.${x}`]:`arm_stretch.${x}`,[`hand.${x}`]:`forearm_stretch.${x}`,
-      [`thigh_stretch.${x}`]:'root.x',[`thigh_twist.${x}`]:`thigh_stretch.${x}`,[`leg_stretch.${x}`]:`thigh_stretch.${x}`,[`foot.${x}`]:`leg_stretch.${x}`});
-    for(const [child,parent] of Object.entries(tree))if(bones[child]&&bones[parent])bones[parent].attach(bones[child]);
-    rest=new Map();man.traverse(o=>{if(o.isBone)rest.set(o,o.quaternion.clone());});
-    const restPos=new Map();man.traverse(o=>{if(o.isBone)restPos.set(o,o.position.clone());});
-    rest.positions=restPos;
-    man.updateMatrixWorld(true);
-    palm={};
-    for(const x of ['l','r']){const h=bones[`hand.${x}`];if(h)palm[x]=new T.Vector3(0,-1,0).applyQuaternion(h.getWorldQuaternion(new T.Quaternion()).invert());}
-    fRest={};
-    for(const [k,t] of Object.entries(TIP))if(bones[k]&&bones[t])fRest[k]=head(bones[t],new T.Vector3()).sub(head(bones[k],new T.Vector3())).normalize();
-    legLen=head(bones['thigh_stretch.l'],new T.Vector3()).distanceTo(head(bones['leg_stretch.l'],new T.Vector3()))+head(bones['leg_stretch.l'],new T.Vector3()).distanceTo(head(bones['foot.l'],new T.Vector3()));
-    // The gun: barrel along +z, butt at the origin after re-centering.
-    gun=new T.Group();
-    const gb=new T.Box3().setFromObject(shotgun),size=gb.getSize(new T.Vector3());
-    shotgun.traverse(m=>{if(m.isMesh){m.castShadow=true;m.material=flat(m.material,/base_Shotgun/.test(m.name)?'wood':'steel');if(/shell/i.test(m.name))m.visible=false;}});
-    const long=size.z>size.y?'z':'y';
-    const gk=1.05/Math.max(size.y,size.z);
-    shotgun.scale.setScalar(gk);
-    if(long==='y')shotgun.rotation.x=PI/2;
-    gun.add(shotgun);
-    // Butt at the origin, barrel along +z, centred on the bore line's x and y. Measured unscaled; the
-    // thickening below is applied after.
-    const recentre=()=>{gun.updateMatrixWorld(true);const g=new T.Box3().setFromObject(shotgun);
-      shotgun.position.sub(new T.Vector3((g.min.x+g.max.x)/2,(g.min.y+g.max.y)/2,g.min.z));gun.updateMatrixWorld(true);return new T.Box3().setFromObject(shotgun);};
-    let g3=recentre();
-    // Which end is the stock? The stock is the taller end.
-    const probe=z=>{let hi=-1e9,lo=1e9;shotgun.traverse(m=>{if(!m.isMesh)return;const p=m.geometry.attributes.position,v=new T.Vector3();
-      for(let i=0;i<p.count;i+=7){v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld);if(Math.abs(v.z-z)<.12){hi=max(hi,v.y);lo=min(lo,v.y);}}});return hi-lo;};
-    if(probe(g3.max.z-.06)>probe(g3.min.z+.06)){shotgun.rotation.y+=PI;g3=recentre();}
-    gun.userData.length=g3.max.z-g3.min.z;
-    gun.scale.set(1.7,1.7,1);   // thicker than life so it reads at riding distance, like the rest of the valley's props
-    gun.userData.stockHeight=[probe(g3.min.z+.06),probe(g3.max.z-.06)];
-    gun.userData.trigger=shotgun.getObjectByName('pasted__trigger_outer_Shotgun_0')??shotgun.getObjectByName('pasted__trigger_Shotgun_0');
-    root.add(gun);
     // Muzzle flash and smoke.
     const flash=new T.PointLight(0xffb060,0,14,2);
     const flare=new T.Sprite(new T.SpriteMaterial({map:puff(255),color:0xffc070,blending:T.AdditiveBlending,depthWrite:false,transparent:true,opacity:0}));
@@ -159,7 +111,7 @@ export function gus(scene,{sound,say,spook,bolt,load:loadSound}) {
       doc:mk(paper(["INVOICE  #0412","R. Reyes DVM","(over)"],{font:'26px Georgia,serif',h:160}),.36,.16,-.62,1.22,.27,-.07),
     };
     notes.gus.name='gusNote';notes.doc.name='docNote';
-    rig=man;
+    rig=body;
   }
   function unload() {
     loading=false;
@@ -167,138 +119,66 @@ export function gus(scene,{sound,say,spook,bolt,load:loadSound}) {
     scene.remove(root);dispose(root);
     for(const m of Object.values(notes))scene.remove(m);
     for(const r of own)r.dispose();own.length=0;
-    for(const m of mats.values())m.dispose();mats.clear();
+    mixer.stopAllAction();bent.clear();
     for(const s of smoke)scene.remove(s);smoke=[];
-    rig=root=gun=bones=rest=notes=effects=null;
+    rig=root=gun=bones=mixer=moves=notes=effects=null;
     state='inside';
   }
 
   // ── posing ──────────────────────────────────────────────────────────────
-  const _q=new T.Quaternion(),_q2=new T.Quaternion(),_a=new T.Vector3(),_b=new T.Vector3(),_c=new T.Vector3();
-  function head(b,out){return b.getWorldPosition(out);}
-  // Rotate bone b (in world space) so that the direction from its head to `tip` points along `dir`.
-  function aimBone(b,tip,dir) {
-    if(!b)return;
-    const from=head(b,_a),to=_b.copy(tip).sub(from).normalize();
-    _q.setFromUnitVectors(to,_c.copy(dir).normalize());
-    b.getWorldQuaternion(_q2);
-    const world=_q.multiply(_q2);
-    b.parent.getWorldQuaternion(_q2).invert();
-    b.quaternion.copy(_q2.multiply(world));
-    b.updateMatrixWorld(true);
+  const _q=new T.Quaternion(),_q2=new T.Quaternion(),UP=new T.Vector3(0,1,0);
+  const head=(b,out)=>b.getWorldPosition(out),near1=(a,b,d)=>a+max(-d,min(d,b-a));
+  // Whatever is bent on top of a move is put back before the next one is read.
+  const bent=new Map();
+  const bend=o=>{if(!bent.has(o))bent.set(o,[o.quaternion.clone(),o.position.clone()]);};
+  // Turn a bone, in the world, by q.
+  function turn(b,q) {
+    bend(b);b.getWorldQuaternion(_q2).premultiply(q);
+    b.quaternion.copy(b.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(_q2));b.updateMatrixWorld(true);
   }
-  const _e=new T.Vector3(),_s=new T.Vector3(),_h=new T.Vector3(),_w=new T.Vector3(),_p=new T.Vector3();
-  function ik(side,target,pole) {
-    const up=bones[`arm_stretch.${side}`],fo=bones[`forearm_stretch.${side}`],hand=bones[`hand.${side}`];
-    if(!up||!fo||!hand)return;
-    const S=head(up,_s).clone(),E=head(fo,_e).clone(),H=head(hand,_h).clone();
-    const a=S.distanceTo(E),b=E.distanceTo(H);
-    const d=min(target.distanceTo(S),(a+b)*.999),dir=_w.copy(target).sub(S).normalize();
-    const x=(a*a-b*b+d*d)/(2*d),y=Math.sqrt(max(0,a*a-x*x));
-    const bend=_p.copy(pole).sub(S);bend.addScaledVector(dir,-bend.dot(dir)).normalize();
-    const elbow=S.clone().addScaledVector(dir,x).addScaledVector(bend,y);
-    const twist=bones[`c_arm_twist_offset.${side}`];
-    for(const bone of [up,twist])if(bone)aimBone(bone,head(fo,new T.Vector3()),elbow.clone().sub(head(bone,new T.Vector3())));
-    const tw=bones[`forearm_twist.${side}`];
-    for(const bone of [fo,tw])if(bone)aimBone(bone,head(hand,new T.Vector3()),target.clone().sub(head(bone,new T.Vector3())));
+  const aimBone=(b,tip,dir)=>turn(b,_q.setFromUnitVectors(tip.clone().sub(head(b,new T.Vector3())).normalize(),dir.clone().normalize()));
+  // Two-bone reach: the wrist to target, the elbow toward pole.
+  function reach(side,target,pole) {
+    const up=bones[`upperarm_${side}`],fo=bones[`lowerarm_${side}`],hand=bones[`hand_${side}`];
+    const S=head(up,new T.Vector3()),E=head(fo,new T.Vector3()),H=head(hand,new T.Vector3());
+    const a=S.distanceTo(E),b=E.distanceTo(H),dir=target.clone().sub(S),d=min(dir.length(),(a+b)*.998);dir.normalize();
+    const x=(a*a-b*b+d*d)/(2*d),out=pole.clone().sub(S);out.addScaledVector(dir,-out.dot(dir)).normalize();
+    aimBone(up,E,dir.clone().multiplyScalar(x).addScaledVector(out,Math.sqrt(max(0,a*a-x*x))));
+    aimBone(fo,head(hand,new T.Vector3()),target.clone().sub(head(fo,new T.Vector3())));
   }
-  // ── mocap ───────────────────────────────────────────────────────────────
-  // gus-moves.json (tools/mocap/bake.py): per frame, the world direction of each CMU limb, the pelvis
-  // left-right axis and hip height in leg lengths, all facing +z. Directions are turned by Gus's yaw and
-  // each farmer bone is aimed along them, parent first.
-  const ORDER=['spine_01.x','spine_02.x','neck.x',...['l','r'].flatMap(x=>[`thigh_stretch.${x}`,`thigh_twist.${x}`,`leg_stretch.${x}`,`leg_twist.${x}`,`foot.${x}`])];
-  const ARMS=['l','r'].flatMap(x=>[`shoulder.${x}`,`arm_stretch.${x}`,`c_arm_twist_offset.${x}`,`forearm_stretch.${x}`,`forearm_twist.${x}`,`hand.${x}`]);
-  const TIP={'spine_01.x':'spine_02.x','spine_02.x':'neck.x','neck.x':'head.x'};
-  for(const x of ['l','r'])Object.assign(TIP,{[`thigh_stretch.${x}`]:`leg_stretch.${x}`,[`thigh_twist.${x}`]:`leg_stretch.${x}`,
-    [`leg_stretch.${x}`]:`foot.${x}`,[`leg_twist.${x}`]:`foot.${x}`,[`foot.${x}`]:`toes_01.${x}`,[`shoulder.${x}`]:`arm_stretch.${x}`,
-    [`arm_stretch.${x}`]:`forearm_stretch.${x}`,[`c_arm_twist_offset.${x}`]:`forearm_stretch.${x}`,[`forearm_stretch.${x}`]:`hand.${x}`,
-    [`forearm_twist.${x}`]:`hand.${x}`,[`hand.${x}`]:`c_middle1_base.${x}`});
-  const SRC=k=>k.replace('thigh_twist','thigh_stretch').replace('leg_twist','leg_stretch').replace('c_arm_twist_offset','arm_stretch').replace('forearm_twist','forearm_stretch');
-  function sample(clip,time) {
-    const F=clip.frames,n=F.length,f=(time*clip.fps)%n,i=Math.floor(f),j=(i+1)%n,u=f-i;
-    return {d:k=>{const a=F[i].d[k],b=F[j].d[k];return new T.Vector3(a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u);},
-      lat:new T.Vector3(...F[i].lat).lerp(new T.Vector3(...F[j].lat),u),hip:F[i].hip+(F[j].hip-F[i].hip)*u};
-  }
-  function mix(a,b,w){if(w<=0)return a;if(w>=1)return b;return {d:k=>a.d(k).lerp(b.d(k),w).normalize(),lat:a.lat.clone().lerp(b.lat,w),hip:a.hip+(b.hip-a.hip)*w};}
-  const turn=v=>new T.Vector3(v.x*cos(yaw)+v.z*sin(yaw),v.y,-v.x*sin(yaw)+v.z*cos(yaw));
-  function body(fr,arms) {
-    // Pelvis: turn about the vertical to the recorded hip line.
-    const R=bones['root.x'];
-    _q.setFromAxisAngle(new T.Vector3(0,1,0),atan2(-fr.lat.z,fr.lat.x));
-    R.getWorldQuaternion(_q2);const w=_q.multiply(_q2);R.parent.getWorldQuaternion(_q2).invert();R.quaternion.copy(_q2.multiply(w));R.updateMatrixWorld(true);
-    // Every other bone: the rotation the CMU bone made away from its own rest, applied to the farmer's rest.
-    for(const k of arms?ORDER.concat(ARMS):ORDER){
-      const b=bones[k],t=bones[TIP[k]],src=SRC(k);if(!b||!t||!fRest[k])continue;
-      _q.setFromUnitVectors(new T.Vector3(...moves.walk.rest[src]),fr.d(src).normalize());
-      aimBone(b,head(t,new T.Vector3()),turn(fRest[k].clone().applyQuaternion(_q)));
+  // shoulder: 0 = carried, 1 = shouldered and aimed at aimAt. walking: 0 or 1. o: what a scene asks for.
+  function pose(dt,shoulder,walking,o=null) {
+    for(const [b,[q,p]] of bent){b.quaternion.copy(q);b.position.copy(p);}bent.clear();
+    const gunned=o?.gun===false?0:1;
+    if(o)armed=gunned;else armed=near1(armed,1,dt*5);
+    going=near1(going,walking,dt*4.5);raised=shoulder>0?1:near1(raised,0,dt*5);
+    const w={idle:(1-armed)*(1-going),walk:(1-armed)*going,carry:armed*(1-raised)*(1-going),patrol:armed*(1-raised)*going,raise:armed*raised};
+    for(const [k,a] of Object.entries(moves)) {
+      a.setEffectiveWeight(w[k]);const long=a.getClip().duration;
+      if(k==='raise')a.time=.65+1.2*shoulder;else a.time=k==='walk' || k==='patrol'?walked/STRIDE%long:(a.time+dt)%long;
     }
-  }
-  // Close a hand around the gun: point the fingers along `along`, turn the palm toward `centre`, curl.
-  function grip(x,along,centre,curl) {
-    const h=bones[`hand.${x}`],t=bones[`c_middle1_base.${x}`];if(!h||!t)return;
-    aimBone(h,head(t,new T.Vector3()),along);
-    const hp=head(h,new T.Vector3()),axis=along.clone().normalize();
-    const cur=palm[x].clone().applyQuaternion(h.getWorldQuaternion(new T.Quaternion()));
-    const want=centre.clone().sub(hp);want.addScaledVector(axis,-want.dot(axis)).normalize();
-    cur.addScaledVector(axis,-cur.dot(axis)).normalize();
-    _q.setFromUnitVectors(cur,want);h.getWorldQuaternion(_q2);const w=_q.multiply(_q2);h.parent.getWorldQuaternion(_q2).invert();h.quaternion.copy(_q2.multiply(w));h.updateMatrixWorld(true);
-    const n=palm[x].clone().applyQuaternion(h.getWorldQuaternion(new T.Quaternion()));
-    const bend=(b,a)=>{if(!b)return;const dirB=head(b.children.find(c=>c.isBone)??b,new T.Vector3()).sub(head(b,new T.Vector3()));
-      const ax=new T.Vector3().crossVectors(dirB.lengthSq()>1e-8?dirB.normalize():axis,n).normalize();
-      _q.setFromAxisAngle(ax,-a);b.getWorldQuaternion(_q2);const w2=_q.multiply(_q2);b.parent.getWorldQuaternion(_q2).invert();b.quaternion.copy(_q2.multiply(w2));b.updateMatrixWorld(true);};
-    for(const f of ['index','middle','ring','pinky']){bend(bones[`${f}1.${x}`],1.05*curl);bend(bones[`c_${f}2.${x}`],1.25*curl);bend(bones[`c_${f}3.${x}`],.8*curl);}
-    bend(bones[`thumb1.${x}`],.35*curl);bend(bones[`c_thumb2.${x}`],.6*curl);
-  }
-  // Gun pose: 0 = carried across the body, 1 = shouldered and aimed at aimAt. walking: 0..1 blend to the walk.
-  function pose(dt,shoulder,walking) {
-    for(const [b,q] of rest){b.quaternion.copy(q);b.position.copy(rest.positions.get(b));}
-    root.position.copy(pos);root.rotation.y=yaw;
+    mixer.update(0);
+    root.position.set(pos.x,max(ground(pos.x,pos.z),o?-9:LANDING),pos.z);root.rotation.y=yaw;
     root.updateMatrixWorld(true);
-    clock+=dt;
-    const fr=mix(sample(moves.idle,clock),sample(moves.walk,walked/(moves.walk.stride*legLen)*moves.walk.frames.length/moves.walk.fps),walking);
-    body(fr,true);
-    root.position.y=max(ground(pos.x,pos.z),LANDING)+(fr.hip-moves.idle.stand)*legLen;
-    root.updateMatrixWorld(true);
-    const fwd=new T.Vector3(sin(yaw),0,cos(yaw)),right=new T.Vector3(-cos(yaw),0,sin(yaw));
-    // A little lean into the shouldered gun; head toward whatever he's watching.
-    const sp=bones['spine_02.x'],nk=bones['neck.x'],hd=bones['head.x'];
-    if(shoulder>0){const R=bones['root.x'];_q.setFromAxisAngle(new T.Vector3(0,1,0),-.35*shoulder);R.getWorldQuaternion(_q2);const w=_q.multiply(_q2);R.parent.getWorldQuaternion(_q2).invert();R.quaternion.copy(_q2.multiply(w));R.updateMatrixWorld(true);}
-    if(shoulder>0)aimBone(sp,head(nk,new T.Vector3()),head(nk,new T.Vector3()).sub(head(sp,new T.Vector3())).normalize().addScaledVector(fwd,.15*shoulder));
-    const eye=head(nk,new T.Vector3()),to=look.clone().sub(eye);to.y=0;
-    if(to.lengthSq()>.01)aimBone(nk,head(hd,new T.Vector3()),head(hd,new T.Vector3()).sub(eye).normalize().addScaledVector(to.normalize(),.15));
-    // Gun. Carried (shoulder 0): hanging from the right hand, muzzle down and ahead, both arms from the mocap.
-    // Shouldered (1): butt in the right shoulder pocket, aimed at aimAt; both hands go onto the gun by IK.
-    const chest=head(sp,new T.Vector3());
-    const len=gun.userData.length,GRIP=.3;
-    const handR=head(bones['hand.r'],new T.Vector3()),handL=head(bones['hand.l'],new T.Vector3());
-    // The pocket: just inside and below the right shoulder joint.
-    const pocket=head(bones['arm_stretch.r'],new T.Vector3()).addScaledVector(right,-.06).addScaledVector(fwd,.07).add(new T.Vector3(0,-.06,0));
-    const carryDir=fwd.clone().multiplyScalar(.75).add(new T.Vector3(0,-.62,0)).addScaledVector(right,-.12).normalize();
-    const aimDir=aimAt.clone().sub(pocket).normalize();
-    const dir=carryDir.clone().lerp(aimDir,shoulder).normalize();
-    const carryButt=handR.clone().addScaledVector(carryDir,-GRIP).add(new T.Vector3(0,-.03,0));
-    const butt=carryButt.lerp(pocket,shoulder);
-    gun.position.copy(butt);gun.position.sub(root.position);gun.position.applyAxisAngle(new T.Vector3(0,1,0),-yaw);
-    const m=new T.Matrix4().lookAt(new T.Vector3(),dir,new T.Vector3(0,1,0));
-    gun.quaternion.setFromRotationMatrix(m).premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),-yaw));
-    gun.rotateY(PI);
-    gun.updateMatrixWorld(true);
-    const gunUp=new T.Vector3(0,1,0).transformDirection(gun.matrixWorld),gunSide=new T.Vector3().crossVectors(dir,gunUp).normalize();
-    const gripAt=butt.clone().addScaledVector(dir,GRIP).addScaledVector(gunUp,-.035);
-    const foreAt=butt.clone().addScaledVector(dir,.44*len).addScaledVector(gunUp,-.05);
-    const elbowOut=v=>chest.clone().addScaledVector(right,v).add(new T.Vector3(0,-.6,0));
-    if(shoulder>.001) {
-      ik('r',handR.clone().lerp(gripAt,shoulder),elbowOut(.7));
-      ik('l',handL.clone().lerp(foreAt,shoulder),elbowOut(-.5).addScaledVector(fwd,.25));
+    gun.visible=!!gunned;
+    const side=new T.Vector3(cos(yaw),0,-sin(yaw));
+    if(shoulder>0) {                                       // the baked aim is level: tip him, gun and all, to where he points it
+      const spine=bones.spine_01,at=head(spine,new T.Vector3());
+      const up=atan2(aimAt.y-root.position.y-1.38,hypot(aimAt.x-pos.x,aimAt.z-pos.z))*shoulder;
+      const q=new T.Quaternion().setFromAxisAngle(side,-up),flat=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-up);
+      turn(spine,q);bend(gun);
+      const pivot=gun.parent.worldToLocal(at);gun.position.sub(pivot).applyQuaternion(flat).add(pivot);gun.quaternion.premultiply(flat);gun.updateMatrixWorld(true);
+    } else {                                               // his head goes to what he is watching
+      const a=atan2(look.x-pos.x,look.z-pos.z)-yaw,to=max(-.95,min(.95,atan2(sin(a),cos(a))));
+      if(hypot(look.x-pos.x,look.z-pos.z)>.2)for(const n of ['neck_01','Head'])turn(bones[n],new T.Quaternion().setFromAxisAngle(UP,to/2));
     }
-    grip('r',dir.clone().multiplyScalar(.3).addScaledVector(gunUp,-1),butt.clone().addScaledVector(dir,GRIP),1);
-    if(shoulder>.3)grip('l',gunSide.clone().multiplyScalar(-1).addScaledVector(dir,.35).addScaledVector(gunUp,-.4),butt.clone().addScaledVector(dir,.44*len),shoulder);
+    if(o?.r){reach('r',o.r,o.pole);reach('l',o.l,o.pole);}
   }
 
   // ── behaviour ───────────────────────────────────────────────────────────
   // Walk speed that keeps the recorded feet planted: one stride per cycle.
-  const pace=()=>moves.walk.stride*legLen*moves.walk.fps/moves.walk.frames.length;
-  let near=0,voiceTry=0,round=null,stop=0,rest4=0;   // round: millyard.js ROUND, while mission 2 has him outside
+  const pace=()=>STRIDE;
+  let near=0,voiceTry=0,round=null,act=null,stop=0,rest4=0;   // round: millyard.js ROUND, while mission 2 has him outside
   function lineFor(kind){
     const i=pick(kind);
     say('Gus',LINES[kind][i],2.8);
@@ -358,6 +238,10 @@ export function gus(scene,{sound,say,spook,bolt,load:loadSound}) {
     if(crashAt>2.2 && !crash){crashAt=-1;plan='crash';}
     if(!rig){updateSmoke(dt);return;}
     t+=dt;
+    if(act) {                                              // a scene has him (gusscene.js): where he stands, and what his hands are on
+      const o=act(dt);root.visible=!o.hide;pos.set(o.x,0,o.z);yaw=o.yaw;look.copy(o.look ?? pos);if(o.walk)walked+=pace()*dt;
+      pose(dt,0,o.walk,o);updateSmoke(dt);return;
+    }
     if(round && state==='inside'){state='round';t=0;walked=0;stop=1;rest4=0;pos.set(round[0][0],0,round[0][1]);yaw=round[0][3];}
     if(state==='inside') {
       root.visible=false;
@@ -400,7 +284,7 @@ export function gus(scene,{sound,say,spook,bolt,load:loadSound}) {
       yaw+=atan2(sin(toHorse-yaw),cos(toHorse-yaw))*min(1,dt*4);
       shoulder=min(1,t/.8);
       if(plan==='salt')aimAt.set(s.x-cos(s.yaw)*.9,(s.y??0)+1.25,s.z+sin(s.yaw)*.9);
-      else aimAt.set(pos.x+sin(yaw)*8,root.position.y+7,pos.z+cos(yaw)*8);
+      else aimAt.set(pos.x+sin(yaw)*8,root.position.y+4.9,pos.z+cos(yaw)*8);
       if(t>(plan==='salt'?1.6:1.2)){fire(plan==='salt',player);state='recoil';t=0;}
     } else if(state==='recoil') {
       shoulder=1;
@@ -420,7 +304,7 @@ export function gus(scene,{sound,say,spook,bolt,load:loadSound}) {
     // Recoil kick and the muzzle flash.
     if(fireT>=0){fireT+=dt;effects.flash.intensity=fireT<.07?60:0;effects.flare.material.opacity=fireT<.06?1:0;if(fireT>.1)fireT=-1;}
     pose(dt,shoulder,walking);
-    if(state==='recoil' && t<.25){gun.position.y+=.05*(1-t/.25);}
+    if(state==='recoil' && t<.25){bend(gun);gun.position.y+=.05*(1-t/.25);}
     updateSmoke(dt);
   }
   function updateSmoke(dt) {
@@ -432,9 +316,10 @@ export function gus(scene,{sound,say,spook,bolt,load:loadSound}) {
       return true;
     });
   }
-  return {update,get state(){return state;},get at(){return {x:pos.x,z:pos.z,yaw};},
+  return {update,get state(){return state;},get pace(){return rig?pace():0;},hand:x=>head(bones[`hand_${x}`],new T.Vector3()),
+    direct(f){act=f;if(!f){state='inside';plan=null;cool=20;if(root)root.visible=false;if(gun)gun.visible=true;}},get at(){return {x:pos.x,z:pos.z,yaw};},
     // Mission 2: walk the yard, or go back in (null). caught: he has seen the horse, and it goes the way it always goes.
     patrol(path){round=path;if(path){state='inside';plan=null;cool=20;fireT=-1;}},
     caught(){if(state!=='round')return;state='stare';t=1.4;grudge=0;lineFor('loiter');},get grudge(){return grudge;},set grudge(v){grudge=v;},
-    trigger(kind='loiter'){forced=true;forceSalt=kind==='salt';plan=kind==='salt'?'loiter':kind;cool=0;grudge=max(grudge,kind==='salt'?3:1.6);},get root(){return root;},get rig(){return rig;},get bones(){return bones;},get plan(){return plan;}};
+    trigger(kind='loiter'){forced=true;forceSalt=kind==='salt';plan=kind==='salt'?'loiter':kind;cool=0;grudge=max(grudge,kind==='salt'?3:1.6);},get root(){return root;},get gun(){return gun;},get rig(){return rig;},get bones(){return bones;},get plan(){return plan;}};
 }

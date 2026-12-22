@@ -105,7 +105,8 @@ function ranges(scene,noise) {
         const idx=pos.length/3;
         pos.push(radius*c,y,radius*s);
         color.push(y/height,sample(145,bend*9),R/5160);
-        if(i<n && j<rows)indices.push(idx,idx+1,idx+rows+1,idx+1,idx+rows+2,idx+rows+1);
+        // Wound to face up, and listed from the outer edge in: see the depth below.
+        if(i<n && j<rows){const q=idx+rows-1-2*j;indices.push(q,q+rows+1,q+1,q+1,q+rows+1,q+rows+2);}
       }
     }
   }
@@ -114,11 +115,13 @@ function ranges(scene,noise) {
   g.setAttribute('color',new T.Float32BufferAttribute(color,3));g.setIndex(indices);
   g.computeVertexNormals();
   const tint={sunHaze:{value:new T.Color()},farHaze:{value:new T.Color()},toward:{value:new T.Vector2()}};
-  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,fog:false,flatShading:true});
+  const mat=new T.MeshLambertMaterial({vertexColors:true,fog:false,flatShading:true});
   mat.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,tint);
     // Keep this distant relief behind the survey even across the diagonal
     // of the valley. Preserve depth between peaks in the last strip of sky.
+    // That strip is only fine enough to tell slopes about 60 m apart, so the far side of a ridge is not drawn at
+    // all (it used to flicker through the summits), and of two slopes level in it the nearer, drawn later, wins.
     sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>',`
       #include <project_vertex>
       gl_Position.z=gl_Position.w*(.999982+.000000002*length(position));`);
