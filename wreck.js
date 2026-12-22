@@ -89,7 +89,7 @@ const DUST = new T.ShaderMaterial({
 
 export function createWrecks(o) {
   const { scene, region, rec, camera, controls, sound, bills, wall, night } = o;
-  const api = { onPeak: null, onGrave: null, active: false, state: null, skip, begin, update, touchdown, landingDip, frameReplay, release, last: null };
+  const api = { onPeak: null, onGrave: null, active: false, state: null, skip, begin, update, touchdown, landingDip, frameReplay, release, soft, last: null };
   const ground = (x, z) => region ? region.height(x, z) : 0;
   let pools = null;
 

@@ -50,6 +50,7 @@ export function createSounds() {
       const env=Math.min(1,(t/7)**2)*(t>8.9?Math.exp(-(t-8.9)*14):1);
       mo[i]=env*(.42*Math.sin(ph)+.24*Math.sin(2*ph+.6)+.13*Math.sin(3.02*ph)+1.9*low)*(.8+.2*Math.sin(ph/2));
     }
+    synthRide(actx, buf);
     for (const name of FILES) {
       fetch(`assets/sound/${name}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
         .then(data => actx.decodeAudioData(data)).then(b => { buf[name] = b; })
@@ -57,7 +58,7 @@ export function createSounds() {
     }
   }
 
-  function play(name, vol = 1, rate = 1) {
+  function play(name, vol = 1, rate = 1, bright = 1400) {
     const b = buf[name];
     if (!actx || !b || vol <= 0) return false;
     const src = actx.createBufferSource(), g = actx.createGain();
@@ -66,7 +67,7 @@ export function createSounds() {
       g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+.18);
     }
     if (name.startsWith('hoof')) {   // hooves are a low thud: nothing bright or metallic gets through
-      const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; lp.Q.value = 0.5;
+      const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = bright; lp.Q.value = 0.5;
       src.connect(lp).connect(g).connect(out);
     } else src.connect(g).connect(out);
     src.start();
@@ -75,11 +76,30 @@ export function createSounds() {
   }
 
   // One of three takes, never the same twice running, with a little pitch spread so a gallop is not a drum loop.
-  function hoof(vol) {
+  // under: 'grass', 'dirt' (packed trail: shorter, brighter) or 'wood' (planks: a hollow knock over the thud).
+  function hoof(vol, under = 'grass') {
     const ready = HOOVES.filter(n => buf[n] && n !== lastHoof);
     if (!ready.length) return false;
     lastHoof = ready[(Math.random() * ready.length) | 0];
-    return play(lastHoof, Math.min(1, 0.25 + 0.75 * vol), 0.86 + Math.random() * 0.3);
+    if (under === 'wood') play('board', Math.min(1, 0.2 + 0.5 * vol), 0.88 + Math.random() * 0.26);
+    return play(lastHoof, Math.min(1, 0.25 + 0.75 * vol) * (under === 'wood' ? 0.7 : 1),
+      (under === 'dirt' ? 0.98 : 0.86) + Math.random() * 0.3, under === 'dirt' ? 2300 : 1400);
+  }
+
+  // Breathing. At the canter and gallop a horse takes exactly one breath a stride, out as the forelegs load:
+  // the gait drives it. Work builds with speed and time; pulled up, he blows on his own rhythm until it is paid off.
+  let work = 0, beat = 0, blow = 0;
+  function breathe(dt, on, speed, stride) {
+    work = Math.min(1, Math.max(0, work + dt * (speed > 4.5 ? 0.05 * (speed / 11) ** 2 : speed > 2 ? -0.018 : -0.035)));
+    const passed = stride < beat - 0.5; beat = stride;
+    if (!on || !actx) return;
+    if (speed > 4.5) {
+      blow = 0.5;
+      if (passed) play('breath', (0.05 + 0.3 * work) * Math.min(1, (speed - 4) / 4), 1.12 + 0.1 * Math.random());
+    } else if (work > 0.12 && (blow -= dt) < 0) {
+      play('breath', 0.06 + 0.34 * work, 0.82 + 0.12 * Math.random());
+      blow = 1.5 - 0.85 * work;
+    }
   }
 
   // A loop is two overlapping copies crossfaded, so the file needs no seamless edit.
@@ -136,7 +156,7 @@ export function createSounds() {
       .then(b => { buf[name] = b; }).catch(e => { delete buf[name]; console.warn('sound', name, e); });
   }
 
-  return { init, play, hoof, update, load, music: on => { musicOn = on; }, hush: on => { hushed = on; }, quiet: () => update(0, false, 0, 0, false) };
+  return { init, play, hoof, breathe, update, load, music: on => { musicOn = on; }, hush: on => { hushed = on; }, quiet: () => update(0, false, 0, 0, false) };
 }
 
 // Gus's door and shotgun, synthesized (no recorded takes): a muzzle crack over a low thump, then the valley
@@ -197,6 +217,33 @@ function synthMill(actx, buf) {
       }
       const env = Math.min(1, t / .08) * Math.min(1, (2.05 - t) / .3);
       d[i] = env * (rs[0](x) * 1.2 + rs[1](x) * .8 + rs[2](x) * .35);
+    }
+  });
+}
+
+// Riding sounds without a recorded take: one hoof on bridge planks, and one breath out through the nostrils.
+function synthRide(actx, buf) {
+  const rate = actx.sampleRate;
+  const make = (name, seconds, fill) => {
+    const b = buf[name] = actx.createBuffer(1, Math.floor(rate * seconds), rate), d = b.getChannelData(0);
+    fill(d);
+    let peak = 0; for (const v of d) peak = Math.max(peak, Math.abs(v));
+    for (let i = 0; i < d.length; i++) d[i] *= .9 / (peak || 1);
+  };
+  make('board', .34, d => {
+    for (let i = 0; i < d.length; i++) {
+      const t = i / rate, w = 2 * Math.PI * t;
+      d[i] = Math.min(1, t * 900) * (Math.sin(w * 118) * Math.exp(-t * 17) + .62 * Math.sin(w * 207) * Math.exp(-t * 24)
+        + .3 * Math.sin(w * 391) * Math.exp(-t * 38) + .12 * (Math.random() * 2 - 1) * Math.exp(-t * 90));
+    }
+  });
+  make('breath', .42, d => {
+    let lo = 0, lo2 = 0, hi = 0;
+    for (let i = 0; i < d.length; i++) {
+      const t = i / rate, n = Math.random() * 2 - 1;
+      lo += .16 * (n - lo); lo2 += .16 * (lo - lo2); hi += .03 * (lo2 - hi);
+      const flutter = 1 + .22 * Math.sin(2 * Math.PI * 27 * t) * Math.exp(-t * 9);   // soft edge of the nostril
+      d[i] = (lo2 - hi) * flutter * Math.min(1, t / .035) * Math.max(0, 1 - t / .42) ** 1.7;
     }
   });
 }

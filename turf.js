@@ -1,0 +1,164 @@
+// What his feet do to the ground: dust off a dry trail, clods and torn grass
+// at speed, wet lumps by the water, and the prints he leaves behind him.
+// Two draw calls. Every particle's flight is worked out in the vertex shader
+// from its launch, so nothing is updated per frame but the clock.
+import * as T from 'three';
+
+const DUST=0, CLOD=1, BLADE=2, LOTS=360, PRINTS=220, KEEP=75;   // KEEP: seconds a print lasts
+const rnd=(a,b)=>a+(b-a)*Math.random();
+
+function hoofprint() {
+  const c=document.createElement('canvas'); c.width=c.height=64;
+  const g=c.getContext('2d');
+  g.translate(32,32); g.lineCap='round';
+  // toe toward +x; the open heel and the V of the frog behind it
+  g.fillStyle='rgba(255,255,255,.34)'; g.beginPath(); g.ellipse(2,0,20,19,0,0,7); g.fill();
+  g.strokeStyle='#fff'; g.lineWidth=7;
+  g.beginPath(); g.ellipse(2,0,20,19,0,-2.45,2.45); g.stroke();
+  g.lineWidth=4; g.beginPath(); g.moveTo(-15,-6); g.lineTo(2,0); g.lineTo(-15,6); g.stroke();
+  const t=new T.CanvasTexture(c); t.anisotropy=4; return t;
+}
+
+// region: the valley, or null on the open pasture. firm(x,z): boards, stone, water.
+export function turf(scene,region,firm) {
+  const quad=new T.PlaneGeometry(2,2);
+  const make=(geometry,count,fields,material,name)=>{
+    const g=new T.InstancedBufferGeometry();
+    g.index=geometry.index;
+    for(const k of ['position','uv']) g.setAttribute(k,geometry.attributes[k]);
+    const a={};
+    for(const [k,n] of Object.entries(fields)) {
+      a[k]=new T.InstancedBufferAttribute(new Float32Array(count*n),n).setUsage(T.DynamicDrawUsage);
+      g.setAttribute(k,a[k]);
+    }
+    a.info.array.fill(-1e4);
+    g.instanceCount=count;
+    const m=new T.Mesh(g,material); m.frustumCulled=false; m.name=name; scene.add(m);
+    return {m,a,count,next:0,dirty:false};
+  };
+  const u={now:{value:0},light:{value:new T.Color(1,1,1)}};
+  const tail=`#include <tonemapping_fragment>
+    #include <colorspace_fragment>`;
+
+  const bits=make(quad,LOTS,{from:3,speed:3,info:4,shade:4},new T.ShaderMaterial({
+    uniforms:u,transparent:true,depthWrite:false,
+    vertexShader:`attribute vec3 from,speed; attribute vec4 info,shade; uniform float now;
+      varying vec2 q; varying vec4 c; varying float kind;
+      void main(){
+        float t=now-info.x, k=t/info.y; kind=info.w; q=uv*2.-1.;
+        if(k<0.||k>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
+        vec3 p; float size, a=shade.a;
+        if(kind<.5){                                  // dust: stops in its own drag, then drifts up and thins
+          float d=1.-exp(-3.2*t);
+          p=from+speed*d/3.2+vec3(.22,.16,.1)*t;
+          size=info.z*(.35+1.5*sqrt(k)); a*=smoothstep(0.,.08,k)*(1.-k)*(1.-k);
+        }else{                                        // thrown: a plain arc, then it lies where it fell
+          float land=info.y-.7, s=min(t,land);
+          p=from+speed*s-vec3(0.,4.905*s*s,0.);
+          size=info.z; a*=1.-smoothstep(land,info.y,t);
+          float w=s*(9.+7.*fract(from.x*13.1)), co=cos(w), si=sin(w);
+          vec2 o=position.xy*(kind>1.5?vec2(.22,1.):vec2(1.,.72));
+          vec4 e=viewMatrix*vec4(p,1.); e.xy+=mat2(co,si,-si,co)*o*size;
+          c=vec4(shade.rgb,a); gl_Position=projectionMatrix*e; return;
+        }
+        vec4 e=viewMatrix*vec4(p,1.); e.xy+=position.xy*size;
+        a*=smoothstep(.4,2.2,-e.z);
+        c=vec4(shade.rgb,a); gl_Position=projectionMatrix*e;
+      }`,
+    fragmentShader:`uniform vec3 light; varying vec2 q; varying vec4 c; varying float kind;
+      void main(){
+        float a=c.a; vec3 col=c.rgb;
+        if(kind<.5){float f=max(0.,1.-dot(q,q)); a*=f*f; col*=1.+.18*q.y;}
+        else if(kind<1.5){if(abs(q.x)+abs(q.y)*.8+.35*q.x*q.y>.98)discard; col*=.78+.34*step(0.,q.y+.4*q.x);}
+        gl_FragColor=vec4(col*light,a);
+        ${tail}
+      }`
+  }),'turf bits');
+  bits.m.renderOrder=6;
+
+  const flat=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);
+  const prints=make(flat,PRINTS,{from:3,info:4,lean:3},new T.ShaderMaterial({
+    uniforms:{...u,map:{value:hoofprint()}},transparent:true,depthWrite:false,
+    polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,
+    vertexShader:`attribute vec3 from,lean; attribute vec4 info; uniform float now; varying vec2 q; varying float a;
+      void main(){
+        float t=now-info.x; q=uv; a=info.w*(1.-smoothstep(${(KEEP*.6).toFixed(1)},${KEEP.toFixed(1)},t));
+        if(t<0.||a<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
+        float co=cos(info.y), si=sin(info.y);
+        vec3 o=position*info.z; o=vec3(co*o.x+si*o.z,0.,-si*o.x+co*o.z);
+        o.y=-(lean.x*o.x+lean.z*o.z)/lean.y;
+        vec4 e=viewMatrix*vec4(from+o,1.);
+        a*=1.-smoothstep(22.,38.,-e.z);
+        gl_Position=projectionMatrix*e;
+      }`,
+    fragmentShader:`uniform sampler2D map; uniform vec3 light; varying vec2 q; varying float a;
+      void main(){ gl_FragColor=vec4(vec3(.055,.034,.018)*light,a*texture2D(map,q).r);
+        ${tail}
+      }`
+  }),'hoofprints');
+  prints.m.renderOrder=1;
+
+  function put(pool,values) {
+    const i=pool.next++%pool.count;
+    for(const [k,v] of Object.entries(values)) pool.a[k].array.set(v,i*pool.a[k].itemSize);
+    pool.dirty=true;
+  }
+  const height=(x,z)=>region?region.height(x,z):0;
+  const soil=new T.Color(0x6f4a2b), mud=new T.Color(0x3a2a1b), dry=new T.Color(0xb08a5f), green=new T.Color(0x5f8426), dark=new T.Color(0x38561a);
+  const c=new T.Color();
+  function bit(kind,x,y,z,vx,vy,vz,life,size,colour,alpha) {
+    c.copy(colour).multiplyScalar(rnd(.82,1.15));
+    put(bits,{from:[x,y,z],speed:[vx,vy,vz],info:[u.now.value+rnd(0,.02),life,size,kind],shade:[c.r,c.g,c.b,alpha]});
+  }
+  // How bare the ground is here (0 grass .. 1 trail) and how wet.
+  function ground(x,z) {
+    if(!region) return {bare:0,wet:0};
+    const t=Math.min(region.wear(x,z),region.trailDistance(x,z));
+    return {bare:region.ramp(3.4,1.5,t),wet:region.ramp(5,1,region.bank(x,z))};
+  }
+
+  // A hoof meets the ground, or leaves it (off: it digs in and throws).
+  function hoof(p,yaw,v,{off=false,skid=0}={}) {
+    const {x,z}=p;
+    if(firm(x,z)) return;
+    const {bare,wet}=ground(x,z), y=height(x,z), fx=Math.cos(yaw), fz=-Math.sin(yaw);
+    const k=region?region.ramp(2.2,10.5,v):Math.min(1,Math.max(0,(v-2.2)/8.3));
+    if(!off) {
+      const e=.2;
+      if(bare>.12 || wet>.2) put(prints,{from:[x,y+.022,z],info:[u.now.value,yaw,.155+.02*k,Math.min(.85,.35+.5*Math.max(bare,wet)+.2*k)],
+        lean:[height(x-e,z)-height(x+e,z),2*e,height(x,z-e)-height(x,z+e)]});
+      const puffs=Math.round((bare*(1-wet)*(.6+3.4*k)+(1-bare)*(1-wet)*1.3*k)*rnd(.7,1.3));
+      for(let i=0;i<puffs;i++) bit(DUST,x+rnd(-.12,.12),y+rnd(.03,.12),z+rnd(-.12,.12),
+        fx*v*.16+rnd(-.7,.7),rnd(.25,.8)*(.5+k),fz*v*.16+rnd(-.7,.7),rnd(.7,1.5)*(.7+.5*k),rnd(.3,.55)*(.55+.75*k),dry,(.1+.3*bare)*(.5+.5*k));
+      return;
+    }
+    const dig=Math.max(k,skid);
+    const lumps=Math.round(rnd(.5,1)*(5.2*dig*(1-.45*bare)+2.5*wet*dig));
+    const back=1.1+.24*v;
+    for(let i=0;i<lumps;i++) {
+      const up=rnd(1.4,3.4)*(.55+.55*dig), s=rnd(-.75,.75);
+      bit(CLOD,x,y+.05,z,-fx*back*rnd(.1,1)+fz*s,up,-fz*back*rnd(.1,1)-fx*s,2*up/9.81+.7,rnd(.012,.034)*(.8+.5*dig),wet>.3?mud:soil,1);
+    }
+    const torn=Math.round((1-bare)*(1-wet)*5*dig*rnd(.4,1));
+    for(let i=0;i<torn;i++) {
+      const up=rnd(1.2,3.1)*(.6+.4*dig);
+      bit(BLADE,x+rnd(-.08,.08),y+.06,z+rnd(-.08,.08),-fx*back*rnd(0,.7)+rnd(-.8,.8),up,-fz*back*rnd(0,.7)+rnd(-.8,.8),2*up/9.81+.7,rnd(.03,.06),Math.random()<.5?green:dark,1);
+    }
+    if(skid>.2) for(let i=0;i<2;i++) bit(DUST,x,y+.08,z,fx*v*.3+rnd(-.5,.5),rnd(.4,1),fz*v*.3+rnd(-.5,.5),rnd(.9,1.7),rnd(.45,.8),dry,.16+.22*bare);
+  }
+
+  return {
+    hoof,
+    // now: the day/night palette. Hidden while a recorded frame is on screen.
+    update(dt,now,live) {
+      u.now.value+=dt;
+      const a=now.ambient,b=now.ambientMorning;
+      u.light.value.setRGB(a.r/b.r,a.g/b.g,a.b/b.b);
+      bits.m.visible=live; prints.m.visible=live;
+      for(const pool of [bits,prints]) if(pool.dirty) {
+        for(const k in pool.a) pool.a[k].needsUpdate=true;
+        pool.dirty=false;
+      }
+    }
+  };
+}

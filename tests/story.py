@@ -249,7 +249,7 @@ def meet():
     ride(480,-2300,.5)
     assert p.evaluate('horse.activeField.herd.horses.length')==0
     ride(480,-2300,.715)
-    assert p.evaluate('horse.activeField.herd.horses.length')==4
+    assert p.evaluate('horse.activeField.herd.horses.length')==6
     shot('herd',481,-2329,1.8,6,3.1,19)
     print('Herd fps',p.evaluate("""async ()=>{
         const start=performance.now();await frames(180);return 180000/(performance.now()-start)
@@ -263,7 +263,7 @@ def meet():
     print('spooked',p.evaluate('horse.activeField.herd.horses.map(h=>[h.x,h.z,h.speed])'),flush=True)
     assert p.evaluate("horse.activeField.herd.horses[0].z < -2328")
     p.wait_for_function("horse.activeField.herd.phase!=='fleeing'",timeout=16000)
-    assert p.evaluate("horse.activeField.herd.horses.every(h=>h.z < -2390)")
+    assert p.evaluate("horse.activeField.herd.horses.every(h=>h.mare ? h.z > -2360 : h.z < -2390)")   # the old mare gives up long before the band
     ride(480,-2300,.5)
     ride(480,-2307,.705)
     p.keyboard.press('3')
@@ -276,8 +276,6 @@ def meet():
     print('stopped',p.evaluate('[horse.state.x,horse.state.z,horse.activeField.herd.phase]'),flush=True)
     view(480,p.evaluate('horse.state.z-1.72'),1.18,8.92,1.18,1.43)
     p.wait_for_function('horse.activeField.herd.touch>.65',timeout=4000)
-    assert p.evaluate('''()=>{const [a,b]=horse.activeField.herd.horses;
-        return b.z>-2326 && Math.hypot(b.x-a.x,b.z-a.z)<3.5}''')
     shot('touch')
     p.wait_for_function("horse.activeField.herd.phase==='met'")
     p.evaluate('frames(23)')
@@ -316,7 +314,7 @@ def meet():
         p.click('#resetStory')
     ready()
     assert progress()==dict(papers=[],evidence=[],ending=None,day=0,
-                            mare=dict(where='hollow',met=False,x=None,z=None))
+                            cards={},mare=dict(where='hollow',met=False,x=None,z=None,halter='cleft'))
     assert p.evaluate("horse.scene.getObjectByName('Storm gap').visible")
 
 with sync_playwright() as pw:

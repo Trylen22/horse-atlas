@@ -154,7 +154,7 @@
   #loader > div { width: 73.2%; white-space: nowrap; letter-spacing: .08em; line-height: 1.2; overflow-wrap: break-word; }
   #loader small { display: block; white-space: normal; font-size: .8em; opacity: .6; margin-top: .5em; letter-spacing: .02em; }
 </style>
-<link rel="stylesheet" href="play.css?v=20261221a">
+<link rel="stylesheet" href="play.css?v=20261221s">
 <link rel="stylesheet" href="minimap.css?v=20261213m">
 <link rel="stylesheet" href="dog.css?v=20261213o">
 <link rel="stylesheet" href="vetbill.css?v=20261214b">
@@ -162,20 +162,20 @@
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-  "./story.js": "./story.js?v=20261221a",
-  "./herd.js": "./herd.js?v=20261221a",
-  "./gus.js": "./gus.js?v=20261221a",
+  "./story.js": "./story.js?v=20261221s",
+  "./herd.js": "./herd.js?v=20261221s",
+  "./gus.js": "./gus.js?v=20261221s",
   "./pip.js": "./pip.js?v=20261213v",
-  "./journal.js": "./journal.js?v=20261221a",
-  "./clues.js": "./clues.js?v=20261221a",
-  "./barn.js": "./barn.js?v=20261221a",
-  "./cinema.js": "./cinema.js?v=20261221a",
-  "./cards.js": "./cards.js?v=20261221a",
-  "./juniper.js": "./juniper.js?v=20261221a",
-  "./firstlight.js": "./firstlight.js?v=20261221a",
-  "./papers.js": "./papers.js?v=20261221a",
+  "./journal.js": "./journal.js?v=20261221s",
+  "./clues.js": "./clues.js?v=20261221s",
+  "./barn.js": "./barn.js?v=20261221s",
+  "./cinema.js": "./cinema.js?v=20261221s",
+  "./cards.js": "./cards.js?v=20261221s",
+  "./juniper.js": "./juniper.js?v=20261221s",
+  "./firstlight.js": "./firstlight.js?v=20261221s",
+  "./papers.js": "./papers.js?v=20261221s",
   "./atlas.js": "./atlas.js?v=20261214q3",
-  "./daynight.js": "./daynight.js?v=20261221a",
+  "./daynight.js": "./daynight.js?v=20261221s",
   "./valley.js": "./valley.js?v=20261214k2",
   "./effects.js": "./effects.js?v=20261213g",
   "./cascade.js": "./cascade.js?v=20261213g",
@@ -183,18 +183,19 @@
   "./scenery.js": "./scenery.js?v=20261214k1",
   "./horizon.js": "./horizon.js?v=20261214r1",
   "./rides.js": "./rides.js?v=20261214t2",
-  "./landmarks.js": "./landmarks.js?v=20261221a",
+  "./landmarks.js": "./landmarks.js?v=20261221s",
   "./herons.js": "./herons.js?v=20261214r1",
   "./jump.js": "./jump.js?v=20261214k1",
   "./landscape.js": "./landscape.js?v=20261214r1",
   "./ragdoll.js": "./ragdoll.js?v=20261214g1",
   "./injuries.js": "./injuries.js?v=20261214g1",
   "./vetbill.js": "./vetbill.js?v=20261214g1",
-  "./wreck.js": "./wreck.js?v=20261214g1",
+  "./wreck.js": "./wreck.js?v=20261221a",
+  "./turf.js": "./turf.js?v=20261221a",
   "./registration.js": "./registration.js?v=20261213c",
-  "./sound.js": "./sound.js?v=20261221a",
+  "./sound.js": "./sound.js?v=20261221s",
   "./minimap.js": "./minimap.js?v=20261213m",
-  "./dog.js": "./dog.js?v=20261221a",
+  "./dog.js": "./dog.js?v=20261221s",
   "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js",
   "./canine/study.js": "./canine/study.js?v=20261213d",
   "./canine/skeleton.js": "./canine/skeleton.js?v=20261213a",
@@ -207,7 +208,7 @@
   "./canine/materials.js": "./canine/materials.js?v=20261213a",
   "./canine/tissue.js": "./canine/tissue.js?v=20261213a",
   "./specimen.js": "./specimen.js?v=20261213c",
-  "./world.js": "./world.js?v=20261221a",
+  "./world.js": "./world.js?v=20261221s",
   "./xray.js": "./xray.js?v=20261214d",
   "./course.js": "./course.js?v=20261214k3",
   "./parkour.js": "./parkour.js?v=20261214k2",
@@ -597,8 +598,9 @@ document.addEventListener('pointerdown', e => {
 <script type="module">
 import { rigImpact, crash, tumble, fallCrash } from './ragdoll.js';
 import { FALL_MIN, startFall, stepFall, contact as fallContact, nudge as fallNudge, pointSpeed, motion as fallMotion, tilt as fallTilt } from './fall.js';
-import { blocks, inTrough, trough as TROUGH } from './course.js';
+import { blocks, inTrough, trough as TROUGH, deck as courseDeck } from './course.js';
 import { createWrecks } from './wreck.js';
+import { turf as makeTurf } from './turf.js';
 import { createBills, createWall } from './vetbill.js';
 import { advanceJump, jumpLeg, jumpPose } from './jump.js';
 import { encounter } from "./herd.js";
@@ -2003,6 +2005,7 @@ function updateLegStates(A, dt, moving) {
       if (A.state.skid > 0.05) {     // skid: planted hooves slide along with the body (a bit slower than it)
         const sl = A.state.v * (L.front ? 0.92 : 1) * A.state.skid * A.dtLeg;   // 1.7.3-Gait: hinds slide along under him, fronts brace (was 0.8 for all, which left the legs stretched out after the skid)
         L.lock.x += Math.cos(A.state.yaw) * sl; L.lock.z -= Math.sin(A.state.yaw) * sl;
+        if (A.state.v > 1.5 && !A.wrap && Math.random() < 14 * dt) hoofGround(L.lock, A, true);
       }
       // 1.7.3-Gait safety net: a planted leg stretched past its reach, late in its stance, with its partner down
       // (so that end is still held up): pick it up now instead of sinking the body to keep it planted
@@ -2013,6 +2016,7 @@ function updateLegStates(A, dt, moving) {
       if (!A.state.idle && A.state.rear < 0 && p >= A.G.duty && A.state.skid < 0.3) {
         const sExp = (p - A.G.duty) / (1 - A.G.duty);
         if (sExp < 0.4 && (moving || far > 0.045)) {
+          if (A.state.v > 2.5 && !A.wrap && !A.long.n) hoofGround(L.gNow, A, true);   // turf.js: he digs in and throws dirt
           L.stance = false; L.sw = sExp; L.p0.copy(L.gNow); L.stepScale = A.state.v > 0.3 ? 1 : clamp(far / 0.3, 0.2 + 0.5 * A.state.spook, 1);
         }
       }
@@ -2036,6 +2040,7 @@ function updateLegStates(A, dt, moving) {
         if (!A.wild && !A.state.flight && !(A.pm.on && (!L.front || (L.shr ?? 1) < 0.5))) {
           hoofSound(0.25 + 0.75 * clamp(A.state.v / 9, 0, 1) * L.stepScale + (moving ? 0 : -0.1));
           if (region && A===PLAYER.animal && region.wet(L.lock.x,L.lock.z)) activeField.splash(L.lock,A.state.time);
+          if (!A.wrap && !A.long.n) hoofGround(L.lock, A, false);
         } }   // (user: on two legs, 2 beats, not doubled) pushmi: his hidden hind legs and a folded pair are silent
     }
     if (!L.stance) allDown = false;
@@ -2075,7 +2080,7 @@ function poseTrunk(A) {
   const hx = -0.66 - 0.11 * r, hy = 1.27 + offH - 0.085 * r, c = Math.cos(pitch), s = Math.sin(pitch);
   const sway = a * Math.sin(TAU * A.state.phase) * (A.state.v < 2.5 ? 0.012 : 0.004);
   A.B.body.position.set(hx - (c * rx - s * ry), hy - (s * rx + c * ry) + A.wave.lift, sway + Math.sin(A.state.time * 0.4) * 0.004 * (1 - a));
-  A.B.body.rotation.set(-A.state.omega * A.state.v * 0.012 + a * 0.012 * Math.sin(TAU * A.state.phase + 1), a * 0.014 * Math.sin(TAU * A.state.phase), pitch);
+  A.B.body.rotation.set(-clamp(A.state.omega * A.state.v * 0.021, -0.17, 0.17) + a * 0.012 * Math.sin(TAU * A.state.phase + 1), a * 0.014 * Math.sin(TAU * A.state.phase), pitch);
   A.pm.T_s = 0; A.pm.T_th = 0; A.pm.T_yw = 0; A.pm.T_dx = 0; A.pm.T_a = 0; A.pm.T_iz = 0; A.pm.T_ir = 0;
   if (A.pm.on && !A.long.n && r <= 0 && (A.pm.sink > 1e-5 || Math.abs(A.pm.iz || 0) > 1e-6 || Math.abs(A.pm.th) > 1e-6 || Math.abs(A.pm.yw || 0) > 1e-6 || Math.abs(A.pm.dx || 0) > 1e-6 || Math.abs(A.pm.arch || 0) > 1e-6)) {   // P6 step 2: sunk / tipped about the waist (legs going up); his legs are solved after this
     A.pm.T_s = A.pm.sink; A.pm.T_th = A.pm.th; A.pm.T_yw = A.pm.yw || 0; A.pm.T_dx = A.pm.dx || 0; A.pm.T_W = A.pm.W; A.pm.T_a = A.pm.arch || 0; A.pm.T_iz = A.pm.iz || 0; A.pm.T_ir = A.pm.ir || 0;
@@ -8946,7 +8951,7 @@ function updateAnimal(A, dt) {
   updateRear(A, dt);
   const cornerCmd = CORNER.H ? cornerUpdate(A, dt) : null;   // 1.7.10-Long: cornered by his own body (wall-following)
   const target = (A.state.rear >= 0 || A.state.pendingRear) ? 0 : CORNER.R ? -BACKV : CORNER.H ? CORNER.H.v : Math.min(A.type.gaits[A.state.gait].v * (region ? region.pace(A.state) : 1), CORNER.fenceV ?? 99, CORNER.hump && CORNER.slow ? A.type.gaits[1].v : 99), v0 = A.state.v;   // hump: walk while his body crosses itself
-  const acc = (target > A.state.v ? 1.3 + A.state.v * 0.4 : 2.4 + A.state.v * 0.55) * (slowing(A) ? 2.3 : 1);
+  const acc = (target > A.state.v ? (A.state.gait >= 3 && !A.cart.on ? 2.5 : 1.3) + A.state.v * 0.4 : 2.4 + A.state.v * 0.55) * (slowing(A) ? 2.3 : 1);
   const e2v = A.pm.on && !A.long.n ? sstep(0.31, 0.4, A.pm.shrink) : 0, vCap = PM_CRAWL_V + 12 * (1 - e2v) * (1 - e2v);   // (user: 40 km/h on stubs is impossible) slower as the last pair shortens
   const tgtC = e2v > 0 ? Math.sign(target) * Math.min(Math.abs(target), vCap) : target;   // P6: legless = a slow wiggle
   A.state.v = A.state.v < tgtC ? Math.min(tgtC, A.state.v + acc * dt) : Math.max(tgtC, A.state.v - acc * dt);
@@ -8978,7 +8983,7 @@ function updateAnimal(A, dt) {
     const cap = Math.max(0, A.state.v) / CART_R; cmd = clamp(cmd, -cap, cap);
   }
   cmd = guide(A, cmd, stopDist, vForDist, !exchange, assisted(A));
-  A.state.omegaF = damp(A.state.omegaF, cmd, A.state.spookT >= 0 ? 9 : 3.5, dt);
+  A.state.omegaF = damp(A.state.omegaF, cmd, A.state.spookT >= 0 ? 9 : A.state.turnTo === null && !A.cart.on ? 7 : 3.5, dt);   // held reins bite at once; planned 90s ease in
   if (A.state.steerSpot && ((CORNER.touch && CORNER.touch.k < 1) || CORNER.elbowK < 1)) A.state.omegaF = Math.sign(A.state.omegaF) === Math.sign(cmd) ? Math.min(Math.abs(A.state.omegaF), Math.abs(cmd)) * Math.sign(cmd) : A.state.omegaF;   // 1.7.12-Long: easing in against a body: no run-on
   const y0 = A.state.yaw, b0 = A.state.bend;
   let yawRate;
@@ -9119,10 +9124,15 @@ function initAudio() {
   const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   sounds.init(actx, master);
 }
+function underfoot(x, z) {   // what he is standing on, for the sound of it
+  if (!region) return 'grass';
+  if (region.inBridge(x, z) || region.onPier(x, z) || Number.isFinite(courseDeck(x, z))) return 'wood';
+  return Math.min(region.wear(x, z), region.trailDistance(x, z)) < 2.2 ? 'dirt' : 'grass';
+}
 function hoofSound(vol) {
   if (!actx || !soundOn || vol <= 0.02) return;
   if(region?.wet(PLAYER.animal.state.x,PLAYER.animal.state.z)) sounds.play('water', vol*.53,1.5+Math.random());
-  if (sounds.hoof(vol)) return;   // a recorded hoofbeat on grass; the synthesized one below covers until the files load
+  if (sounds.hoof(vol, underfoot(PLAYER.animal.state.x, PLAYER.animal.state.z))) return;   // a recorded hoofbeat on grass; the synthesized one below covers until the files load
   const t = actx.currentTime, src = actx.createBufferSource(); src.buffer = noiseBuf; src.playbackRate.value = 0.7 + Math.random() * 0.5;
   const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 240 + Math.random() * 220 + vol * 300; lp.Q.value = 1.1;
   const g = actx.createGain(); g.gain.setValueAtTime(0.9 * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
@@ -10191,6 +10201,13 @@ const barnBills = FARM ? createWall(scene) : null;
 var wrecks = createWrecks({ scene, region, camera, controls, sound: playEffect, bills: vetBills, wall: barnBills,
   night: () => !!daylight.night, rec: { REC, BENCH, recGo, camFoc },
   trough: inTrough });
+// Dirt, dust and prints from every hoof (turf.js). off: the hoof is leaving the ground.
+const hoofTurf = makeTurf(scene, region, (x, z) => !wrecks.soft({ x, z }));
+const calmMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function hoofGround(p, A, off) {
+  hoofTurf.hoof(p, A.state.yaw, A.state.v, { off, skid: A.state.skid });
+  if (!off && A === PLAYER.animal && A.state.v > 4 && !calmMotion.matches) CHASE.jolt = Math.min(1, CHASE.jolt + 0.35);
+}
 // At the wreck's worst frame the X-ray shows what broke; skipping the replay cuts it short.
 // A grave prognosis: fade out, and he is standing in the home paddock. Nothing is said about it.
 wrecks.onGrave = async () => {
@@ -10329,7 +10346,7 @@ function idleSkip(now, A) {
 // Drag = look around (OrbitControls takes over), let go = eases back. Wheel = chase distance.
 // It hands the camera back to the old orbit for Examine, replays, wrecks, the bench, the Lab and Pushmi.
 const CHASE = { on: (() => { try { return localStorage.getItem('horseAtlasCam') === 'chase'; } catch (e) { return false; } })(),
-  yaw: 0, rate: 0, s: 0, w: 0, zoom: 1, ptr: false, drag: false, hold: 0, fovK: 1, bank: 0, ready: false,
+  yaw: 0, rate: 0, s: 0, w: 0, zoom: 1, ptr: false, drag: false, hold: 0, fovK: 1, bank: 0, ready: false, grade: 0, jolt: 0,
   pos: new V3(), look: new V3(), aim: new V3(), fov0: camera.fov };
 try { CHASE.zoom = clamp(+localStorage.getItem('horseAtlasCamZoom') || 1, 0.55, 2.4); } catch (e) {}
 addEventListener('pointerdown', e => { if (e.target === canvas) CHASE.ptr = true; }, { capture: true });   // (capture: before OrbitControls fires start)
@@ -10367,8 +10384,17 @@ function chaseCam(A, dt) {
   // turning: aim a little into the turn, bank the horizon a touch
   const turn = clamp(CHASE.rate, -2, 2);
   const lead = (foot ? 0.5 : 0.9) + 2.4 * s, side = -turn * (0.35 + 0.5 * s);
-  CHASE.look.set(camFoc.x + fx * lead - fz * side, camFoc.y + (foot ? 1.0 : 1.2) + 0.1 * s, camFoc.z + fz * lead + fx * side);
-  CHASE.pos.set(camFoc.x - fx * dist, camFoc.y + up, camFoc.z - fz * dist);
+  // Hills: tilt with the ground he is on, so a climb shows the crest and the sky over it instead of a wall of
+  // grass, and a descent opens the valley below. Measured over 18 m so bumps don't nod the camera.
+  if (region) {
+    const g = clamp((region.height(camFoc.x + fx * 11, camFoc.z + fz * 11) - region.height(camFoc.x - fx * 7, camFoc.z - fz * 7)) / 18, -0.6, 0.6);
+    CHASE.grade += (g - CHASE.grade) * (1 - Math.exp(-(1.4 + 1.2 * s) * dt));
+  }
+  const grade = CHASE.grade * (CHASE.grade > 0 ? 0.95 : 0.6);
+  CHASE.jolt *= Math.exp(-11 * dt);
+  const beat = 0.022 * CHASE.jolt * s;   // each hoof lands in the picture, a little
+  CHASE.look.set(camFoc.x + fx * lead - fz * side, camFoc.y + (foot ? 1.0 : 1.36) + 0.12 * s + grade * lead, camFoc.z + fz * lead + fx * side);
+  CHASE.pos.set(camFoc.x - fx * dist, camFoc.y + up - grade * dist - beat, camFoc.z - fz * dist);
   if (region) { const g = region.height(CHASE.pos.x, CHASE.pos.z) + 0.7; if (CHASE.pos.y < g) CHASE.pos.y = g; }   // hills: stay over the ground
   else if (CHASE.pos.y < 0.7) CHASE.pos.y = 0.7;
   // blend with the orbit camera (on the way in and out)
@@ -10428,6 +10454,7 @@ function frame(now) { const A = PLAYER.animal;
   daylight.update(rdt);
   minimap.update(rdt, dog.active ? dog.state : A.state);
   sounds.update(rdt, soundOn, daylight.night, Math.abs(A.state.v), !A.state.gait && Math.abs(A.state.v) < 0.1, region?.waterSound(hx,hz));
+  if (dt > 0) sounds.breathe(dt, soundOn && !dog.active, A.state.crash || A.state.flight ? 0 : Math.abs(A.state.v), frac(A.state.phase - A.G.off[1]));
   let cx = sx, cz = sz, half = daylight.reach;
   if(region)half+=18*sstep(0,35,Math.max(Math.abs(hx)-52,Math.abs(hz)-36));
   if (A.long.n && A.long.farShadow) {
@@ -10447,6 +10474,7 @@ function frame(now) { const A = PLAYER.animal;
   if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on && !dog.following())rideLanes?.(A.state,dt);
   book?.update(A.state,daylight.t,!exchange && !studying && REC.pos<0 && !BENCH.on);
   if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on){ tickBolt(A,dt); miller?.update(A,dt,daylight.t); pipEgg?.update(A,dt,daylight.t,true); }
+  hoofTurf.update(dt, daylight.now, REC.pos < 0 && !studying && !exchange);
   updateGrass(hx, hz);
   grassU.uTime.value = A.state.time; grassU.uCenter.value.set(hx, hz);
   if(now-lastSave>2500 && REC.pos<0 && !BENCH.on) {
