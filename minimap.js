@@ -5,7 +5,9 @@ const NAMES = {
   farm: 'Home Farm', mill: 'Old Mill', homestead: 'Abandoned Homestead', orchard: 'Orchard Hill',
   meadow: 'Wildflower Meadow', lake: 'Juniper Lake', creek: 'Willow Creek', forest: 'Old Pine Forest',
   lookout: 'Lookout Ruins', falls: 'Cascade Falls', hidden: 'Hidden Valley', upper: 'Upper Meadow', ridge: 'Granite Ridge',
-  westFord: 'West Ford', southFord: 'South Ford', northFord: 'North Ford'
+  westFord: 'West Ford', southFord: 'South Ford', northFord: 'North Ford',
+  church: 'Valley Church', pump: 'Windpump Pasture', siding: 'The Siding', mine: 'Old Mine', camp: 'Swing Oak Camp',
+  boathouse: 'The Boathouse', fold: 'The Sheepfold'
 };
 const CX = 0, CZ = -1170, HALF = 1620;          // the square of world the map covers, metres (north is -Z)
 const N = 512, FOG = 96, CELL = 2 * HALF / FOG;  // map pixels; fog cells (about 34 m each)

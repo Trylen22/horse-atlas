@@ -4,6 +4,7 @@ import {barnProps} from './barn.js';
 import {motes} from './effects.js';
 import {horizon} from "./horizon.js";
 import {storm,landmarks} from "./landmarks.js";
+import {outposts} from './outposts.js';
 import {scenery} from "./scenery.js";
 import {parkour} from './parkour.js';
 import {blocks} from './course.js';
@@ -406,7 +407,7 @@ export function buildField(scene, random, sunDir) {
   repaired.visible=false;
   const shade=shadeMap(fixtures,broken,repaired);
   shade.grid=survey();
-  const skyline=horizon(scene),stops=landmarks(scene,random),woods=scenery(scene,random),stream=water(scene),eye=new T.Vector3();
+  const skyline=horizon(scene),stops=landmarks(scene,random),posts=outposts(scene,random),woods=scenery(scene,random),stream=water(scene),eye=new T.Vector3();
   parkour(scene,random);
   stops.sites.set('farm',{group:fixtures,papers:placePapers(fixtures,'farm'),props});
   // Lamplight: window panes, gable louvres and the aisle bulbs warm up
@@ -452,7 +453,7 @@ export function buildField(scene, random, sunDir) {
     // A story scene that holds the lamp (lampHold) also places it.
     if(lamp!==null){}
     else if(Math.abs(z+560)<230)light.position.set(-5.9,3.2,-575.4);else light.position.set(-9,3.1,-27.5);
-    stops.update(x,z,t);
+    stops.update(x,z,t);posts.update(x,z,t);
     skyline(x,z,stops.sites);
     woods.update(x,z,t,camera.position);
     stream.clock.value=t;
@@ -472,6 +473,11 @@ export function buildField(scene, random, sunDir) {
           if(d<1 && d>.02)p.lerp(target,1-d*.94);
         }
         if(Math.abs(x)<4 && Math.abs(z+560)<12)p.y=Math.min(3.31,p.y);
+      }
+      for(const wall of posts.rooms) {
+        if(p.y>wall[4]+.4 || Math.abs(wall[0]-x)>40 || Math.abs(wall[2]-z)>40)continue;
+        const d=hit(wall,target.x,target.z,p.x-target.x,p.z-target.z,.2);
+        if(d<1 && d>.02)p.lerp(target,1-d*.94);
       }
       if(region.inPass(x,z)) {
         p.y=Math.min(p.y,target.y+2.6);
@@ -502,7 +508,7 @@ export function buildField(scene, random, sunDir) {
   function lampHold(power,at=[-9,3.1,-27.5]) {lamp=power;light.position.set(...at);}
   const dark=new T.Color(0x263332), warm=new T.Color().setRGB(1,.70,.34);
   function time(now) {
-    stops.time(now);
+    stops.time(now);posts.time(now);
     woods.time(now);
     stream.time(now);
     fieldRenderer=now.renderer;
@@ -515,7 +521,7 @@ export function buildField(scene, random, sunDir) {
     panes.visible=lamps>0;
     glass.color.copy(dark).lerp(warm,lamps);
   }
-  return {update,shade,time,lampHold,woods,splash,stats,fence,sites:stops.sites,restore(camera,target){
+  return {update,shade,time,lampHold,woods,splash,stats,fence,sites:stops.sites,posts,restore(camera,target){
     camera.position.copy(eye);camera.lookAt(target);
   }};
 }

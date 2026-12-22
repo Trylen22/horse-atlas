@@ -1,14 +1,20 @@
 import * as T from 'three';
 import {SIZE} from './terrain.js';
-import {laneDistance,wear,solid,release,ground,noise,ramp,bank,forest,meadow,trailDistance,inPass,trails} from './valley.js';
-import {keepClear} from './course.js';
+import {yard,laneDistance,wear,solid,release,ground,noise,ramp,bank,forest,meadow,trailDistance,inPass,trails} from './valley.js';
+import {keepClear as onCourse} from './course.js';
 import {makeTrees,kindOf,barkOf,NEAR} from './trees.js';
 
 // All chunks borrow these shapes. Release instance buffers on eviction, never
 // dispose the shared geometries, textures or shader programs with a chunk.
+const keepClear=(x,z)=>onCourse(x,z) || yard(x,z);
 const forms={
   box:new T.BoxGeometry(), rock:new T.DodecahedronGeometry(1), sphere:new T.SphereGeometry(1,9,6),
-  pole:new T.CylinderGeometry(.75,1,1,7), disc:new T.CylinderGeometry(1,1,1,16)
+  pole:new T.CylinderGeometry(.75,1,1,7), disc:new T.CylinderGeometry(1,1,1,16),
+  // both stand on y=0, one unit across and one high: a pitched roof along z, a four-sided spire, a round cone of radius 1
+  gable:(()=>{const g=new T.BufferGeometry(),a=[-.5,0,.5],b=[.5,0,.5],c=[0,1,.5],d=[-.5,0,-.5],e=[.5,0,-.5],f=[0,1,-.5];
+    g.setAttribute('position',new T.Float32BufferAttribute([a,b,c,e,d,f,b,e,f,b,f,c,d,a,c,d,c,f,d,e,b,d,b,a].flat(),3));g.computeVertexNormals();return g;})(),
+  spire:(()=>{const g=new T.ConeGeometry(Math.SQRT1_2,1,4).rotateY(Math.PI/4).translate(0,.5,0).toNonIndexed();g.computeVertexNormals();return g;})(),
+  cone:new T.ConeGeometry(1,1,16).translate(0,.5,0)
 };
 const paint=new T.MeshLambertMaterial();
 export function builder(parent,mat=paint) {
@@ -205,6 +211,8 @@ export function scenery(scene,random) {
         new T.Color(0x42672e).lerp(new T.Color(0x9caf44),r());
       tree(x,z,h,needle,c);
     }
+    // The oak at the camp (outposts.js hangs a swing from it).
+    if(348>=x0 && 348<x0+SIZE && -1312>=z0 && -1312<z0+SIZE)add(348,-1312,ground(348,-1312)-.24,17,new T.Color(0x6d8f3a),false,0);
     // Scattered windbreaks, fruit rows, the dry stone southern boundary.
     for(let x=687;x<=827;x+=10)for(let z=-521;z<=-421;z+=10) {
       if(x===747 && z===-471)continue; // The bitten tree has its own trunk and crown.
@@ -256,7 +264,7 @@ export function scenery(scene,random) {
       let prior;
       for(let l=0;l<25;l++) {
         const x=cx+(across?l*3-36:0),z=cz+(across?0:l*3-36),y=ground(x,z);
-        if(laneDistance(x,z)<13 || bank(x,z)<11 || trailDistance(x,z)<6 || noise(x,z,46)>.56 || r()<.08) {
+        if(laneDistance(x,z)<13 || bank(x,z)<11 || trailDistance(x,z)<6 || noise(x,z,46)>.56 || r()<.08 || yard(x,z)) {
           prior=null;continue;
         }
         if(!wall)solid(group,x,z,.17,.17,1.325);

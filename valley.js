@@ -6,8 +6,13 @@ export const places = {
   farm:[0,0], mill:[0,-560], homestead:[-904,-612], orchard:[757,-471],
   meadow:[-870,-1240], lake:[-96,-1240], creek:[920,-1210],
   forest:[-866,-1860], lookout:[-1040,-2360], falls:[480,-2040],
-  hidden:[480,-2330], upper:[1080,-1880], ridge:[-295,-2500]
+  hidden:[480,-2330], upper:[1080,-1880], ridge:[-295,-2500],
+  church:[-226,-408], pump:[425,-388], siding:[1055,-860], mine:[-148,-1613],
+  camp:[348,-1312], boathouse:[-442,-1240], fold:[-429,-230]
 };
+// Room around the places of outposts.js: no trees, boulders, bales or old walls inside.
+const yards=[['church',4,0,17],['pump',2,4,24],['siding',0,0,17],['siding',-2,-20,15],['siding',-2,20,15],['mine',6,3,21],['camp',-3,2,15],['boathouse',2,0,16],['fold',0,8,27]];
+export const yard=(x,z)=>yards.some(([n,a,b,r])=>(x-places[n][0]-a)**2+(z-places[n][1]-b)**2<r*r);
 const {sin,cos,abs,min,max,sqrt}=Math;
 const mix=(a,b,k)=>a+(b-a)*k;
 export function ramp(a,b,x) {
@@ -208,7 +213,10 @@ export const trails=[
   [pines,[-639,-1805],[-520,-1690],[-220,-1623],[47,-1689],[inlet(-1720)-65,-1720],[inlet(-1720)+63,-1720],[503,-1857],[517,-1982],[513,-2026],[494,-2035],[486,-2036]],
   [[517,-1982],[702,-1864],[928,-1811],upper],
   [[537,-947],[348,-1111],[317,-1360],[339,-1537],[inlet(-1720)+63,-1720]],
-  [lookout,[-801,-2334],[-623,-2411],[-459,-2372],ridge]
+  [lookout,[-801,-2334],[-623,-2411],[-459,-2372],ridge],
+  // Added with outposts.js. Keep new ones at the end: missions and tracks find theirs by number.
+  [[-55,-268],[-150,-236],[-300,-206],[-429,-208],[-560,-250],[-600,-345],[-545,-450]],
+  [[-222,-434],[-226,-418]],[[1062,-905],[1057,-886],[1052,-868]],[[-142,-1643],[-146,-1626]],[[324,-1316],[338,-1311]],[[-463,-1241],[-448,-1241]],[[425,-362],[424,-374]]
 ].map(points=>{
   for(let i=0;i<2;i++) {
     const result=[points[0]];
