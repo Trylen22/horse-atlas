@@ -458,6 +458,8 @@ export function createWrecks(o) {
     if (REC.pos < 0 || !s || !['replay','peak'].includes(s.phase)) return false;
     if (s.phase === 'replay') {
       const t = s.times[REC.pos] + REC.acc - s.peakAt;
+      // Slow through the blow, then back up to full speed for the slide.
+      rec.BENCH.speed = T.MathUtils.lerp(SLOW, 1, T.MathUtils.smoothstep(t - (s.peakFid < 0 ? LEAD : 0), .55, 1.3));
       const k = T.MathUtils.smoothstep(t, -.49, -.035) * (1 - T.MathUtils.smoothstep(t, .02, .62));
       aim.setFromMatrixPosition(s.A.B.body.matrixWorld);
       const n = s.focus;

@@ -146,8 +146,11 @@ export function createBills({ openAtlas, sound }) {
     if (e.key === 'Escape' || e.code === 'Space' || e.key === 'Enter' && !e.target.closest?.('#vetBill button')) {
       e.preventDefault(); e.stopImmediatePropagation(); close();
     }
+    // Asking him to move puts a fresh bill away too, once there has been time to see it.
+    else if (shownAt && !e.repeat && performance.now() - shownAt > 900 && /^(Key[WASD]|Arrow\w+|Digit[1-5])$/.test(e.code)) close();
   }, true);
 
+  let shownAt = 0;   // when a fresh bill came up; 0 for one being reread
   function paper(b) {
     const rows = b.items.map((i, k) => `
       <li><span class="n">${k + 1}</span><button class="what" data-bone="${esc(i.bone)}" title="See it in Examine">${esc(i.label)}</button>
@@ -179,11 +182,12 @@ export function createBills({ openAtlas, sound }) {
     root.hidden = false;
     sound?.('paper', .1);
     root.querySelector('.shut').focus({ preventScroll: true });
+    shownAt = reread ? 0 : performance.now();
     return new Promise(r => { done = r; });
   }
 
   function list() {
-    close();
+    close(); shownAt = 0;
     const { bills } = load();
     root.className = 'list';
     root.innerHTML = `<section class="wall"><h2>Vet bills</h2>${bills.length ? '<p>The five most expensive, most expensive first.</p>' :
