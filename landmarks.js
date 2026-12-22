@@ -1,5 +1,5 @@
 import {herons} from './herons.js';
-import {clues,loosePage} from './clues.js';
+import {clues,loosePage,prop,cutFace} from './clues.js';
 import {motes} from './effects.js';
 import {falls} from './cascade.js';
 import * as T from 'three';
@@ -10,7 +10,7 @@ import {solid,release,ground,bank,ramp,places,trailDistance,wear} from './valley
 const {sin,cos,PI}=Math;
 const iron=0x393631,honey=0xbc8550,chestnut=0x774126,oak=0x925a36,cream=0xf7d697,slate=0x354748;
 
-export function storm(fixtures,random) {
+export function storm(fixtures,random,props=[]) {
   const r=random(740),{box,part,finish}=builder(fixtures);
   for(const side of [-1,1]) {
     const foot=3.25+side*3.25;
@@ -21,11 +21,23 @@ export function storm(fixtures,random) {
       const tilt=side>0?[.32,.62,-.21][i]:[-.45,-.28,-.085][i];
       const x=foot-side*y*.18;
       box(foot-side*.08,y,-36,.41,.118,.075,0x966a46);
-      box(x-side*span*.5*cos(tilt),y-side*span*.5*sin(tilt),-35.94,span,.14,.083,oak,tilt);
-      for(let k=-4;k<=4;k++) {
-        const length=r()*.31;
-        box(x-side*(span+length*.35)*cos(tilt),y-side*(span+length*.35)*sin(tilt)+.014*k,
-          -35.94,length+.08,.015,.079,k%2?honey:0xd1a364,tilt+r()*.11);
+      if(side>0 && i===1) {
+        const end=prop(fixtures,props,'rail-sawn',x-span*cos(tilt),y-span*sin(tilt),-35.94,({box})=>{
+          box(span/2,0,0,span,.14,.083,oak);
+          cutFace(box,0,1);
+        });
+        end.rotation.z=tilt;
+        prop(fixtures,props,'rail-sawn',x-.38,y,-36,({box})=>{
+          box(.19,0,0,.38,.14,.083,oak);
+          cutFace(box,0,1,true);
+        });
+      } else {
+        box(x-side*span*.5*cos(tilt),y-side*span*.5*sin(tilt),-35.94,span,.14,.083,oak,tilt);
+        for(let k=-4;k<=4;k++) {
+          const length=r()*.31;
+          box(x-side*(span+length*.35)*cos(tilt),y-side*(span+length*.35)*sin(tilt)+.014*k,
+            -35.94,length+.08,.015,.079,k%2?honey:0xd1a364,tilt+r()*.11);
+        }
       }
       for(const h of [-.035,.035])part('sphere',x,y+h,-35.89,.021,.021,.012,iron);
     }
@@ -46,34 +58,9 @@ export function storm(fixtures,random) {
     }
   }
   finish();
-  // Three twisted strands and loose fibres on the ragged end. Merge once.
-  const points=[[.84,.58,-36.09],[.87,1.18,-36.06],[.94,1.31,-35.96],[1,1.24,-35.84],
-    [1,1.14,-35.97],[.96,1.24,-36.04],[1.03,1.31,-35.94],[1.1,1.22,-35.84],
-    [1.06,1.09,-35.8],[.9,.9,-35.72],[1.06,.7,-35.68],[1.3,.88,-35.73],
-    [1.18,1.09,-35.82],[1.02,1.08,-35.74],[1.1,.81,-35.59],[1.17,.48,-35.57]];
-  const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
-  const fibres=[],frame=curve.computeFrenetFrames(240,false);
-  function strand(pts,radius,c) {
-    const g=new T.TubeGeometry(new T.CatmullRomCurve3(pts),pts.length*2,radius,6,false);
-    const a=new Float32Array(g.attributes.position.count*3),tint=new T.Color(c);
-    for(let i=0;i<a.length;i+=3)tint.toArray(a,i);
-    g.setAttribute('color',new T.BufferAttribute(a,3));fibres.push(g);
-  }
-  for(let j=0;j<3;j++) {
-    const pts=[];
-    for(let i=0;i<=240;i++){
-      const a=i*.91+j*2.094;
-      pts.push(curve.getPointAt(i/240).addScaledVector(frame.normals[i],.015*sin(a)).addScaledVector(frame.binormals[i],.015*cos(a)));
-    }
-    strand(pts,.019,[0xff3720,0xb3100d,0xe91c0c][j]);
-    for(let k=0;k<11;k++) {
-      const p=pts.at(-1),loose=[p];
-      for(let a=1;a<=5;a++)loose.push(p.clone().add(new T.Vector3((r()-.25)*a*.025,-a*(.019+r()*.02),(r()-.5)*a*.028)));
-      strand(loose,.0045,k%4?0xde1e12:0xff7842);
-    }
-  }
-  const rope=new T.Mesh(mergeGeometries(fibres),new T.MeshStandardMaterial({vertexColors:true,roughness:.87}));
-  rope.castShadow=true;fixtures.add(rope);
+  prop(fixtures,props,'post-faded',.199,1.08,-35.895,({box})=>{
+    box(0,0,0,.168,.23,.012,0xc59968,-.18);
+  });
 }
 
 // The mill and bridge share the creek datum. Coordinates below are relative to
@@ -246,6 +233,25 @@ function mill(site,r) {
   };
 }
 
+function distantBand(site) {
+  const band=new T.Group();
+  site.add(band);band.visible=false;
+  const mat=new T.MeshBasicMaterial({vertexColors:true,fog:false});
+  (site.userData.owned??=[]).push(mat);
+  const {box,finish}=builder(band,mat);
+  for(const [x,z,s] of [[481,-2329,1],[485,-2334,-1],[476,-2324,1],[478,-2338,-1]]) {
+    const u=x-site.position.x,v=z-site.position.z,y=ground(x,z),coat=0x433b39;
+    box(u,y+1.23,v,.64,.83,1.86,coat);
+    box(u,y+1.72,v+s*.78,.43,1.17,.47,coat,0,0,s*.44);
+    box(u,y+2.09,v+s*1.16,.4,.46,.75,coat);
+    for(const a of [-1,1])for(const b of [-1,1])
+      box(u+a*.21,y+.53,v+b*.63,.13,1.06,.15,coat);
+    box(u,y+.98,v-s*1.03,.19,1.04,.2,coat,0,0,-s*.23);
+  }
+  finish();
+  return band;
+}
+
 export function landmarks(scene,random) {
   const sites=new Map();
   const build={ridge,mill,homestead,orchard,forest,lookout,lake,creek,falls,hidden,meadow,upper:meadow,westFord:creek,southFord:creek,northFord:creek};
@@ -257,8 +263,9 @@ export function landmarks(scene,random) {
       if(distance<reach && !sites.has(name)) {
         const group=new T.Group();group.position.set(u,0,v);
         const animate=make(group,random(937));scene.add(group);
-        const evidence=clues(group,name,random(408));
-        sites.set(name,{group,animate,evidence,papers:loosePage(group,name)});
+        const props=[],evidence=clues(group,name,random(408),props);
+        const band=name==='lookout'?distantBand(group):null;
+        sites.set(name,{group,animate,evidence,papers:loosePage(group,name),props,band});
       }
       const site=sites.get(name);
       if(!site) continue;

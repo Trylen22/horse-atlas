@@ -4,11 +4,12 @@ export function readCheckpoint() {
 }
 
 const saved=readCheckpoint().story2;
-const freshMare=()=>({where:'hollow',met:false,x:null,z:null});
+const freshMare=()=>({where:'hollow',met:false,x:null,z:null,halter:'cleft'});
 export const story2={
   papers:new Set(Array.isArray(saved?.papers)?saved.papers:[]),
   evidence:new Set(Array.isArray(saved?.evidence)?saved.evidence:[]),
   mare:{...freshMare(),...saved?.mare},
+  cards:{...saved?.cards},     // people met, in order: how many lines of each card have been looked at
   ending:saved?.ending??null,
   day:saved?.day??0
 };
@@ -23,7 +24,7 @@ export const knows=flag=>FLAGS[flag].filter(id=>story2.evidence.has(id)).length>
 export const seen=()=>['hollow','lookout-view','lily-lookout','letter-cleft'].some(id=>story2.evidence.has(id));
 
 export function resetStory2() {
-  story2.papers.clear();story2.evidence.clear();
+  story2.papers.clear();story2.evidence.clear();story2.cards={};
   story2.mare=freshMare();story2.ending=null;story2.day=0;
 }
 export function writeCheckpoint(pose) {

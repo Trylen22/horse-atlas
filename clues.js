@@ -106,23 +106,52 @@ function fibres(site,id,paths,color) {
   hair.name=id;return hair;
 }
 
+export function mark(props,id,mesh) {
+  mesh.userData.evidence=id;
+  props.push(mesh);
+  return mesh;
+}
+
+export function prop(parent,props,id,x,y,z,draw) {
+  const group=new T.Group();
+  group.name=id;group.position.set(x,y,z);parent.add(group);
+  const b=builder(group);
+  draw(b,group);b.finish(true);
+  return mark(props,id,group);
+}
+
+// The two saved pieces of oak share a grain pattern and a severed knot.
+export function cutFace(box,x,side,knot=false) {
+  box(x-side*.003,0,0,.006,.14,.084,0xe2b77a);
+  for(const y of [-.044,-.017,.013,.045])
+    box(x-side*.0065,y,0,.002,.003,.082,0xc8985e);
+  if(knot)for(let i=0;i<9;i++) {
+    const h=.052*Math.sqrt(1-((i+.5)/9)**2);
+    box(x+side*(i+.5)*.008,0,.042,.008,h,.004,0x53301c);
+  }
+}
+
 // The same diagonal as the 1 m terrain tiles. Impressions lie flush even on
 // the steep mud just above the water, without a transparent ground plane.
-function spoor(site,r,marsh) {
+function spoor(site,r,name,props) {
   const p=[],c=[],{x,z}=site.position;
+  const tracks=new T.Group();
+  tracks.name='hoofprints';site.add(tracks);
   function level(a,b) {
     let i=Math.floor(a),j=Math.floor(b),s=1;
     if(a-i+b-j>1){i++;j++;s=-1;}
     const h=ground(i,j);
     return h+Math.abs(a-i)*(ground(i+s,j)-h)+Math.abs(b-j)*(ground(i,j+s)-h);
   }
-  function print(u,v,a) {
+  function print(u,v,a,chipped=false) {
+    const start=p.length;
     function point(t,d,h) {
       const w=.118*d*cos(t),l=.146*d*sin(t);
       const i=u+w*cos(a)-l*sin(a),j=v+w*sin(a)+l*cos(a);
       return [i,level(x+i,z+j)+h,j];
     }
     for(let i=0;i<20;i++) {
+      if(chipped && i>=2 && i<=4)continue;
       const t=-.48+i*.205;
       for(const [inner,outer,col] of [[.6,1,0x462b20],[1,1.14,0xbe8f5d]]) {
         const a=point(t,inner,.009),b=point(t,outer,.013),d=point(t+.21,inner,.009),e=point(t+.21,outer,.013);
@@ -130,27 +159,52 @@ function spoor(site,r,marsh) {
         for(let k=0;k<6;k++)c.push(...new T.Color(col).toArray());
       }
     }
+    if(chipped) {
+      const m=draw(p.splice(start),c.splice(start));
+      const h=level(x+u,z+v);
+      m.geometry.translate(-u,-h,-v);
+      m.position.set(u,h,v);
+      mark(props,'shoe-print',m);
+    }
   }
-  if(marsh) {
+  if(name==='falls') {
+    print(.35,-.82,-.64,true);
+    print(.97,-1.24,-.48,true);
+  } else if(name==='lake') {
     for(let i=0;i<15;i++) {
       const u=-13+i*.72;
-      print(u,marshTrail(x+u)-z+(i%2?.18:-.18),-1.24+r()*.13);
+      print(u,marshTrail(x+u)-z+(i%2?.18:-.18),-1.24+r()*.13,i===8);
     }
   } else for(let i=0;i<142;i++) {
     const t=i*PI/71,d=ring.radius+(i%2?.22:-.22)+r()*.22;
     print(d*cos(t),d*sin(t),t+r()*.28-.14);
   }
-  const g=new T.BufferGeometry();
-  g.setAttribute('position',new T.Float32BufferAttribute(p,3));
-  g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.computeVertexNormals();
-  const m=local(site,g,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
-  m.name='hoofprints';return m;
+  if(p.length)draw(p,c);
+  return tracks;
+
+  function draw(positions,colors) {
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+    g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
+    const m=local(site,g,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
+    tracks.add(m);return m;
+  }
 }
 
-export function clues(site,name,r) {
+export function clues(site,name,r,props=[]) {
   const b=builder(site),{box,part}=b;
   const y=(x,z)=>ground(site.position.x+x,site.position.z+z);
   const note=(...args)=>surface(site,'notice',notice(name,r),...args);
+  const wads={mill:[-6.65,-8.05],homestead:[7.36,2.78],forest:[6.5,-2.8],hidden:[1.2,.75]}[name];
+  if(wads) {
+    const [x,z]=wads,h=y(x,z);
+    prop(site,props,'quid',x,h+.036,z,({part})=>{
+      for(let i=0;i<7;i++) {
+        const a=i*2.4,u=.074*Math.sqrt(i)*cos(a),v=.064*Math.sqrt(i)*sin(a);
+        part('rock',u,y(x+u,z+v)-h,v,.089+.012*(i%3),.039,.051,0xa8925a,.12*sin(a),a);
+      }
+    });
+  }
   if(name==='mill') {
     note(-10,1.55,-9.475,1.03,-.045,.054);
     // A broad toe with the maker's stamp, two branches and square nails.
@@ -177,7 +231,7 @@ export function clues(site,name,r) {
       g.lineWidth=5;g.stroke(new Path2D('M458 245 L646 232 M548 217 L568 386 L540 459 M458 469 L416 420'));
       g.restore();
     }
-    surface(site,'carvings',g.canvas,6,h+.785,3.66,1.25);
+    mark(props,'well-carving',surface(site,'carvings',g.canvas,6,h+.785,3.66,1.25));
   } else if(name==='orchard') {
     const h=y(-10,0);
     part('pole',-10,h+1.13,0,.31,2.41,.31,0x533828);
@@ -229,15 +283,25 @@ export function clues(site,name,r) {
     part('rock',2.31,.68,.8,1.18,1.68,1.35,0x515855,.17);
     part('rock',2.84,1.5,1.23,.35,.34,.34,0x63726a,-.26);
     solid(site,2.31,.8,1.84,2.16);
-    const paths=[];
-    for(let i=0;i<8;i++) {
-      const k=r()*.038;
-      paths.push([.008,[2.58,1.68,1.22],[2.9,1.81,1.36+k],[3.15,1.55,1.47+k],
-        [3.39,1.42,1.35+k],[3.43,1.15,1.39+k],[3.33,.94,1.5+k],[3.44+r()*.17,.53+r()*.24,1.51+k]]);
-    }
-    fibres(site,'red thread',paths,0xff2415);
+    box(2.85,1.764,1.19,.72,.082,.52,0x636e66);
+    prop(site,props,'halter-cleft',2.87,1.829,1.18,({part,box},group)=>{
+      const paths=[];
+      for(let i=0;i<6;i++) {
+        const loop=[.012],radius=.27-.037*Math.floor(i/2);
+        for(let k=0;k<=24;k++) {
+          const a=k*PI/12;
+          loop.push([radius*cos(a),.018*(i%2)+.009*sin(3*a),radius*.67*sin(a)]);
+        }
+        paths.push(loop);
+      }
+      paths.push([.018,[-.22,.034,-.06],[-.06,.064,.03],[.17,.047,.13],[.26,.017,.21],[.29,-.13,.28]]);
+      group.add(fibres(site,'red halter',paths,0xbd271d));
+      part('sphere',.245,.031,.187,.064,.027,.049,0x777a73);
+      box(.245,.056,.187,.077,.011,.016,0xbab9a7,0,-.4);
+    });
+    spoor(site,r,name,props);
   } else if(name==='meadow') {
-    spoor(site,r,false);
+    spoor(site,r,name,props);
     const flowers=builder(site,flowerPaint);
     for(let i=0;i<750;i++) {
       const a=r()*PI*2,d=ring.radius+(i%2?1:-1)*(1.14+4*r()**2);
@@ -250,7 +314,7 @@ export function clues(site,name,r) {
     part('rock',0,y(0,6.9)+.28,6.9,.67,.71,.51,0x98856d);
     solid(site,0,6.9,.93,.7,.93);
   } else if(name==='lake') {
-    const tracks=spoor(site,r,true);
+    const tracks=spoor(site,r,name,props);
     return now=>{tracks.visible=dawn(now.t);};
   }
   b.finish(true);
@@ -286,7 +350,12 @@ export function leaf(page) {
 export function placePapers(site,name) {
   const at=(x,z)=>ground(site.position.x+x,site.position.z+z);
   const placements={
-    ann:[-9,1.5,-25.4,.55,-.045,.05],
+    ann:[-6.5,1.74,-25.62,.5,-.045,.05],                 // the right-hand barn door, above the bales
+    'invoice-left':[-5.4,1.72,-25.62,.45,.05,.05],
+    'gus-rails':[-10.02,2.5,-9.46,.6,.05,.05],
+    'lily-letter':[5.62,at(6,2)+.33,3.7,.36,.1,.15],
+    'lily-letter-board':[5.62,at(6,2)+.33,3.7,.36,.1,.15],
+    'board-last':[9.36,at(8,-6)+1.2,-3.03,.62,-.03,.04],
     journal:[-12.8,.95,-33,.62,.12,.04],
     'exam-oct':[-12.6,.8,-31.5,.42,-.18,.04],
     'invoice-nov':[-5.2,1.4,-34.9,.45,.04,.05],
@@ -300,18 +369,18 @@ export function placePapers(site,name) {
   };
   const meshes=[];
   for(const page of papers) {
-    if(page.site!==name || page.when)continue;
+    if(page.site!==name || !placements[page.id] && !notices[name]?.includes(page.id))continue;
     const {id}=page;
     const m=id===notices[name]?site.getObjectByName('notice')
       :surface(site,'paper',leaf(page),...placements[id]);
     if(id==='journal' || id==='exam-oct')m.rotation.x=-PI/2;
     if(id==='letter-meadow')m.rotation.x=-.45;
     m.userData.paper=id;
-    m.visible=!story2.papers.has(id);
+    m.visible=!story2.papers.has(id) && !page.when;
     meshes.push(m);
   }
   return meshes;
 }
 
 // Retain the named import in landmarks.js while streaming arrays of sheets.
-export {placePapers as loosePage};
+export {placePapers as loosePage,canvas,surface};

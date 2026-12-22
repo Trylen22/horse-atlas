@@ -1,5 +1,9 @@
-"""Ride the story and photograph the streamed props using the live WebGL camera."""
+"""Usage: python3 tests/story.py [photos] [read] [props] [meet]   (no argument: all of them, one after another).
+Each part starts from its own fresh browser, so the parts can also run side by side.
+
+Ride the story and photograph the streamed props using the live WebGL camera."""
 import math
+import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -48,7 +52,7 @@ def shot(name,*camera):
 
 def photos():
     ride(3,-29)
-    shot('rope',1,-35.78,.83,.74,.43,2.54)
+    shot('faded-post',.199,-35.895,1.08,.74,.43,2.54)
     ride(-6,-566)
     shot('shoe',-10,-569.62,4.05,.51,.08,2.65)
     shot('gus',-10,-569.48,2.08,.36,.09,2.97)
@@ -70,7 +74,7 @@ def photos():
     ride(-1040,-2349)
     shot('lookout',-1039,-2354.45,1.6,1.1,1.3,5.3)
     ride(487,-2036)
-    shot('thread',483.24,-2038.5,1.19,1.72,.27,2.48)
+    shot('halter',482.87,-2038.82,1.83,1.72,1.17,2.48)
 
 def progress():
     return p.evaluate("JSON.parse(localStorage.horseAtlasValley1).story2")
@@ -152,12 +156,23 @@ def read_route():
     pickup('letter-cleft','falls',486,-2036)
     papers=paper_data()
     assert set(order)==set(papers)
+    assert knowledge()==[True,True,True]
     p.reload()
     ready()
+    ride(3.25,-24)
     menu()
-    assert p.locator('#paperBody button').evaluate_all('els=>els.map(e=>e.dataset.page)')==order
+    assert p.locator('#paperBody button[data-page]').evaluate_all('els=>els.map(e=>e.dataset.page)')==order
     assert p.locator('.torn').count()==0
     verify_copy()
+    p.evaluate('frames(24)')
+    p.mouse.move(40,400)
+    shot('papers',10,-32,1.22,-2.8,1.25,8.4)
+    p.set_viewport_size(dict(width=390,height=844))
+    p.click('[data-page=exam-oct]')
+    assert p.locator('#paperBody').evaluate('el=>el.scrollWidth<=el.clientWidth')
+    p.locator('.see').scroll_into_view_if_needed()
+    assert p.locator('.see').bounding_box()['y']<790
+    p.set_viewport_size(dict(width=1600,height=960))
     p.click('#paperClose')
     for id,paper in papers.items():
         if 'see' not in paper:continue
@@ -172,6 +187,63 @@ def read_route():
         assert p.locator('#actions button').nth(1).get_attribute('aria-pressed')=='true'
         p.click('#return')
         p.wait_for_function('!document.querySelector("#atlas").open && horse.controls.enabled')
+
+def knowledge():
+    return p.evaluate("""async ()=>{
+      const {knows}=await import('./story.js');
+      return ['cut','why','martha'].map(knows);
+    }""")
+
+def props_route():
+    def reset():
+        p.evaluate("""async ()=>{
+          const {resetStory2,writeCheckpoint}=await import('./story.js');
+          resetStory2();writeCheckpoint({});
+        }""")
+        p.reload()
+        ready()
+        assert knowledge()==[False,False,False]
+
+    def inspect(id,x,z,aim=None,yaw=math.pi/2):
+        ride(x,z,yaw=yaw)
+        assert id not in progress()['evidence']
+        if aim:
+            view(*aim)
+            p.mouse.click(800,480)
+        else:
+            p.keyboard.press('Enter')
+        assert p.locator('#journal').is_hidden(),id
+        assert progress()['papers']==[]
+        assert id in progress()['evidence'],(id,progress())
+        p.wait_for_function('!film.active')
+
+    calendar=(-5.2,-35.35,2.69,-1.15,.1,1.8)
+    bed=(-12.58,-34.85,.72,1.05,.29,1.8)
+    carving=(-898,-608.34,.86,.1,.1,1.4)
+    reset()
+    inspect('rail-sawn',5.2,-33.8)
+    inspect('rail-trestle',-8.36,-32.7)
+    inspect('calendar',-8.3,-33.2,calendar)
+    inspect('bed',-10.1,-33.4,bed)
+    inspect('buckets',-10,-31.5,(-13.47,-31.72,.38,.61,1.05,.24))
+    inspect('halter-cleft',485.1,-2038.82,(482.87,-2038.82,1.83,1.1,.5,.6),yaw=math.pi)   # a tap: Enter takes the letter under it
+    assert knowledge()==[True,True,False]
+    inspect('well-carving',-898,-606,carving)
+    assert knowledge()==[True,True,True]
+
+    reset()
+    inspect('well-carving',-898,-606,carving)
+    inspect('bed',-10.1,-33.4,bed)
+    inspect('saw',-10.1,-33,(-13.75,-33,2.063,1.6,.03,.01))
+    inspect('rail-sawn',5.2,-33.8)
+    inspect('quid',-6.65,-566.1)
+    inspect('calendar',-8.3,-33.2,calendar)
+    assert knowledge()==[True,True,True]
+    ride(-1040,-2352,.5)
+    assert 'lookout-view' not in progress()['evidence']
+    ride(-1040,-2352,.72)
+    assert 'lookout-view' in progress()['evidence']
+    reset()
 
 def meet():
     ride(480,-2300,.5)
@@ -233,16 +305,6 @@ def meet():
     assert p.evaluate("horse.scene.getObjectByName('Storm gap').visible")
     menu()
     assert p.locator('[data-page]').evaluate_all('els=>els.map(e=>e.dataset.page)')==progress()['papers']
-    p.evaluate('frames(24)')
-    p.mouse.move(40,400)
-    shot('papers',10,-32,1.22,-2.8,1.25,8.4)
-    verify_copy()
-    p.set_viewport_size(dict(width=390,height=844))
-    p.click('[data-page=exam-oct]')
-    assert p.locator('#paperBody').evaluate('el=>el.scrollWidth<=el.clientWidth')
-    p.locator('.see').scroll_into_view_if_needed()
-    assert p.locator('.see').bounding_box()['y']<790
-    p.set_viewport_size(dict(width=1600,height=960))
     p.click('#paperClose')
     ride(3.25,-24)
     p.keyboard.press('2')
@@ -275,8 +337,9 @@ with sync_playwright() as pw:
         };''')
     p.goto(URL)
     ready()
-    photos()
-    read_route()
-    meet()
+    parts=dict(photos=photos,read=read_route,props=props_route,meet=meet)
+    for name in sys.argv[1:] or parts:
+        parts[name]()
+        print(name,'ok',flush=True)
     assert not errors,errors
     b.close()

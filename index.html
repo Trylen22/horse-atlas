@@ -154,7 +154,7 @@
   #loader > div { width: 73.2%; white-space: nowrap; letter-spacing: .08em; line-height: 1.2; overflow-wrap: break-word; }
   #loader small { display: block; white-space: normal; font-size: .8em; opacity: .6; margin-top: .5em; letter-spacing: .02em; }
 </style>
-<link rel="stylesheet" href="play.css?v=20261213r">
+<link rel="stylesheet" href="play.css?v=20261221a">
 <link rel="stylesheet" href="minimap.css?v=20261213m">
 <link rel="stylesheet" href="dog.css?v=20261213o">
 <link rel="stylesheet" href="vetbill.css?v=20261214b">
@@ -162,15 +162,20 @@
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-  "./story.js": "./story.js?v=20261215a",
-  "./herd.js": "./herd.js?v=20261215a",
-  "./gus.js": "./gus.js?v=20261215b",
+  "./story.js": "./story.js?v=20261221a",
+  "./herd.js": "./herd.js?v=20261221a",
+  "./gus.js": "./gus.js?v=20261221a",
   "./pip.js": "./pip.js?v=20261213v",
-  "./journal.js": "./journal.js?v=20261215b",
-  "./clues.js": "./clues.js?v=20261215b",
-  "./papers.js": "./papers.js?v=20261215b",
+  "./journal.js": "./journal.js?v=20261221a",
+  "./clues.js": "./clues.js?v=20261221a",
+  "./barn.js": "./barn.js?v=20261221a",
+  "./cinema.js": "./cinema.js?v=20261221a",
+  "./cards.js": "./cards.js?v=20261221a",
+  "./juniper.js": "./juniper.js?v=20261221a",
+  "./firstlight.js": "./firstlight.js?v=20261221a",
+  "./papers.js": "./papers.js?v=20261221a",
   "./atlas.js": "./atlas.js?v=20261214q3",
-  "./daynight.js": "./daynight.js?v=20261213c",
+  "./daynight.js": "./daynight.js?v=20261221a",
   "./valley.js": "./valley.js?v=20261214k2",
   "./effects.js": "./effects.js?v=20261213g",
   "./cascade.js": "./cascade.js?v=20261213g",
@@ -178,7 +183,7 @@
   "./scenery.js": "./scenery.js?v=20261214k1",
   "./horizon.js": "./horizon.js?v=20261214r1",
   "./rides.js": "./rides.js?v=20261214t2",
-  "./landmarks.js": "./landmarks.js?v=20261215b",
+  "./landmarks.js": "./landmarks.js?v=20261221a",
   "./herons.js": "./herons.js?v=20261214r1",
   "./jump.js": "./jump.js?v=20261214k1",
   "./landscape.js": "./landscape.js?v=20261214r1",
@@ -187,9 +192,9 @@
   "./vetbill.js": "./vetbill.js?v=20261214g1",
   "./wreck.js": "./wreck.js?v=20261214g1",
   "./registration.js": "./registration.js?v=20261213c",
-  "./sound.js": "./sound.js?v=20261214m1",
+  "./sound.js": "./sound.js?v=20261221a",
   "./minimap.js": "./minimap.js?v=20261213m",
-  "./dog.js": "./dog.js?v=20261213r",
+  "./dog.js": "./dog.js?v=20261221a",
   "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js",
   "./canine/study.js": "./canine/study.js?v=20261213d",
   "./canine/skeleton.js": "./canine/skeleton.js?v=20261213a",
@@ -202,7 +207,7 @@
   "./canine/materials.js": "./canine/materials.js?v=20261213a",
   "./canine/tissue.js": "./canine/tissue.js?v=20261213a",
   "./specimen.js": "./specimen.js?v=20261213c",
-  "./world.js": "./world.js?v=20261215b",
+  "./world.js": "./world.js?v=20261221a",
   "./xray.js": "./xray.js?v=20261214d",
   "./course.js": "./course.js?v=20261214k3",
   "./parkour.js": "./parkour.js?v=20261214k2",
@@ -598,6 +603,9 @@ import { createBills, createWall } from './vetbill.js';
 import { advanceJump, jumpLeg, jumpPose } from './jump.js';
 import { encounter } from "./herd.js";
 import { journal } from "./journal.js";
+import { cinema } from "./cinema.js";
+import { juniper } from "./juniper.js";
+import { firstLight } from "./firstlight.js";
 import { gus } from "./gus.js";
 import { pip } from "./pip.js";
 import {rides} from "./rides.js";
@@ -4375,7 +4383,9 @@ function poseHerd(a,dt,yaw,omega,dx,dz,speed) {
   updateLegStates(a,dt,moving);
   poseTrunk(a);poseSecondary(a,dt);
   a.group.updateMatrixWorld(true);
+  if(a.idle.id)hIdleNeck(a);   // the old mare resting, lying down, getting up (juniper.js)
   solveAllLegs(a);
+  if(a.idle.id){hIdleRoll(a);if(!(a.idle.flat>0))hIdleTail(a);}
   for(const u of a.hairU){u.uTime.value=s.time;u.uWind.value=s.wind;}
 }
 function addHorse(scale = HERD.size) {   // Dev > Herd > + Add horse: a free horse a few metres to his side (Size: M5)
@@ -6381,7 +6391,9 @@ const pmLying = (A = PLAYER.animal) => A.pm.on && (A.idle.id === 4 || A.idle.id 
 const pmLyingDown = (A = PLAYER.animal) => (A.idle.id === 4 && A.idle.w >= 1 && !A.idle.out) || ((A.idle.id === 6 || A.idle.id === 7) && !A.idle.out);
 const hLyingDown = (A = PLAYER.animal) => (A.idle.id === 15 && A.idle.w >= 1 && !A.idle.out) || (A.idle.id === 16 && !A.idle.out);
 const RL = { down: 3.6, rock: [3.7, 4.25, 4.75], over: 5.5, wrig: 8.6, flop: 9.6, up: 9.9, end: 13.4 };
-function ldPose(A) { const P = ldPose0(A); if (P && A.idle.lean < 1) P.roll *= A.idle.lean; return P; }   // 1.8.40-Anim: lean fades for a lying transition
+function ldPose(A) { const P = ldPose0(A); if (P && A.idle.lean < 1) P.roll *= A.idle.lean; if (P && A.idle.flat > 0) P.roll += 1.2 * A.idle.flat; return P; }   // flat: from his chest over onto his side
+const FLAT_F = [0, 4, 10, -26, 6, 10].map(d => d * D2R), FLAT_H = [6, -8, 16, 10, 10].map(d => d * D2R);   // legs let out, lying flat
+//    // 1.8.40-Anim: lean fades for a lying transition
 function ldPose0(A) {   // where Lie down is: { dF, dH (front / hind drop m), roll, fF: [first, second front knee], fH, gF, gH (gather steps), neck... }
   if (A.idle.id === 16) { const t = A.idle.t; return t >= RL.up ? ldUp(t - RL.up) : ldDown(Math.min(t, RL.down)); }
   if (A.idle.id !== 15) return null;
@@ -6505,6 +6517,7 @@ function hIdleFold(A, L) {   // after the leg's IK: fold toward the lying / sitt
   const f = P ? (L.front ? P.fF[L.s === A.idle.side ? 0 : 1] : P.fH) : A.idle.id === 14 ? sstep(0.72, 1.0, k) : sstep(0.3, 0.95, k), T = L.front ? LIE_FK : HIND_FK, r = idRoll(A);   // Sit: the hooves stay planted while he slides down, the legs tuck only at the end
   const kick = A.idle.id === 16 ? r * Math.sin(A.idle.t * 3 + (L.front ? 0 : 1.6) + (L.s > 0 ? 0 : 0.8)) : 0;   // rolling: legs flail a little
   if (L.front) kneelFold(L, f); else for (let i = 0; i < T.length; i++) L.ang[i] = lerp(L.ang[i], T[i], f);   // knees on the grass
+  if (A.idle.flat > 0) { const TT = L.front ? FLAT_F : FLAT_H, b = sstep(0.25, 1, A.idle.flat); for (let i = 0; i < TT.length; i++) L.ang[i] = lerp(L.ang[i], TT[i], b); }
   if (A.idle.id === 16 && r > 0) {   // over on his back: legs loose and bent, pawing / kicking with the wriggle
     const b = ldS(0.3, 0.7, r), TT = L.front ? LIE_FK : HIND_FK;
     for (let i = 0; i < TT.length; i++) L.ang[i] = lerp(L.ang[i], TT[i] + (i === 1 ? 0.3 * kick : i === 2 ? -0.3 * kick : 0) - (L.front && i === 2 ? 0.5 : 0), b);
@@ -10150,7 +10163,9 @@ function tickBolt(A, dt) {
   if (BOLT.t <= 0) { setGait(2); syncSteer(); }
 }
 const rideLanes=region ? rides(scene,playEffect) : null;
-const book=region ? journal(activeField,camera,canvas,()=>setMenu(false),openAtlas,playEffect) : null;
+const film=region ? cinema(document.getElementById('view'),region.height) : null;
+window.film=film;
+const book=region ? journal(activeField,camera,canvas,()=>setMenu(false),openAtlas,playEffect,film) : null;
 if(region)activeField.herd=encounter((...args)=>makeAnimal(ANIMALS[0],...args,true),
   poseHerd,()=>setGait(0,true,true),playEffect,book);
 const miller = region ? gus(scene, { sound: playEffect, say, spook, bolt, book, load: (n, u) => sounds.load(n, u) }) : null;
@@ -10158,7 +10173,17 @@ window.gus = miller;
 const pipEgg = region ? pip((...args) => makeAnimal(ANIMALS[0], ...args, true), poseHerd, { sound: playEffect, load: (n, u) => sounds.load(n, u) }) : null;
 window.pip = pipEgg;
 if(!region)document.getElementById('storyRow').hidden=true;
-examine.onclick = () => dog?.active ? dog.examine() : openAtlas();
+// Standing quietly with the old mare, Examine looks at her: the worn cheek teeth, which are why.
+let withHer = false; const EXAMINE = examine.innerHTML;
+function besideHer() {
+  const now = !dog.active && !!oldMare?.beside(PLAYER.animal.state);
+  if (now !== withHer) { withHer = now; if (!opening) examine.innerHTML = now ? 'Examine her <kbd>E</kbd>' : EXAMINE; }
+}
+examine.onclick = () => {
+  if (dog?.active) return dog.examine();
+  if (withHer) { book.find('mare-teeth'); return openAtlas('Upper cheek tooth 4 (rostral to caudal), left'); }
+  openAtlas();
+};
 // The Vet Bill (wreck.js, vetbill.js). Wrecks: on by default; off keeps the old stumble.
 let WRECKS = (() => { try { return localStorage.getItem('horseAtlasWrecks') !== 'off'; } catch (e) { return true; } })();
 const vetBills = createBills({ openAtlas: bone => openAtlas(bone), sound: playEffect });
@@ -10167,7 +10192,7 @@ var wrecks = createWrecks({ scene, region, camera, controls, sound: playEffect, 
   night: () => !!daylight.night, rec: { REC, BENCH, recGo, camFoc },
   trough: inTrough });
 // At the wreck's worst frame the X-ray shows what broke; skipping the replay cuts it short.
-// A grave prognosis: fade out, and the next horse is standing in the home paddock. Same horse. Don't ask.
+// A grave prognosis: fade out, and he is standing in the home paddock. Nothing is said about it.
 wrecks.onGrave = async () => {
   const veil = document.createElement('div');
   veil.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;transition:opacity .9s;z-index:50;pointer-events:none';
@@ -10175,13 +10200,11 @@ wrecks.onGrave = async () => {
   await new Promise(r => setTimeout(r, 1000));
   const A = PLAYER.animal, s = A.state;
   for (let i = 0; i < 300 && (s.crash || s.flight); i++) await new Promise(r => requestAnimationFrame(r));
-  const x = 8, z = 6, yaw = Math.PI / 2;
   setGait(0, false, true);
-  Object.assign(s, { x, z, yaw, headF: yaw, v: 0, omegaF: 0, bend: 0, fieldCap: Infinity });
-  for (const l of A.legs) for (const a of [l.lock, l.gNow, l.p0]) { a.copy(l.home).applyAxisAngle(new V3(0, 1, 0), yaw); a.x += x; a.z += z; }
-  await new Promise(r => setTimeout(r, 400));
+  placeHorse(8, 6, Math.PI / 2);
+  // Two seconds of nothing. The bill already said what happened.
+  await new Promise(r => setTimeout(r, 2000));
   veil.style.opacity = '0';
-  say('', "Same horse. Don't ask.", 3.2);
   setTimeout(() => veil.remove(), 1000);
 };
 wrecks.onPeak = (A, injuries, { signal }) => {
@@ -10275,6 +10298,19 @@ window.addEventListener('keydown', e => {
 dog = createDog({ scene, camera, controls, canvas, region, obstacles, horse: ANIMALS[0], standHorse: () => { if (PLAYER.animal === ANIMALS[0]) setGait(0, true, true); },
   gaitButtons, examine, host: document.body, quiet: () => sounds.quiet(), wake: () => introStop() });
 window.dog = dog;
+// Put the ridden horse somewhere (a respawn, a scene), with the camera kept on the same side of him.
+function placeHorse(x, z, yaw) {
+  const A = ANIMALS[0], s = A.state, turn = yaw - s.yaw;
+  Object.assign(s, { x, z, yaw, headF: yaw, v: 0, omegaF: 0, bend: 0, fieldCap: Infinity });
+  for (const l of A.legs) for (const a of [l.lock, l.gNow, l.p0]) { a.copy(l.home).applyAxisAngle(new V3(0, 1, 0), yaw); a.x += x; a.z += z; }
+  camera.position.sub(controls.target).applyAxisAngle(YA, turn).add(controls.target);
+  CHASE.ready = false;
+}
+// The old mare and what happens at first light (juniper.js, firstlight.js).
+const oldMare = region ? juniper({ create: (...args) => makeAnimal(ANIMALS[0], ...args, true), pose: poseHerd, scene, field: activeField, sound: playEffect }) : null;
+const dawnTales = region ? firstLight({ scene, field: activeField, mare: oldMare, film, daylight, sound: playEffect, dog, horse: ANIMALS[0],
+  hush: on => sounds.hush(on), place: placeHorse, gait: i => { if (PLAYER.animal !== ANIMALS[0]) setControl(ANIMALS[0]); if (dog.active) dog.control(false); setGait(i, false, true); }, open: id => book.receive(id) }) : null;
+window.oldMare = oldMare; window.dawnTales = dawnTales;
 // Battery: with the horse standing and nobody touching anything, draw 30 frames a second after 8 s and 15 after a
 // minute (laptops on battery, a tab left open beside notes). Any key, click, touch or wheel is full rate at once.
 let lastInput = performance.now(), lastDraw = 0;
@@ -10404,9 +10440,10 @@ function frame(now) { const A = PLAYER.animal;
   sun.target.position.set(cx, 0.9 + (region?.height(cx,cz) ?? 0), cz); sun.position.copy(sun.target.position).addScaledVector(sunDir, 40 + half);
   if(region) ground.update(hx,hz);
   else ground.position.set(Math.round(hx / GROUND_TILE) * GROUND_TILE, 0, Math.round(hz / GROUND_TILE) * GROUND_TILE);
+  const filmed=REC.pos<0 && !exchange && !studying && film?.shoot(camera,rdt);   // a scene has the camera for this frame (cinema.js)
   updateLandscape(camera,grassQ.density);
-  updateField(camera,hx,hz,grassQ.density,sun.castShadow,A.state.time,controls.target,exchange || studying);
-  if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on)activeField.herd?.update(A,dt,daylight.t);
+  updateField(camera,hx,hz,grassQ.density,sun.castShadow,A.state.time,controls.target,exchange || studying || filmed,filmed);
+  if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on){activeField.herd?.update(A,dt,daylight.t);oldMare?.update(ANIMALS[0],dt,daylight.t);dawnTales?.update(dt);besideHer();}
   if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on && !dog.following())rideLanes?.(A.state,dt);
   book?.update(A.state,daylight.t,!exchange && !studying && REC.pos<0 && !BENCH.on);
   if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on){ tickBolt(A,dt); miller?.update(A,dt,daylight.t); pipEgg?.update(A,dt,daylight.t,true); }
@@ -10425,10 +10462,11 @@ function frame(now) { const A = PLAYER.animal;
   recFrame(A, dt, rdt);   // Crossing recorder: keep this frame, or show a recorded one
   const replayShot = wrecks?.frameReplay(rdt);
   const eyeY = camera.position.y;
-  if (REC.pos < 0) camera.position.y -= wrecks.landingDip(rdt);
+  if (REC.pos < 0 && !filmed) camera.position.y -= wrecks.landingDip(rdt);
   drawView(A);
   camera.position.y = eyeY;
-  if (!replayShot) activeField.restore?.(camera,controls.target);
+  if (filmed) film.release(camera);
+  else if (!replayShot) activeField.restore?.(camera,controls.target);
   benchHud(A);
   updatePerf(A, rdt);
   if ((availTick = (availTick + 1) % 12) === 0) refreshAvail();   // catches state changes nobody announced (e.g. cart in reach)

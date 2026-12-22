@@ -1,5 +1,6 @@
 import {story2,resetStory2,readCheckpoint,writeCheckpoint} from './story.js';
 import {placePapers} from './clues.js';
+import {barnProps} from './barn.js';
 import {motes} from './effects.js';
 import {horizon} from "./horizon.js";
 import {storm,landmarks} from "./landmarks.js";
@@ -54,10 +55,11 @@ export const obstacles = walls.filter(w=>w!==barn).map(w=>
 // reachable. The wider footprint above is only for steering assist.
 if (FARM) {
   obstacles.push([-14,-4,-35.53,-35.37],[-14.2,-11.6,-25.52,-24.48,.71]);
+  obstacles.push([-9.96,-6.76,-35.33,-34.79,1.01],[-13.61,-11.55,-35.26,-34.77,1.22]);
   for (const s of [-1,1]) {
     const x=-9+s*4.94, door=-9+s*3.52, stall=-9+s*2;
     obstacles.push([x-.1,x+.1,-35.5,-25.9],[door-1.52,door+1.52,-26.1,-25.61],
-      [stall-.13,stall+.13,-34.75,-26.66,1.4]);
+      [stall-.13,stall+.13,s<0?-34.75:-32.05,-26.66,1.4]);
   }
   for (const [x,y,z] of bales) obstacles.push([x-9.68,x-8.32,z-26.38,z-25.62,y+.3]);
 }
@@ -298,7 +300,7 @@ export function buildField(scene, random, sunDir) {
       for (const a of [-1,1]) for (const b of [-1,1])
         box(s*5.1,2.4+a*.29,z+b*.31,.04,.53,.57,0x263332);
       box(s*1.95,1.9,z,.22,3.8,.22,0x472b1d);
-      box(s*2,.7,z, .13,1.4,2.66,0x563320);
+      if(s<0 || z>-7)box(s*2,.7,z, .13,1.4,2.66,0x563320);   // the end stall stands open: Walt turned it out
     }
     // Open sliding doors with crossbucks and strap hardware.
     const x = s*3.09;
@@ -352,10 +354,12 @@ export function buildField(scene, random, sunDir) {
   box(-5.2,1.42,-35.15,1.12,1.34,.43,0xc4c6b4);
   box(-5.2,1.42,-34.925,1.01,1.23,.02,0xe0dfc8);
   batch();
+  const props=[];
+  barnProps(fixtures,props);
   const broken=new T.Group(),repaired=new T.Group();
   broken.name='Storm gap';repaired.name='North rail';
   fixtures.add(broken,repaired);
-  storm(broken,random);
+  storm(broken,random,props);
   for(const x of [0,6.5]) {
     box(x,.74,-36,.18,1.48,.18,0x805838);
     box(x,1.48,-36,.21,.047,.21,oak);
@@ -372,7 +376,7 @@ export function buildField(scene, random, sunDir) {
   const panel=[0,6.5,-36.25,-36.07],contact=Object.assign([...panel,1.45],{perimeter:true});
   let closed=true;
   function fence(s,dt) {
-    const fixed=!!story2.ending && story2.day>=1;
+    const fixed=['home-stayed','home-left'].includes(story2.ending) && story2.day>=1;
     if(repaired.visible!==fixed) {
       broken.visible=!fixed;repaired.visible=fixed;
       if(fixed) {
@@ -404,7 +408,7 @@ export function buildField(scene, random, sunDir) {
   shade.grid=survey();
   const skyline=horizon(scene),stops=landmarks(scene,random),woods=scenery(scene,random),stream=water(scene),eye=new T.Vector3();
   parkour(scene,random);
-  stops.sites.set('farm',{group:fixtures,papers:placePapers(fixtures,'farm')});
+  stops.sites.set('farm',{group:fixtures,papers:placePapers(fixtures,'farm'),props});
   // Lamplight: window panes, gable louvres and the aisle bulbs warm up
   // after dusk, and one lamp inside the doorway lights the aisle and the apron.
   const glass=new T.MeshBasicMaterial({color:0x263332,toneMapped:false});
@@ -435,7 +439,7 @@ export function buildField(scene, random, sunDir) {
   }
   const stats={reflectionCalls:0};
   let fieldRenderer,atFarm=true;
-  function update(camera,x,z,quality,shadow,t,target,examining) {
+  function update(camera,x,z,quality,shadow,t,target,examining,filmed=false) {
     atFarm=Math.abs(x)<108 && Math.abs(z)<92;
     stops.update(x,z,t);
     skyline(x,z,stops.sites);
@@ -476,12 +480,15 @@ export function buildField(scene, random, sunDir) {
       shadeDirty=false;
     }
     const dx=camera.position.x-x, dz=camera.position.z-z;
-    stable.visible = hit(barn,x,z,dx,dz,0)>1;
+    stable.visible = filmed || hit(barn,x,z,dx,dz,0)>1;   // cut away for riding, whole for a scene
     details.visible = camera.position.distanceTo(stable.position)<25+24*quality;
     shade.enabled.value=shadow && atFarm;
     stats.reflectionCalls=stream.mirror(fieldRenderer,camera,x,z);
   }
   // What the farm does with the time of day (daynight.js onTime).
+  // A scene can keep the lamp on past dawn, or carry its light over to a pair of headlights.
+  let lamp=null;
+  function lampHold(power,at=[-9,3.1,-27.5]) {lamp=power;light.position.set(...at);}
   const dark=new T.Color(0x263332), warm=new T.Color().setRGB(1,.70,.34);
   function time(now) {
     stops.time(now);
@@ -490,11 +497,12 @@ export function buildField(scene, random, sunDir) {
     fieldRenderer=now.renderer;
     shade.strength.value=now.shade;
     if(atFarm)shade.cast(now.renderer,now.light);
-    light.intensity=38*now.lamps;
-    panes.visible=now.lamps>0;
-    glass.color.copy(dark).lerp(warm,now.lamps);
+    const lamps=lamp===null?now.lamps:1;
+    light.intensity=lamp===null?38*now.lamps:lamp;
+    panes.visible=lamps>0;
+    glass.color.copy(dark).lerp(warm,lamps);
   }
-  return {update,shade,time,woods,splash,stats,fence,sites:stops.sites,restore(camera,target){
+  return {update,shade,time,lampHold,woods,splash,stats,fence,sites:stops.sites,restore(camera,target){
     camera.position.copy(eye);camera.lookAt(target);
   }};
 }

@@ -8,6 +8,7 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {ground} from './valley.js';
 import {story,saveStory} from './world.js';
+import {story2} from './story.js';
 
 const {sin,cos,atan2,hypot,min,max,PI,random}=Math;
 const DOOR=new T.Vector3(-10,0,-569.75), PORCH=new T.Vector3(-10,0,-566.9);
@@ -330,7 +331,7 @@ export function gus(scene,{sound,say,spook,bolt,load:loadSound}) {
   }
   function decide(player) {
     const s=player.state,d=hypot(s.x-PORCH.x,s.z-PORCH.z);
-    if(d>70)return 'gone';
+    if(d>70 || ['home-stayed','home-left'].includes(story2.ending) || story2.mare.where==='following')return 'gone';   // not with her there, and not after
     if(!story.clues.has('gus-warned') || d>SALT_RANGE-4)return 'warn';
     if(forceSalt){forceSalt=false;return 'salt';}
     if(grudge<1.5)return 'warn';
