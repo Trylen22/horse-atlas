@@ -287,7 +287,13 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
     }
     if(m.where==='barn' && done().home===0){done().home=1;saveStory();card('Mission 8 complete','Bring Her Home','She went to her own stall without being shown.',5.2);}
     if(m.where==='barn')return aim('Juniper','She’s in her stall. First light is at six.',null);
-    if(m.met)return aim('Juniper','Walk away slowly. See if she comes.',null);
+    if(m.met) {
+      // Left behind, she goes back to the others, and they are only in the hollow from four in the afternoon until six.
+      const [x,z]=places.hidden,h=daylight.t*24;
+      if(h>=6 && h<16)return aim('Juniper','She went back to the others. They come down to the hollow in the evening.',[x,z,22,6]);
+      if(hypot(s.x-x,s.z-z)<70)return aim('Juniper','Go to her at a walk. Then walk away slowly and see if she comes.',null);
+      return aim('Juniper','She went back to the others. Fetch her from the hollow.',[x,z,22,6]);
+    }
     for(const step of PLAN) {
       if(typeof step!=='string') {
         if(step[2]())continue;

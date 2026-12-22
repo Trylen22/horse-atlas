@@ -309,7 +309,7 @@ export function firstLight({scene,field,mare,film,daylight,sound,hush,place,gait
     const h=evening(t);
     // These waits were timed when every game hour took 15 s; hourLength keeps them that long in real time.
     const paced=k=>k*hourLength(t)/15;
-    daylight.rate=busy?0:mare.following?(h<13.4?paced(.13):0):vigil?paced(.55):story2.mare.where==='barn' && !story2.ending && h<14?paced(.34):1;
+    daylight.rate=busy?0:mare.following?(h<12.6?paced(.13):0):vigil?paced(.55):story2.mare.where==='barn' && !story2.ending && h<14?paced(.34):1;
   }
   return {update,walkHome,dawn,get busy(){return busy;},get vigil(){return vigil;},get offered(){return offered();}};
 }

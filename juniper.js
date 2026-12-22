@@ -32,7 +32,7 @@ export function juniper({create,pose,scene,field,sound}) {
     k.box(-6.93,1.24,-32.2,.022,.2,.024,red);k.part('sphere',-6.92,1.32,-32.18,.03,.04,.03,0xb1b4ae);
     k.finish(true); }
 
-  function leave() {if(h)dispose(h);h=null;act=null;}
+  function leave() {if(h)dispose(h);h=null;act=null;waiting=false;}
   function put(x,z,yaw) {
     if(!h)h=actor(create,0,x,z,yaw);
     Object.assign(h,{x,z,yaw,speed:0});
