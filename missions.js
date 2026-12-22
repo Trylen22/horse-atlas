@@ -320,7 +320,9 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
   function offer() {
     const near=offered && hypot(offered.at[0]-s.x,offered.at[1]-s.z)<offered.at[2] && cold() && !reading() && !dog.active;
     if(act.hidden===!!near){act.hidden=!near;if(near)sound('phone',.22);}
-    if(near){at.set(s.x,ground(s.x,s.z)+2.75,s.z).project(camera);act.style.left=(at.x+1)*canvas.clientWidth/2+'px';act.style.top=max(120,(1-at.y)*canvas.clientHeight/2)+'px';}
+    if(near){at.set(s.x,ground(s.x,s.z)+2.75,s.z).project(camera);act.style.left=(at.x+1)*canvas.clientWidth/2+'px';let top=max(196,(1-at.y)*canvas.clientHeight/2);   // clear of the name of the place
+      const g=document.getElementById('goal').getBoundingClientRect(),b=act.getBoundingClientRect(),o=canvas.getBoundingClientRect(),up=b.top-o.top-(parseFloat(act.style.top)||0);   // and, on a phone, of the box that says what to do
+      if(g.width && b.left<g.right+6 && top+up<g.bottom-o.top+8)top=g.bottom-o.top+8-up;act.style.top=top+'px';}
   }
   function update(dt) {
     lead?.(dt);

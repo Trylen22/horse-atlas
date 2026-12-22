@@ -26,6 +26,14 @@ export function sheep(c) {
       const u=a.spot[0]-a.x,w=a.spot[1]-a.z,l=hypot(u,w);
       return l>.7 && a.wait>0?{u:u/l,w:w/l,want:1.5}:{u:0,w:0,want:0};
     }
+    // Nearly everybody is in and she isn't: a few seconds of that and she runs for it, straight over the wall.
+    if(home>=COUNT-3 && !loose && hypot(a.x-FX,a.z-FZ)<70) {
+      a.alone=(a.alone??0)+dt;
+      if(a.alone>5+2*(i%3)) {
+        if(!told.wait){told.wait=1;c.say('A sheep','WAIT FOR ME!',over(a));}
+        const q=max(abs(a.x-FX),abs(a.z-FZ))-6.4,l=hypot(FX-a.x,FZ-a.z)||1;a.over=true;a.lift=1.5*exp(-1.1*q*q);return {u:(FX-a.x)/l,w:(FZ-a.z)/l,want:q>3?4.8:3.2};
+      }
+    }
     // Close to the gate they see it, and go in one behind another.
     const gx=a.x-GATE[0],gz=a.z-GATE[1];
     if(!(loose && i===LINDA) && gz>-1.2 && hypot(gx,gz)<15 && (d<20 || home>0)) {
@@ -79,7 +87,7 @@ export function sheep(c) {
     },
     begin(){
       flock=herd();if(!flock)throw Error('no flock');
-      put(flock,'church');for(const a of flock.all){a.home=a.over=false;a.push=a.scared=a.wait=a.queue=a.lift=0;}
+      put(flock,'church');for(const a of flock.all){a.home=a.over=false;a.push=a.scared=a.wait=a.queue=a.alone=a.lift=0;}
       t=home=bolts=spree=calm=0;panics=-99;done=won=loose=false;told={};mid=[...LAWN];began=hypot(LAWN[0]-MOUTH[0],LAWN[1]-MOUTH[1]);
       (story2.moments??={}).sheep=1;                         // they have met him now (moments.js)
       flock.steer=mind;

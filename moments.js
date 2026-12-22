@@ -51,7 +51,7 @@ export function moments({scene,camera,canvas,film,horse,dog,sound,splash,dayligh
 
   // ── who is speaking, over their head ──
   const el=document.createElement('div');el.id='aside';el.hidden=true;el.setAttribute('role','status');el.innerHTML='<b></b><span></span>';film.host.append(el);
-  const at=new T.Vector3();let line=null,left=0,queue=[],rest=6;
+  const at=new T.Vector3();let line=null,left=0,queue=[],rest=6,look=0,box=null;
   function say(who,text,where,wait=0){queue.push({who,text,where:where??dogHead,wait});}
   // The dog keeps to the horse's tail, behind the camera. For a line of his the camera drops down beside the two of them.
   let shot=false;
@@ -79,8 +79,12 @@ export function moments({scene,camera,canvas,film,horse,dog,sound,splash,dayligh
     if((left-=dt)<0){line=null;el.hidden=true;rest=max(rest,14);return;}
     line.where(at);at.project(camera);
     const w=canvas.clientWidth,h=canvas.clientHeight,half=el.offsetWidth/2+10,back=at.z>1;
-    const x=min(w-half,max(half,(back?-at.x:at.x)*.5*w+.5*w)),top=el.offsetHeight+(x-half<170?215:70),y=back?h*.55:(1-at.y)*h/2;
-    el.style.transform=`translate(${round(x)}px,${round(min(h-120,max(top,y)))}px) translate(-50%,-100%)`;
+    let x=min(w-half,max(half,(back?-at.x:at.x)*.5*w+.5*w));const top=el.offsetHeight+(x-half<170?215:70);
+    let y=min(h-120,max(top,back?h*.55:(1-at.y)*h/2));
+    // Never on top of what he has been asked to do: to the right of the box if there is room, or else under it.
+    if((look-=dt)<0){look=.25;const g=document.getElementById('goal'),r=g && !g.hidden && g.getBoundingClientRect(),o=canvas.getBoundingClientRect();box=r && r.width?[r.right-o.left+8,r.top-o.top-8,r.bottom-o.top+8]:null;}
+    if(box && x-half<box[0] && y>box[1] && y-el.offsetHeight<box[2]){if(box[0]+2*half<w*.86)x=box[0]+half;else y=box[2]+el.offsetHeight;}
+    el.style.transform=`translate(${round(x)}px,${round(y)}px) translate(-50%,-100%)`;
   }
   const over=(x,z,up)=>v=>v.set(x,ground(x,z)+up,z);
   const dogHead=v=>v.set(dog.state.x+cos(dog.state.yaw)*.3,dog.height()+.78,dog.state.z-sin(dog.state.yaw)*.3);
