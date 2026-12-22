@@ -186,7 +186,7 @@ export function moments({scene,camera,canvas,film,horse,dog,sound,splash,dayligh
       if(k===1){bird.mode='ride';bird.t=0;sound('hoof_a',.12,2);if(once('duck'))say('A duck','Other side, please.',v=>v.copy(g.position).setY(g.position.y+.62),.5);}
     } else if(bird.mode==='ride') {
       g.position.copy(seat);g.rotation.set(0,s.yaw,.03*sin(s.stroke*2));
-      if(!abs(s.v) && !bird.told && bird.t>14 && !talking()){bird.told=true;say('A duck','I’m not paying for waiting.',v=>v.copy(g.position).setY(g.position.y+.62));}
+      if(!abs(s.v) && !bird.told && bird.t>14 && !talking() && !quests.cur){bird.told=true;say('A duck','I’m not paying for waiting.',v=>v.copy(g.position).setY(g.position.y+.62));}
       if(!s.swim || s.crash || s.fall){bird.dry=(bird.dry??0)+dt;if(bird.dry>.4 && once('duckpaid'))say('A duck','Keep the change.',v=>v.copy(g.position).setY(g.position.y+.62));if(bird.dry>2.4){bird.mode='out';bird.t=0;from.copy(g.position);bird.yaw=s.yaw+.35;}}
     } else {
       const t=bird.t;flap=1;
@@ -270,7 +270,7 @@ export function moments({scene,camera,canvas,film,horse,dog,sound,splash,dayligh
   function update(dt) {
     for(const p of [crow,privy,radar])p.g.visible=hypot(p.x-s.x,p.z-s.z)<380;
     if(radar.g.visible)speedSign(hypot(radar.x-s.x,radar.z-s.z));
-    if((film.active && !shot) || film.scene){el.hidden=true;} else {if(line)el.hidden=false;words(dt);}
+    if((film.active && !shot && !quests.cur?.shot) || film.scene){el.hidden=true;} else {if(line)el.hidden=false;words(dt);}
     duckling(dt);water(dt);chatter(dt);strangers();
     dressing(dt);
   }

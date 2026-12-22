@@ -5,8 +5,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {ground,walkable,bank,nearby} from './valley.js';
 
 const {sin,cos,hypot,atan2,min,max,PI,exp}=Math;
-const skin=new T.MeshLambertMaterial({vertexColors:true});
-function lump(kind,x,y,z,w,h,d,tint,rz=0,ry=0) {
+export const skin=new T.MeshLambertMaterial({vertexColors:true});
+export function lump(kind,x,y,z,w,h,d,tint,rz=0,ry=0) {
   let g=kind==='box'?new T.BoxGeometry(1,1,1,2,2,2):kind==='wool'?new T.IcosahedronGeometry(1,1):new T.SphereGeometry(1,10,7);
   if(g.index)g=g.toNonIndexed();
   g.deleteAttribute('uv');

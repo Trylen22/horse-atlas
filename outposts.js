@@ -303,6 +303,7 @@ function boathouse(k) {
   // the jetty
   for(let q=4.2;q<17;q+=.36)box(q,f-.06+.02*sin(q*7),0,.32,.09,2,q%.72<.36?0xa98660:0x93714d);
   for(let q=5;q<17.5;q+=3)for(const s of [-1,1])beam([q,-4.5,s*1.05],[q,f+.55,s*1.05],.2,dark);
+  wall(10.7,0,13,2.1,2.4);                                // nobody swims through it
   part('box',16.4,k.y+f+1.35,.95,.12,2.8,.12,dark);box(16.4,f+2.65,.7,.08,.08,.6,dark);
   const lamp=glow(16.4,f+2.35,.45,.17,0,0,'ball');lamp.material.bulb=true;
   function hull(b,c,trim) {                               // facing +x, waterline at 0

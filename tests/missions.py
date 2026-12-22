@@ -1,4 +1,4 @@
-"""Rides missions 2 to 8 through: python3 tests/missions.py [gus|flyers|course|sheep|tail|storm|hay] [fail] [shots]
+"""Rides missions 2 to 9 through: python3 tests/missions.py [gus|flyers|course|sheep|tail|ducks|storm|hay] [fail] [shots]
 Takes the call, plays it on an autopilot, and checks the win is saved. 'fail' first loses it once and checks the way back."""
 import sys
 from pathlib import Path
@@ -32,10 +32,14 @@ DRIVE=dict(
    const l=Math.hypot(to[0]-m[0],to[1]-m[1])||1,ux=(m[0]-to[0])/l,uz=(m[1]-to[1])/l,bx=m[0]+ux*10,bz=m[1]+uz*10,dx=S.x-m[0],dz=S.z-m[1],front=dx*ux+dz*uz,d=Math.hypot(dx,dz);
    if(front<2&&d<30){const side=(dx*-uz+dz*ux)<0?-1:1;steer(m[0]+ux*8-uz*side*19,m[1]+uz*8+ux*side*19);gaitTo(2)}
    else if(front<6){steer(bx,bz);gaitTo(1)}else{steer(m[0],m[1]);gaitTo(d>11?2:1)}})""",
+ ducks="""drive(c=>{const a=c.all;if(!a.length)return;const P=c.fish,D=o=>Math.hypot(o.x-S.x,o.z-S.z);const out=a.filter(d=>d.mode==='out'&&d.job!=='extra').sort((p,q)=>D(p)-D(q));
+   if(c.home===5){gaitTo(0);S.steer=0;return}
+   const hunted=c.line.some(d=>d.job!=='extra')&&P.mode==='hunt'&&P.t>0&&D(P)<14,to=hunted?P:out[0]||{x:c.nest[0],z:c.nest[1]};steer(to.x,to.z);gaitTo(!S.swim?1:D(to)<6&&Math.abs(S.steer)>.7?1:4)})""",
  hay="""drive(c=>{const w=c.way,p=w.at(w.along+9);steer(...p,1.2);gaitTo(2)})""")
 LOSE=dict(flyers="drive(()=>{gaitTo(0);S.steer=0;quests.cur.tick(4)})",gus="drive(()=>{const g=gus.at;steer(g.x,g.z);gaitTo(3)})",course="drive(()=>{steer(-20,-50);gaitTo(2);if(S.x<-14)steer(-14,-70)})",
  tail="drive(c=>{if(c.mare)steer(c.mare.x,c.mare.z);gaitTo(4)})",storm="drive(c=>{const b=c.rings.find(b=>!b.fork);if(b){S.x=b.x;S.z=b.z}gaitTo(0)})",
  sheep="drive(()=>{gaitTo(0);S.steer=0;if(quests.cur.time<470)quests.cur.tick(4)})",
+ ducks="drive(()=>{gaitTo(0);S.steer=0;if(quests.cur.time<416)for(let i=0;i<60;i++)quests.cur.tick(.05)})",
  hay="drive(()=>{S.steer=Math.sin(performance.now()/700)>0?1:-1;gaitTo(3)})")
 with sync_playwright() as pw:
     b=pw.chromium.launch(channel="chrome",args=["--use-angle=gl","--enable-gpu"])
@@ -66,7 +70,7 @@ with sync_playwright() as pw:
         if 'only' in sys.argv:assert not errors,errors;b.close();sys.exit()
     p.evaluate(DRIVE[which])
     won=False
-    for k in range(120 if which=='sheep' else 60):        # (a drive takes about three minutes)
+    for k in range(120 if which in('sheep','ducks') else 60):        # (a drive takes about three minutes)
         if p.locator('#talk nav button').count():p.keyboard.press('1')
         p.wait_for_timeout(2000);q=p.evaluate("()=>[quests.cur?.id??null,+S.x.toFixed(1),+S.z.toFixed(1),+S.v.toFixed(1),document.querySelector('#meter b').textContent,document.getElementById('meter').hidden,document.querySelector('#clock b').textContent,document.querySelector('#banner h2').textContent,window.leg??null]")
         if 'log' in sys.argv:print(k,q,sorted(set(errors))[:3],flush=True)

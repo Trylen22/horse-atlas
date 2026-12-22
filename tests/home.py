@@ -1,4 +1,4 @@
-"""Mission 9 from start to finish: python3 tests/home.py [walk|scene|lost] [log] [port=8445]
+"""Mission 10 from start to finish: python3 tests/home.py [walk|scene|lost] [log] [port=8445]
 He rides into the hollow at dusk, meets her, walks away and leads her home on an autopilot that only steers and picks a gait.
 walk: every step of the 2.6 km, with the game's clock run fast (each frame is a thirtieth of a second, drawn one time in
 thirty). scene: as far as the cleft, then the 'Walk her home' button, in real time. Ends when she is in her stall.
@@ -13,7 +13,7 @@ FAST="""(()=>{let q=[],id=0,t=0,on=false;const real=window.requestAnimationFrame
  window.requestAnimationFrame=f=>{if(!window.FAST)return real(n=>{t=n;f(n)});q.push([++id,f]);if(!on){on=true;ch.port2.postMessage(0)}return id};})()"""
 SETUP="""async()=>{const {trails,passage}=await import('./valley.js'),{story2}=await import('./story.js'),q=await import('./quests.js');
  window.S=horse.PLAYER.animal.state;window.R=horse.region;window.story2=story2;horse.IDLE.auto=false;
- story2.opened=true;story2.mission={n:2,step:'leads',done:{gus:40,flyers:75,course:50,sheep:90,tail:60,storm:70,hay:80}};quests.start();
+ story2.opened=true;story2.mission={n:2,step:'leads',done:{gus:40,flyers:75,course:50,sheep:90,tail:60,ducks:90,storm:70,hay:80}};quests.start();
  const near=(p,a)=>p.reduce((b,q,i)=>Math.hypot(q[0]-a[0],q[1]-a[1])<Math.hypot(p[b][0]-a[0],p[b][1]-a[1])?i:b,0);
  const between=(p,a,b)=>{const i=near(p,a),j=near(p,b);return i<=j?p.slice(i,j+1):p.slice(j,i+1).reverse()};
  const cleft=[];for(let z=-2210;z<=-2036;z+=6)cleft.push([passage(z),z]);cleft.unshift([484,-2240],[482,-2280]);cleft.sort((a,b)=>a[1]-b[1]);   // hollow end first

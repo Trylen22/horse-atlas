@@ -175,12 +175,13 @@
   "./juniper.js": "./juniper.js?v=20261222a",
   "./firstlight.js": "./firstlight.js?v=20261222h",
   "./opening.js": "./opening.js?v=20261221v",
-  "./missions.js": "./missions.js?v=20261222u",
+  "./missions.js": "./missions.js?v=20261222v",
   "./flyers.js": "./flyers.js?v=20261222e",
-  "./outposts.js": "./outposts.js?v=20261222u",
-  "./stock.js": "./stock.js?v=20261222u",
-  "./quests.js": "./quests.js?v=20261222u",
+  "./outposts.js": "./outposts.js?v=20261222v",
+  "./stock.js": "./stock.js?v=20261222v",
+  "./quests.js": "./quests.js?v=20261222v",
   "./sheep.js": "./sheep.js?v=20261222u",
+  "./ducks.js": "./ducks.js?v=20261222v",
   "./gusscene.js": "./gusscene.js?v=20261222c",
   "./millyard.js": "./millyard.js?v=20261221w",
   "./papers.js": "./papers.js?v=20261222g",
@@ -206,7 +207,7 @@
   "./registration.js": "./registration.js?v=20261213c",
   "./sound.js": "./sound.js?v=20261222c",
   "./minimap.js": "./minimap.js?v=20261221x1",
-  "./moments.js": "./moments.js?v=20261222u",
+  "./moments.js": "./moments.js?v=20261222v",
   "./thin.js": "./thin.js?v=20261222p",
   "./dog.js": "./dog.js?v=20261222q",
   "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js",
@@ -9058,12 +9059,12 @@ function updateAnimal(A, dt) {
   const back = A === PLAYER.animal && reinBack(A);
   const canSwim = region && !A.wrap && !A.cart.on && !A.long.n && !A.pm.on && !A.wild;
   let target = (A.state.rear >= 0 || A.state.pendingRear) ? 0 : back ? -BACK_UP * (region?.wet(A.state.x, A.state.z) ? 0.6 : 1) : CORNER.R ? -BACKV : CORNER.H ? CORNER.H.v : Math.min(A.type.gaits[A.state.gait].v * (region ? region.pace(A.state) : 1), CORNER.fenceV ?? 99, CORNER.hump && CORNER.slow ? A.type.gaits[1].v : 99), v0 = A.state.v;   // hump: walk while his body crosses itself
-  if (A.state.swim) target = lerp(target, back ? -.48 : [0,.88,1.35,1.8,2.15][A.state.gait], A.state.swim);
+  if (A.state.swim) target = lerp(target, back ? -.48 : [0,1,1.7,2.4,3.1][A.state.gait], A.state.swim);
   const acc = A.state.v < 0 && target > A.state.v ? 3 : (target > A.state.v ? (A.state.gait >= 3 && !A.cart.on ? 2.5 : 1.3) + A.state.v * 0.4 : 2.4 + A.state.v * 0.55) * (slowing(A) ? 2.3 : 1);
   const e2v = A.pm.on && !A.long.n ? sstep(0.31, 0.4, A.pm.shrink) : 0, vCap = PM_CRAWL_V + 12 * (1 - e2v) * (1 - e2v);   // (user: 40 km/h on stubs is impossible) slower as the last pair shortens
   const tgtC = e2v > 0 ? Math.sign(target) * Math.min(Math.abs(target), vCap) : target;   // P6: legless = a slow wiggle
   A.state.v = A.state.v < tgtC ? Math.min(tgtC, A.state.v + acc * dt) : Math.max(tgtC, A.state.v - acc * dt);
-  if (A.state.swim && A.state.v>2.15) A.state.v=damp(A.state.v,2.15,5*A.state.swim,dt);
+  if (A.state.swim && A.state.v>3.1) A.state.v=damp(A.state.v,3.1,5*A.state.swim,dt);
   if (exchange?.enter && A === PLAYER.animal)
     A.state.v = exchange.skip ? 0 : exchange.speed * (1 - sstep(0, 640, performance.now() - exchange.start));
   A.state.v = A.state.flight?.speed ?? Math.min(A.state.v, A.state.fieldCap ?? Infinity);

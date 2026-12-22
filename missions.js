@@ -24,6 +24,7 @@ const PLAN=[
   ['homestead','Earl has left his weather book out at the north well. See what he wrote for 14 November, the night Juniper got out.',()=>read('earl-log')],
   'tail',
   ['meadow','Juniper has worn a ring in the grass of the Wildflower Meadow. Look at the stone on its edge.',()=>read('letter-meadow')],
+  'ducks',
   ['lake','Walt wrote letters to his wife, Martha, after she died, and hid them round the valley. Look along the pier at Juniper Lake.',()=>read('letter-pier')],
   ['forest','Dale’s logging crew keep a whiteboard up in the pines. Check it for news of Juniper. Dale calls her Gregory.',()=>read('board')],
   'storm',
@@ -221,7 +222,7 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
   const point=to=>{target=to;if(to && (tick-=1/60)<0){tick=1;minimap.mark(to);}};
   const withers=new T.Vector3();
   const morning=gusScene({film,scene,create,pose,horse,dog,daylight,gus,place,gait,sound,cue,load,ground,splash,step(f){lead=f;}});
-  const list=chapters({s,morning,scene,camera,film,sound,daylight,dog,create,pose,place,gait,gus,rain,jump,sites,say:aloud,aim,card,clock,meter,point,converse,scenePlay,
+  const list=chapters({s,morning,scene,camera,film,sound,daylight,dog,create,pose,place,gait,gus,rain,jump,splash,sites,say:aloud,aim,card,clock,meter,point,converse,scenePlay,
     back(){(horse.B.ribs ?? horse.group).getWorldPosition(withers);withers.y=max(withers.y,ground(s.x,s.z)+1)+.24;return withers;},
     spook(){s.v*=.5;}});
   let was=[0,0],cur=null,start=null,tries=0,spent=0,ending=false,offered=null;
@@ -294,10 +295,10 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
     const m=story2.mare;offered=null;
     if(story2.ending){target=null;goal.hidden=true;minimap.mark(null);return;}
     if(m.where==='following') {
-      if(!('home' in done())){done().home=0;saveStory();card('Mission 9','Bring Her Home','At a walk. She tires, and she won’t be hurried.',4.6);}
+      if(!('home' in done())){done().home=0;saveStory();card('Mission 10','Bring Her Home','At a walk. She tires, and she won’t be hurried.',4.6);}
       return aim('Bring Her Home','She’s following. Take her home, at a walk.'+(s.z>-2034 && hypot(s.x-3,s.z+36)>170?' It’s a long way: the yellow button skips ahead to the farm.':''),[3.25,-36,14]);
     }
-    if(m.where==='barn' && done().home===0){done().home=1;saveStory();card('Mission 9 complete','Bring Her Home','She went to her own stall without being shown.',5.2);}
+    if(m.where==='barn' && done().home===0){done().home=1;saveStory();card('Mission 10 complete','Bring Her Home','She went to her own stall without being shown.',5.2);}
     if(m.where==='barn')return aim('Juniper','She’s in her stall. First light is at six.',null);
     if(m.met) {
       // Left behind, she goes back to the others, and they are only in the hollow from four in the afternoon until six.
