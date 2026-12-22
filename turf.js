@@ -147,8 +147,20 @@ export function turf(scene,region,firm) {
     if(skid>.2) for(let i=0;i<2;i++) bit(DUST,x,y+.08,z,fx*v*.3+rnd(-.5,.5),rnd(.4,1),fz*v*.3+rnd(-.5,.5),rnd(.9,1.7),rnd(.45,.8),dry,.16+.22*bare);
   }
 
+  // A body sliding over the ground (wreck.js): v its velocity there, amount 0..1.
+  function plough(p,vx,vz,amount) {
+    const {x,z}=p;
+    if(firm(x,z)) return;
+    const {bare,wet}=ground(x,z),y=height(x,z),n=Math.round(2+6*amount);
+    for(let i=0;i<n;i++) {
+      const up=rnd(1.2,3.6)*(.5+.6*amount),k=rnd(.35,1.05),kind=Math.random()<.35*(1-bare)?BLADE:CLOD;
+      bit(kind,x+rnd(-.25,.25),y+.05,z+rnd(-.25,.25),vx*k+rnd(-1,1),up,vz*k+rnd(-1,1),2*up/9.81+.8,kind===CLOD?rnd(.016,.05):rnd(.035,.07),kind===BLADE?(Math.random()<.5?green:dark):wet>.3?mud:soil,1);
+    }
+    if(wet<.5 && Math.random()<.3+.7*bare) bit(DUST,x+rnd(-.3,.3),y+.12,z+rnd(-.3,.3),vx*.35+rnd(-.5,.5),rnd(.4,1.1),vz*.35+rnd(-.5,.5),rnd(1,2),rnd(.35,.7)*(.6+.5*amount),dry,.07+.05*amount+.2*bare);
+  }
+
   return {
-    hoof,
+    hoof,plough,light:u.light.value,
     // now: the day/night palette. Hidden while a recorded frame is on screen.
     update(dt,now,live) {
       u.now.value+=dt;

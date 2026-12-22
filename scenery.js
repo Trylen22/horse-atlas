@@ -412,5 +412,15 @@ export function scenery(scene,random) {
       }
     return false;
   }
-  return {time,update,cells,blocked};
+  // Trunks near a point as boxes, for the wreck physics.
+  function trunks(x,z,reach,out) {
+    for(let i=Math.floor((x-reach)/SIZE);i<=Math.floor((x+reach)/SIZE);i++)
+      for(let j=Math.floor((z-reach)/SIZE);j<=Math.floor((z+reach)/SIZE);j++)
+        for(const p of cells.get(i+j*256)?.trees ?? []) if(Math.abs(p.x-x)<reach && Math.abs(p.z-z)<reach) {
+          const r=.1+p.h*.021;
+          out.push(p.box ??= Object.assign([p.x-r,p.x+r,p.z-r,p.z+r],{tree:true}));
+        }
+    return out;
+  }
+  return {time,update,cells,blocked,trunks};
 }

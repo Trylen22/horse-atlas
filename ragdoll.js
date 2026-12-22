@@ -88,6 +88,12 @@ function face(p,box,out) {
   return out.set(d===l?-1:d===h?1:0,0,d===b?-1:d===f?1:0).normalize();
 }
 
+// A tree trunk is round: the blow runs from its centre to what touched it.
+function round(p,box,out) {
+  out.set(p.x-(box[0]+box[1])/2,0,p.z-(box[2]+box[3])/2);
+  return out.lengthSq()<1e-6 ? out.set(1,0,0) : out.normalize();
+}
+
 function translate(A,dx,dz) {
   A.group.position.x=A.state.x+=dx;
   A.group.position.z=A.state.z+=dz;
@@ -123,6 +129,7 @@ export function rigImpact(A,boxes,wild=false) {
   const normal=face(A.group.position,hit,x);
   const rewind=Math.max(0,rewindX*normal.x+rewindZ*normal.z);
   if (rewind>0) translate(A,normal.x*rewind,normal.z*rewind);
+  if (hit.tree) round(part.p,hit,normal);
   const speed=s.v*(Math.sin(s.yaw)*normal.z-Math.cos(s.yaw)*normal.x);
   // A slow pivot or idle can touch a post. Slide the pose clear without
   // interrupting the turn or repeatedly starting a recovery.
@@ -165,6 +172,11 @@ function clearance(p,r,box,barrel) {
 }
 
 function contact(p,n,box,d) {
+  if (box.tree) {
+    const cx=(box[0]+box[1])/2, cz=(box[2]+box[3])/2, r=n.r+(box[1]-box[0])/2, dx=p.x-cx, dz=p.z-cz, far=Math.hypot(dx,dz);
+    if (far<r && far>1e-4) { p.x=cx+dx*r/far; p.z=cz+dz*r/far; }
+    return;
+  }
   const r=clearance(p,n.r,box,n===d.byName.body);
   if (r===null) return;
   // Once a joint clears the lip it can land on top or drop down the
@@ -375,20 +387,28 @@ function launch(A,d,speed,vy,impact) {
   for (const n of d.nodes) inverse+=1/n.w;
   for (const n of d.nodes) { n.m=MASS/(n.w*inverse); n.peak=0; n.scrape=0; n.scrapeN=null; n.rashed=false; n.grounded=n.p.y<=n.r+.01; n.wallPrev=null; }
   const hit=d.hit, pivot=d.byName[d.part]?.p ?? d.byName.chest.p;
+  const face=hit.tree ? round(pivot,hit,new V()) : d.normal;
   const run=new V(c,0,-sn).multiplyScalar(speed);
-  axis.crossVectors(d.normal,up).normalize();
-  // Pitch about the contact, roll toward the struck side, and a yaw that
-  // swings the hindquarters round (a jackknife), all growing with energy.
-  const pitch=(.3+.7*v)*(d.hind ? -.6 : 1), roll=d.sign*(1.6+3*v), yaw=d.sign*(.8+1.6*v);
-  const centre=d.byName.body.p;
+  axis.crossVectors(face,up).normalize();
+  // How he goes down follows from how he hit. Square on, the front stops, the
+  // hindquarters ride up behind it and he drops. At an angle the blow lands
+  // ahead of his centre, so it swings him round and he carries on along the
+  // face. Each wreck also varies a little, as no two strides are alike.
+  const centre=d.byName.body.p, vary=()=>.8+.4*Math.random();
+  const square=MathUtils.clamp(-(c*face.x-sn*face.z),0,1), glance=1-square*square;
+  arm.subVectors(pivot,centre).setY(0);
+  const lever=MathUtils.clamp((arm.z*face.x-arm.x*face.z)/1.1,-1,1);   // turning arm of the blow about the vertical
+  const side=Math.abs(lever)>.2 ? Math.sign(lever) : d.sign;
+  const pitch=(.45+1.5*v*square)*(d.hind ? -.6 : 1)*vary();
+  const yaw=(lever*(1.5+2.6*v)+d.sign*(.25+.35*v))*vary();
+  const roll=side*(.7+.9*v+2.1*v*glance)*vary();
   for (const n of d.nodes) {
-    x.copy(run); x.y=vy+1.1*v;
-    // Distance in front of the struck face, along its outward normal. The
-    // struck end rebounds; the rest keeps a third of its speed into the
-    // obstacle (soft tissue and timber take the remainder).
-    const gap=(n.p.x-(d.normal.x>0?hit[1]:hit[0]))*d.normal.x+(n.p.z-(d.normal.z>0?hit[3]:hit[2]))*d.normal.z;
-    const vn=x.dot(d.normal);
-    if (vn<0) x.addScaledVector(d.normal,-vn*(gap<.75 ? 1.15 : .65));
+    x.copy(run); x.y=vy+.35*v;
+    // Distance in front of the struck face, along its outward normal. The struck
+    // end stops dead; the further back, the more of him is still arriving.
+    const gap=hit.tree ? (n.p.x-(hit[0]+hit[1])/2)*face.x+(n.p.z-(hit[2]+hit[3])/2)*face.z-(hit[1]-hit[0])/2 : (n.p.x-(face.x>0?hit[1]:hit[0]))*face.x+(n.p.z-(face.z>0?hit[3]:hit[2]))*face.z;
+    const vn=x.dot(face);
+    if (vn<0) x.addScaledVector(face,-vn*(gap<.75 ? 1.06 : MathUtils.lerp(.72,.42,Math.min(1,(gap-.75)/1.7))));
     arm.subVectors(n.p,pivot);
     x.add(spin.copy(axis).multiplyScalar(pitch).cross(arm));
     y.set(c,0,-sn);
@@ -405,7 +425,8 @@ function launch(A,d,speed,vy,impact) {
       x.copy(run).multiplyScalar(.82);
       x.y=vy+1.4+1.25*v;
       x.add(spin.copy(axis).multiplyScalar(2.8+1.8*v).cross(arm));
-      x.add(spin.set(c,0,-sn).multiplyScalar(roll*.55).cross(arm));
+      x.add(spin.set(c,0,-sn).multiplyScalar(d.sign*(1.1+1.4*v)*vary()).cross(arm));
+      x.add(spin.set(0,d.sign*1.1*v*vary(),0).cross(arm));
       if (n.key===d.part) x.addScaledVector(run,-.52);
     }
     n.old.copy(n.p).addScaledVector(x,-dt);
@@ -419,7 +440,7 @@ function launch(A,d,speed,vy,impact) {
   const right=new V().subVectors(d.byName.scapR.p,d.byName.scapL.p).normalize();
   for (const [name,dv,t] of [[lead,impact,0],[share,impact*.55,.04]]) {
     const node=name && d.byName[name];
-    if (node) d.hits.push({name,node,dv,t,ground:false,box:hit,p:node.p.clone(),n:d.normal.clone(),right:right.clone(),vb:impact});
+    if (node) d.hits.push({name,node,dv,t,ground:false,box:hit,p:node.p.clone(),n:(hit.tree ? round(d.byName[d.part]?.p ?? d.byName.chest.p,hit,new V()) : d.normal.clone()),right:right.clone(),vb:impact});
   }
 }
 
@@ -435,7 +456,8 @@ function floors(d) {
 }
 const lift=n=>n.fl||0;
 
-const MU=.85, before=new V();
+// Turf under half a ton of sliding horse: it gives, so he goes a long way.
+const MU=.6, before=new V();
 function step(d) {
   floors(d);
   if (d.violence) return wild(d);
@@ -591,7 +613,9 @@ function fit(A,d,elapsed) {
   }
   const pulse=Math.sin(Math.min(Math.PI,d.time*12))*d.speed*.006;
   const squash=MathUtils.clamp(pulse+1-chest.p.distanceTo(hips.p),0,.09);
-  A.B.ribs.scale.set(1-squash,1+squash,1+squash);
+  // Winded: the barrel heaves while he lies there, hard at first.
+  const air=d.violence ? ease(d.time,.9,1.8)*(.012+.026*Math.exp(-.16*d.time))*Math.sin(d.time*(5.2-1.6*ease(d.time,2,9))) : 0;
+  A.B.ribs.scale.set(1-squash,1+squash+air,1+squash+air*1.5);
 }
 const identity=new Q();
 export function settled(d) {
