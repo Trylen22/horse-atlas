@@ -6151,6 +6151,7 @@ function pmIdleTick(A, dt) {
     A.pm.W = A.pm.K = A.pm.W + (tgt - A.pm.W) * Math.min(1, dt * (A.idle.out ? 3 : 1.1)); A.idle.wDirty = Math.abs(A.pm.W - A.idle.W0) > 1e-4;
     if (!A.idle.wDirty) A.pm.W = A.pm.K = A.idle.W0;
   }
+  if (window.film?.scene && !A.idle.id) A.idle.still = 0;   // he does not wander off into a lie-down in the middle of a scene
   if (A.idle.id) {
     A.idle.t += dt;
     if (!ok || (A.idle.t > A.idle.dur && !A.idle.xLie)) { if (!A.idle.out) { A.idle.out = true; pmIdleUI(A); } }
@@ -10425,6 +10426,8 @@ window.dog = dog;
 // Put the ridden horse somewhere (a respawn, a scene), with the camera kept on the same side of him.
 function placeHorse(x, z, yaw) {
   const A = ANIMALS[0], s = A.state, turn = yaw - s.yaw;
+  if (A.idle.id) Object.assign(A.idle, { id: 0, w: 0, out: false, hold: null, next: 12 });   // lying down would hold him where he lay
+  A.idle.still = 0;
   Object.assign(s, { x, z, yaw, headF: yaw, v: 0, omegaF: 0, bend: 0, fieldCap: Infinity });
   for (const l of A.legs) for (const a of [l.lock, l.gNow, l.p0]) { a.copy(l.home).applyAxisAngle(new V3(0, 1, 0), yaw); a.x += x; a.z += z; }
   camera.position.sub(controls.target).applyAxisAngle(YA, turn).add(controls.target);
@@ -10441,7 +10444,7 @@ const spare = (...args) => makeAnimal(ANIMALS[0], ...args, true);
 const show = region ? openingShow({ film, ground: region.height, region, scene, horse: ANIMALS[0], dog, daylight, create: spare, pose: poseHerd, place: placeHorse, gait: sceneGait,
   sound: playEffect, wake: initAudio, heard: () => soundOn, music: on => sounds.hush(on) }) : null;
 const quests = region ? missions({ scene, camera, canvas, film, minimap, sound: playEffect, horse: ANIMALS[0], dog, daylight, create: spare, pose: poseHerd, place: placeHorse, gait: sceneGait }) : null;
-window.show = show; window.quests = quests;
+window.show = show; window.quests = quests; window.placeHorse = placeHorse;
 const playShow = then => { if (show.busy || film.scene || quests?.busy) return; setMenu(false); book.close(); introStop(); show.play({ jump: manualJump, then }); };
 document.getElementById('watchOpening').onclick = () => playShow();
 // A new player gets the title, the opening, then a ringing phone. Test browsers go straight in unless the address asks (?opening).

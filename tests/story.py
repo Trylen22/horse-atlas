@@ -314,7 +314,7 @@ def meet():
         p.click('#resetStory')
     ready()
     assert progress()==dict(papers=[],evidence=[],ending=None,day=0,
-                            cards={},mare=dict(where='hollow',met=False,x=None,z=None,halter='cleft'))
+                            cards={},mission=None,opened=False,mare=dict(where='hollow',met=False,x=None,z=None,halter='cleft'))
     assert p.evaluate("horse.scene.getObjectByName('Storm gap').visible")
 
 with sync_playwright() as pw:

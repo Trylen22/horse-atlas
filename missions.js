@@ -60,7 +60,7 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
   // ── her tracks, from the gap to the mill ──
   const path=[[3.25,-38]];
   for(const [x,z] of trails[0]) if(z<-42 && z>-470)path.push([x,z]);
-  const line=new T.CatmullRomCurve3(path.map(([x,z],i)=>new T.Vector3(x+(i?5.5*sin(i*.55):0),0,z))),length=line.getLength();
+  const line=new T.CatmullRomCurve3(path.map(([x,z],i)=>new T.Vector3(x+(i?1.1*sin(i*.55):0),0,z))),length=line.getLength();
   const prints=(()=>{
     const n=(length/.62)|0,g=new T.PlaneGeometry(1,1).rotateX(-PI/2);
     const mat=new T.MeshBasicMaterial({map:printMap(),color:0xffc35a,transparent:true,depthWrite:false,toneMapped:false,fog:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
@@ -79,15 +79,18 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
     let best=along,least=Infinity;
     for(let u=max(0,along-.03);u<=min(1,along+.12);u+=.004){const p=line.getPointAt(u),d=hypot(p.x-s.x,p.z-s.z);if(d<least){least=d;best=u;}}
     if(least<30)along=max(along,best);
+    else for(let u=along;u<=1;u+=.01){const p=line.getPointAt(u);if(hypot(p.x-s.x,p.z-s.z)<14){along=u;return 0;}}   // he cut a corner
     return least;
   }
 
   // ── on screen ──
+  let turn=0;
   async function card(small,name,text,secs=4.2) {
+    const mine=++turn;                                       // a newer card takes the place of an older one
     banner.children[0].textContent=small;banner.children[1].textContent=name;banner.children[2].textContent=text;
     banner.hidden=false;banner.classList.remove('off');sound('thud_a',.5,.8);
-    await new Promise(r=>setTimeout(r,secs*1000));
-    banner.classList.add('off');await new Promise(r=>setTimeout(r,450));banner.hidden=true;
+    await new Promise(r=>setTimeout(r,secs*1000));if(mine!==turn)return;
+    banner.classList.add('off');await new Promise(r=>setTimeout(r,450));if(mine===turn)banner.hidden=true;
   }
   function aim(name,text,to) {
     target=to;
