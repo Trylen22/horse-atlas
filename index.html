@@ -176,6 +176,7 @@
   "./firstlight.js": "./firstlight.js?v=20261221r1",
   "./opening.js": "./opening.js?v=20261221v",
   "./missions.js": "./missions.js?v=20261221w",
+  "./flyers.js": "./flyers.js?v=20261221w",
   "./quests.js": "./quests.js?v=20261221w",
   "./millyard.js": "./millyard.js?v=20261221w",
   "./papers.js": "./papers.js?v=20261221s",
@@ -10520,7 +10521,7 @@ playAs.onclick = e => {
 function placeHorse(x, z, yaw) {
   const A = ANIMALS[0], s = A.state, turn = yaw - s.yaw;
   if (A.idle.id) Object.assign(A.idle, { id: 0, w: 0, out: false, hold: null, next: 12 });   // lying down would hold him where he lay
-  A.idle.still = 0;
+  A.idle.still = 0; BOLT.t = 0; syncSteer();             // nor still running from a shot
   Object.assign(s, { x, z, yaw, headF: yaw, v: 0, omegaF: 0, bend: 0, fieldCap: Infinity });
   for (const l of A.legs) for (const a of [l.lock, l.gNow, l.p0]) { a.copy(l.home).applyAxisAngle(new V3(0, 1, 0), yaw); a.x += x; a.z += z; }
   camera.position.sub(controls.target).applyAxisAngle(YA, turn).add(controls.target);
@@ -10543,7 +10544,7 @@ function rideBehind(on, zoom = 1.15) {
   else if (ownView) { [CHASE.on, CHASE.zoom] = ownView; ownView = null; }
 }
 const quests = region ? missions({ scene, camera, canvas, film, minimap, sound: playEffect, horse: ANIMALS[0], dog, daylight, create: spare, pose: poseHerd, place: placeHorse, gait: sceneGait,
-  gus: miller, wrecks: () => wrecks, rain: v => sounds.rain(v), behind: rideBehind }) : null;
+  gus: miller, wrecks: () => wrecks, rain: v => sounds.rain(v), behind: rideBehind, jump: () => manualJump(ANIMALS[0]) }) : null;
 window.show = show; window.quests = quests; window.placeHorse = placeHorse;
 const playShow = then => { if (show.busy || film.scene || quests?.busy) return; setMenu(false); book.close(); introStop(); show.play({ jump: manualJump, then }); };
 document.getElementById('watchOpening').onclick = () => playShow();

@@ -483,7 +483,7 @@ body:has(#begin) #view :is(#bar,#playHeader,.steerF,#minimap,#rideHint,#goal,#pi
 #pin.edge i { border-radius:50% }
 #banner, #nameplate { position:absolute; z-index:7; left:0; bottom:23%; padding:16px 60px 18px 7%; color:#fff; pointer-events:none; background:linear-gradient(90deg,#14171af2 72%,#14171a00); clip-path:polygon(0 0,100% 0,calc(100% - 40px) 100%,0 100%); animation:sweep .42s cubic-bezier(.1,.9,.2,1) }
 #banner small, #nameplate small { display:block; font:700 15px/1.2 system-ui,sans-serif; color:#ffcf6b }
-#banner h2, #nameplate h2 { margin:2px 0 4px; font:400 clamp(40px,7.4vw,96px)/.92 Impact,'Arial Narrow Bold','Roboto Condensed',sans-serif; font-weight:900; text-transform:uppercase; transform:skewX(-8deg); transform-origin:0 100%; text-shadow:.04em .04em 0 #1fb39a }
+#banner h2, #nameplate h2 { margin:2px 0 4px; font:400 clamp(34px,5.4vw,72px)/1.05 Georgia,'Times New Roman',serif; letter-spacing:-.015em }
 #banner p { margin:8px 0 0; font:17px/1.35 system-ui,sans-serif; max-width:36em }
 #banner.off { transition:transform .4s,opacity .4s; transform:translateX(-30%); opacity:0 }
 @keyframes sweep { from { transform:translateX(-100%) } }
@@ -516,6 +516,6 @@ body:has(#begin) #view :is(#bar,#playHeader,.steerF,#minimap,#rideHint,#goal,#pi
 #talk nav button:is(:hover,:focus-visible) { background:#87decc; color:#14171a }
 #view:is(.scene,.closeup) :is(#goal,#pin,#act,#clock,#meter) { opacity:0; pointer-events:none }
 #view:has(#playMenu:not([hidden])) #goal { opacity:0 }
-@media (max-width:640px) { #goal { top:164px; padding:8px 10px } #goal p { font-size:13px } }
+@media (max-width:640px) { #clock { top:66px; left:auto; right:12px; transform:none } #goal { top:164px; padding:8px 10px } #goal p { font-size:13px } }
 @media (hover:none) { #act kbd, #talk > div > kbd, #talk nav kbd { display:none } }
 @media (prefers-reduced-motion:reduce) { .face::before,.face > div,.face b,#showTitle,#goal.fresh,#banner,#nameplate { animation:none } }

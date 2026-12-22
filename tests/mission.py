@@ -25,5 +25,5 @@ with sync_playwright() as pw:
     p.keyboard.press('5');p.wait_for_function('quests.busy',timeout=70000);p.evaluate('clearInterval(__r)')
     p.wait_for_function('!quests.busy');s=p.evaluate(STATE)
     assert s['mission']['n']==2 and s['where']=='hollow' and 'phone' in s['evidence'],s
-    p.wait_for_function("document.getElementById('goal').textContent.includes('Old Mill')");assert not errors,errors
+    p.wait_for_function("document.getElementById('goal').textContent.includes('mill bridge')");assert not errors,errors
     print('mission ok',round(s['mission']['best']),'s');b.close()

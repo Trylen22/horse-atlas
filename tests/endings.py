@@ -21,14 +21,14 @@ def walk():
     ride(480,-2307,.74);p.wait_for_timeout(500)
     assert p.evaluate("horse.activeField.herd.horses.length")==6
     story('{"mare":{"met":true}}')
-    p.evaluate("oldMare.take(horse.activeField.herd.release(),horse.PLAYER.animal.state)")
+    p.evaluate("void oldMare.take(horse.activeField.herd.release(),horse.PLAYER.animal.state)")
     ride(515,-1990,.74,-1.4);story('{"mare":{"where":"following"}}')
-    p.evaluate("oldMare.put(515,-1995,-1.4);oldMare.crumbs([[515,-1995],[515,-1990]])")
+    p.evaluate("void oldMare.put(515,-1995,-1.4);oldMare.crumbs([[515,-1995],[515,-1990]])")
     p.wait_for_selector("#walkHome:not([hidden])");p.keyboard.press('y');skip()
     x,z=p.evaluate("[horse.PLAYER.animal.state.x,horse.PLAYER.animal.state.z]");assert abs(x-6)<1 and abs(z+64)<1,(x,z)
     # Ridden in through the gap, she finds her own stall.
     ride(3,-20,.14,-1.5708)
-    p.evaluate("oldMare.put(2.8,-33.5,-1.5708)")
+    p.evaluate("void oldMare.put(2.8,-33.5,-1.5708)")
     p.wait_for_function("oldMare.homing",timeout=8000)
     ride(-20,-10,.14);p.wait_for_function("!oldMare.homing",timeout=60000)
     s=story();assert s['mare']['where']=='barn',s

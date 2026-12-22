@@ -47,7 +47,7 @@ function printMap() {
   return new T.CanvasTexture(c);
 }
 
-export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,daylight,create,pose,place,gait,gus,wrecks,rain,behind}) {
+export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,daylight,create,pose,place,gait,gus,wrecks,rain,behind,jump}) {
   const s=horse.state,host=film.host,el=(tag,id,html='')=>{const e=document.createElement(tag);e.id=id;e.innerHTML=html;e.hidden=true;host.append(e);return e;};
   const goal=el('div','goal','<b></b><p></p>'),pin=el('div','pin','<i></i><span></span>'),banner=el('div','banner','<small></small><h2></h2><p></p>');
   const clockEl=el('div','clock','<b></b><small></small>'),meterEl=el('div','meter','<b></b><i><u></u></i>');
@@ -202,7 +202,7 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
   // ── the missions after it (quests.js) ──
   function clock(t,par) {
     clockEl.hidden=t===null;if(t===null)return;
-    const v=max(0,t);clockEl.firstChild.textContent=`${v/60|0}:${(v%60).toFixed(1).padStart(4,'0')}`;
+    const v=Math.floor(max(0,t)*10)/10;clockEl.firstChild.textContent=`${v/60|0}:${(v%60).toFixed(1).padStart(4,'0')}`;
     clockEl.lastChild.textContent=par?`Dale ${par}`:'';clockEl.classList.toggle('late',!!par && t>par);
   }
   function meter(label,v=null) {
@@ -211,10 +211,10 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
   }
   const point=to=>{target=to;if(to && (tick-=1/60)<0){tick=1;minimap.mark(to);}};
   const withers=new T.Vector3();
-  const list=chapters({s,scene,camera,film,sound,daylight,dog,create,pose,place,gait,gus,rain,aim,card,clock,meter,point,converse,scenePlay,
-    back(){(horse.B.ribs ?? horse.group).getWorldPosition(withers);withers.y=max(withers.y,ground(s.x,s.z)+1)+.33;return withers;},
+  const list=chapters({s,scene,camera,film,sound,daylight,dog,create,pose,place,gait,gus,rain,jump,aim,card,clock,meter,point,converse,scenePlay,
+    back(){(horse.B.ribs ?? horse.group).getWorldPosition(withers);withers.y=max(withers.y,ground(s.x,s.z)+1)+.24;return withers;},
     spook(){s.v*=.5;}});
-  let cur=null,start=null,tries=0,spent=0,ending=false,offered=null;
+  let was=[0,0],cur=null,start=null,tries=0,spent=0,ending=false,offered=null;
   const done=()=>mission().done??={};
   const reading=()=>!document.getElementById('journal').hidden;
   const pause=secs=>new Promise(r=>setTimeout(r,secs*1000));
@@ -236,7 +236,7 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
   async function begin(ch) {
     hold=true;shown='';
     place(...start);gait(0);dog.jump?.(start[0]-cos(start[2])*3,start[1]+sin(start[2])*3,start[2]);
-    try {await ch.begin();cur=ch;spent=0;} catch(e) {console.error(e);ch.stop();cur=null;}
+    try {await ch.begin();cur=ch;spent=0;was=[s.x,s.z];} catch(e) {console.error(e);ch.stop();cur=null;}
     behind(!!cur,ch.view);
     hold=false;await film.fade(0,.7);
   }
@@ -246,7 +246,7 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
     if(why) {
       tries++;clock(null);card(`Mission ${ch.n}`,'Not that time',why.fail,2.2);
       await pause(max(1.2,why.wait ?? 1.5));
-      for(let i=0;i<60 && (s.crash || s.fall || s.flight || wrecks?.()?.active);i++)await pause(.25);
+      for(let i=0;i<480 && (s.crash || s.fall || s.flight || wrecks?.()?.active);i++)await pause(.25);
       while(reading())await pause(.3);
       let go=true;
       if(tries>=3) {
@@ -340,6 +340,9 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
       act.hidden=true;
       if(ending){cur.tick(dt);return;}
       if(reading())return;                                  // a paper is open: everyone waits
+      // A bad enough crash ends with him back at the farm (index.html, onGrave): the mission starts over instead.
+      const leap=hypot(s.x-was[0],s.z-was[1]);was=[s.x,s.z];
+      if(leap>40){finish(cur,{fail:'That was a bad one. From the start.',wait:.6});return;}
       spent+=dt;
       const out=cur.tick(dt);
       if(out==='win')finish(cur);else if(out?.fail)finish(cur,out);

@@ -434,7 +434,7 @@ export function gus(scene,{sound,say,spook,bolt,load:loadSound}) {
   }
   return {update,get state(){return state;},get at(){return {x:pos.x,z:pos.z,yaw};},
     // Mission 2: walk the yard, or go back in (null). caught: he has seen the horse, and it goes the way it always goes.
-    patrol(path){round=path;if(path && (state==='back' || state==='watch'))state='inside';if(path){plan=null;cool=20;}},
+    patrol(path){round=path;if(path){state='inside';plan=null;cool=20;fireT=-1;}},
     caught(){if(state!=='round')return;state='stare';t=1.4;grudge=0;lineFor('loiter');},get grudge(){return grudge;},set grudge(v){grudge=v;},
     trigger(kind='loiter'){forced=true;forceSalt=kind==='salt';plan=kind==='salt'?'loiter':kind;cool=0;grudge=max(grudge,kind==='salt'?3:1.6);},get root(){return root;},get rig(){return rig;},get bones(){return bones;},get plan(){return plan;}};
 }
