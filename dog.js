@@ -256,14 +256,13 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
   pills.setAttribute('role', 'group'); pills.setAttribute('aria-label', 'Play as');
   pills.innerHTML = '<button data-as="horse" class="pill on" aria-pressed="true">Horse</button><button data-as="lab" class="pill" aria-pressed="false">Lab</button>';
   document.getElementById('mapRow').after(pills);
-  pills.onclick = e => { const b = e.target.closest('button'); if (b) api.control(b.dataset.as === 'lab'); };
   const label = examine.innerHTML;
   api.control = on => {
     if (!api.ready || on === api.active || frozen || loading) return;
     wake();   // end the opening scene's camera
     api.active = on; held.clear(); api.steer = 0; blend = 0; still = 0;
     if (on) { off0.copy(camera.position).sub(controls.target); aim0.copy(controls.target).sub(aim.set(horse.state.x, horse.group.position.y, horse.state.z)); }
-    for (const b of pills.children) { const me = (b.dataset.as === 'lab') === on; b.classList.toggle('on', me); b.setAttribute('aria-pressed', me); }
+    for (const b of pills.children) { const me = b.dataset.as === (on ? 'lab' : 'horse'); b.classList.toggle('on', me); b.setAttribute('aria-pressed', me); }
     examine.innerHTML = on ? 'Examine head <kbd>E</kbd>' : label;
     if (on) { standHorse(); mode = 'player'; if (once) { once = null; band = 0; play('Idle', 0.35); } api.setGait(0); }
     else { mode = 'follow'; state.gait = 0; standHorse(); }
