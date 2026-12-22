@@ -154,6 +154,9 @@
 </style>
 <link rel="stylesheet" href="play.css?v=20261221u3">
 <link rel="stylesheet" href="minimap.css?v=20261221c1">
+<style>
+.playing-gus :is(#examine,#jumpMove,#rear,#tK,#rideHint) { display:none !important }
+</style>
 <link rel="stylesheet" href="dog.css?v=20261213o">
 <link rel="stylesheet" href="vetbill.css?v=20261214b">
 <script type="importmap">
@@ -196,7 +199,7 @@
   "./registration.js": "./registration.js?v=20261213c",
   "./sound.js": "./sound.js?v=20261221t",
   "./minimap.js": "./minimap.js?v=20261221t",
-  "./dog.js": "./dog.js?v=20261221t",
+  "./dog.js": "./dog.js?v=20261221gus",
   "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js",
   "./canine/study.js": "./canine/study.js?v=20261213d",
   "./canine/skeleton.js": "./canine/skeleton.js?v=20261213a",
@@ -373,7 +376,12 @@ document.addEventListener('pointerdown', e => {
     </div>
   </section>
   <details id="extras">
-  <summary>Rider, cart and long horse</summary>
+  <summary>Extras · Gus, rider, cart and long horse</summary>
+  <section>
+    <h2>Characters</h2>
+    <div class="row"><button id="gusToggle" class="pill" aria-pressed="false">Play as Gus Varga</button></div>
+    <p class="hint">Explore on foot. Choose a speed below or use W and S. Turn with A and D. Space stops Gus. Tap the horse to ride again.</p>
+  </section>
   <section>
     <h2>Rider</h2>
     <div class="row">
@@ -659,6 +667,8 @@ import { landscape } from './landscape.js';
 import { createSounds } from './sound.js';
 import { createMinimap } from './minimap.js';
 import { createDog } from './dog.js';
+import { createGusPlayer } from './gus-player.js';
+let gusPlayer = null;
 let dog = null;   // the Lab (dog.js), made once the page's controls exist
 import { Sky } from 'three/addons/objects/Sky.js';
 import { dayNight } from './daynight.js';
@@ -4284,6 +4294,7 @@ function rfKey(R, e) {
 }
 const camFoc = new V3(), camOff = new V3(), _camT = new V3(); let camKey = 'horse';
 function camTarget(A, out) {   // the camera follows whoever you steer; switching eases across
+  if (gusPlayer?.active) { camKey = 'gus'; return out.copy(gusPlayer.group.position); }
   if (A.rider.rf.ctrl === 'rider' && A.rider.rf.mode === 'foot') { camKey = 'rider'; return out.set(A.rider.rf.x, 0, A.rider.rf.z); }
   if (A.rider.rf.ctrl === 'rider' && A.rider.rf.mode === 'jump') { camKey = 'rider'; return out.set(A.rider.rf.jH.x, 0, A.rider.rf.jH.z); }
   if (PMC.back && !(A.pm.on && A.pm.built && A.long.n === 0)) PMC.back = false;   // off again / sections added: back to him (eased, camKey changes)
@@ -9304,7 +9315,7 @@ function startSlide(A, toV) {     // shared by the 180 at speed and the sliding 
 const Q = Math.PI / 2, turnBtns = { '1': 'tL', '-1': 'tR', '2': 'tU', '3': 'tK' };
 // Like Mixmo: every turn lands on one of the four main directions (exact 90/180 when square on,
 // otherwise the nearest main direction that way).
-function turnBy(dir) { const A = PLAYER.animal;          // 1 = left 90, -1 = right 90, 2 = turn around
+function turnBy(dir) { if (gusPlayer?.active) return gusPlayer.turn(dir); const A = PLAYER.animal;          // 1 = left 90, -1 = right 90, 2 = turn around
   if (A.state.flight || A.state.crash || A.state.fall) return;
   if (A.state.rear >= 0 || A.state.pendingRear) return;
   if (dir === 2 && A.pm.on) {   // 1.8.8-Pushmi P2 (user): 180 hands the lead to the other head
@@ -9658,13 +9669,13 @@ function rearUp() { const A = PLAYER.animal;
   if (A.state.gait !== 0) { const g = A.state.gait; setGait(0); A.state.resume = g; }
   A.state.pendingRear = true;
 }
-gaitButtons.forEach(b => b.addEventListener('click', () => { initAudio(); if (dog?.active) { dog.setGait(+b.dataset.g); return; } setGait(+b.dataset.g, true); }));
-document.getElementById('slower').addEventListener('click', () => { initAudio(); setGait(PLAYER.animal.state.gait - 1, true); });
-document.getElementById('faster').addEventListener('click', () => { initAudio(); setGait(PLAYER.animal.state.gait + 1, true); });
+gaitButtons.forEach(b => b.addEventListener('click', () => { initAudio(); if (gusPlayer?.active) return gusPlayer.setGait(+b.dataset.g); if (dog?.active) { dog.setGait(+b.dataset.g); return; } setGait(+b.dataset.g, true); }));
+document.getElementById('slower').addEventListener('click', () => { initAudio(); if (gusPlayer?.active) return gusPlayer.setGait(gusPlayer.state.gait - 1); setGait(PLAYER.animal.state.gait - 1, true); });
+document.getElementById('faster').addEventListener('click', () => { initAudio(); if (gusPlayer?.active) return gusPlayer.setGait(gusPlayer.state.gait + 1); setGait(PLAYER.animal.state.gait + 1, true); });
 document.getElementById('rear').addEventListener('click', () => { initAudio(); rearUp(); });
 const hold = (id, dir) => { const el = document.getElementById(id);
-  el.addEventListener('pointerdown', e => { initAudio(); if (dog?.active) { dog.steer = dir; el.setPointerCapture(e.pointerId); return; } cancelTurn(PLAYER.animal); PLAYER.animal.state.steer = dir; el.setPointerCapture(e.pointerId); });
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, () => { if (dog && dog.steer === dir) dog.steer = 0; if (PLAYER.animal.state.steer === dir) PLAYER.animal.state.steer = 0; }); };
+  el.addEventListener('pointerdown', e => { initAudio(); if (gusPlayer?.active) { gusPlayer.steer = dir; el.setPointerCapture(e.pointerId); return; } if (dog?.active) { dog.steer = dir; el.setPointerCapture(e.pointerId); return; } cancelTurn(PLAYER.animal); PLAYER.animal.state.steer = dir; el.setPointerCapture(e.pointerId); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, () => { if (gusPlayer?.steer === dir) gusPlayer.steer = 0; if (dog && dog.steer === dir) dog.steer = 0; if (PLAYER.animal.state.steer === dir) PLAYER.animal.state.steer = 0; }); };
 hold('left', 1); hold('right', -1); hold('steerL', 1); hold('steerR', -1);   // 1.8.7: floating ◀ ▶ on the viewer too
 const wireBtn = document.getElementById('wire'), soundBtn = document.getElementById('sound');
 const pasture=document.querySelector('[data-map="roam"]');
@@ -9747,6 +9758,7 @@ const syncSteer = () => { if (BOLT.t > 0) return; PLAYER.animal.state.steer = (k
 window.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   initAudio();
+  if (gusPlayer?.key(e, true)) return;
   if (dog?.key(e, true)) return;   // playing as the Lab
   if (e.code.startsWith('Arrow')) e.preventDefault();
   if (rfKey(PLAYER.animal.rider, e)) return;
@@ -9764,7 +9776,7 @@ window.addEventListener('keydown', e => {
   else if (e.code === 'KeyC') toggleCart();
   else { keysDown.add(e.code); if (/^(KeyA|KeyD|ArrowLeft|ArrowRight)$/.test(e.code)) cancelTurn(PLAYER.animal); syncSteer(); }
 });
-window.addEventListener('keyup', e => { if (dog?.key(e, false)) return; keysDown.delete(e.code); PLAYER.animal.rider.rf.keys.delete(e.code); syncSteer(); });
+window.addEventListener('keyup', e => { if (gusPlayer?.key(e, false) || dog?.key(e, false)) return; keysDown.delete(e.code); PLAYER.animal.rider.rf.keys.delete(e.code); syncSteer(); });
 window.addEventListener('blur', () => { keysDown.clear(); PLAYER.animal.rider.rf.keys.clear(); syncSteer(); });
 
 const PICK = [['head', 0.12, -0.12, 0.2], ['neck2', 0, 0, 0.24], ['chest', 0.05, -0.12, 0.42], ['body', 0, -0.05, 0.4], ['hips', 0, -0.1, 0.42]];
@@ -9784,8 +9796,9 @@ canvas.addEventListener('pointerdown', e => { initAudio(); setPointer(e); downAt
 canvas.addEventListener('pointerup', e => {
   if (!downAt) return; const moved = Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]); downAt = null;
   if (moved < 6) { setPointer(e);
+    if (gusPlayer?.active && overHorse(PLAYER.animal)) { leaveGus(); return; }
     if (dog?.active && overHorse(ANIMALS[0])) { dog.control(false); return; }   // tap the horse to ride again
-    if (dog?.tap(e)) return;                                                     // tap the Lab to play as him
+    if (dog?.tap(e)) { leaveGus(); return; }                                                     // tap the Lab to play as him
     if (!dog?.active && overHorse(PLAYER.animal)) rearUp(); }
 });
 // 1.8.8-Pushmi: Squeeze / stretch jog (user, 2026-12-09: in the drawer, not dragging him in the view - that clashed
@@ -10446,6 +10459,61 @@ window.addEventListener('keydown', e => {
 dog = createDog({ scene, camera, controls, canvas, region, obstacles, horse: ANIMALS[0], standHorse: () => { if (PLAYER.animal === ANIMALS[0]) setGait(0, true, true); },
   gaitButtons, examine, host: document.body, quiet: () => sounds.quiet(), wake: () => introStop() });
 window.dog = dog;
+gusPlayer = createGusPlayer({scene, region, obstacles, horse: () => PLAYER.animal, showGait});
+const gusToggle = document.getElementById('gusToggle'), playAs = document.getElementById('playAs');
+const gusChoice = document.createElement('button');
+gusChoice.className = 'pill'; gusChoice.dataset.as = 'gus'; gusChoice.textContent = 'Gus';
+gusChoice.setAttribute('aria-pressed', 'false');
+playAs.append(gusChoice);
+const horseLabels = gaitButtons.map(b => b.textContent);
+let gusRequest = 0;
+function gusUI(on) {
+  document.body.classList.toggle('playing-gus', on);
+  gusToggle.textContent = on ? 'Return to horse' : 'Play as Gus Varga';
+  gusToggle.classList.toggle('on', on);
+  gusToggle.setAttribute('aria-pressed', on);
+  for (const b of playAs.children) {
+    const active = b.dataset.as === (on ? 'gus' : dog.active ? 'lab' : 'horse');
+    b.classList.toggle('on', active); b.setAttribute('aria-pressed', active);
+  }
+  const labels = on ? ['Stand','Walk','Jog','Run','Sprint'] : horseLabels;
+  gaitButtons.forEach((b,i) => b.textContent = labels[i]);
+  showGait(on ? 0 : dog.active ? dog.state.gait : PLAYER.animal.state.gait);
+}
+function leaveGus() {
+  ++gusRequest;
+  if (gusPlayer.active) { gusPlayer.leave(); gusUI(false); }
+  else gusToggle.textContent = 'Play as Gus Varga';
+}
+async function playGus() {
+  if (gusPlayer.active) return setMenu(false);
+  const request = ++gusRequest;
+  gusToggle.textContent = 'Loading Gus…';
+  try {
+    await gusPlayer.load();
+    if (request !== gusRequest) return;
+    if (studying || exchange || dog.open || wrecks.active || REC.pos >= 0 || show?.busy || PLAYER.animal.state.flight) {
+      say('Gus', 'Try again when the ride resumes.', 3); return;
+    }
+    if (dog.active) dog.control(false);
+    if (dog.active || !gusPlayer.enter()) { say('Gus','Find some open ground first.',3); return; }
+    keysDown.clear(); syncSteer(); cancelTurn(PLAYER.animal);
+    introStop(); setGait(0,true,true);
+    gusUI(true); setMenu(false);
+  } catch (error) {
+    console.error(error); say('Gus','Could not load the character. Try again.',4);
+  } finally {
+    if (!gusPlayer.active && request === gusRequest) gusToggle.textContent = 'Play as Gus Varga';
+  }
+}
+gusToggle.onclick = () => { if (gusPlayer.active) { leaveGus(); setMenu(false); } else playGus(); };
+playAs.onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b === gusChoice) return playGus();
+  leaveGus();
+  dog.control(b.dataset.as === 'lab');
+};
 // Put the ridden horse somewhere (a respawn, a scene), with the camera kept on the same side of him.
 function placeHorse(x, z, yaw) {
   const A = ANIMALS[0], s = A.state, turn = yaw - s.yaw;
@@ -10459,10 +10527,10 @@ function placeHorse(x, z, yaw) {
 // The old mare and what happens at first light (juniper.js, firstlight.js).
 const oldMare = region ? juniper({ create: (...args) => makeAnimal(ANIMALS[0], ...args, true), pose: poseHerd, scene, field: activeField, sound: playEffect }) : null;
 const dawnTales = region ? firstLight({ scene, field: activeField, mare: oldMare, film, daylight, sound: playEffect, dog, horse: ANIMALS[0],
-  hush: on => sounds.hush(on), place: placeHorse, gait: i => { if (PLAYER.animal !== ANIMALS[0]) setControl(ANIMALS[0]); if (dog.active) dog.control(false); setGait(i, false, true); }, open: id => book.receive(id) }) : null;
+  hush: on => sounds.hush(on), place: placeHorse, gait: i => { if (PLAYER.animal !== ANIMALS[0]) setControl(ANIMALS[0]); leaveGus(); if (dog.active) dog.control(false); setGait(i, false, true); }, open: id => book.receive(id) }) : null;
 window.oldMare = oldMare; window.dawnTales = dawnTales;
 // The opening and the missions (opening.js, missions.js).
-const sceneGait = i => { if (PLAYER.animal !== ANIMALS[0]) setControl(ANIMALS[0]); if (dog.active) dog.control(false); setGait(i, false, true); };
+const sceneGait = i => { if (PLAYER.animal !== ANIMALS[0]) setControl(ANIMALS[0]); leaveGus(); if (dog.active) dog.control(false); setGait(i, false, true); };
 const spare = (...args) => makeAnimal(ANIMALS[0], ...args, true);
 const show = region ? openingShow({ film, ground: region.height, region, scene, horse: ANIMALS[0], dog, daylight, create: spare, pose: poseHerd, place: placeHorse, gait: sceneGait,
   sound: playEffect, wake: initAudio, heard: () => soundOn, music: on => sounds.hush(on) }) : null;
@@ -10487,7 +10555,7 @@ let lastInput = performance.now(), lastDraw = 0;
 for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, () => { lastInput = performance.now(); }, { passive: true, capture: true });
 function idleSkip(now, A) {
   const s = A.state, still = now - lastInput;
-  if (still < 8000 || s.v > .05 || s.gait || s.crash || s.flight || s.fall || REC.pos >= 0 || wrecks?.active || XRAY.slow < 1 ||
+  if (gusPlayer?.active || still < 8000 || s.v > .05 || s.gait || s.crash || s.flight || s.fall || REC.pos >= 0 || wrecks?.active || XRAY.slow < 1 ||
       (miller && miller.state !== 'inside')) return false;
   if (now - lastDraw < (still > 60000 ? 66 : 33) - 2) return true;
   lastDraw = now; return false;
@@ -10515,7 +10583,7 @@ function chaseAllowed(A) {
 }
 const _eyeAt = new THREE.Vector3(), _eyeTurn = new THREE.Quaternion();
 function chaseCam(A, dt) {
-  const R = A.rider.rf, foot = R.ctrl === 'rider' && (R.mode === 'foot' || R.mode === 'jump');
+  const R = gusPlayer.active ? gusPlayer.state : A.rider.rf, foot = gusPlayer.active || (R.ctrl === 'rider' && (R.mode === 'foot' || R.mode === 'jump'));
   const yaw = foot ? R.yaw : A.state.yaw, v = Math.abs(foot ? R.v : A.state.v);
   if (!CHASE.ready || CHASE.w <= 0.001) { CHASE.yaw = yaw; CHASE.rate = 0; CHASE.ready = true; }
   // weight: quick to let go when you grab, slower to come back
@@ -10580,13 +10648,13 @@ function frame(now) { const A = PLAYER.animal;
   prev.copy(camFoc);
   const previousYaw = A.state.yaw;
   activeField.fence?.(A.state,dt);
-  if (dt > 0) { introTick(A, dt); benchTick(A, dt); updateAnimal(A, dt); for (const C of ANIMALS) if ((C === ANIMALS[0] || C.free) && C !== A) updateAnimal(C, dt); herdHairLod(); dog.update(dt); }
+  if (dt > 0) { introTick(A, dt); benchTick(A, dt); updateAnimal(A, dt); for (const C of ANIMALS) if ((C === ANIMALS[0] || C.free) && C !== A) updateAnimal(C, dt); herdHairLod(); dog.update(dt); gusPlayer.update(dt); }
   // the world follows whoever you steer (the horse, or the rider on foot): camera, light, ground, grass, hills
   if (REC.pos < 0) {   // Crossing: on a recorded frame the camera is locked on him in recFrame instead
   const key0 = camKey; camTarget(A, _camT);
   if (A.state.crash && camKey === 'horse') _camT.copy(A.state.crash.camera).setY(A.state.crash.camera.y+A.group.position.y);
   if (A.state.flight && camKey === 'horse') _camT.set(A.state.x, (region ? A.group.position.y : 0) + Math.max(0,A.state.flight.lift)*.38, A.state.z);
-  if (dog.following()) dog.camTarget(_camT);   // the camera goes to the Lab while he is played, and eases back
+  if (!gusPlayer.active && dog.following()) dog.camTarget(_camT);   // the camera goes to the Lab while he is played, and eases back
   if (camKey !== key0) camOff.subVectors(camFoc, _camT);
   camOff.multiplyScalar(Math.exp(-4 * dt)); camFoc.copy(_camT).add(camOff);
   pmCamFly(dt);   // Pushmi: flying over to the new leader after a 180
@@ -10606,9 +10674,9 @@ function frame(now) { const A = PLAYER.animal;
   // far shadows on a long horse: widen the shadow area to cover the whole body, not just the 3.6 m around the head
   // CX = Center X, CZ = Center Z, SX = Shadow X, SZ = Shadow Z, XZ = horse head position in XZ coords world
   daylight.update(gamePaused ? 0 : rdt);   // pause stops the clock too
-  if (!show?.busy) minimap.update(rdt, dog.active ? dog.state : A.state);
+  if (!show?.busy) minimap.update(rdt, gusPlayer.active ? gusPlayer.state : dog.active ? dog.state : A.state);
   sounds.update(rdt, soundOn && !gamePaused, daylight.night, Math.abs(A.state.v), !A.state.gait && Math.abs(A.state.v) < 0.1, region?.waterSound(hx,hz));
-  if (dt > 0) sounds.breathe(dt, soundOn && !dog.active, A.state.crash || A.state.flight ? 0 : Math.abs(A.state.v), frac(A.state.phase - A.G.off[1]));
+  if (dt > 0) sounds.breathe(dt, soundOn && !gusPlayer.active && !dog.active, A.state.crash || A.state.flight ? 0 : Math.abs(A.state.v), frac(A.state.phase - A.G.off[1]));
   let cx = sx, cz = sz, half = daylight.reach;
   if(region)half+=18*sstep(0,35,Math.max(Math.abs(hx)-52,Math.abs(hz)-36));
   if (A.long.n && A.long.farShadow) {
@@ -10625,7 +10693,7 @@ function frame(now) { const A = PLAYER.animal;
   updateLandscape(camera,grassQ.density);
   updateField(camera,hx,hz,grassQ.density,sun.castShadow,A.state.time,controls.target,exchange || studying || filmed,filmed);
   if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on){activeField.herd?.update(A,dt,daylight.t);if(show?.busy)show.update(dt);else{oldMare?.update(ANIMALS[0],dt,daylight.t);dawnTales?.update(dt);quests?.update(dt);}besideHer();}
-  if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on && !dog.following())rideLanes?.(A.state,dt);
+  if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on && !gusPlayer.active && !dog.following())rideLanes?.(A.state,dt);
   if (!show?.busy) book?.update(A.state,daylight.t,!exchange && !studying && REC.pos<0 && !BENCH.on);
   if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on){ tickBolt(A,dt); miller?.update(A,dt,daylight.t); pipEgg?.update(A,dt,daylight.t,true); }
   hoofTurf.update(dt, daylight.now, REC.pos < 0 && !studying && !exchange);
@@ -10634,7 +10702,7 @@ function frame(now) { const A = PLAYER.animal;
   if(now-lastSave>2500 && REC.pos<0 && !BENCH.on && !show?.busy) {
     save(ANIMALS[0].state);lastSave=now;
   }
-  const kmh = Math.round((dog.active ? dog.state.v : A.state.v) * 3.6);
+  const kmh = Math.round((gusPlayer.active ? gusPlayer.state.v : dog.active ? dog.state.v : A.state.v) * 3.6);
   if (kmh !== shownKmh) { shownKmh = kmh; speedEl.textContent = kmh + ' km/h'; }
   if (dt > 0) { updateLong(dt); updateCart(dt); }
   if (dt > 0) pmxUpdate(dt);   // Pushmi transitions (Dev)
@@ -10680,7 +10748,7 @@ setTimeout(() => {
     PLAYER.animal.group.updateMatrixWorld(true);
     for (const L of PLAYER.animal.legs) { homeWorld(PLAYER.animal, L, L.lock); L.gNow.copy(L.lock); }
     console.log(`horse built in ${Math.round(performance.now() - t0)} ms — ${PLAYER.animal.mesh.geometry.attributes.position.count} vertices, ${PLAYER.animal.mesh.geometry.index.count / 3} triangles, ${PLAYER.animal.boneList.length} bones`);
-    window.horse = { activeField, ground, region, ANIMALS, PLAYER, TYPES, ITEMS, addHorse, removeHorse, setControl, lookPtr: () => ({ x: pointer.x, y: pointer.y, t: pointerTime }), DUFP, riderArmsF: () => PLAYER.animal.rider.arms.sides, DUF, dufBuild, dufStart, dufCancel, tack: () => PLAYER.animal.tack, IDLE: PLAYER.animal.idle, pmIdleStart, pmIdleOk, hIdleOk, PM: PLAYER.animal.pm, PMC, REC, pmSet, frame, CORNER, SCENE, sceneStart, sceneGo, selfGrid, turnBy, spook, rearTune: (r, w, c) => { REAR_REACH = r; REAR_WAIST = w; if (c !== undefined) REAR_CROUCH = c; }, refreshAvail, AVAIL, canUse, WAVE: PLAYER.animal.wave, BRAIN: PLAYER.animal.brain, LONG: PLAYER.animal.long, setLongCount, layoutLong, longOrder, RT: PLAYER.animal.rider.tail, RF: PLAYER.animal.rider.rf, rfToggle, rfJump, rfSwitch, riderCtx: () => PLAYER.animal.rider.ctx, riderRoot: () => PLAYER.animal.rider.root, HAIR, CLUMP: PLAYER.animal.clump, FEED: PLAYER.animal.feed, startFeed, CART: PLAYER.animal.cart, toggleCart, updCart: updateCart, updLong: updateLong, SKIN, CAMF, setSkin, camClose, RELIEF, xrayToggle: () => toggleWire(), bodyMesh: PLAYER.animal.mesh, state: PLAYER.animal.state, setGait, rearUp, camera, controls, legs: PLAYER.animal.legs, B: PLAYER.animal.B, renderer, scene };
+    window.horse = { gusPlayer, activeField, ground, region, ANIMALS, PLAYER, TYPES, ITEMS, addHorse, removeHorse, setControl, lookPtr: () => ({ x: pointer.x, y: pointer.y, t: pointerTime }), DUFP, riderArmsF: () => PLAYER.animal.rider.arms.sides, DUF, dufBuild, dufStart, dufCancel, tack: () => PLAYER.animal.tack, IDLE: PLAYER.animal.idle, pmIdleStart, pmIdleOk, hIdleOk, PM: PLAYER.animal.pm, PMC, REC, pmSet, frame, CORNER, SCENE, sceneStart, sceneGo, selfGrid, turnBy, spook, rearTune: (r, w, c) => { REAR_REACH = r; REAR_WAIST = w; if (c !== undefined) REAR_CROUCH = c; }, refreshAvail, AVAIL, canUse, WAVE: PLAYER.animal.wave, BRAIN: PLAYER.animal.brain, LONG: PLAYER.animal.long, setLongCount, layoutLong, longOrder, RT: PLAYER.animal.rider.tail, RF: PLAYER.animal.rider.rf, rfToggle, rfJump, rfSwitch, riderCtx: () => PLAYER.animal.rider.ctx, riderRoot: () => PLAYER.animal.rider.root, HAIR, CLUMP: PLAYER.animal.clump, FEED: PLAYER.animal.feed, startFeed, CART: PLAYER.animal.cart, toggleCart, updCart: updateCart, updLong: updateLong, SKIN, CAMF, setSkin, camClose, RELIEF, xrayToggle: () => toggleWire(), bodyMesh: PLAYER.animal.mesh, state: PLAYER.animal.state, setGait, rearUp, camera, controls, legs: PLAYER.animal.legs, B: PLAYER.animal.B, renderer, scene };
     window.THREE_ = THREE;   // for the headless tests
     availReady = true; refreshAvail();
     for (const t of ['click', 'keydown', 'pointerup']) window.addEventListener(t, () => setTimeout(refreshAvail, 0));

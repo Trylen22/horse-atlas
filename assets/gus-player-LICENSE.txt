@@ -1,0 +1,10 @@
+Gus Varga (free-roam player)
+
+The character uses the Quaternius Universal Base Characters Kit (Standard)
+and the idle, jog and sprint motions from the Quaternius Universal Animation
+Library (Standard). Quaternius released these source assets under CC0 1.0.
+https://quaternius.com/
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The Gus likeness, clothing edits and distance-driven walk are Horse Atlas
+work. The source asset dedication above applies to the Quaternius assets.
