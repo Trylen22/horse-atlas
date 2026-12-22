@@ -9,10 +9,11 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {ground} from './valley.js';
 import {story,saveStory} from './world.js';
 import {story2} from './story.js';
+import {DOOR as DOORWAY,PORCH as STEP} from './millyard.js';
 
-const {sin,cos,atan2,hypot,min,max,PI,random}=Math;
-const DOOR=new T.Vector3(-10,0,-569.75), PORCH=new T.Vector3(-10,0,-566.9);
-const LANDING=-.365;                       // top of the timber landing at the door
+const {sin,cos,atan2,hypot,min,max,abs,PI,random}=Math;
+const DOOR=new T.Vector3(DOORWAY[0],0,DOORWAY[1]), PORCH=new T.Vector3(STEP[0],0,STEP[1]);
+const LANDING=.02;                         // top of the flags in front of the door
 const HEIGHT=1.78;
 const LOAD=210, UNLOAD=320;                // m from the door
 const SALT_RANGE=36;
@@ -152,10 +153,10 @@ export function gus(scene,{sound,say,spook,bolt,load:loadSound}) {
     scene.add(root);
     // Notes on the door, shown once you've been salted.
     const mk=(tex,w,h,x,y,z,r)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:tex,roughness:.95}));
-      m.position.set(x,y,z);m.rotation.z=r;m.castShadow=true;scene.add(m);own.push(m.geometry,m.material,tex);return m;};
+      m.position.set(DOORWAY[0]+z,y,DOORWAY[1]-x);m.rotation.set(0,PI/2,r,'YXZ');m.castShadow=true;scene.add(m);own.push(m.geometry,m.material,tex);return m;};
     notes={
-      gus:mk(paper(["Rock salt.","He'll live.","The sandwich didn't.","         - G."],{h:220}),.42,.26,-9.32,1.83,-569.47,.05),
-      doc:mk(paper(["INVOICE  #0412","R. Reyes DVM","(over)"],{font:'26px Georgia,serif',h:160}),.36,.16,-10.62,1.22,-569.47,-.07),
+      gus:mk(paper(["Rock salt.","He'll live.","The sandwich didn't.","         - G."],{h:220}),.42,.26,.68,1.83,.27,.05),
+      doc:mk(paper(["INVOICE  #0412","R. Reyes DVM","(over)"],{font:'26px Georgia,serif',h:160}),.36,.16,-.62,1.22,.27,-.07),
     };
     notes.gus.name='gusNote';notes.doc.name='docNote';
     rig=man;
@@ -297,7 +298,7 @@ export function gus(scene,{sound,say,spook,bolt,load:loadSound}) {
   // ── behaviour ───────────────────────────────────────────────────────────
   // Walk speed that keeps the recorded feet planted: one stride per cycle.
   const pace=()=>moves.walk.stride*legLen*moves.walk.fps/moves.walk.frames.length;
-  let near=0,voiceTry=0;
+  let near=0,voiceTry=0,round=null,stop=0,rest4=0;   // round: millyard.js ROUND, while mission 2 has him outside
   function lineFor(kind){
     const i=pick(kind);
     say('Gus',LINES[kind][i],2.8);
@@ -357,9 +358,10 @@ export function gus(scene,{sound,say,spook,bolt,load:loadSound}) {
     if(crashAt>2.2 && !crash){crashAt=-1;plan='crash';}
     if(!rig){updateSmoke(dt);return;}
     t+=dt;
+    if(round && state==='inside'){state='round';t=0;walked=0;stop=1;rest4=0;pos.set(round[0][0],0,round[0][1]);yaw=round[0][3];}
     if(state==='inside') {
       root.visible=false;
-      if(plan && cool<=0 && dDoor<90) {
+      if(plan && cool<=0 && dDoor<90 && !round) {
         const p=min(.9,.3+.2*grudge);
         if(forced || random()<p) {forced=false;
           state='door';t=0;walked=0;pos.copy(DOOR);sound('door',.5);
@@ -373,7 +375,20 @@ export function gus(scene,{sound,say,spook,bolt,load:loadSound}) {
     const toHorse=atan2(s.x-pos.x,s.z-pos.z);
     look.set(s.x,(s.y??0)+1.6,s.z);
     let shoulder=0,walking=0;
-    if(state==='door') {
+    if(state==='round') {
+      if(!round){state='back';t=0;}
+      else {
+        const [x,z,secs,face]=round[stop],gap=hypot(x-pos.x,z-pos.z);
+        const want=gap>.05&&rest4<=0?atan2(x-pos.x,z-pos.z):rest4>0?round[(stop+round.length-1)%round.length][3]+.5*sin(t*1.1):face;
+        yaw+=max(-dt*1.9,min(dt*1.9,atan2(sin(want-yaw),cos(want-yaw))));
+        if(rest4>0)rest4-=dt;
+        else if(abs(atan2(sin(want-yaw),cos(want-yaw)))<.5) {
+          const step=min(pace()*dt,gap);pos.x+=(x-pos.x)/max(gap,.001)*step;pos.z+=(z-pos.z)/max(gap,.001)*step;walked+=step;walking=1;
+          if(gap<.06){rest4=secs;stop=(stop+1)%round.length;}
+        }
+        look.set(pos.x+sin(yaw)*6,1.6,pos.z+cos(yaw)*6);
+      }
+    } else if(state==='door') {
       yaw=atan2(PORCH.x-pos.x,PORCH.z-pos.z);
       const step=min(pace()*dt,pos.distanceTo(PORCH));
       pos.addScaledVector(PORCH.clone().sub(pos).normalize(),step);walked+=step;walking=1;
@@ -417,6 +432,9 @@ export function gus(scene,{sound,say,spook,bolt,load:loadSound}) {
       return true;
     });
   }
-  return {update,get state(){return state;},get grudge(){return grudge;},set grudge(v){grudge=v;},
+  return {update,get state(){return state;},get at(){return {x:pos.x,z:pos.z,yaw};},
+    // Mission 2: walk the yard, or go back in (null). caught: he has seen the horse, and it goes the way it always goes.
+    patrol(path){round=path;if(path && (state==='back' || state==='watch'))state='inside';if(path){plan=null;cool=20;}},
+    caught(){if(state!=='round')return;state='stare';t=1.4;grudge=0;lineFor('loiter');},get grudge(){return grudge;},set grudge(v){grudge=v;},
     trigger(kind='loiter'){forced=true;forceSalt=kind==='salt';plan=kind==='salt'?'loiter':kind;cool=0;grudge=max(grudge,kind==='salt'?3:1.6);},get root(){return root;},get rig(){return rig;},get bones(){return bones;},get plan(){return plan;}};
 }

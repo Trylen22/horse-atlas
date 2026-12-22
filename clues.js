@@ -5,6 +5,7 @@ import {local} from './effects.js';
 import {ground,solid,ring,marshTrail} from './valley.js';
 import {papers} from './papers.js';
 import {story2} from './story.js';
+import {FRONT} from './millyard.js';
 
 const {cos,sin,PI}=Math;
 const flowerPaint=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
@@ -97,6 +98,12 @@ function surface(site,id,cv,x,y,z,w,tilt=0,bend=0) {
     emissiveMap:map,emissive:0x656565}));
   site.userData.owned.push(map);
   m.position.set(x,y,z);m.rotation.z=tilt;m.name=id;
+  return m;
+}
+// Gus's door faces east: something laid out facing the camera, metres from the middle of the sill, goes onto it.
+function toDoor(m) {
+  const {x,y,z}=m.position;
+  m.position.set(FRONT[0]+z,y,FRONT[2]-x);m.rotation.order='YXZ';m.rotation.y=PI/2;
   return m;
 }
 function fibres(site,id,paths,color) {
@@ -206,17 +213,19 @@ export function clues(site,name,r,props=[]) {
     });
   }
   if(name==='mill') {
-    note(-10,1.55,-9.475,1.03,-.045,.054);
+    toDoor(note(0,1.55,.585,1.03,-.045,.054));
     // A broad toe with the maker's stamp, two branches and square nails.
+    const over=new T.Group();over.position.set(...FRONT);over.rotation.y=PI/2;site.add(over);
+    const {box,part,finish}=builder(over);
     for(let i=-16;i<=16;i++) {
       const a=2.16*i/16;
-      box(-10+.378*sin(a),3.72-.36*cos(a),-9.64,.092,.135,.12,0x39393b,a);
-      if(Math.abs(i)>4 && !(i%3))part('disc',-10+.378*sin(a),3.72-.36*cos(a),-9.57,.025,.038,.025,0xb5ab92,0,0,PI/2);
+      box(.378*sin(a),3.72-.36*cos(a),.42,.092,.135,.12,0x39393b,a);
+      if(Math.abs(i)>4 && !(i%3))part('disc',.378*sin(a),3.72-.36*cos(a),.49,.025,.038,.025,0xb5ab92,0,0,PI/2);
     }
-    box(-10,3.38,-9.60,.22,.195,.093,0x373639);
+    box(0,3.38,.46,.22,.195,.093,0x373639);finish(true);
     const g=canvas(192,192);
     g.font='bold 184px Georgia,serif';g.fillStyle='#ffdfa0';g.textAlign='center';g.fillText('J',96,160);
-    surface(site,'stamp',g.canvas,-10,3.38,-9.548,.192);
+    toDoor(surface(site,'stamp',g.canvas,0,3.38,.512,.192));
   } else if(name==='homestead') {
     note(-10.83,y(-12,-8)+1.16,-3.83,.81,-.4,.05);
     const h=y(6,2);
@@ -352,7 +361,7 @@ export function placePapers(site,name) {
   const placements={
     ann:[-6.5,1.74,-25.62,.5,-.045,.05],                 // the right-hand barn door, above the bales
     'invoice-left':[-5.4,1.72,-25.62,.45,.05,.05],
-    'gus-rails':[-10.02,2.5,-9.46,.6,.05,.05],
+    'gus-rails':[-.02,2.5,.6,.6,.05,.05],
     'lily-letter':[5.62,at(6,2)+.33,3.7,.36,.1,.15],
     'lily-letter-board':[5.62,at(6,2)+.33,3.7,.36,.1,.15],
     'board-last':[9.36,at(8,-6)+1.2,-3.03,.62,-.03,.04],
@@ -373,6 +382,7 @@ export function placePapers(site,name) {
     const {id}=page;
     const m=id===notices[name]?site.getObjectByName('notice')
       :surface(site,'paper',leaf(page),...placements[id]);
+    if(id==='gus-rails')toDoor(m);
     if(id==='journal' || id==='exam-oct')m.rotation.x=-PI/2;
     if(id==='letter-meadow')m.rotation.x=-.45;
     m.userData.paper=id;

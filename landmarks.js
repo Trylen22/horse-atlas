@@ -1,3 +1,4 @@
+import {FRONT,COVER} from './millyard.js';
 import {herons} from './herons.js';
 import {clues,loosePage,prop,cutFace} from './clues.js';
 import {motes} from './effects.js';
@@ -113,7 +114,6 @@ function mill(site,r) {
   box(-18,12,-16.8,1.51,.22,1.37,iron);
   box(-18,12.21,-16.8,1.31,.19,1.21,0xc4ab88);
   for(const x of [-18,-14,-10])for(const y of [1.95,5.12]) {
-    if(y<3 && x===-10)continue;
     box(x,y,-9.77,1.6,2,.13,0x392f25);
     for(const u of [-1,1])for(const v of [-1,0,1])
       lit.box(x+u*.305,y+v*.53,-9.68,.55,.47,.08,0x293d40);
@@ -131,15 +131,35 @@ function mill(site,r) {
       lit.box(-7.66,y+v*.53,z+u*.31,.06,.47,.54,0x293d40);
     box(-7.65,y-.93,z,.45,.14,1.8,honey);
   }
-  for(let i=0;i<12;i++)box(-11.02+.185*i,1.45,-9.74,.176,2.94,.19,wood());
-  for(const x of [-11.2,-8.8])box(x,1.45,-9.61,.22,3.1,.27,chestnut);
-  box(-10,3,-9.6,2.87,.29,.39,chestnut);
-  for(const y of [.54,2.46])box(-10,y,-9.58,2.22,.13,.1,iron);
-  box(-10,1.48,-9.56,2.65,.14,.11,honey,.74);
-  for(let k=0;k<5;k++)box(-10,.03-k*.18,-9.1+k*.43,3.2,.25,.53,stone());
-  for(const x of [-11.5,-8.5]) {
-    lit.box(x,2.52,-9.42,.29,.48,.31,0xffcc7e);
-    for(const y of [2.22,2.8])box(x,y,-9.42,.43,.11,.44,iron);
+  // His front door. It opens on the yard and the trail, on the east wall between the two windows: the river
+  // side has three metres of bank, too little for a horse to stand on.
+  const front=new T.Group();front.position.set(...FRONT);front.rotation.y=PI/2;site.add(front);
+  { const {box,finish}=builder(front),glow=builder(front,lampMaterial);
+    for(let i=0;i<12;i++)box(-1.02+.185*i,1.45,.32,.176,2.94,.19,wood());
+    for(const x of [-1.2,1.2])box(x,1.45,.45,.22,3.1,.27,chestnut);
+    box(0,3,.46,2.87,.29,.39,chestnut);
+    for(const y of [.54,2.46])box(0,y,.48,2.22,.13,.1,iron);
+    box(0,1.48,.5,2.65,.14,.11,honey,.74);
+    box(0,-.02,.86,3.1,.2,.7,0xb3a184);
+    for(let i=0;i<9;i++)for(let j=0;j<3;j++)box(-2.3+i*.58+(j%2?.2:0),-.015,1.55+j*.6,.55,.07,.56,stone(),0,(r()-.5)*.06);
+    for(const x of [-1.62,1.62]) {
+      glow.box(x,2.52,.64,.29,.48,.31,0xffcc7e);
+      for(const y of [2.22,2.8])box(x,y,.64,.43,.11,.44,iron);
+    }
+    finish(true);glow.finish(); }
+  // What a man keeps in his yard: cordwood under tin, a wagon bed of sacks, a rick of rails. Each hides a horse.
+  for(const [x,z,w,d,kind] of COVER) {
+    solid(site,x,z,w,d,2.1);
+    if(kind==='wood') {
+      const n=Math.round(w/.34);
+      for(let k=0;k<6;k++)for(let i=0;i<n;i++)part('disc',x-w/2+.2+i*(w-.4)/(n-1)+(k%2?.05:-.05),.2+k*.31,z,.165,d,.165,[0x8a6242,0x7a5438,0x9a7350][(i+k)%3],0,0,PI/2);
+      for(const s of [-1,1])box(x+s*w/2,1.1,z,.14,2.3,.14,oak);
+      box(x,2.24,z,w+.5,.07,d+.5,0x6f7c7b,0,0,.05);
+    } else {
+      box(x,.86,z,w,.16,d,honey);for(const s of [-1,1])box(x,1.16,z+s*d/2,w,.46,.09,chestnut);
+      for(const s of [-1,1])for(const e of [-1,1])part('disc',x+s*w*.32,.5,z+e*(d/2+.09),.5,.12,.5,oak,0,0,PI/2);
+      for(let k=0;k<3;k++)for(let i=0;i<5-k;i++)for(const e of [-.42,.42])box(x+(i-(4-k)/2)*.76,1.17+k*.42,z+e,.7,.42,.76,k%2?0xd9c9a0:0xcbb88c,(r()-.5)*.09,(r()-.5)*.1);
+    }
   }
   box(-14,8.22,-9.8,1.78,1.78,.19,0x2f2722);
   for(let i=0;i<8;i++)box(-14,7.54+.198*i,-9.65,1.56,.12,.24,honey,0,0,.3);

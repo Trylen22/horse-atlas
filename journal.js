@@ -9,7 +9,7 @@ import {card,roster,meetPeople,news} from './cards.js';
 const $=id=>document.getElementById(id);
 const byId=new Map(papers.map(p=>[p.id,p]));
 const points={
-  farm:[1,-36], mill:[-10,-569.5], homestead:[-898,-608.5],
+  farm:[1,-36], mill:[-6,-575.5], homestead:[-898,-608.5],
   orchard:[747,-471], forest:[-860.5,-1862],
   lake:[-103,-1029], falls:[483.3,-2038.5]
 };

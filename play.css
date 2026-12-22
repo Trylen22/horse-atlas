@@ -490,6 +490,20 @@ body:has(#begin) #view :is(#bar,#playHeader,.steerF,#minimap,#rideHint,#goal,#pi
 #act { position:absolute; z-index:4; transform:translate(-50%,-100%); min-height:44px; padding:8px 18px; border-radius:24px; background:#ffd98a; color:#14171a; font:600 17px system-ui,sans-serif; box-shadow:0 3px 14px #0007 }
 #act kbd { margin-left:6px; font-size:10px; opacity:.65 }
 #talk { position:absolute; z-index:9; left:50%; bottom:max(4%,env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(920px,94vw); display:flex; align-items:flex-end; cursor:pointer }
+#clock, #meter { position:absolute; z-index:3; left:50%; transform:translateX(-50%); color:var(--paper); background:var(--hud); pointer-events:none; border-radius:6px }
+#clock { top:max(14px,env(safe-area-inset-top)); padding:7px 18px 8px; text-align:center }
+#clock b { font:600 30px/1 system-ui,sans-serif; font-variant-numeric:tabular-nums }
+#clock small { margin-left:10px; font:600 14px system-ui,sans-serif; color:#ffcf6b }
+#clock.late b { color:#ff9d8a }
+#meter { bottom:128px; width:min(280px,60vw); padding:8px 14px 12px }
+#meter b { display:block; font:600 14px/1.3 system-ui,sans-serif }
+#meter i { display:block; height:8px; margin-top:6px; border-radius:4px; background:#ffffff2e; overflow:hidden }
+#meter u { display:block; height:100%; background:#ffd257; transform-origin:0 0 }
+#meter.hot u { background:#ff6a4a }
+#flash { position:absolute; inset:0; z-index:2; opacity:0; background:#dcefff; pointer-events:none; mix-blend-mode:soft-light }
+#talk.plain img { display:none }
+#talk.plain > div { border-radius:6px }
+#clock[hidden], #meter[hidden] { display:none }
 #talk[hidden], #goal[hidden], #pin[hidden], #banner[hidden], #nameplate[hidden], #act[hidden] { display:none }
 #talk img { width:min(250px,30vw); aspect-ratio:4/5; object-fit:cover; border-radius:6px 0 0 6px; flex:none }
 #talk > div { position:relative; flex:1; min-height:150px; padding:18px 22px 26px; box-sizing:border-box; background:#14171af5; border-radius:0 6px 6px 0; color:var(--paper) }
@@ -500,7 +514,7 @@ body:has(#begin) #view :is(#bar,#playHeader,.steerF,#minimap,#rideHint,#goal,#pi
 #talk nav { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px }
 #talk nav button { min-height:44px; padding:8px 18px; background:#22272c; color:var(--paper); font:500 16px system-ui,sans-serif }
 #talk nav button:is(:hover,:focus-visible) { background:#87decc; color:#14171a }
-#view:is(.scene,.closeup) :is(#goal,#pin,#act) { opacity:0; pointer-events:none }
+#view:is(.scene,.closeup) :is(#goal,#pin,#act,#clock,#meter) { opacity:0; pointer-events:none }
 #view:has(#playMenu:not([hidden])) #goal { opacity:0 }
 @media (max-width:640px) { #goal { top:164px; padding:8px 10px } #goal p { font-size:13px } }
 @media (hover:none) { #act kbd, #talk > div > kbd, #talk nav kbd { display:none } }

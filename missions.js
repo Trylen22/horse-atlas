@@ -8,18 +8,25 @@ import {story2} from './story.js';
 import {places,ground,trails} from './valley.js';
 import {saveStory} from './world.js';
 import {meetPeople} from './cards.js';
+import {chapters} from './quests.js';
 
 const {hypot,atan2,min,max,PI,round,sin,cos}=Math;
 const PHONE=[-16.6,-23.6],GAP=[3.25,-36.5],MARE=[27,-497];
 const read=id=>story2.papers.has(id),has=id=>story2.evidence.has(id);
-const LEADS=[
-  ['mill','Ask at the Old Mill. Gus Varga sees the whole creek from his porch.',()=>read('gus-bill')],
-  ['homestead','Earl keeps a weather book at the north well. Find out what he saw that night.',()=>read('earl-log')],
+// The order of things after the first mission. A string is a mission (quests.js); a row is a place with something to read.
+const PLAN=[
+  'gus',
+  'flyers',
   ['orchard','Lily put flyers up. There is one on the orchard gate.',()=>read('flyer')],
+  'course',
+  ['homestead','Earl keeps a weather book at the north well. Find out what he saw that night.',()=>read('earl-log')],
+  'tail',
   ['meadow','Something has been going round and round in the Wildflower Meadow.',()=>read('letter-meadow')],
   ['lake','Look along the pier at Juniper Lake.',()=>read('letter-pier')],
   ['forest','Dale’s crew log the pines. Check their whiteboard.',()=>read('board')],
-  ['lookout','Climb to the Lookout Ruins and look north.',()=>read('lily-lookout') || has('lookout-view')],
+  'storm',
+  ['lookout','You’re at the ruins. Look north, and look in the visitors’ book.',()=>read('lily-lookout') || has('lookout-view')],
+  'hay',
   ['falls','Find a way behind Cascade Falls.',()=>read('letter-cleft')],
   ['hidden','Wait for evening. Go in slowly.',()=>story2.mare.met],
 ];
@@ -40,9 +47,10 @@ function printMap() {
   return new T.CanvasTexture(c);
 }
 
-export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,daylight,create,pose,place,gait}) {
+export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,daylight,create,pose,place,gait,gus,wrecks,rain,behind}) {
   const s=horse.state,host=film.host,el=(tag,id,html='')=>{const e=document.createElement(tag);e.id=id;e.innerHTML=html;e.hidden=true;host.append(e);return e;};
   const goal=el('div','goal','<b></b><p></p>'),pin=el('div','pin','<i></i><span></span>'),banner=el('div','banner','<small></small><h2></h2><p></p>');
+  const clockEl=el('div','clock','<b></b><small></small>'),meterEl=el('div','meter','<b></b><i><u></u></i>');
   const talk=el('div','talk','<img alt=""><div><b></b><p aria-live="polite"></p><nav></nav><kbd>Enter</kbd></div>'),act=el('button','act','Answer <kbd>Enter</kbd>');
   goal.setAttribute('role','status');
   let on=false,target=null,ring=0,hold=false,shown='',ran=0,cameo=null,lead=null,tick=0;
@@ -134,19 +142,19 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
       say=()=>{if(i<text.length){i=text.length;p.textContent=text;clearInterval(t);return;}say=()=>{};done();};
     });
   }
-  async function converse(id,name,linesOf) {
-    talk.querySelector('img').src=`portraits/${id}.webp`;talk.querySelector('b').textContent=name;
+  async function converse(id,name,linesOf,first='',chose=null) {
+    if(id)talk.querySelector('img').src=`portraits/${id}.webp`;talk.querySelector('b').textContent=name;talk.querySelector('p').textContent=first;
     talk.hidden=false;
     const nav=talk.querySelector('nav');
     for(const l of linesOf) {
       if(typeof l==='string'){await speak(l);continue;}
       const answer=await new Promise(done=>{
         say=()=>{};talk.classList.add('asking');
-        nav.replaceChildren(...l.ask.map(([q,a],i)=>{const b=document.createElement('button');b.innerHTML=`<kbd>${i+1}</kbd> `;b.append(q);b.onclick=()=>done(a);return b;}));
+        nav.replaceChildren(...l.ask.map(([q,a],i)=>{const b=document.createElement('button');b.innerHTML=`<kbd>${i+1}</kbd> `;b.append(q);b.onclick=()=>{chose?.(i);done(a);};return b;}));
         nav.firstChild.focus({preventScroll:true});
       });
       nav.replaceChildren();talk.classList.remove('asking');document.activeElement?.blur?.();
-      await speak(answer);
+      if(answer)await speak(answer);
     }
     say=null;talk.hidden=true;
   }
@@ -191,19 +199,109 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
   }
   const name=el('div','nameplate','<small>Chestnut mare, 26</small><h2>Juniper</h2>');
 
-  act.onclick=()=>{if(!act.hidden && !hold)answer();};
+  // ── the missions after it (quests.js) ──
+  function clock(t,par) {
+    clockEl.hidden=t===null;if(t===null)return;
+    const v=max(0,t);clockEl.firstChild.textContent=`${v/60|0}:${(v%60).toFixed(1).padStart(4,'0')}`;
+    clockEl.lastChild.textContent=par?`Dale ${par}`:'';clockEl.classList.toggle('late',!!par && t>par);
+  }
+  function meter(label,v=null) {
+    meterEl.hidden=v===null;if(v===null)return;
+    meterEl.firstChild.textContent=label;meterEl.lastChild.firstChild.style.transform=`scaleX(${v})`;meterEl.classList.toggle('hot',v>.6);
+  }
+  const point=to=>{target=to;if(to && (tick-=1/60)<0){tick=1;minimap.mark(to);}};
+  const withers=new T.Vector3();
+  const list=chapters({s,scene,camera,film,sound,daylight,dog,create,pose,place,gait,gus,rain,aim,card,clock,meter,point,converse,scenePlay,
+    back(){(horse.B.ribs ?? horse.group).getWorldPosition(withers);withers.y=max(withers.y,ground(s.x,s.z)+1)+.33;return withers;},
+    spook(){s.v*=.5;}});
+  let cur=null,start=null,tries=0,spent=0,ending=false,offered=null;
+  const done=()=>mission().done??={};
+  const reading=()=>!document.getElementById('journal').hidden;
+  const pause=secs=>new Promise(r=>setTimeout(r,secs*1000));
+  const cold=()=>s.v<4 && !s.crash && !s.flight && !s.fall && !wrecks?.()?.active;
+  async function open(ch) {
+    act.hidden=true;sound('phone_up',.5);
+    const [x,z]=ch.at;
+    await scenePlay(async()=>{
+      const y=ground(s.x,s.z),f=(a,b,u)=>new T.Vector3(s.x+cos(s.yaw)*a+sin(s.yaw)*b,y+u,s.z-sin(s.yaw)*a+cos(s.yaw)*b);
+      film.play({from:{pos:f(3.4,2.6,1.75),look:f(.7,0,1.45),fov:38},to:{pos:f(3.1,2.2,1.8),look:f(.8,0,1.5),fov:34},secs:80,easeIn:.9});
+      await converse(ch.talk.who,ch.talk.name,ch.talk.lines);
+      await film.fade(1,.5);
+    });
+    meetPeople(ch.talk.who);saveStory();
+    start=[x,z,ch.facing ?? s.yaw];tries=0;
+    await begin(ch);
+    card(`Mission ${ch.n}`,ch.name,ch.sub,4.6);
+  }
+  async function begin(ch) {
+    hold=true;shown='';
+    place(...start);gait(0);dog.jump?.(start[0]-cos(start[2])*3,start[1]+sin(start[2])*3,start[2]);
+    try {await ch.begin();cur=ch;spent=0;} catch(e) {console.error(e);ch.stop();cur=null;}
+    behind(!!cur,ch.view);
+    hold=false;await film.fade(0,.7);
+  }
+  async function finish(ch,why=null) {
+    if(ending)return;
+    ending=true;
+    if(why) {
+      tries++;clock(null);card(`Mission ${ch.n}`,'Not that time',why.fail,2.2);
+      await pause(max(1.2,why.wait ?? 1.5));
+      for(let i=0;i<60 && (s.crash || s.fall || s.flight || wrecks?.()?.active);i++)await pause(.25);
+      while(reading())await pause(.3);
+      let go=true;
+      if(tries>=3) {
+        hold=true;gait(0);talk.classList.add('plain');
+        const pick=await choose('You can have another go, or leave it and carry on.',['Another go','Carry on']);
+        talk.classList.remove('plain');hold=false;go=pick===0;if(go)tries=0;
+      }
+      if(go){hold=true;await film.fade(1,.45);cur=null;ending=false;await begin(ch);return;}
+    }
+    const text=why?'Left for another day.':ch.win(spent);
+    if(ch.after){hold=true;await film.fade(1,.8);}
+    cur=null;ch.stop();point(null);behind(false);
+    done()[ch.id]=why?-1:+spent.toFixed(1);
+    if(ch.after){ch.after();await pause(.3);hold=false;film.fade(0,1.1);}
+    saveStory();shown='';minimap.mark(null);
+    if(!why)sound('nicker',.4);
+    card(why?`Mission ${ch.n}`:`Mission ${ch.n} complete`,ch.name,text,5.2);
+    ending=false;
+  }
+  async function choose(text,options) {
+    let picked=0;
+    await converse('','',[{ask:options.map((o,i)=>[o,''])}],text,i=>{picked=i;});
+    return picked;
+  }
+
+  const enter=()=>{if(act.hidden || hold)return;if(offered)open(offered);else answer();};
+  act.onclick=enter;
   addEventListener('keydown',e=>{
-    if(e.key==='Enter' && !e.repeat && !act.hidden && !hold && !e.target.closest?.('button,input,[contenteditable]')){e.preventDefault();e.stopImmediatePropagation();answer();}
+    if(e.key==='Enter' && !e.repeat && !act.hidden && !hold && !e.target.closest?.('button,input,[contenteditable]')){e.preventDefault();e.stopImmediatePropagation();enter();}
   },true);
 
   function leads() {
-    const m=story2.mare;
+    const m=story2.mare;offered=null;
     if(story2.ending){target=null;goal.hidden=true;minimap.mark(null);return;}
-    if(m.where==='following')return aim('Juniper','She’s following. Take her home, at a walk.',[3.25,-36,14]);
+    if(m.where==='following') {
+      if(!('home' in done())){done().home=0;saveStory();card('Mission 8','Bring Her Home','At a walk. She tires, and she won’t be hurried.',4.6);}
+      return aim('Bring Her Home','She’s following. Take her home, at a walk.',[3.25,-36,14]);
+    }
+    if(m.where==='barn' && done().home===0){done().home=1;saveStory();card('Mission 8 complete','Bring Her Home','She went to her own stall without being shown.',5.2);}
     if(m.where==='barn')return aim('Juniper','She’s in her stall. First light is at six.',null);
     if(m.met)return aim('Juniper','Walk away slowly. See if she comes.',null);
-    const next=LEADS.find(([,,done])=>!done());
-    if(next)aim('Find Juniper',next[1],[...places[next[0]],22,6]);
+    for(const step of PLAN) {
+      if(typeof step!=='string') {
+        if(step[2]())continue;
+        return aim('Find Juniper',step[1],[...places[step[0]],22,6]);
+      }
+      const ch=list.find(q=>q.id===step);
+      if(!ch || step in done())continue;
+      offered=ch;return aim(ch.name,ch.lead,[ch.at[0],ch.at[1],ch.at[2],4]);
+    }
+  }
+  function offer() {
+    const near=offered && hypot(offered.at[0]-s.x,offered.at[1]-s.z)<offered.at[2] && cold() && !reading() && !dog.active;
+    if(act.hidden===!!near){act.hidden=!near;if(near)sound('phone',.22);}
+    if(near){at.set(s.x,ground(s.x,s.z)+2.75,s.z).project(camera);act.style.left=(at.x+1)*canvas.clientWidth/2+'px';act.style.top=max(120,(1-at.y)*canvas.clientHeight/2)+'px';}
   }
   function update(dt) {
     lead?.(dt);
@@ -226,7 +324,7 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
           if(dog.ready)dog.speak?.();
         }
       } else {
-        prints.visible=true;
+        if(!prints.visible){prints.visible=true;behind(true);}
         const off=follow(),p=line.getPointAt(min(1,along+.045)),e=line.getPointAt(1);
         if(along>.01)ran+=dt;
         aim(N1,'Fresh tracks, and the dog has the scent. Follow them.',null);
@@ -234,11 +332,21 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
         if(shown && (tick-=dt)<0){tick=1;minimap.mark([p.x,p.z]);}
         const g=line.getPointAt(min(1,along+16/length));
         if(!dog.active)dog.guide={x:g.x,z:g.z,v:max(4,min(12.5,s.v+2.5))};
-        if(along>.985 || hypot(e.x-s.x,e.z-s.z)<9){prints.visible=false;dog.guide=null;reached();}
+        if(along>.985 || hypot(e.x-s.x,e.z-s.z)<9){prints.visible=false;dog.guide=null;behind(false);reached();}
         return;
       }
       prints.visible=false;
-    } else if((tick-=dt)<0){tick=.5;leads();}
+    } else if(cur) {
+      act.hidden=true;
+      if(ending){cur.tick(dt);return;}
+      if(reading())return;                                  // a paper is open: everyone waits
+      spent+=dt;
+      const out=cur.tick(dt);
+      if(out==='win')finish(cur);else if(out?.fail)finish(cur,out);
+    } else if(!ending) {
+      if((tick-=dt)<0){tick=.5;leads();}
+      offer();
+    }
   }
   function hide(h){goal.classList.toggle('away',h);}
   return {update(dt){update(dt);if(on && !hold)pointer();},hide,
@@ -246,5 +354,6 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
       if(story2.ending || story2.papers.size && !story2.mission)story2.mission={n:2,step:'leads'};
       mission();on=true;shown='';
     },
+    get cur(){return cur;},get list(){return list;},get offered(){return offered;},go(id){offered=list.find(q=>q.id===id);return open(offered);},
     get busy(){return hold;},get on(){return on;},get tracks(){return {along,length,line};}};
 }

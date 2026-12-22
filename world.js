@@ -451,7 +451,7 @@ export function buildField(scene, random, sunDir) {
     // One lamp serves the barn aisle and the mill porch, whichever is near: a second would cost every material.
     // A story scene that holds the lamp (lampHold) also places it.
     if(lamp!==null){}
-    else if(Math.abs(z+560)<230)light.position.set(-5.4,3.3,-548.2);else light.position.set(-9,3.1,-27.5);
+    else if(Math.abs(z+560)<230)light.position.set(-5.9,3.2,-575.4);else light.position.set(-9,3.1,-27.5);
     stops.update(x,z,t);
     skyline(x,z,stops.sites);
     woods.update(x,z,t,camera.position);

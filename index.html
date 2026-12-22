@@ -152,7 +152,7 @@
   #loader > div { width: 73.2%; white-space: nowrap; letter-spacing: .08em; line-height: 1.2; overflow-wrap: break-word; }
   #loader small { display: block; white-space: normal; font-size: .8em; opacity: .6; margin-top: .5em; letter-spacing: .02em; }
 </style>
-<link rel="stylesheet" href="play.css?v=20261221u3">
+<link rel="stylesheet" href="play.css?v=20261221w">
 <link rel="stylesheet" href="minimap.css?v=20261221c1">
 <style>
 .playing-gus :is(#examine,#jumpMove,#rear,#tK,#rideHint) { display:none !important }
@@ -165,17 +165,19 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
   "./story.js": "./story.js?v=20261221t",
   "./herd.js": "./herd.js?v=20261221s",
-  "./gus.js": "./gus.js?v=20261221s",
+  "./gus.js": "./gus.js?v=20261221w",
   "./pip.js": "./pip.js?v=20261213v",
-  "./journal.js": "./journal.js?v=20261221s",
-  "./clues.js": "./clues.js?v=20261221s",
+  "./journal.js": "./journal.js?v=20261221w",
+  "./clues.js": "./clues.js?v=20261221w",
   "./barn.js": "./barn.js?v=20261221s",
   "./cinema.js": "./cinema.js?v=20261221s",
   "./cards.js": "./cards.js?v=20261221t",
   "./juniper.js": "./juniper.js?v=20261221s",
   "./firstlight.js": "./firstlight.js?v=20261221r1",
   "./opening.js": "./opening.js?v=20261221v",
-  "./missions.js": "./missions.js?v=20261221u",
+  "./missions.js": "./missions.js?v=20261221w",
+  "./quests.js": "./quests.js?v=20261221w",
+  "./millyard.js": "./millyard.js?v=20261221w",
   "./papers.js": "./papers.js?v=20261221s",
   "./atlas.js": "./atlas.js?v=20261214q3",
   "./daynight.js": "./daynight.js?v=20261221r1",
@@ -187,7 +189,7 @@
   "./trees.js": "./trees.js?v=20261221t1",
   "./horizon.js": "./horizon.js?v=20261214r1",
   "./rides.js": "./rides.js?v=20261214t2",
-  "./landmarks.js": "./landmarks.js?v=20261221s",
+  "./landmarks.js": "./landmarks.js?v=20261221w",
   "./herons.js": "./herons.js?v=20261214r1",
   "./jump.js": "./jump.js?v=20261214k1",
   "./landscape.js": "./landscape.js?v=20261221l1",
@@ -197,7 +199,7 @@
   "./wreck.js": "./wreck.js?v=20261221w4",
   "./turf.js": "./turf.js?v=20261221w3",
   "./registration.js": "./registration.js?v=20261213c",
-  "./sound.js": "./sound.js?v=20261221t",
+  "./sound.js": "./sound.js?v=20261221w",
   "./minimap.js": "./minimap.js?v=20261221t",
   "./dog.js": "./dog.js?v=20261221gus",
   "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js",
@@ -212,7 +214,7 @@
   "./canine/materials.js": "./canine/materials.js?v=20261213a",
   "./canine/tissue.js": "./canine/tissue.js?v=20261213a",
   "./specimen.js": "./specimen.js?v=20261213c",
-  "./world.js": "./world.js?v=20261221r1",
+  "./world.js": "./world.js?v=20261221w",
   "./xray.js": "./xray.js?v=20261214d",
   "./course.js": "./course.js?v=20261214k3",
   "./parkour.js": "./parkour.js?v=20261214k2",
@@ -10534,7 +10536,14 @@ const sceneGait = i => { if (PLAYER.animal !== ANIMALS[0]) setControl(ANIMALS[0]
 const spare = (...args) => makeAnimal(ANIMALS[0], ...args, true);
 const show = region ? openingShow({ film, ground: region.height, region, scene, horse: ANIMALS[0], dog, daylight, create: spare, pose: poseHerd, place: placeHorse, gait: sceneGait,
   sound: playEffect, wake: initAudio, heard: () => soundOn, music: on => sounds.hush(on) }) : null;
-const quests = region ? missions({ scene, camera, canvas, film, minimap, sound: playEffect, horse: ANIMALS[0], dog, daylight, create: spare, pose: poseHerd, place: placeHorse, gait: sceneGait }) : null;
+// A mission is ridden with the camera behind him, so what he is riding at is on the screen. Your own choice comes back after.
+let ownView = null;
+function rideBehind(on, zoom = 1.15) {
+  if (on) { ownView ??= [CHASE.on, CHASE.zoom]; Object.assign(CHASE, { on: true, zoom, ready: false, hold: 0 }); }
+  else if (ownView) { [CHASE.on, CHASE.zoom] = ownView; ownView = null; }
+}
+const quests = region ? missions({ scene, camera, canvas, film, minimap, sound: playEffect, horse: ANIMALS[0], dog, daylight, create: spare, pose: poseHerd, place: placeHorse, gait: sceneGait,
+  gus: miller, wrecks: () => wrecks, rain: v => sounds.rain(v), behind: rideBehind }) : null;
 window.show = show; window.quests = quests; window.placeHorse = placeHorse;
 const playShow = then => { if (show.busy || film.scene || quests?.busy) return; setMenu(false); book.close(); introStop(); show.play({ jump: manualJump, then }); };
 document.getElementById('watchOpening').onclick = () => playShow();

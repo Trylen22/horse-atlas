@@ -8,7 +8,7 @@ const HOOVES = ['hoof_a','hoof_b','hoof_c'];
 export function createSounds() {
   let actx = null, out = null;
   const buf = {}, loops = {};
-  let lastHoof = '', idleIn = 14, owlIn = 25, musicOn = true, hushed = false;
+  let lastHoof = '', idleIn = 14, owlIn = 25, musicOn = true, hushed = false, raining = 0;
 
   function init(context, master) {
     if (actx) return;
@@ -60,6 +60,12 @@ export function createSounds() {
       mo[i]=env*(.42*Math.sin(ph)+.24*Math.sin(2*ph+.6)+.13*Math.sin(3.02*ph)+1.9*low)*(.8+.2*Math.sin(ph/2));
     }
     synthRide(actx, buf);
+    // The storm (quests.js): steady rain, and thunder: a crack, then the roll.
+    const wet=buf.rain=actx.createBuffer(1,actx.sampleRate*5,actx.sampleRate),we=wet.getChannelData(0);
+    for(let i=0,a=0,b=0;i<we.length;i++){const n=Math.random()-.5;a+=.35*(n-a);b+=.03*(n-b);we[i]=.5*(a-b)+(Math.random()<.0009?.35*n:0);}
+    const boom=buf.thunder=actx.createBuffer(1,actx.sampleRate*4.6,actx.sampleRate),th=boom.getChannelData(0);
+    for(let i=0,a=0,b=0;i<th.length;i++){const t=i/actx.sampleRate,n=Math.random()-.5;a+=.5*(n-a);b+=.012*(n-b);
+      th[i]=.9*a*Math.exp(-t*13)+b*7.5*Math.min(1,t*14)*Math.exp(-t*.95)*(.65+.35*Math.sin(t*7.3)*Math.sin(t*2.9+1));}
     for (const name of FILES) {
       fetch(`assets/sound/${name}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
         .then(data => actx.decodeAudioData(data)).then(b => { buf[name] = b; })
@@ -142,6 +148,7 @@ export function createSounds() {
     if (!actx) return;
     const k = on ? 1 : 0;
     level('water',k*water*.63);
+    if(raining || loops.rain)level('rain',k*raining*.8);
     level('amb_day', k * 1.5 * (1 - night));
     // Night is left quiet (wind, the owl and the score): the generated cricket bed was a shrill metallic hum.
     level('music', k * (musicOn && !hushed ? 0.45 : 0));
@@ -165,7 +172,7 @@ export function createSounds() {
       .then(b => { buf[name] = b; }).catch(e => { delete buf[name]; console.warn('sound', name, e); });
   }
 
-  return { init, play, hoof, breathe, update, load, music: on => { musicOn = on; }, hush: on => { hushed = on; }, quiet: () => update(0, false, 0, 0, false) };
+  return { rain: v => { raining = v; }, init, play, hoof, breathe, update, load, music: on => { musicOn = on; }, hush: on => { hushed = on; }, quiet: () => update(0, false, 0, 0, false) };
 }
 
 // Gus's door and shotgun, synthesized (no recorded takes): a muzzle crack over a low thump, then the valley
