@@ -144,21 +144,22 @@ export function opening({film,ground,region,scene,horse,dog,daylight,create,pose
   async function play({jump:leap,then}={}) {
     if(busy)return;
     busy=true;skipped=false;jumping=leap;
+    // First, before anything is awaited: Safari allows the music only inside the tap itself.
+    t0=performance.now();track.currentTime=0;track.volume=.8;track.muted=!heard();
+    track.play().catch(e=>console.warn('opening music',e.name));
     const was={t:daylight.t,on:daylight.playing,x:s.x,z:s.z,yaw:s.yaw};
     daylight.playing=false;music(true);
     wake?.();
     stage.hidden=false;film.host.classList.add('showing');
     film.letterbox(true,()=>{skipped=true;cuts.forEach(r=>r());});
     await film.fade(1,.01);
-    t0=performance.now();track.currentTime=0;track.volume=heard()?.8:0;
-    track.play().catch(()=>{});
     try {await cut();} catch(e){console.error(e);}
     if(skipped)await film.fade(1,.3);
     film.end();streak=null;step=null;clear();cast.replaceChildren();title.hidden=true;stage.hidden=true;dog.pace=null;
     if(s.rear>=0)s.rear=-1;
     gait(0);place(was.x,was.z,was.yaw);dog.jump?.(was.x-3,was.z+2.5,was.yaw);
     daylight.set(was.t);daylight.playing=was.on;
-    const out=track.volume,f=setInterval(()=>{track.volume=max(0,track.volume-out/12);if(track.volume<=0){clearInterval(f);track.pause();}},60);
+    let left=12;const f=setInterval(()=>{track.volume=max(0,.8*--left/12);if(left<=0){clearInterval(f);track.pause();}},60);   // counted: an iPhone ignores volume
     story2.opened=true;music(false);
     await new Promise(r=>setTimeout(r,350));
     film.letterbox(false);film.host.classList.remove('showing');

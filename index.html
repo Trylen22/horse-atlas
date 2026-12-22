@@ -171,7 +171,7 @@
   "./cards.js": "./cards.js?v=20261221t",
   "./juniper.js": "./juniper.js?v=20261221s",
   "./firstlight.js": "./firstlight.js?v=20261221r1",
-  "./opening.js": "./opening.js?v=20261221u3",
+  "./opening.js": "./opening.js?v=20261221v",
   "./missions.js": "./missions.js?v=20261221u",
   "./papers.js": "./papers.js?v=20261221s",
   "./atlas.js": "./atlas.js?v=20261214q3",
@@ -9170,13 +9170,18 @@ let actx = null, noiseBuf = null, master = null, soundOn = true;
 const sounds = createSounds();
 const minimap = createMinimap(region, document.getElementById('view'));
 function initAudio() {
-  if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
+  if (actx) { if (actx.state !== 'running') actx.resume()?.catch(() => {}); return; }   // Safari also has 'interrupted' (a call, another app)
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}   // iPhone: play like a video does, not muted by the ring switch
   actx = new AC(); master = actx.createGain(); master.gain.value = 0.55; master.connect(actx.destination);
   noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
   const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   sounds.init(actx, master);
 }
+// Safari only lets sound start from a finished tap, a click or a key: a pointerdown on a phone is not enough. Ask at every one until it runs.
+for (const type of ['touchend', 'pointerup', 'click', 'keydown'])
+  addEventListener(type, () => { if (soundOn && actx?.state !== 'running') initAudio(); }, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && actx && actx.state !== 'running') actx.resume()?.catch(() => {}); });
 function underfoot(x, z) {   // what he is standing on, for the sound of it
   if (!region) return 'grass';
   if (region.inBridge(x, z) || region.onPier(x, z) || Number.isFinite(courseDeck(x, z))) return 'wood';
