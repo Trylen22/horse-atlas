@@ -150,6 +150,7 @@ export function createMinimap(region, host) {
       g.beginPath(); g.arc(x, y, 7, 0, 7); g.fillStyle = LAMP; g.strokeStyle = DARK; g.lineWidth = 4; g.fill(); g.stroke();
     }
     g.restore();
+    if (aim) { let u = (px(aim[0]) - sx) / sw * S - S / 2, v = (pz(aim[1]) - sy) / sw * S - S / 2; const d = Math.hypot(u, v), k = Math.min(1, 112 / (d || 1)); pin(g, S / 2 + u * k, S / 2 + v * k, 10); }
     arrow(g, S / 2, S / 2, 15);
     g.font = '600 22px system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 6; g.lineJoin = 'round'; g.strokeStyle = DARK; g.strokeText('N', S / 2, 30); g.fillStyle = PAPER; g.fillText('N', S / 2, 30);
   }
@@ -169,6 +170,7 @@ export function createMinimap(region, host) {
       g.beginPath(); g.arc(x, y, 8, 0, 7); g.fillStyle = LAMP; g.strokeStyle = DARK; g.lineWidth = 5; g.stroke(); g.fill();
       g.lineWidth = 8; g.strokeText(NAMES[name], x, y - 16); g.fillStyle = PAPER; g.fillText(NAMES[name], x, y - 16);
     }
+    if (aim) pin(g, px(aim[0]) * k, pz(aim[1]) * k, 13);
     arrow(g, px(X) * k, pz(Z) * k, 17);
     const bar = 500 / (2 * HALF) * S, bx = 40, by = S - 44;                   // scale bar: 500 m
     g.font = '600 20px system-ui,sans-serif'; g.strokeStyle = PAPER; g.lineWidth = 3; g.beginPath(); g.moveTo(bx, by - 8); g.lineTo(bx, by); g.lineTo(bx + bar, by); g.lineTo(bx + bar, by - 8); g.stroke();
@@ -177,6 +179,12 @@ export function createMinimap(region, host) {
     g.beginPath(); g.moveTo(S - 48, 22); g.lineTo(S - 56, 38); g.lineTo(S - 40, 38); g.closePath(); g.fill();
   }
 
+  // Where the mission is (missions.js): a pin on both maps, held at the small one's rim while it is out of its reach.
+  let aim = null;
+  function pin(g, x, y, r) {
+    g.save(); g.translate(x, y); g.rotate(Math.PI / 4); g.fillStyle = '#ffb938'; g.strokeStyle = DARK; g.lineWidth = r * .5;
+    g.beginPath(); g.rect(-r, -r, 2 * r, 2 * r); g.stroke(); g.fill(); g.restore();
+  }
   let tick = 0;
   function update(dt, s) {
     el.hidden = false;
@@ -187,5 +195,5 @@ export function createMinimap(region, host) {
     dirty = false; drawSmall(); if (open) drawBig();
   }
   addEventListener('pagehide', persist);
-  return { update, toggle, hide() { el.hidden = true; }, get open() { return open; } };
+  return { update, toggle, mark(at) { aim = at; dirty = true; }, hide() { el.hidden = true; }, get open() { return open; } };
 }

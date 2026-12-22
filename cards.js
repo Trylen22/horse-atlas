@@ -70,7 +70,7 @@ export const people=[
     [down,'Twice she got her forefeet out in front of her. She couldn’t rise.']]},
 ];
 // Met before any paper names her, she is only an old chestnut mare.
-const named=()=>['journal','exam-oct','invoice-nov','flyer','letter-well'].some(read);
+const named=()=>has('phone') || ['journal','exam-oct','invoice-nov','flyer','letter-well'].some(read);
 const byId=new Map(people.map(p=>[p.id,p]));
 const known=p=>p.id in story2.cards;
 const lines=p=>[...p.base,...p.later.filter(([when])=>when()).map(([,text])=>text)];

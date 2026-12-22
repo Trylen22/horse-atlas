@@ -183,7 +183,24 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
       if (!turn && state.v < .05 && !once && !down && current?.getClip().name === 'Idle') action('Lie_Down', 'Lie_Idle');
     }
   }
+  // api.pace: a scene carries him along (opening.js). api.guide {x,z,v}: he runs ahead to a moving point (missions.js).
+  api.pace = null; api.guide = null;
+  api.speak = () => action('Bark');
   function companion(dt) {
+    if (api.pace) {
+      const p = api.pace(); once = null; mode = 'follow'; still = 0;
+      Object.assign(state, { x: p.x, z: p.z, yaw: p.yaw, v: p.v });
+      band = p.v > 2.9 ? 3 : p.v > 1.4 ? 2 : p.v > 0.1 ? 1 : 0;
+      const name = ['Idle', 'Walk', 'Trot', 'Gallop'][band]; play(name, 0.12);
+      if (current && NATURAL[name]) current.timeScale = Math.min(2.2, p.v / NATURAL[name]);
+      place(); return;
+    }
+    if (api.guide) {
+      const p = api.guide, d = Math.hypot(p.x - state.x, p.z - state.z); mode = 'follow'; still = 0;
+      if (d > 70) return void api.jump(p.x, p.z, state.yaw);
+      let yaw = Math.atan2(-(p.z - state.z), p.x - state.x); if (blocked > 0.25) yaw += 1.2;
+      return void step(dt, d > 1 ? yaw : null, 0, d < 1.5 ? 0 : Math.min(p.v, 1 + d * 1.6));
+    }
     if (api.post) { mode = 'follow'; still = 0; station(dt); return; }
     const H = horse.state, hv = Math.abs(H.v);
     const tx = H.x - Math.cos(H.yaw) * 1.9 + Math.sin(H.yaw) * 1.5, tz = H.z + Math.sin(H.yaw) * 1.9 + Math.cos(H.yaw) * 1.5;

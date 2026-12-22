@@ -442,3 +442,66 @@ body.kb :is(#playMenu,#view,#vetBill) :focus-visible { outline: 2px solid var(--
 #view:is(.scene,.closeup) #walkHome { opacity:0; pointer-events:none }
 #paperBody.people .person img { max-height:44vh; object-position:50% 20% }
 @media (hover:none) { #walkHome kbd { display:none } }
+
+/* ---------- the opening (opening.js) ---------- */
+#show { position:absolute; inset:0; z-index:8; overflow:hidden; pointer-events:none }
+#showLines, #showFlash, #showCast { position:absolute; inset:0; width:100%; height:100% }
+#showFlash { background:#fff; opacity:0 }
+#view.showing #letterbox { display:none }                    /* it fills the screen */
+#skipScene { z-index:12 }
+.face { position:absolute; inset:0; background:var(--c); overflow:hidden }
+.face::before { content:''; position:absolute; inset:-10%; background:radial-gradient(circle,#0003 32%,#0000 34%) 0 0/22px 22px, repeating-linear-gradient(-62deg,#fff2 0 14px,#0000 14px 74px); animation:slide .84s linear }
+.face > div { position:absolute; inset:-6% auto -6% 6%; width:52%; overflow:hidden; clip-path:polygon(24% 0,100% 0,76% 100%,0 100%); background:#08090b; animation:punch .84s cubic-bezier(.1,.9,.2,1) }
+.face img { width:100%; height:100%; object-fit:cover; object-position:50% 22% }
+.face b { position:absolute; right:5%; bottom:20%; max-width:44%; text-align:right; font:400 clamp(44px,10.5vw,168px)/.86 Impact,'Arial Narrow Bold','Roboto Condensed',sans-serif; font-weight:900; text-transform:uppercase; color:#fff; transform:skewX(-10deg); text-shadow:.045em .045em 0 #0b0d11; animation:name .84s cubic-bezier(.1,.9,.2,1) }
+.face.turn > div { inset:-6% 6% -6% auto }
+.face.turn b { right:auto; left:5%; text-align:left; animation-name:nameL }
+@keyframes slide { from { transform:translateX(0) } to { transform:translateX(-60px) } }
+@keyframes punch { from { transform:translateY(9%) scale(1.12) } 22% { transform:none } to { transform:scale(1.03) } }
+@keyframes name { from { transform:translateX(40%) skewX(-24deg) } 24% { transform:skewX(-10deg) } to { transform:translateX(-1.5%) skewX(-10deg) } }
+@keyframes nameL { from { transform:translateX(-40%) skewX(8deg) } 24% { transform:skewX(-10deg) } to { transform:translateX(1.5%) skewX(-10deg) } }
+:is(#showTitle,#begin h2) { margin:0; font:400 clamp(64px,17vw,270px)/.82 Impact,'Arial Narrow Bold','Roboto Condensed',sans-serif; font-weight:900; text-transform:uppercase; letter-spacing:-.01em; color:#fff; transform:skewX(-9deg) }
+#showTitle { position:absolute; left:4%; font-size:clamp(60px,14vw,230px); top:50%; margin-top:-.86em; text-shadow:.035em .035em 0 #1fb39a,.07em .07em 0 #f0a22e,.1em .1em 0 #14171a; animation:slam .34s cubic-bezier(.2,1.4,.4,1) }
+:is(#showTitle,#begin h2) span { display:block }
+:is(#showTitle,#begin h2) span + span { margin-left:.42em }
+@keyframes slam { from { transform:skewX(-9deg) scale(1.9); opacity:0 } 55% { opacity:1 } }
+#begin { position:fixed; inset:0; z-index:60; display:grid; place-content:center; justify-items:center; gap:26px; background:linear-gradient(160deg,#2aa893,#1c6f86 45%,#24345f); cursor:pointer; transition:opacity .6s }
+#begin.gone { opacity:0; pointer-events:none }
+#begin h2 { font-size:clamp(56px,12vw,170px); text-shadow:.035em .035em 0 #f0a22e,.07em .07em 0 #14171a }
+#begin button { min-height:54px; padding:10px 46px; font:600 21px system-ui,sans-serif; color:#14171a; background:#ffd98a; border:0; border-radius:30px; animation:breathe 1.8s ease-in-out infinite }
+@keyframes breathe { 50% { transform:scale(1.045) } }
+
+/* ---------- missions (missions.js) ---------- */
+#goal { position:absolute; z-index:3; left:var(--edge); top:216px; width:min(236px,46vw); padding:11px 14px 12px; border-left:4px solid #ffb938; border-radius:0 6px 6px 0; background:var(--hud); color:var(--paper); pointer-events:none; transition:opacity .4s }
+#goal b { font:600 12px/1.2 system-ui,sans-serif; color:#ffcf6b }
+#goal p { margin:4px 0 0; font:15px/1.35 system-ui,sans-serif }
+#goal.fresh { animation:goal .6s cubic-bezier(.2,.8,.2,1) }
+@keyframes goal { from { transform:translateX(-110%) } }
+#pin { position:absolute; z-index:2; left:0; top:0; width:0; height:0; pointer-events:none }
+#pin i { position:absolute; left:-11px; top:-11px; width:22px; height:22px; background:#ffb938; border:3px solid #14171a; transform:rotate(45deg); box-sizing:border-box; box-shadow:0 0 0 2px #ffe6ae inset }
+#pin span { position:absolute; left:-40px; top:18px; width:80px; text-align:center; font:700 13px/1 system-ui,sans-serif; color:#fff; text-shadow:0 0 3px #000,0 1px 4px #000 }
+#pin.edge i { border-radius:50% }
+#banner, #nameplate { position:absolute; z-index:7; left:0; bottom:23%; padding:16px 60px 18px 7%; color:#fff; pointer-events:none; background:linear-gradient(90deg,#14171af2 72%,#14171a00); clip-path:polygon(0 0,100% 0,calc(100% - 40px) 100%,0 100%); animation:sweep .42s cubic-bezier(.1,.9,.2,1) }
+#banner small, #nameplate small { display:block; font:700 15px/1.2 system-ui,sans-serif; color:#ffcf6b }
+#banner h2, #nameplate h2 { margin:2px 0 4px; font:400 clamp(40px,7.4vw,96px)/.92 Impact,'Arial Narrow Bold','Roboto Condensed',sans-serif; font-weight:900; text-transform:uppercase; transform:skewX(-8deg); transform-origin:0 100%; text-shadow:.04em .04em 0 #1fb39a }
+#banner p { margin:8px 0 0; font:17px/1.35 system-ui,sans-serif; max-width:36em }
+#banner.off { transition:transform .4s,opacity .4s; transform:translateX(-30%); opacity:0 }
+@keyframes sweep { from { transform:translateX(-100%) } }
+#act { position:absolute; z-index:4; transform:translate(-50%,-100%); min-height:44px; padding:8px 18px; border-radius:24px; background:#ffd98a; color:#14171a; font:600 17px system-ui,sans-serif; box-shadow:0 3px 14px #0007 }
+#act kbd { margin-left:6px; font-size:10px; opacity:.65 }
+#talk { position:absolute; z-index:9; left:50%; bottom:max(4%,env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(920px,94vw); display:flex; align-items:flex-end; cursor:pointer }
+#talk[hidden], #goal[hidden], #pin[hidden], #banner[hidden], #nameplate[hidden], #act[hidden] { display:none }
+#talk img { width:min(250px,30vw); aspect-ratio:4/5; object-fit:cover; border-radius:6px 0 0 6px; flex:none }
+#talk > div { position:relative; flex:1; min-height:150px; padding:18px 22px 26px; box-sizing:border-box; background:#14171af5; border-radius:0 6px 6px 0; color:var(--paper) }
+#talk b { font:600 14px system-ui,sans-serif; color:#ffcf6b }
+#talk p { margin:8px 0 0; font:clamp(17px,2.1vw,23px)/1.42 Georgia,serif }
+#talk > div > kbd { position:absolute; right:14px; bottom:10px; font-size:10px; color:var(--soft,#adb4bc) }
+#talk.asking > div > kbd { display:none }
+#talk nav { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px }
+#talk nav button { min-height:44px; padding:8px 18px; background:#22272c; color:var(--paper); font:500 16px system-ui,sans-serif }
+#talk nav button:is(:hover,:focus-visible) { background:#87decc; color:#14171a }
+#view:is(.scene,.closeup) :is(#goal,#pin,#act) { opacity:0; pointer-events:none }
+#view:has(#playMenu:not([hidden])) #goal { opacity:0 }
+@media (max-width:640px) { #goal { top:164px; padding:8px 10px } #goal p { font-size:13px } }
+@media (hover:none) { #act kbd, #talk > div > kbd, #talk nav kbd { display:none } }
+@media (prefers-reduced-motion:reduce) { .face::before,.face > div,.face b,#showTitle,#begin button,#goal.fresh,#banner,#nameplate { animation:none } }

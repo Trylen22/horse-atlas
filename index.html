@@ -152,7 +152,7 @@
   #loader > div { width: 73.2%; white-space: nowrap; letter-spacing: .08em; line-height: 1.2; overflow-wrap: break-word; }
   #loader small { display: block; white-space: normal; font-size: .8em; opacity: .6; margin-top: .5em; letter-spacing: .02em; }
 </style>
-<link rel="stylesheet" href="play.css?v=20261221c1">
+<link rel="stylesheet" href="play.css?v=20261221t">
 <link rel="stylesheet" href="minimap.css?v=20261221c1">
 <link rel="stylesheet" href="dog.css?v=20261213o">
 <link rel="stylesheet" href="vetbill.css?v=20261214b">
@@ -160,7 +160,7 @@
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-  "./story.js": "./story.js?v=20261221s",
+  "./story.js": "./story.js?v=20261221t",
   "./herd.js": "./herd.js?v=20261221s",
   "./gus.js": "./gus.js?v=20261221s",
   "./pip.js": "./pip.js?v=20261213v",
@@ -168,9 +168,11 @@
   "./clues.js": "./clues.js?v=20261221s",
   "./barn.js": "./barn.js?v=20261221s",
   "./cinema.js": "./cinema.js?v=20261221s",
-  "./cards.js": "./cards.js?v=20261221s",
+  "./cards.js": "./cards.js?v=20261221t",
   "./juniper.js": "./juniper.js?v=20261221s",
   "./firstlight.js": "./firstlight.js?v=20261221r1",
+  "./opening.js": "./opening.js?v=20261221t",
+  "./missions.js": "./missions.js?v=20261221t",
   "./papers.js": "./papers.js?v=20261221s",
   "./atlas.js": "./atlas.js?v=20261214q3",
   "./daynight.js": "./daynight.js?v=20261221r1",
@@ -191,9 +193,9 @@
   "./wreck.js": "./wreck.js?v=20261221a",
   "./turf.js": "./turf.js?v=20261221b",
   "./registration.js": "./registration.js?v=20261213c",
-  "./sound.js": "./sound.js?v=20261221r1",
-  "./minimap.js": "./minimap.js?v=20261221c1",
-  "./dog.js": "./dog.js?v=20261221s",
+  "./sound.js": "./sound.js?v=20261221t",
+  "./minimap.js": "./minimap.js?v=20261221t",
+  "./dog.js": "./dog.js?v=20261221t",
   "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js",
   "./canine/study.js": "./canine/study.js?v=20261213d",
   "./canine/skeleton.js": "./canine/skeleton.js?v=20261213a",
@@ -339,7 +341,7 @@ document.addEventListener('pointerdown', e => {
     </dl>
     </details>
   </section>
-  <section id="storyRow"><button id="openJournal">Papers</button><button id="resetStory">Reset story</button></section>
+  <section id="storyRow"><button id="openJournal">Papers</button><button id="watchOpening">Watch the opening</button><button id="resetStory">Reset story</button></section>
   <section id="playView">
     <h2>View and sound</h2>
     <div class="rows">
@@ -642,6 +644,9 @@ import { journal } from "./journal.js";
 import { cinema } from "./cinema.js";
 import { juniper } from "./juniper.js";
 import { firstLight } from "./firstlight.js";
+import { opening as openingShow } from "./opening.js";
+import { missions } from "./missions.js";
+import { story2 } from "./story.js";
 import { gus } from "./gus.js";
 import { pip } from "./pip.js";
 import {rides} from "./rides.js";
@@ -9646,7 +9651,7 @@ pasture.onclick=()=>{
 };
 document.getElementById('homeFarm').onclick=home;
 let restored=false,lastSave=0;
-addEventListener('pagehide',()=>save(ANIMALS[0].state));
+addEventListener('pagehide',()=>{ if (!window.show?.busy) save(ANIMALS[0].state); });
 // Shape view (user, 2026-12-09: "is this a dent on the model or part of the texture?"): every lit material draws its own
 // surface direction (view-space normal from the mesh, before any normal / bump map) as colour. Done by patching the
 // shared shader chunks and recompiling, so skinning and every onBeforeCompile bend still apply (an overrideMaterial would lose them).
@@ -10429,6 +10434,26 @@ const oldMare = region ? juniper({ create: (...args) => makeAnimal(ANIMALS[0], .
 const dawnTales = region ? firstLight({ scene, field: activeField, mare: oldMare, film, daylight, sound: playEffect, dog, horse: ANIMALS[0],
   hush: on => sounds.hush(on), place: placeHorse, gait: i => { if (PLAYER.animal !== ANIMALS[0]) setControl(ANIMALS[0]); if (dog.active) dog.control(false); setGait(i, false, true); }, open: id => book.receive(id) }) : null;
 window.oldMare = oldMare; window.dawnTales = dawnTales;
+// The opening and the missions (opening.js, missions.js).
+const sceneGait = i => { if (PLAYER.animal !== ANIMALS[0]) setControl(ANIMALS[0]); if (dog.active) dog.control(false); setGait(i, false, true); };
+const spare = (...args) => makeAnimal(ANIMALS[0], ...args, true);
+const show = region ? openingShow({ film, ground: region.height, region, scene, horse: ANIMALS[0], dog, daylight, create: spare, pose: poseHerd, place: placeHorse, gait: sceneGait,
+  sound: playEffect, wake: initAudio, heard: () => soundOn, music: on => sounds.hush(on) }) : null;
+const quests = region ? missions({ scene, camera, canvas, film, minimap, sound: playEffect, horse: ANIMALS[0], dog, daylight, create: spare, pose: poseHerd, place: placeHorse, gait: sceneGait }) : null;
+window.show = show; window.quests = quests;
+const playShow = then => { if (show.busy || film.scene || quests?.busy) return; setMenu(false); book.close(); introStop(); show.play({ jump: manualJump, then }); };
+document.getElementById('watchOpening').onclick = () => playShow();
+// A new player gets the title, the opening, then a ringing phone. Test browsers go straight in unless the address asks (?opening).
+function beginStory() {
+  if (!region) return;
+  const asked = new URLSearchParams(location.search).has('opening');
+  if (navigator.webdriver && !asked) return;
+  if (story2.opened && !asked) return quests.start();
+  show.door(() => playShow(() => {
+    if (story2.mare.where === 'hollow' && !story2.ending) { placeHorse(8, 6, Math.PI / 2); dog.jump?.(5, 9, 1.2); daylight.set(.315); }
+    quests.start(); save(ANIMALS[0].state);
+  }));
+}
 // Battery: with the horse standing and nobody touching anything, draw 30 frames a second after 8 s and 15 after a
 // minute (laptops on battery, a tab left open beside notes). Any key, click, touch or wheel is full rate at once.
 let lastInput = performance.now(), lastDraw = 0;
@@ -10553,7 +10578,7 @@ function frame(now) { const A = PLAYER.animal;
   // far shadows on a long horse: widen the shadow area to cover the whole body, not just the 3.6 m around the head
   // CX = Center X, CZ = Center Z, SX = Shadow X, SZ = Shadow Z, XZ = horse head position in XZ coords world
   daylight.update(gamePaused ? 0 : rdt);   // pause stops the clock too
-  minimap.update(rdt, dog.active ? dog.state : A.state);
+  if (!show?.busy) minimap.update(rdt, dog.active ? dog.state : A.state);
   sounds.update(rdt, soundOn && !gamePaused, daylight.night, Math.abs(A.state.v), !A.state.gait && Math.abs(A.state.v) < 0.1, region?.waterSound(hx,hz));
   if (dt > 0) sounds.breathe(dt, soundOn && !dog.active, A.state.crash || A.state.flight ? 0 : Math.abs(A.state.v), frac(A.state.phase - A.G.off[1]));
   let cx = sx, cz = sz, half = daylight.reach;
@@ -10571,14 +10596,14 @@ function frame(now) { const A = PLAYER.animal;
   const filmed=REC.pos<0 && !exchange && !studying && film?.shoot(camera,rdt);   // a scene has the camera for this frame (cinema.js)
   updateLandscape(camera,grassQ.density);
   updateField(camera,hx,hz,grassQ.density,sun.castShadow,A.state.time,controls.target,exchange || studying || filmed,filmed);
-  if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on){activeField.herd?.update(A,dt,daylight.t);oldMare?.update(ANIMALS[0],dt,daylight.t);dawnTales?.update(dt);besideHer();}
+  if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on){activeField.herd?.update(A,dt,daylight.t);if(show?.busy)show.update(dt);else{oldMare?.update(ANIMALS[0],dt,daylight.t);dawnTales?.update(dt);quests?.update(dt);}besideHer();}
   if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on && !dog.following())rideLanes?.(A.state,dt);
-  book?.update(A.state,daylight.t,!exchange && !studying && REC.pos<0 && !BENCH.on);
+  if (!show?.busy) book?.update(A.state,daylight.t,!exchange && !studying && REC.pos<0 && !BENCH.on);
   if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on){ tickBolt(A,dt); miller?.update(A,dt,daylight.t); pipEgg?.update(A,dt,daylight.t,true); }
   hoofTurf.update(dt, daylight.now, REC.pos < 0 && !studying && !exchange);
   updateGrass(hx, hz);
   grassU.uTime.value = A.state.time; grassU.uCenter.value.set(hx, hz);
-  if(now-lastSave>2500 && REC.pos<0 && !BENCH.on) {
+  if(now-lastSave>2500 && REC.pos<0 && !BENCH.on && !show?.busy) {
     save(ANIMALS[0].state);lastSave=now;
   }
   const kmh = Math.round((dog.active ? dog.state.v : A.state.v) * 3.6);
@@ -10635,7 +10660,7 @@ setTimeout(() => {
     window.horse.INTRO = INTRO; window.introAudio = initAudio;
     window.horse.wrecks = wrecks; window.horse.vetBills = vetBills; window.horse.barnBills = barnBills;
     // a moment for taps made while the build had the page busy to arrive, then start
-    setTimeout(() => { introStart(PLAYER.animal); document.getElementById('loader').classList.add('done');
+    setTimeout(() => { if (story2.opened) introStart(PLAYER.animal); beginStory(); document.getElementById('loader').classList.add('done');
       window.introLate = () => { if (INTRO.gait < 0 && INTRO.orbit === -1) introStart(PLAYER.animal); };
       last = performance.now(); requestAnimationFrame(frame);
       requestAnimationFrame(() => requestAnimationFrame(() => { window.introDone = performance.now(); })); }, 150);

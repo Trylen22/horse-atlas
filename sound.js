@@ -41,6 +41,15 @@ export function createSounds() {
       chime[i]=Math.min(1,t*600)*Math.exp(-6*t)*(.55*Math.sin(a)+.26*Math.sin(2.65*a)+.11*Math.sin(4.1*a));
     }
     synthMill(actx, buf);
+    // The farm phone: two bells a third apart under a fast clapper, two rings to a call. And the receiver coming up.
+    const ringer=buf.phone=actx.createBuffer(1,actx.sampleRate*2.4,actx.sampleRate),ph1=ringer.getChannelData(0);
+    for(let i=0;i<ph1.length;i++) {
+      const t=i/actx.sampleRate,u=t<.75?t:t-1.05,on=u>=0 && u<.75?1:0,off=u>=.75?Math.exp(-(u-.75)*5):on,hit=(u*22)%1;
+      if(u<0){ph1[i]=ph1[i-1]*.0+Math.exp(-(t-.75)*5)*.16*Math.sin(2*Math.PI*1180*t);continue;}
+      ph1[i]=off*(on?.45+.55*Math.exp(-hit*3.2):1)*(.17*Math.sin(2*Math.PI*1180*t)+.15*Math.sin(2*Math.PI*1465*t)+.05*Math.sin(2*Math.PI*3120*t));
+    }
+    const lift=buf.phone_up=actx.createBuffer(1,actx.sampleRate*.2,actx.sampleRate),li=lift.getChannelData(0);
+    for(let i=0;i<li.length;i++){const t=i/actx.sampleRate;li[i]=(Math.exp(-t*90)+.7*(t>.09?Math.exp(-(t-.09)*70):0))*(Math.random()-.5);}
     // A pickup coming up a track and stopping: a slow diesel idle, close to nothing at first.
     const motor=buf.engine=actx.createBuffer(1,actx.sampleRate*9.5,actx.sampleRate),mo=motor.getChannelData(0);
     let low=0,ph=0;
