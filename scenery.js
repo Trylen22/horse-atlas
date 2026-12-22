@@ -239,6 +239,8 @@ export function scenery(scene,random) {
       if(y>202 || Math.abs(ground(x+2,z)-y)>1.8 || Math.abs(ground(x,z+2)-y)>1.8)continue;
       if(noise(x,z,48)<.56 && y<70 && bank(x,z)>3)continue;
       if(laneDistance(x,z)<11)continue;
+      // Its edge has to clear the path, not just its middle: a big one used to lie half across. (The two draws keep the rest of the cell as it was.)
+      if(trailDistance(x,z)<2.4+1.4*s){r();r();continue;}
       const rock=stone.part('rock',x,y,z,s*1.4,s*.85,s,0x787867,r(),r()*6);
       if(s>.42 && y>-1.4)rockContact(group,rock);
     }

@@ -177,20 +177,81 @@ function tail(c) {
 
 // ── 6. The ruins before the storm is on top of you ──
 function storm(c) {
-  const {s}=c,way=road(trails[3].filter(([,z])=>z<-1960 && z>-2325).map(([x,z])=>[x-(z<-2222 && z>-2274?4.5:0)+(z<-2160 && z>-2184?2.5:0)-(z<-2186 && z>-2210?2.5:0),z]));   // round the boulders
-  let clock=true,rain=null,bolts=[],next=0,hits=0,t=0,done=false,flash=null,drops=0,shake=0;const N=1100,LIFE=1.95;
+  const {s}=c,way=road(trails[3].filter(([,z])=>z<-1960 && z>-2325));
+  let clock=true,rain=null,bolts=[],next=0,far=4,hits=0,t=0,done=false,flash=null,pines=[],later=[];const N=1100,LIFE=2.05,calm=matchMedia('(prefers-reduced-motion: reduce)');
   function strike(x,z) {
     const y=ground(x,z),disc=new T.Mesh(new T.CircleGeometry(3,40).rotateX(-PI/2),glow(0xbfe6ff,.0)),rim=new T.Mesh(new T.RingGeometry(2.7,3,48).rotateX(-PI/2),glow(0xe8f7ff,.95));
     const g=new T.Group();g.add(disc,rim);g.position.set(x,y+.22,z);
     const e=.8;g.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(ground(x-e,z)-ground(x+e,z),2*e,ground(x,z-e)-ground(x,z+e)).normalize());
-    c.scene.add(g);bolts.push({x,z,y,t:0,g,disc,rim,fork:null});
+    c.scene.add(g);bolts.push({x,z,y,t:0,life:LIFE,power:1,g,disc,rim,fork:null});
+  }
+  // A bolt nobody has to dodge: on a pine by the trail, or away over the ridge.
+  const away=(x,z,power,y=ground(x,z))=>{const b={x,z,y,t:0,life:0,power,g:null,fork:null};bolts.push(b);return b;};
+
+  // Lightning breaks its way down: each stretch is split and knocked sideways, seven times over. Side branches leave it
+  // downward and give out in the air.
+  function crooked(a,b,knock) {
+    let line=[a,b];
+    for(let k=0;k<7;k++,knock*=.6) {
+      const next=[line[0]];
+      for(let i=1;i<line.length;i++)next.push(line[i-1].clone().lerp(line[i],.4+.2*random()).add(new T.Vector3((random()-.5)*knock,(random()-.5)*knock*.3,(random()-.5)*knock)),line[i]);
+      line=next;
+    }
+    return line;
+  }
+  function ribbon(line,r0,r1,pos,ix) {                        // four-sided, thinning toward its end
+    const o=pos.length/3;
+    line.forEach((p,i)=>{const r=r0+(r1-r0)*i/(line.length-1);for(let q=0;q<4;q++)pos.push(p.x+r*cos(q*PI/2),p.y,p.z+r*sin(q*PI/2));});
+    for(let i=1;i<line.length;i++)for(let q=0;q<4;q++){const a=o+4*(i-1)+q,b=o+4*(i-1)+(q+1)%4;ix.push(a,b,a+4,b,b+4,a+4);}
   }
   function fork(b) {
-    const pts=[];let x=b.x+14*(random()-.5),z=b.z+14*(random()-.5);
-    for(let i=0;i<=11;i++){const k=i/11;pts.push(new T.Vector3(x+(b.x-x)*k+(i&&i<11?5*(random()-.5):0),b.y+90*(1-k),z+(b.z-z)*k+(i&&i<11?5*(random()-.5):0)));}
-    const m=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts,false,'catmullrom',.02),44,.24,5),glow(0xf2fbff,1));m.frustumCulled=false;c.scene.add(m);return m;
+    const big=b.power<1?3.4:1,high=95*big,g=new T.Group();
+    const from=new T.Vector3(b.x+34*big*(random()-.5),b.y+high,b.z+34*big*(random()-.5)),line=crooked(from,new T.Vector3(b.x,b.y,b.z),17*big),twigs=[];
+    for(let n=0;n<5;n++) {
+      const i=12+Math.floor(random()*(line.length*.68)),p=line[i],a=random()*6.3,l=high*(.14+.2*random());
+      twigs.push(crooked(p,new T.Vector3(p.x+cos(a)*l*.8,p.y-l*.75,p.z+sin(a)*l*.8),7*big));
+    }
+    for(const [r,color,o] of [[.032,0xffffff,1],[.075,0xc4dcff,.3],[.2,0x8fb8ff,.1]]) {
+      const pos=[],ix=[];ribbon(line,r*big*1.25,r*big,pos,ix);for(const w of twigs)ribbon(w,r*big*.6,r*big*.12,pos,ix);
+      const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setIndex(ix);
+      const m=new T.Mesh(geo,glow(color,o));m.material.userData.full=o;m.material.blending=T.AdditiveBlending;m.frustumCulled=false;g.add(m);
+    }
+    c.scene.add(g);return g;
   }
-  return {id:'storm',view:1.35,n:6,name:'Thunder',sub:'Reach the Lookout Ruins. Lightning marks the ground before it hits.',at:[-934,-1956,14],facing:2.0,
+  // How bright it is a moment after: the stroke, and a second one down the same path. Once and softly if less motion is asked for.
+  const stroke=u=>u<0?0:calm.matches?.35*Math.exp(-u*5):Math.exp(-u*15)+(u>.13?.75*Math.exp(-(u-.13)*7):0);
+
+  // ── two dead pines by the trail. As he comes up to one it is hit, and comes down across his way ──
+  function pine(m) {
+    const [x,z]=way.at(m),[u,v]=way.at(m+2),n=hypot(u-x,v-z)||1,dx=(u-x)/n,dz=(v-z)/n,side=random()<.5?-1:1,L=9.5;
+    const px=-dz*side,pz=dx*side,bx=x-px*3.9,bz=z-pz*3.9,g=new T.Group(),trunk=new T.Group();
+    g.position.set(bx,ground(bx,bz)-.1,bz);g.rotation.y=atan2(-pz,px);g.add(trunk);                    // +x of the group points across the trail
+    const wood=builder(trunk);
+    for(let i=0;i<6;i++)wood.part('pole',0,.8+i*1.55,0,.3-.034*i,1.6,.3-.034*i,i%2?0x5d4a3a:0x665243);
+    for(let i=0;i<13;i++){const a=i*2.4,h=2.4+i*.55,l=.95-.045*i;wood.part('pole',cos(a)*l*.45,h+.1,sin(a)*l*.45,.045,l,.045,0x57463a,-cos(a)*1.25,0,sin(a)*1.25);}
+    wood.finish(true);
+    const fire=new T.Group();fire.visible=false;for(let i=0;i<4;i++){const f=new T.Mesh(new T.ConeGeometry(.17-.02*i,.75-.1*i,6).translate(0,.3,0),glow([0xff6a1c,0xffa02e,0xffd23c,0xfff0a0][i],.85));f.position.set((i-1.5)*.16,.1,(i%2-.5)*.2);fire.add(f);}g.add(fire);
+    c.scene.add(g);
+    const tip=ground(bx+px*L*.8,bz+pz*L*.8)-ground(bx,bz);
+    return {m,x,z,dx,dz,g,trunk,fire,flat:PI/2-atan2(tip+.12,L*.8),t:-1,angle:0,spin:0,rest:false};
+  }
+  function falling(p,dt) {
+    if(p.t<0) {
+      if(way.along<p.m-max(20,s.v*3.1))return;
+      p.t=0;p.fire.visible=true;const [x,z]=[p.g.position.x,p.g.position.z],b=away(x,z,1,p.g.position.y+9);b.near=true;c.sound('crack',.8,.7);
+    }
+    p.t+=dt;p.fire.children.forEach((f,i)=>f.scale.setScalar(.8+.25*sin(p.t*(13+3*i)+i)));
+    if(p.t<.22)return;
+    if(!p.rest) {
+      p.spin+=(.25+2.6*sin(p.angle))*dt;p.angle+=p.spin*dt;
+      if(p.angle>=p.flat){p.angle=p.flat;if(p.spin>.5)c.sound('thud_a',min(1,p.spin*.5),.75);p.spin*=-.2;if(abs(p.spin)<.12)p.rest=true;}
+      p.trunk.rotation.z=-p.angle;
+    }
+    // He takes it himself at a trot or better, like a hurdle.
+    const ahead=(p.x-s.x)*p.dx+(p.z-s.z)*p.dz,straight=cos(s.yaw)*p.dx-sin(s.yaw)*p.dz;
+    if(!p.over && ahead<s.v*.42+.25 && ahead>.4 && straight>.7 && s.v>2.3 && abs((p.x-s.x)*p.dz-(p.z-s.z)*p.dx)<5.5){p.over=true;c.jump();}
+  }
+  return {id:'storm',view:1.35,n:6,name:'Thunder',sub:'Reach the Lookout Ruins. The ground lights up where lightning is about to hit. Go round it.',at:[-934,-1956,14],facing:2.0,
     lead:'Lily saw wild horses from the Lookout Ruins, up past the pines. Take the trail north from Dale’s whiteboard, and stop where it starts to climb.',
     talk:{who:'dale',name:'Dale, on the phone',lines:[
       'It’s Dale. Walt’s granddaughter, Lily, went up to the old ruins last month with his binoculars. She saw six horses down behind the falls.',
@@ -199,7 +260,8 @@ function storm(c) {
       {ask:[['Can’t it wait?','She’s an old horse and it’s December. I wouldn’t.'],['How bad?','I’ve got the crew sitting in the truck with the windows up.']]},
       'There’s a roof on one end. Get under it, and don’t stop beneath anything tall.']},
     begin(){
-      if(!rain)clock=c.daylight.playing;c.daylight.playing=false;c.daylight.set(.768);hits=0;t=0;next=2.4;done=false;way.reset();c.rain(1);
+      if(!rain)clock=c.daylight.playing;c.daylight.playing=false;c.daylight.set(.768);hits=0;t=0;next=3;far=1.2;done=false;way.reset();c.rain(1);
+      for(const p of pines)free(p.g);pines=[.36,.7].map(k=>pine(way.length*k));later=[];
       if(!rain) {
         const g=new T.BufferGeometry(),p=new Float32Array(N*6);g.setAttribute('position',new T.BufferAttribute(p,3).setUsage(T.DynamicDrawUsage));
         rain=new T.LineSegments(g,new T.LineBasicMaterial({color:0xb9cede,transparent:true,opacity:.42,depthWrite:false,fog:false}));rain.frustumCulled=false;
@@ -215,31 +277,48 @@ function storm(c) {
         p.setXYZ(2*i,x,y,z);p.setXYZ(2*i+1,x+.13,y+.85,z+.05);
       }
       p.needsUpdate=true;
+      let light=0;
       for(const b of bolts) {
-        b.t+=dt;const k=min(1,b.t/LIFE);
-        b.disc.material.opacity=.42*k*k;b.rim.scale.setScalar(1.9-.9*k);
+        b.t+=dt;const k=b.life?min(1,b.t/b.life):1,u=b.t-b.life;
+        if(b.g){b.disc.material.opacity=.42*k*k;b.rim.scale.setScalar(1.9-.9*k);}
+        const d=hypot(b.x-s.x,b.z-s.z);
         if(k>=1 && !b.fork) {
-          b.fork=fork(b);b.rim.visible=false;b.disc.material.opacity=.7;flash.animate([{opacity:.62},{opacity:0}],{duration:460,easing:'ease-out'});
-          c.sound('thunder',max(.35,1-hypot(b.x-s.x,b.z-s.z)/110),.85+.3*random());
-          if(!done && hypot(b.x-s.x,b.z-s.z)<3 && !s.crash){hits++;c.sound('whinny',.8,1.2);c.spook();c.card(`${hits} of 4`,'Too close','He’s still running. Keep off the marked ground.',1.6);}
+          b.fork=fork(b);
+          if(b.g)b.rim.visible=false;
+          if(b.power===1 && d<60 && !calm.matches)flash.animate([{opacity:.3},{opacity:0}],{duration:380,easing:'ease-out'});
+          later.push({in:d/343,vol:b.power<1?.34:max(.4,1-d/110),rate:b.power<1?.55+.15*random():.85+.3*random()});       // the sound comes after the light
+          if(b.g && !done && d<2.6 && !s.crash){hits++;c.sound('whinny',.8,1.2);c.spook();c.card(`${hits} of 5`,'Too close','He’s still running. Go round the lit ground.',1.6);}
         }
-        if(b.fork){b.fork.material.opacity=max(0,1-(b.t-LIFE)*3.6);b.disc.material.opacity=max(0,.7-(b.t-LIFE)*.9);}
+        if(b.fork) {
+          const l=stroke(u);light+=l*(b.power<1?.42:max(.45,1-d/160));
+          for(const m of b.fork.children)m.material.opacity=m.material.userData.full*min(1,l*1.5);
+          b.fork.visible=l>.02;if(b.g)b.disc.material.opacity=max(0,.7-u*.9);
+        }
       }
-      bolts=bolts.filter(b=>{if(b.t<LIFE+1)return true;free(b.g);free(b.fork);return false;});
+      bolts=bolts.filter(b=>{if(b.t<b.life+1)return true;free(b.g);free(b.fork);return false;});
+      c.daylight.flash(light<.012?0:round(min(1.15,light)*60)/60);
+      later=later.filter(q=>{if((q.in-=dt)>0)return true;c.sound('thunder',q.vol,q.rate);return false;});
+      for(const p of pines)falling(p,dt);
+      if((far-=dt)<0){                                         // over the ridge, in front of him where it can be seen
+        far=4+5*random();const a=s.yaw+(random()-.5)*1.1,d=420+380*random();away(s.x+cos(a)*d,s.z-sin(a)*d,.5,ground(s.x,s.z)+30);
+      }
       if(done)return;
       t+=dt;way.track(s);
       if((next-=dt)<0 && way.along<way.length-40) {
-        next=2.5+random()*1.5;
-        const [x,z]=way.at(way.along+max(7,s.v*LIFE)+(random()-.4)*7);strike(x+(random()-.5)*4,z+(random()-.5)*4);
-        if(random()<.5){const a=random()*6.3;strike(x+16*cos(a),z+16*sin(a));}
+        const up=way.along/way.length;next=3.1-1.1*up+random()*1.1;         // closer together the higher he gets
+        const m=way.along+max(8,s.v*LIFE)+(random()-.4)*6;
+        if(!pines.some(p=>p.t<2.5 && p.m>way.along-4 && abs(p.m-m)<13)) {   // one thing at a time
+          const [x,z]=way.at(m);strike(x+(random()-.5)*4,z+(random()-.5)*4);
+          if(random()<.4+.3*up){const a=random()*6.3;strike(x+16*cos(a),z+16*sin(a));}
+        }
       }
       const [x,z]=way.at(way.along+38);
-      c.aim(this.name,'Ride for the ruins. Get off the rings before they close.',null);c.point([x,z,0,3]);c.clock(t);
-      if(hits>=4){done=true;return {fail:'He’s had enough. Find your nerve and go again.',wait:1.6};}
+      c.aim(this.name,'Ride for the ruins. Go round the lit ground before the ring closes.',null);c.point([x,z,0,3]);c.clock(t);
+      if(hits>=5){done=true;return {fail:'He’s had enough. Find your nerve and go again.',wait:1.6};}
       if(way.along>way.length-9 || hypot(s.x+1040,s.z+2350)<30){done=true;return 'win';}
     },
-    get rings(){return bolts;},get way(){return way;},get time(){return t;},
-    stop(){c.daylight.playing=clock;c.rain(0);c.clock(null);for(const b of bolts){free(b.g);free(b.fork);}bolts=[];free(rain);rain=null;flash?.remove();flash=null;},
+    get rings(){return bolts.filter(b=>b.g);},get pines(){return pines;},get way(){return way;},get time(){return t;},
+    stop(){c.daylight.flash(0);c.daylight.playing=clock;c.rain(0);c.clock(null);for(const b of bolts){free(b.g);free(b.fork);}bolts=[];for(const p of pines)free(p.g);pines=[];later=[];free(rain);rain=null;flash?.remove();flash=null;},
     after(){c.daylight.set(.29);},
     win:()=>`Up in ${round(t)} seconds. You sat out the storm under the wall. In the morning you could see six horses behind the falls, and one of them is Juniper.`};
 }

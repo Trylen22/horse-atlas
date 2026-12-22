@@ -117,7 +117,7 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
   const P = {   // linear colours
     hemiDay: new T.Color(0xc4d8f0), hemiDusk: col(.62,.62,.86), hemiBlue: col(.50,.60,1), hemiNight: new T.Color(0x93a7d6),
     soilDay: new T.Color(0x5d7038), soilNight: new T.Color(0x2b3a4a),
-    moonLight: col(.62,.76,1), afterglow: col(1,.68,.62),
+    bolt: col(.80,.90,1.25), moonLight: col(.62,.76,1), afterglow: col(1,.68,.62),
     ember: col(1.25,.42,.09), rose: col(.62,.26,.30), moonFace: col(1,.96,.86),
     blueZenith: col(.035,.075,.21), blueHorizon: col(.13,.17,.30),
     deepZenith: col(.016,.028,.075), deepHorizon: col(.040,.058,.115),
@@ -142,7 +142,8 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
   };
   const hooks = [];
   const view = document.getElementById('view');
-  const state = { t: MORNING, playing: true, speed: 1, reach: 3.6, elevation: 0, night: 0, moonlit: false };
+  const state = { t: MORNING, playing: true, speed: 1, reach: 3.6, elevation: 0, night: 0, moonlit: false, bolt: 0 };
+  state.flash = v => { if (v === state.bolt) return; state.bolt = v; apply(); };
   let minute = -1, touched = false, hold = 0;
 
   // Direct sunlight after its path through the air: warmer and weaker toward the horizon. The true
@@ -248,7 +249,10 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
     hemi.groundColor.copy(P.soilNight).lerp(P.soilDay,day);
     const afterglow = ramp(-16,-5,el)*ramp(9,0,el);   // the sky still lights the ground for a while
     hemi.intensity = (lerp(.74,1.25,day)+(1+.55*blue)*afterglow+.2*golden*day)*(1+.95*cover*lerp(.75,1,day));
-    scene.environmentIntensity = .7*lerp(.22,1,day);
+    // Lightning (quests.js) lights the whole valley from above for an instant: ground, trees, clouds and haze.
+    const bolt = state.bolt;
+    if (bolt) { hemi.color.lerp(P.bolt,Math.min(.85,bolt)); hemi.intensity += 4.2*bolt; }
+    scene.environmentIntensity = .7*lerp(.22,1,day)+.5*bolt;
     const dusk = golden*(1-dark);
     grade.x = lerp(.93,.80,dark); grade.y = lerp(.95,.98,dark); grade.z = lerp(1.35,1.62,dark);
     grade.w = .16*dusk*ramp(12,-2,el)+.60*dark;
@@ -258,6 +262,7 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
     horizon(sx*c-sz*s, sx*s+sz*c, a3);       // beside the sun, clear of its glare
     horizon(-sx, -sz, b3);
     fog.setRGB(lerp(b3[0],a3[0],.4),lerp(b3[1],a3[1],.4),lerp(b3[2],a3[2],.4));
+    if (bolt) fog.lerp(P.bolt,.32*Math.min(1,bolt));
     model.display(a3,c3); now.sunward.setRGB(c3[0],c3[1],c3[2]);
     model.display(b3,c3); now.horizonFar.setRGB(c3[0],c3[1],c3[2]);
     now.horizonSun.copy(now.sunward).lerp(now.horizonFar,.7*golden);   // for mist seen from every side
@@ -281,6 +286,7 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
     tmp.copy(hemi.color).multiplyScalar(hemi.intensity*lerp(.3,1,day));
     add(add(now.cloudLit.copy(tmp2).multiplyScalar(.3*high),tmp,.5),P.moonLight,.22*moonPower);
     add(now.cloudShade.copy(tmp2).multiplyScalar(.07*high),tmp,.95);
+    if (bolt) { add(now.cloudLit,P.bolt,1.5*bolt); add(now.cloudShade,P.bolt,.7*bolt); }
     now.cloudGlow.copy(tmp2).multiplyScalar(.2*high*(.4+.6*golden));
 
     now.lamps = ramp(2,-4.5,el);
