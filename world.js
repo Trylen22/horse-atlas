@@ -128,6 +128,7 @@ export function tickRails(A,dt) {
 // Space commits to the full arc, even while guidance is braking.
 export function manualJump(A) {
   const s=A.state;
+  if(s.v<0)s.v=0;
   startJump(A,jumpPlan(s,s.gait>=2 && s.v>=2.3 && hurdleAhead(s)<=4),region?.height);
 }
 
@@ -143,6 +144,19 @@ function hurdleAhead(s) {
       nearest=Math.min(nearest,distance);
   }
   return nearest;
+}
+
+// Is there room for his quarters behind him? Backing up he stops short of a rail, a trunk, deep water or a drop.
+export function clearBehind(s, blocked) {
+  const dx=-Math.cos(s.yaw), dz=Math.sin(s.yaw), here=s.supY??region?.height(s.x,s.z);
+  const barriers=region ? region.nearby(s.x,s.z,6,walls.slice()).filter(b=>blocks(b,here,s.x,s.z)) : walls;
+  for (const w of barriers) { const d=hit(w,s.x,s.z,dx,dz,.45); if (d>0 && d<1.75) return false; }
+  if (!region) return true;
+  for (const d of [.9,1.7]) {
+    const x=s.x+dx*d, z=s.z+dz*d;
+    if (!region.walkable(x,z) || blocked?.(x,z) || here-region.height(x,z)>.75*d) return false;
+  }
+  return true;
 }
 
 // assist: steer and brake around rails and walls. The caller turns it off

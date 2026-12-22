@@ -218,7 +218,7 @@
   "./canine/materials.js": "./canine/materials.js?v=20261213a",
   "./canine/tissue.js": "./canine/tissue.js?v=20261213a",
   "./specimen.js": "./specimen.js?v=20261213c",
-  "./world.js": "./world.js?v=20261221x1",
+  "./world.js": "./world.js?v=20261222f",
   "./xray.js": "./xray.js?v=20261214d",
   "./course.js": "./course.js?v=20261214k3",
   "./parkour.js": "./parkour.js?v=20261214k2",
@@ -324,6 +324,7 @@ document.addEventListener('pointerdown', e => {
     <summary>Controls</summary>
     <dl class="keys forKeys">
       <dt><kbd>W</kbd> <kbd>S</kbd></dt><dd>faster, slower (or the up and down arrows)</dd>
+      <dt>hold <kbd>S</kbd></dt><dd>back up, once he is standing (or hold the down arrow)</dd>
       <dt><kbd>1</kbd> to <kbd>5</kbd></dt><dd>stand, walk, trot, canter, gallop</dd>
       <dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>turn (or the left and right arrows)</dd>
       <dt><kbd>Space</kbd></dt><dd>jump; at a trot or faster he takes a hurdle by himself</dd>
@@ -342,6 +343,7 @@ document.addEventListener('pointerdown', e => {
     </dl>
     <dl class="keys forTouch">
       <dt>Gait bar</dt><dd>how fast he goes, from stand to gallop</dd>
+      <dt>Hold Stand</dt><dd>he backs up</dd>
       <dt>Arrows</dt><dd>hold to turn</dd>
       <dt>Hurdles</dt><dd>he takes them by himself at a trot or faster; Jump is under Moves</dd>
       <dt>Drag, pinch</dt><dd>look around, move closer or back</dd>
@@ -665,7 +667,7 @@ import { story2 } from "./story.js";
 import { gus } from "./gus.js";
 import { pip } from "./pip.js";
 import {rides} from "./rides.js";
-import { dislodge, tickRails, obstacles, buildField, receiveShade, pivotRoom, guide, manualJump, resume, save, home, region, FARM } from './world.js';
+import { dislodge, tickRails, obstacles, buildField, receiveShade, pivotRoom, guide, clearBehind, manualJump, resume, save, home, region, FARM } from './world.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { terrain } from './terrain.js';
@@ -2083,7 +2085,7 @@ function updateLegStates(A, dt, moving) {
         const sExp = (p - A.G.duty) / (1 - A.G.duty);
         if (sExp < 0.4 && (moving || far > 0.045)) {
           if (A.state.v > 2.5 && !A.wrap && !A.long.n) hoofGround(L.gNow, A, true);   // turf.js: he digs in and throws dirt
-          L.stance = false; L.sw = sExp; L.p0.copy(L.gNow); L.stepScale = A.state.v > 0.3 ? 1 : clamp(far / 0.3, 0.2 + 0.5 * A.state.spook, 1);
+          L.stance = false; L.sw = sExp; L.p0.copy(L.gNow); L.stepScale = Math.abs(A.state.v) > 0.3 ? 1 : clamp(far / 0.3, 0.2 + 0.5 * A.state.spook, 1);
         }
       }
     } else {
@@ -9018,8 +9020,9 @@ function updateAnimal(A, dt) {
   sceneTick(A);     // 1.8.0-Long test scene: Stop at the picked moment
   updateRear(A, dt);
   const cornerCmd = CORNER.H ? cornerUpdate(A, dt) : null;   // 1.7.10-Long: cornered by his own body (wall-following)
-  const target = (A.state.rear >= 0 || A.state.pendingRear) ? 0 : CORNER.R ? -BACKV : CORNER.H ? CORNER.H.v : Math.min(A.type.gaits[A.state.gait].v * (region ? region.pace(A.state) : 1), CORNER.fenceV ?? 99, CORNER.hump && CORNER.slow ? A.type.gaits[1].v : 99), v0 = A.state.v;   // hump: walk while his body crosses itself
-  const acc = (target > A.state.v ? (A.state.gait >= 3 && !A.cart.on ? 2.5 : 1.3) + A.state.v * 0.4 : 2.4 + A.state.v * 0.55) * (slowing(A) ? 2.3 : 1);
+  const back = A === PLAYER.animal && reinBack(A);
+  const target = (A.state.rear >= 0 || A.state.pendingRear) ? 0 : back ? -BACK_UP * (region?.wet(A.state.x, A.state.z) ? 0.6 : 1) : CORNER.R ? -BACKV : CORNER.H ? CORNER.H.v : Math.min(A.type.gaits[A.state.gait].v * (region ? region.pace(A.state) : 1), CORNER.fenceV ?? 99, CORNER.hump && CORNER.slow ? A.type.gaits[1].v : 99), v0 = A.state.v;   // hump: walk while his body crosses itself
+  const acc = A.state.v < 0 && target > A.state.v ? 3 : (target > A.state.v ? (A.state.gait >= 3 && !A.cart.on ? 2.5 : 1.3) + A.state.v * 0.4 : 2.4 + A.state.v * 0.55) * (slowing(A) ? 2.3 : 1);
   const e2v = A.pm.on && !A.long.n ? sstep(0.31, 0.4, A.pm.shrink) : 0, vCap = PM_CRAWL_V + 12 * (1 - e2v) * (1 - e2v);   // (user: 40 km/h on stubs is impossible) slower as the last pair shortens
   const tgtC = e2v > 0 ? Math.sign(target) * Math.min(Math.abs(target), vCap) : target;   // P6: legless = a slow wiggle
   A.state.v = A.state.v < tgtC ? Math.min(tgtC, A.state.v + acc * dt) : Math.max(tgtC, A.state.v - acc * dt);
@@ -9050,6 +9053,7 @@ function updateAnimal(A, dt) {
     if (A.state.turnTo !== null && !A.state.turnWait && A.state.gait === 0) { if (A.state.turnResume < 0) A.state.turnResume = 0; setGait(1); }
     const cap = Math.max(0, A.state.v) / CART_R; cmd = clamp(cmd, -cap, cap);
   }
+  if (A.state.v < -0.1) cmd *= 0.5;   // backing up he swings his quarters round, he doesn't spin
   cmd = guide(A, cmd, stopDist, vForDist, !exchange, assisted(A));
   A.state.omegaF = damp(A.state.omegaF, cmd, A.state.spookT >= 0 ? 9 : A.state.turnTo === null && !A.cart.on ? 7 : 3.5, dt);   // held reins bite at once; planned 90s ease in
   if (A.state.steerSpot && ((CORNER.touch && CORNER.touch.k < 1) || CORNER.elbowK < 1)) A.state.omegaF = Math.sign(A.state.omegaF) === Math.sign(cmd) ? Math.min(Math.abs(A.state.omegaF), Math.abs(cmd)) * Math.sign(cmd) : A.state.omegaF;   // 1.7.12-Long: easing in against a body: no run-on
@@ -9116,7 +9120,7 @@ function updateAnimal(A, dt) {
   A.state.skid = damp(A.state.skid, slowing(A) && A.state.v > 0.4 ? 1 : 0, slowing(A) ? 9 : target > A.state.v + 0.5 || A.state.skidEnd ? 16 : 4, dt);
   if (A.state.skidEnd && (A.state.skid < 0.05 || slowing(A))) A.state.skidEnd = false;   // slide called off by a faster gait: let go quickly so he can stride out
   A.state.spook = damp(A.state.spook, A.state.spookT >= 0 ? 1 : 0, A.state.spookT >= 0 ? 12 : 3, dt);
-  A.state.act = sstep(0.1, 1.0, A.state.v);
+  A.state.act = sstep(0.1, 1.0, A.state.v < 0 ? -1.4 * A.state.v : A.state.v);   // backing up he steps in full, slowly
   A.state.wind = damp(A.state.wind, clamp(A.state.v / 11, 0, 1), 3, dt);
   // wind as a direction, in the horse's frame (x forward, z to his right... as the bones see it): air from running plus a slow, gusty breeze
   { const W = A.state.windV || (A.state.windV = { bx: 0, bz: 0, x: 0, z: 0 }), t = A.state.time;
@@ -9125,9 +9129,10 @@ function updateAnimal(A, dt) {
     const c = Math.cos(A.state.yaw), s = Math.sin(A.state.yaw);
     W.x = -A.state.v + (W.bx * c - W.bz * s); W.z = W.bx * s + W.bz * c;   // air speed past him: forward motion blows backward (-x)
   }
-  sampleGait(A, lerp(A.state.v, Math.max(A.state.v, A.state.skidV), A.state.skid));   // in a skid: hold the gait he was in (not run down through canter / trot / walk)
+  if (A.state.v < -0.02) { sampleGait(A, -A.state.v); A.G.off[0] = A.G.off[3] = 0; A.G.off[1] = A.G.off[2] = 0.5; }   // a horse backs up in diagonal pairs
+  else sampleGait(A, lerp(A.state.v, Math.max(A.state.v, A.state.skidV), A.state.skid));   // in a skid: hold the gait he was in (not run down through canter / trot / walk)
   A.G.duty = lerp(A.G.duty, 0.5, (1 - A.state.act) * clamp(A.state.boost - 1, 0, 1));   // turning on the spot: hooves spend less time down so they keep up
-  const moving = target > 0 || A.state.v > 0.03 || A.state.turnTo !== null || Math.abs(A.state.bend) > 0.01;
+  const moving = target !== 0 || Math.abs(A.state.v) > 0.03 || A.state.turnTo !== null || Math.abs(A.state.bend) > 0.01;
   if (!A.state.idle) A.state.phase = frac(A.state.phase + dt * A.state.boost * (1 - 0.85 * A.state.skid) / A.G.T);   // skid: hooves braced, the stride clock nearly stops
   if (A.state.flight) {
     const f = A.state.flight;
@@ -9312,6 +9317,15 @@ function setGait(i, user, noSlide) { const A = PLAYER.animal;
 }
 var SLIDE_END = 19 / 3.6;   // m/s: Dev > Gait "Slide ends at" (5-30 km/h)
 var SLIDE_AT = 35 / 3.6;   // m/s: Dev > Gait "Stop: slide from" (20-35 km/h)
+// Back up: S or the down arrow held once he stands, or Stand held on a touch screen. `at` is when it may start, so the
+// press that stops him doesn't also send him backward.
+const BACK_UP = 0.95, BACK = { key: null, at: 0 };   // m/s
+function backUp(from, wait) { BACK.key = from; BACK.at = performance.now() + wait; }
+function reinBack(A) {
+  const s = A.state;
+  return !!BACK.key && performance.now() >= BACK.at && s.gait === 0 && s.v < 0.3 && !slowing(A) && !s.flight && !A.cart.on && !A.long.n && !A.pm.on
+    && !dog?.active && !gusPlayer?.active && !viewEl.matches('.scene,.closeup') && clearBehind(s, activeField.woods?.blocked);
+}
 function slowing(A) { return A.state.turnWait === 'slow' || A.state.sliding !== null; }
 function startSlide(A, toV) {     // shared by the 180 at speed and the sliding stop: scrape + thud once, then skid down to toV
   const fresh = !slowing(A);
@@ -9676,6 +9690,12 @@ function rearUp() { const A = PLAYER.animal;
   A.state.pendingRear = true;
 }
 gaitButtons.forEach(b => b.addEventListener('click', () => { initAudio(); if (gusPlayer?.active) return gusPlayer.setGait(+b.dataset.g); if (dog?.active) { dog.setGait(+b.dataset.g); return; } setGait(+b.dataset.g, true); }));
+{ const b = gaitButtons[0]; let wait = 0;   // Stand: a tap stops him, held he backs up
+  b.addEventListener('pointerdown', () => { clearTimeout(wait); wait = setTimeout(() => { if (dog?.active || gusPlayer?.active) return; initAudio(); setGait(0, true); backUp('Stand', 0); }, 300); });
+  const end = () => { clearTimeout(wait); if (BACK.key === 'Stand') BACK.key = null; };
+  for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, end);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+}
 document.getElementById('slower').addEventListener('click', () => { initAudio(); if (gusPlayer?.active) return gusPlayer.setGait(gusPlayer.state.gait - 1); setGait(PLAYER.animal.state.gait - 1, true); });
 document.getElementById('faster').addEventListener('click', () => { initAudio(); if (gusPlayer?.active) return gusPlayer.setGait(gusPlayer.state.gait + 1); setGait(PLAYER.animal.state.gait + 1, true); });
 document.getElementById('rear').addEventListener('click', () => { initAudio(); rearUp(); });
@@ -9777,13 +9797,13 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyT') { spook(); return; }
   if (e.code === 'KeyH') { const hs = herdHorses(); if (hs.length > 1) setControl(hs[(hs.indexOf(PLAYER.animal) + 1) % hs.length]); return; }
   if (e.code === 'KeyW' || e.code === 'ArrowUp') setGait(PLAYER.animal.state.gait + 1, true);
-  else if (e.code === 'KeyS' || e.code === 'ArrowDown') setGait(PLAYER.animal.state.gait - 1, true);
+  else if (e.code === 'KeyS' || e.code === 'ArrowDown') { backUp(e.code, PLAYER.animal.state.gait ? 450 : 0); setGait(PLAYER.animal.state.gait - 1, true); }
   else if (e.code === 'KeyX') toggleWire();
   else if (e.code === 'KeyC') toggleCart();
   else { keysDown.add(e.code); if (/^(KeyA|KeyD|ArrowLeft|ArrowRight)$/.test(e.code)) cancelTurn(PLAYER.animal); syncSteer(); }
 });
-window.addEventListener('keyup', e => { if (gusPlayer?.key(e, false) || dog?.key(e, false)) return; keysDown.delete(e.code); PLAYER.animal.rider.rf.keys.delete(e.code); syncSteer(); });
-window.addEventListener('blur', () => { keysDown.clear(); PLAYER.animal.rider.rf.keys.clear(); syncSteer(); });
+window.addEventListener('keyup', e => { if (BACK.key === e.code) BACK.key = null; if (gusPlayer?.key(e, false) || dog?.key(e, false)) return; keysDown.delete(e.code); PLAYER.animal.rider.rf.keys.delete(e.code); syncSteer(); });
+window.addEventListener('blur', () => { BACK.key = null; keysDown.clear(); PLAYER.animal.rider.rf.keys.clear(); syncSteer(); });
 
 const PICK = [['head', 0.12, -0.12, 0.2], ['neck2', 0, 0, 0.24], ['chest', 0.05, -0.12, 0.42], ['body', 0, -0.05, 0.4], ['hips', 0, -0.1, 0.42]];
 function overHorse(A) {
@@ -10717,7 +10737,7 @@ function frame(now) { const A = PLAYER.animal;
   if(now-lastSave>2500 && REC.pos<0 && !BENCH.on && !show?.busy) {
     save(ANIMALS[0].state);lastSave=now;
   }
-  const kmh = Math.round((gusPlayer.active ? gusPlayer.state.v : dog.active ? dog.state.v : A.state.v) * 3.6);
+  const kmh = Math.round(Math.abs(gusPlayer.active ? gusPlayer.state.v : dog.active ? dog.state.v : A.state.v) * 3.6);
   if (kmh !== shownKmh) { shownKmh = kmh; speedEl.textContent = kmh + ' km/h'; }
   if (dt > 0) { updateLong(dt); updateCart(dt); }
   if (dt > 0) pmxUpdate(dt);   // Pushmi transitions (Dev)
