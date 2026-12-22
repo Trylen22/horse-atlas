@@ -286,7 +286,7 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
     if(story2.ending){target=null;goal.hidden=true;minimap.mark(null);return;}
     if(m.where==='following') {
       if(!('home' in done())){done().home=0;saveStory();card('Mission 8','Bring Her Home','At a walk. She tires, and she won’t be hurried.',4.6);}
-      return aim('Bring Her Home','She’s following. Take her home, at a walk.',[3.25,-36,14]);
+      return aim('Bring Her Home','She’s following. Take her home, at a walk.'+(s.z>-2034 && hypot(s.x-3,s.z+36)>170?' It’s a long way: the yellow button skips ahead to the farm.':''),[3.25,-36,14]);
     }
     if(m.where==='barn' && done().home===0){done().home=1;saveStory();card('Mission 8 complete','Bring Her Home','She went to her own stall without being shown.',5.2);}
     if(m.where==='barn')return aim('Juniper','She’s in her stall. First light is at six.',null);

@@ -440,8 +440,8 @@ body.kb :is(#playMenu,#view,#vetBill) :focus-visible { outline: 2px solid var(--
 #paperBody .who i { position:absolute; top:8px; right:8px; margin:0 }
 #paperBody .none { color:var(--soft) }
 @media (prefers-reduced-motion:reduce) { .intro { animation:none } .intro .person { transition:none } }
-#walkHome { position:absolute; z-index:3; left:50%; transform:translateX(-50%); bottom:calc(var(--bottom) + 62px); min-height:44px; padding:8px 20px; background:#14171ad9; color:var(--paper); font:18px/1.2 Georgia,serif; box-shadow:0 3px 14px #0005 }
-#walkHome kbd { margin-left:8px; font-size:10px; color:var(--soft) }
+#walkHome { position:absolute; z-index:3; left:50%; transform:translateX(-50%); bottom:calc(var(--bottom) + 62px); min-height:44px; padding:8px 20px; border-radius:24px; background:#ffd98a; color:#14171a; font:600 17px/1.2 system-ui,sans-serif; white-space:nowrap; box-shadow:0 3px 14px #0007 }
+#walkHome kbd { margin-left:8px; font-size:10px; opacity:.65 }
 #view.scene #veil { pointer-events:auto }
 #view:is(.scene,.closeup) #walkHome { opacity:0; pointer-events:none }
 #paperBody.people .person img { max-height:44vh; object-position:50% 20% }

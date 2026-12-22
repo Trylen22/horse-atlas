@@ -79,7 +79,7 @@ export function firstLight({scene,field,mare,film,daylight,sound,hush,place,gait
     [[13,-108],[17,-84],-1,16,.8,30],
   ];
   const button=document.createElement('button');
-  button.id='walkHome';button.hidden=true;button.innerHTML='Walk her home <kbd>Y</kbd>';
+  button.id='walkHome';button.hidden=true;button.innerHTML='Skip ahead to the farm <kbd>Y</kbd>';
   film.host.append(button);
   const offered=()=>!busy && mare.following && !mare.homing && !mare.waiting && s.z>-2034 && hypot(s.x-3,s.z+36)>170 && !s.crash && !s.flight;
   button.onclick=()=>{if(offered())walkHome();};
