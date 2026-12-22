@@ -1,113 +1,284 @@
-# Juniper: story text (final copy, use verbatim)
+## Papers
 
-Tone rules for anything added later: deadpan, specific, grounded. Humor comes from people behaving like people, never
-from the narration winking. No exclamation points, no puns, no "adventure awaits," no quest-giver voice. Sad notes are
-short and understated; don't explain them. The anatomy facts come out of Walt's practical life (what Doc Reyes told him),
-never as lectures.
+Locations and atlas links sit outside the papers. The player opens each by hand. The book keeps them in the order read, with no spaces reserved.
 
-People: **Walt Pruitt** (old farmer, journal writer), **Martha** (his late wife, Juniper was hers), **Lily** (his
-granddaughter, ~12), **Gus Varga** (runs the mill, holds grudges professionally), **Earl** (lives near the old
-homestead, writes letters to the county), **Doc Reyes** (vet), the logging crew.
+### Ann's note
 
-Each page is found at its place (a weathered page pinned, wedged, or blowing against something). Found pages go to the
-Journal in the ≡ menu. Each page's fact has a small "See it" link that opens Examine on that bone when one fits.
+*Barn door, inside the glass · 15 December · No link*
 
----
+> The gelding and the dog are Dad's. You're on wages for both until the place sells. Ride him as much as you like.
+>
+> Feed's in the bin.
+>
+> If the chestnut comes in, put her in the end stall. Dr Reyes has my number and arrangements are made for first light.
+>
+> I've paid the phone through January.
+>
+> Ann Pruitt
+>
+> Shut the truck up at night. He'll sleep in the truck if you leave it open.
 
-## 1. The north fence (the storm gap) · clue: frayed red halter rope on the broken rail
-**Nov 14.** Storm took the north rail and Juniper went with it. Thirty-one years I've meant to fix that rail. Thirty-one
-years it held. Picked tonight.
+### Walt's journal
 
-Doc says a horse sees almost all the way around herself. The one place she can't see is straight in front of her nose.
-Which explains the fence.
+*Barn bench, open beside the feed scales · One spread*
 
-*(See it: Skull, orbit)*
+**14 November**  
+*No link*
 
-## 2. Old Mill · clue: horseshoe stamped "J" nailed above the mill door
-A note on the door in Gus's handwriting:
+> Juniper half a bucket left this morning. Picked up six balls of hay under the rack. Soaked the evening lot an hour longer.
+>
+> Storm took the north rail.
 
-> TO WHOEVER OWNS THE CHESTNUT MARE. She ate a crate of apples, a sack of oats and a sandwich I was emotionally invested
-> in. Bill attached. Found one of her shoes in my millpond. Keeping it as collateral. G. Varga
+**15 November**  
+*No link*
 
-Walt, underneath: Gus says she looked him in the eye while she did it. That's her.
+> Reyes here 7. Paid the call.
+>
+> Walked the creek both sides to the county road. Lily took a picture of the gap.
 
-Doc Reyes says horses can't throw up. It only goes one direction. So the apples and Gus's sandwich are her problem now.
-She'll be fine. Gus might not.
+**18 November**  
+*No link*
 
-## 3. Abandoned Homestead · clue: the well, carved "W + M 1974" and, newer and rougher, a "J"
-Earl's letter to the county, copy left on the porch:
+> Gus rang before six. Mare at the mill. Gone up past the orchard by the time I got there.
+>
+> Returned his rope.
 
-> RE: The ghost horse. It is chestnut. It is not a ghost. I have now watched it eat my tomatoes. Ghosts do not eat
-> tomatoes. Please send someone who believes me. Second request.
+**22 November**  
+*See it — Patella, left*
 
-Walt: Martha and I carved our letters in that well the summer we bought Juniper. Martha's been gone four years. Earl
-says the horse stands by the well at night. I'd like to think she remembers.
+> Turned out the end stall. Hadn't had to pick shavings out of her tail since the first week in October. Last two nights I sat up with her she slept on her feet.
 
-Earl also says she sleeps standing up "like a security guard." Doc says they lock their legs so they can doze on their
-feet. They still have to lie down for real sleep. Earl says she does, but only when she thinks he isn't looking.
+**27 November**  
+*No link*
 
-*(See it: Thoracic limb)*
+> Lily over with the glasses. Adjusted the strap down to the last hole.
+>
+> Truck needs gas.
 
-## 4. Orchard Hill · clue: an apple tree stripped bark-high, teeth marks
-A lost-horse flyer stapled to the tree, in Lily's handwriting and drawing:
+**30 November**  
+*No link*
 
-> LOST HORSE. Chestnut. Answers to Juniper, or apples. REWARD: $40 and ~~Grandma's~~ a casserole.
+> Gas 11 gal. Air in spare.
+>
+> Got the red halter off the north post. Worked oil into the buckle.
 
-The drawing looks like a dog. Lily says it's accurate.
+**1 December**  
+*No link*
 
-Walt: You can tell a horse's age by her teeth. Juniper's are older than my truck, and my truck is old enough to vote.
+> Left here 8.20. Timber road 8.45.
+>
+> Back at truck 12.10. Home 12.35.
 
-*(See it: Skull, cheek teeth)*
+### Walt's letter at the well
 
-## 5. Wildflower Meadow · clue: a trampled ring in the flowers, hoofprints going round and round
-Tried to catch her in the meadow. She cantered a full circle around me. Twice. It felt personal.
+*Under the loose stone below W + M 1974 and the rough J · 8 June 2024 · No link*
 
-Doc says the canter's three beats, and a horse leads with one front leg or the other. Juniper always led with the left.
-Martha used to say that was the only rule she ever kept.
+> Martha,
+>
+> Fifty years today. Lily made a rubbing and got the J in with our initials. I told her that one came along in 2001 when you bought the yearling.
+>
+> She wanted to know what you cut it with. I showed her the little screwdriver. It's still got the end turned over.
+>
+> Walt
 
-## 6. Juniper Lake · clue: hoofprints in the marsh mud, only visible at dawn
-Martha swam Juniper here every August. Wouldn't let me do it. Said I sat a horse "like a mailbox."
+### Walt's letter at the pier
 
-Horses can swim without being taught. Most of them just don't see the point. Juniper saw the point.
+*In the tobacco tin under the seat at the lake end · 3 September 2025 · No link*
 
-## 7. Old Pine Forest · clue: a tuft of chestnut tail hair caught on a pine; the logging crew's whiteboard
-The crew's whiteboard by the log pile:
+> Martha,
+>
+> I was washing your back when you said you wanted to die at home. You had to say it twice on account of the water running.
+>
+> I said all right.
+>
+> That last night I stood by the bed and counted between breaths. I got to thirty-one and I went and called the ambulance.
+>
+> They had your bed in town up against a wall. I could only get at you from the one side.
+>
+> Walt
 
-> HORSE UPDATE: We have named her Gregory. We know she's a mare. Gregory took Dale's hard hat. Dale wants it back.
-> Gregory does not care what Dale wants.
+### Walt's letter in the meadow
 
-Walt: Gregory.
+*Under a flat stone at the edge of the trampled ring · 9 November 2026 · See it — Os coxae (hip bone: ilium, ischium, pubis), left*
 
-The tail isn't just hair. There's bone in it, the same backbone running all the way out. Doc showed me once.
+> Martha,
+>
+> A year this week I've been doing up those two buckets a day. I can get my hand round the point of her hip now.
+>
+> Rosa's coming Sunday morning. I asked her whereabouts I'd stand. She said if I liked I could go round the other side of the barn.
+>
+> I tried it this evening. She came round after me.
+>
+> Walt
 
-*(See it: Vertebral column, caudal vertebrae)*
+### Walt's letter at the cleft
 
-## 8. Lookout ruins (the sad one)
-My knees won't do the ridge anymore, so Lily climbed it for me. She says from the top you can see a gap in the rock
-behind the falls, and something red caught in it.
+*In a sandwich bag under the red halter on the dry shelf behind the water · 1 December 2026 · No link*
 
-I tied that rope. It was Martha's halter. I don't know why I kept it on the fence all these years.
+> Martha,
+>
+> I can hear several of them getting a drink round the corner. One blows twice through her nose the way yours does.
+>
+> When I took the halter off her at the north fence she stood there. I had to go through first.
+>
+> I brought your halter all this way and I haven't been round the corner.
+>
+> Walt
 
-Lily wants to go look. I told her I'd go with her in the spring.
+### October examination
 
-## 9. Cascade Falls (the passage) · clue: a red thread caught on the rock at the cleft
-*(No page. Just the thread, and the narrow way through.)*
+*Folded around the feed scoop in the lidded bin beside the wash stall · See it — Upper cheek tooth 4 (rostral to caudal), left*
 
-## 10. Hidden Valley (the ending), found after Juniper comes to you
-Lily, years later, in different ink, on the last page:
+> **Rosa Reyes, DVM · 23 October 2026**  
+> W. Pruitt · Juniper · Chestnut mare · 26
+>
+> BCS 3/9, down from 4/9 in July. Ribs readily visible. Prominent hips. Quidding. Severe wear throughout both cheek tooth arcades. Several teeth worn nearly to gum level. Little grinding surface remaining.
+>
+> Two episodes of esophageal obstruction on dry feed. Continuing weight loss despite soaked ration.
+>
+> Recommend euthanasia before cold weather. Booked 15 November, 7 a.m.
+>
+> *Ballpoint*
+>
+> Walt, I can come earlier if necessary.
+>
+> You asked about my old dog while I was doing Juniper's mouth. Sixteen now. Blind. Wet through both beds yesterday. She still knows the sound of the drawer I keep her lead in.
+>
+> Rosa
 
-Grandpa didn't make it to spring. I brought his journal up anyway.
+### November invoice
 
-She was right there, with a foal, like she'd been waiting for somebody who'd walk in instead of chase her. She still
-leads with the left.
+*Under the magnet on the barn medicine cabinet · No link*
 
-I didn't put a halter on her. I think she already knows the way home.
+> **Rosa Reyes, DVM · 15 November 2026**  
+> W. Pruitt · Juniper
+>
+> Farm call — $85.00  
+> Procedure — $0.00  
+> Paid cash — $85.00
+>
+> Mare missing on arrival. Owner reports storm damage to fence.
+>
+> R. Reyes
 
----
+### Gus's bill
 
-## Juniper's encounter (behavior, not text)
-- The herd (Juniper, a foal, two or three others) is in the Hidden Valley from late afternoon to dawn.
-- Gallop or canter in: they lift their heads, snort, and move off to the far end. Trot: wary. Walk in slowly: Juniper
-  lifts her head, nickers (use the real recorded nicker), walks over and touches noses with your horse. The foal follows
-  her. Then the last page appears.
-- After the ending, Juniper can be found at the home paddock, grazing near the gap. The north rail is fixed.
+*Mill door, on the nail below the J shoe · No link*
+
+> **Walt Pruitt · 18 Nov**  
+> Half peck keeping apples — $6  
+> One lead rope — returned
+>
+> I put the apples out for her about four. By five she had spit and apple coming out both nostrils. Called Reyes. She went in the pond and I went in after her.
+>
+> Stood there holding her till it cleared. Reyes came back in the afternoon to listen to her lungs.
+>
+> Gus Varga
+
+### Earl's weather book
+
+*In the gauge box at the homestead well · No link*
+
+> **November 2026 · North well**  
+> Rain in inches. Wind at the vane on the pump house.
+>
+> | Date | 6 a.m. | Noon | 6 p.m. | Midnight | Rain |
+> |---|---|---|---|---|---|
+> | 13 | W | W | NW | Light NW | .04 |
+> | 14 | Light NW | Calm | Calm | Calm | .00 |
+> | 15 | Calm | S | S | SW | .00 |
+>
+> 14th. Walked over to Pruitts' 4.20 with a jar of pickled beans for Walt. Back 4.55 with the jar.
+>
+> Burned leaves after supper. Smoke straight up until I wet it down at 8.10.
+
+### Earl's county letter
+
+*Carbon copy under the clip inside the lid of the gauge box · No link*
+
+> **24 November 2026**  
+> County Roads Department
+>
+> The loose horse reported at the mill bridge is the same one I reported here on the 20th. White left hind with a black spot down against the hoof.
+>
+> Last night she stood at the well from 11.16 to 11.40 and crossed the road going toward the pines.
+>
+> A truck coming over the rise has about sixty feet to see her in.
+>
+> I renew my request for a temporary sign.
+>
+> Earl
+
+*While she's out, a fresh carbon goes on top each Monday. Same letter, new date, with the sighting paragraph dated 23 November. The stack grows.*
+
+### Earl's record
+
+*Back of the weather book, on a sheet ruled for telephone calls · No link*
+
+> **4 December**
+>
+> 8.05. Took the dog home in the truck.
+>
+> 8.09. Found Walter Pruitt seated at the kitchen table, head down on his right arm. No response. Called 911 from the wall phone.
+>
+> 8.11. I moved the chair and got him down on the floor as directed.
+>
+> 8.23. Ambulance at the house.
+>
+> 9.06. Spoke to Ann.
+>
+> The dog was in the house when I left.
+
+### Lily's flyer
+
+*Orchard gate, under a clear plastic sleeve · Pencil drawing of the left hind foot · No link*
+
+> **LOST HORSE**
+>
+> JUNIPER  
+> Chestnut mare, 26 years old  
+> Grey face. One white sock with a black spot right at the bottom.
+>
+> She got out in the storm Saturday night up at Pruitts'. She won't have a halter on.
+>
+> She has trouble eating ordinary hay. We have her feed at home.
+>
+> Pruitt farm · 555-0146
+>
+> Lily Pruitt, age 12
+
+### Lily's Lookout note
+
+*Back of a spare flyer folded into the visitors' book at the ruins · 28 November · No link*
+
+> Grandpa,
+>
+> From the broken end of the wall you can see down behind the falls. I could get six horses in the binoculars at once. There's a tree down there with little apples still on it.
+>
+> I couldn't see their feet.
+>
+> I got my pictures back. The end of the board is flat all the way across. Did the storm take the other piece clear away?
+>
+> Lily
+
+### Crew whiteboard
+
+*Pine landing, beside the start of Dale's course · No link*
+
+> **NOV 19 · HAUL ROAD**
+>
+> HIT DOE BELOW SECOND BEND. BOTH BACK LEGS BROKEN. I PUT HER DOWN WITH MY PISTOL. CALLED IT IN.
+>
+> DALE
+>
+> **NOV 28**
+>
+> GREGORY IS A MARE. WHITE SOCK BEHIND.
+>
+> I'LL TAKE A FLAKE UP THE FALLS TRACK FIRST THING EVERY DAY. I'VE GOT HER HAY COVERED.
+>
+> DALE
+>
+> **NOV 30**
+>
+> FOUND MOST OF IT CHEWED UP IN LITTLE BUNCHES. LEFT IT THERE FOR REYES TO SEE.

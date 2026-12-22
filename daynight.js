@@ -262,7 +262,7 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
 
   let drawn = -1;
   state.update = dt => {
-    if (state.playing && performance.now() > hold) state.t = (state.t+dt*state.speed/DAY)%1;
+    if (state.playing && performance.now() > hold) state.t = (state.t+dt*state.speed*(state.rate??1)/DAY)%1;
     if (state.t === drawn) return;
     drawn = state.t;
     apply(); showTime();

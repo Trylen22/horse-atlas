@@ -37,7 +37,7 @@ def verify(browser, width, height, scale):
     page.keyboard.press("Escape")
     full_view()
     click("#menuToggle")
-    click("#c", position=dict(x=24, y=100))
+    click("#c", position=dict(x=24, y=300))
     full_view()
 
     for gait in (1, 2, 3, 4, 0):

@@ -8,6 +8,7 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {ground} from './valley.js';
 import {story,saveStory} from './world.js';
+import {story2} from './story.js';
 
 const {sin,cos,atan2,hypot,min,max,PI,random}=Math;
 const DOOR=new T.Vector3(-10,0,-569.75), PORCH=new T.Vector3(-10,0,-566.9);
@@ -64,7 +65,7 @@ function flat(src,kind) {
   return Array.isArray(src)?src.map(one):one(src);
 }
 
-export function gus(scene,{sound,say,spook,bolt,book,load:loadSound}) {
+export function gus(scene,{sound,say,spook,bolt,load:loadSound}) {
   let moves=null,clock=0,rig=null,loading=false,root=null,gun=null,bones=null,rest=null,notes=null,effects=null;
   let state='inside',t=0,cool=20,grudge=0,loiter=0,wasCrash=false,crashAt=-1,plan=null,walked=0;
   const pos=PORCH.clone(),aimAt=new T.Vector3(),look=new T.Vector3();
@@ -77,6 +78,7 @@ export function gus(scene,{sound,say,spook,bolt,book,load:loadSound}) {
     Promise.all([loader.loadAsync('assets/gus.glb'),loader.loadAsync('assets/shotgun.glb'),fetch('assets/gus-moves.json').then(r=>r.json())]).then(([a,b,m])=>{
       if(!loading){dispose(a.scene);dispose(b.scene);return;}
       moves=m;build(a.scene,b.scene);
+      for(const note of Object.values(notes??{}))note.removeFromParent();
     }).catch(e=>{console.warn('gus',e);loading=false;});
   }
   function dispose(o) {
@@ -329,7 +331,7 @@ export function gus(scene,{sound,say,spook,bolt,book,load:loadSound}) {
   }
   function decide(player) {
     const s=player.state,d=hypot(s.x-PORCH.x,s.z-PORCH.z);
-    if(d>70)return 'gone';
+    if(d>70 || ['home-stayed','home-left'].includes(story2.ending) || story2.mare.where==='following')return 'gone';   // not with her there, and not after
     if(!story.clues.has('gus-warned') || d>SALT_RANGE-4)return 'warn';
     if(forceSalt){forceSalt=false;return 'salt';}
     if(grudge<1.5)return 'warn';
@@ -354,8 +356,6 @@ export function gus(scene,{sound,say,spook,bolt,book,load:loadSound}) {
     else loiter=max(0,loiter-dt*.5);
     if(crashAt>2.2 && !crash){crashAt=-1;plan='crash';}
     if(!rig){updateSmoke(dt);return;}
-    notes.gus.visible=notes.doc.visible=story.clues.has('gus-salted');
-    if(notes.doc.visible && !story.pages.has('salt') && !s.crash && !s.flight && hypot(s.x-notes.doc.position.x,s.z-notes.doc.position.z)<4)book?.collect('salt');
     t+=dt;
     if(state==='inside') {
       root.visible=false;

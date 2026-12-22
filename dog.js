@@ -147,7 +147,7 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
       if (band === 1 && v > 1.55) band = 2; else if (band === 2 && v < 1.25) band = 1;
       if (band === 2 && v > 2.9) band = 3; else if (band === 3 && v < 2.55) band = 2;
       const name = ['Idle', 'Walk', 'Trot', 'Gallop'][band];
-      if (!(name === 'Idle' && current && ['Sit', 'Sit_Idle'].includes(current.getClip().name) && mode !== 'player' && target === 0))
+      if (!(name === 'Idle' && current && ['Sit', 'Sit_Idle', 'Lie_Down', 'Lie_Idle'].includes(current.getClip().name) && mode !== 'player' && target === 0))
         play(name, name === 'Idle' ? 0.3 : 0.22);
       if (NATURAL[name]) current.timeScale = Math.min(2.0, Math.max(0.75, v / NATURAL[name])); else if (current) current.timeScale = 1;
     }
@@ -166,7 +166,25 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
   }
 
   // ---------- on his own: wait by the barn, then keep the horse company ----------
+  // Somewhere to be (firstlight.js): the north gap at dusk, her stall, beside her. He goes there and lies down.
+  api.post = null;
+  api.jump = (x, z, yaw) => { Object.assign(state, { x, z, yaw, v: 0 }); once = null; band = 0; place(); };
+  function station(dt) {
+    const p = api.post, d = Math.hypot(p.x - state.x, p.z - state.z);
+    const down = ['Lie_Down', 'Lie_Idle'].includes(current?.getClip().name);
+    if (d > 60) { api.jump(p.x, p.z, p.yaw); return; }
+    if (d > (down ? 1.2 : .45)) {
+      if (once) once = null;
+      let yaw = Math.atan2(-(p.z - state.z), p.x - state.x); if (blocked > 0.25) yaw += 1.2;
+      step(dt, yaw, 0, d > 14 ? GAITS[3] : d > 4 ? GAITS[2] : Math.max(.35, Math.min(GAITS[1], d)));
+    } else {
+      const turn = Math.abs(wrap(p.yaw - state.yaw)) > .08;
+      step(dt, turn && !down ? p.yaw : null, 0, 0);
+      if (!turn && state.v < .05 && !once && !down && current?.getClip().name === 'Idle') action('Lie_Down', 'Lie_Idle');
+    }
+  }
   function companion(dt) {
+    if (api.post) { mode = 'follow'; still = 0; station(dt); return; }
     const H = horse.state, hv = Math.abs(H.v);
     const tx = H.x - Math.cos(H.yaw) * 1.9 + Math.sin(H.yaw) * 1.5, tz = H.z + Math.sin(H.yaw) * 1.9 + Math.cos(H.yaw) * 1.5;
     const d = Math.hypot(tx - state.x, tz - state.z), dh = Math.hypot(H.x - state.x, H.z - state.z);

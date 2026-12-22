@@ -29,7 +29,7 @@ with sync_playwright() as pw:
         print(name,p.evaluate("()=>[gus.state,horse.state.gait,+horse.state.v.toFixed(2)]"),p.evaluate("()=>document.getElementById('say').textContent"))
     p.wait_for_timeout(1500)
     print('after warn',p.evaluate("()=>[gus.state,horse.state.gait,+horse.state.v.toFixed(2),[...horse.story?.clues??[]]]"))
-    p.wait_for_timeout(9000)
+    p.wait_for_function("gus.state==='inside'",timeout=30000)   # going in clears his plan, so wait for the door
     print('back in',p.evaluate("()=>gus.state"))
     # Salt: return, provoke again with a grudge.
     p.evaluate("async()=>{relocate(-10,-551,1.5708);horse.setGait?.(0);await frames(30);gus.trigger('salt')}")
@@ -37,6 +37,7 @@ with sync_playwright() as pw:
     cam(-3,2.2,-552,-10,1.2,-561)
     p.screenshot(path=str(OUT/'aim.png'))
     p.wait_for_timeout(1800)
+    assert p.evaluate("import('./world.js').then(m=>m.story.clues.has('gus-salted'))"),'no salt fired'
     print('salt',p.evaluate("()=>[gus.state,horse.state.gait,+horse.state.v.toFixed(2),+horse.state.yaw.toFixed(2)]"))
     p.screenshot(path=str(OUT/'bolt.png'))
     p.wait_for_timeout(5000)
