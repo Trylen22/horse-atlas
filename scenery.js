@@ -2,6 +2,7 @@ import * as T from 'three';
 import {SIZE} from './terrain.js';
 import {laneDistance,wear,solid,release,ground,noise,ramp,bank,forest,meadow,trailDistance,inPass,trails} from './valley.js';
 import {keepClear} from './course.js';
+import {makeTrees,kindOf,barkOf,NEAR} from './trees.js';
 
 // All chunks borrow these shapes. Release instance buffers on eviction, never
 // dispose the shared geometries, textures or shader programs with a chunk.
@@ -129,100 +130,25 @@ function sprig(spike=false) {
 }
 forms.sprig=sprig();forms.spike=sprig(true);
 
-// Hand-drawn branch fans and loose leaf clusters, with internal shading. A
-// rotating silhouette stays in place at all ranges; near it gains crossing
-// planes and a tapered trunk, feathered in with screen-door coverage.
-function canopy(random,pine) {
-  const r=random(pine?713:545),cv=document.createElement('canvas');
-  cv.width=512;cv.height=1024;
-  const g=cv.getContext('2d');
-  function line(x,y,u,v,w,c) {
-    g.strokeStyle=c; g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke();
-  }
-  line(256,1024,256,pine?100:390,17,'#5d4832');
-  if(pine) {
-    for(let i=0;i<270;i++) {
-      const y=775-i*2.83,side=r()<.5?-1:1,span=(8+y*.29)*(.35+r()*.72);
-      const lift=(r()-.65)*.45;
-      const base=75+80*r()+65*(1-y/800);
-      line(256,y,256+side*span,y+span*lift,5,'#443b2b');
-      for(let j=0;j<span;j+=1.6) {
-        const k=j/span,x=256+side*j,v=y+j*lift+sinPi(k)*10;
-        const len=(10+(1-k)*span*.27)*(.5+r());
-        const c=base*(.78+r()*.37);
-        line(x,v,x+side*len*.44,v+len,4,`rgb(${c*.75},${c},${c*.9})`);
-        line(x,v,x+side*len*.37,v-len*.35,3,`rgb(${c*.97},${c*1.23},${c*.9})`);
-      }
-    }
-  } else {
-    for(let i=0;i<20;i++) {
-      const x=256+(r()-.5)*280,y=166+r()*396;
-      line(256,770,x,y,12,'#574131');
-      for(let j=0;j<96;j++) {
-        const a=r()*6.28,d=r()**.6*80,u=x+d*Math.cos(a),v=y+1.43*d*Math.sin(a);
-        const c=90+90*r()+55*(1-y/600)-d*Math.sin(a)*.52;
-        g.fillStyle=`rgb(${c},${c*1.09},${c*.85})`;
-        g.beginPath();g.arc(u,v,7+r()*17,0,6.29);g.fill();
-        for(let k=0;k<9;k++)g.fillRect(u-36+r()*72,v-28+r()*56,5+r()*7,7);
-      }
-    }
-  }
-  const map=new T.CanvasTexture(cv);
-  function card(cross) {
-    const mat=new T.MeshBasicMaterial({map,alphaTest:.43,side:T.DoubleSide,vertexColors:!cross});
-    mat.shadowSide=T.DoubleSide;
-    mat.customProgramCacheKey=()=>[cross,pine].join('/');
-    mat.onBeforeCompile=sh=>{
-      sh.uniforms.focus=focus;Object.assign(sh.uniforms,crown);
-      sh.vertexShader='uniform vec2 focus;uniform float rake;uniform vec3 lightAt,lit,dim;varying vec3 crownLight;'+occlusion+'varying float alphaLOD;\n'+
-        (cross?'':'attribute vec4 tree;\n')+sh.vertexShader.replace('#include <project_vertex>',`
-        ${cross?'vec3 root=instanceMatrix[3].xyz; float h=instanceMatrix[1].y;':
-          'vec3 root=tree.xyz; float h=tree.w;'}
-        float range=distance(cameraPosition.xz,root.xz);
-        alphaLOD=clearView(root.xz,h*.18);
-        ${cross?`
-        alphaLOD*=1.-smoothstep(58.,92.,range);
-        vec4 mvPosition=modelViewMatrix*instanceMatrix*vec4(transformed,1.);`:`
-        // Sink the foot into the coarse survey without moving the crown.
-        float skirt=smoothstep(120.,380.,range)*(1.-position.y)*2.4;
-        vec4 mvPosition=modelViewMatrix*vec4(root+vec3(0.,position.y*h-skirt,0.),1.);
-        mvPosition.x+=position.x*h*${pine?'.51':'.89'};`}
-        gl_Position=projectionMatrix*mvPosition;
-        // A round crown: outward from its axis, up at the top, bulging toward the eye.
-        vec3 view=normalize(vec3(cameraPosition.x-root.x,0.,cameraPosition.z-root.z));
-        vec3 side=${cross?'normalize(mat3(instanceMatrix)*vec3(1.,0.,0.))':'vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])'};
-        vec3 out3=normalize(side*position.x*2.+vec3(0.,(position.y-.45)*1.3,0.)+view*.35);
-        crownLight=mix(vec3(1.),mix(dim,lit,smoothstep(-.35,.85,dot(out3,lightAt))),rake);`);
-      sh.fragmentShader='varying float alphaLOD;varying vec3 crownLight;\n'+sh.fragmentShader.replace('#include <color_fragment>',`
-        #include <color_fragment>
-        diffuseColor.rgb*=crownLight;`).replace('#include <alphatest_fragment>',`
-        if(alphaLOD<fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))))discard;
-        #include <alphatest_fragment>`).replace('#include <fog_fragment>',`
-        float air=1.-exp(-.00138*max(0.,vFogDepth-48.));
-        gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*vec3(.71,.82,.91),air);`);
-    };
-    return mat;
-  }
-  return {bill:card(false),cross:card(true)};
-}
-const sinPi=k=>Math.sin(Math.PI*k);
 forms.leaves=new T.PlaneGeometry().translate(0,.5,0);
 // Two static draws cover the valley. Each instance is a root, a height and a
 // tint. The streamer replays the same survey for trunks and collision tests.
 function treeLine(scene,pine,oak,survey) {
-  const stands=[[],[]],colors=[[],[]];
-  function add(x,z,y,h,c,needle) {
+  const stands=[[],[]],colors=[[],[]],kinds=[[],[]];
+  function add(x,z,y,h,c,needle,kind) {
     const i=needle?1:0;
     stands[i].push(x,y,z,h);
     colors[i].push(c.r,c.g,c.b);
+    kinds[i].push(kind);
   }
   for(let i=-17;i<=16;i++)for(let j=-30;j<=4;j++)survey(i,j,add);
-  for(const [i,mat] of [oak.bill,pine.bill].entries()) {
+  for(const [i,mat] of [oak,pine].entries()) {
     const g=new T.InstancedBufferGeometry();
     g.setIndex(forms.leaves.index);
     for(const [name,attr] of Object.entries(forms.leaves.attributes))g.setAttribute(name,attr);
     g.setAttribute('tree',new T.InstancedBufferAttribute(new Float32Array(stands[i]),4));
     g.setAttribute('color',new T.InstancedBufferAttribute(new Float32Array(colors[i]),3));
+    g.setAttribute('kind',new T.InstancedBufferAttribute(new Float32Array(kinds[i]),1));
     g.instanceCount=stands[i].length/4;
     const mesh=new T.Mesh(g,mat);
     mesh.frustumCulled=false;
@@ -231,8 +157,10 @@ function treeLine(scene,pine,oak,survey) {
   }
 }
 export function scenery(scene,random) {
-  const pine=canopy(random,true),oak=canopy(random,false);
-  treeLine(scene,pine,oak,survey);
+  const trees=makeTrees(random,{clock,focus,...crown},occlusion),{mats}=trees;
+  trees.pines.forEach((m,k)=>{forms['pineWood'+k]=m.wood;forms['pineLeaf'+k]=m.leaf;});
+  trees.broads.forEach((m,k)=>{forms['broadWood'+k]=m.wood;forms['broadLeaf'+k]=m.leaf;});
+  treeLine(scene,mats.farPine,mats.farBroad,survey);
   const cells=new Map(),markers=[];
   // Place painted blazes along each route using the local trail tangent.
   for(const path of trails) {
@@ -255,7 +183,11 @@ export function scenery(scene,random) {
     const x0=i*SIZE,z0=j*SIZE,r=random((i+87)*7919+j*1301);
     function tree(x,z,h,needle,c) {
       if(laneDistance(x,z)<12)return;
-      add(x,z,ground(x,z)-.24,h,c,needle);
+      const orchard=Math.abs(x-757)<80 && Math.abs(z+471)<62,kind=orchard?0:kindOf(x,z,needle);
+      // Birches run yellow; one maple in four has turned.
+      if(!needle && kind===2)c=new T.Color(0x9fae3e).lerp(new T.Color(0xdcb43a),kindOf(z,x,false)/2);
+      else if(!needle && kind===1 && kindOf(z+5,x,false)===2)c=new T.Color(0xc8742a);
+      add(x,z,ground(x,z)-.24,h,c,needle,kind);
     }
     for(let k=0;k<310;k++) {
       const x=x0+r()*SIZE,z=z0+r()*SIZE;
@@ -288,7 +220,7 @@ export function scenery(scene,random) {
   }
   function stands(i,j) {
     const x0=i*SIZE,z0=j*SIZE,group=new T.Group(),trees=[],stone=builder(group,far);
-    const r=survey(i,j,(x,z,y,h,c,needle)=>trees.push({x,z,y,h,w:h*(needle?.51:.89),c,needle}));
+    const r=survey(i,j,(x,z,y,h,c,needle,kind)=>trees.push({x,z,y,h,c,needle,kind}));
     if(z0<=300 && z0+SIZE>300)for(let x=x0;x<x0+SIZE;x+=1.5)
       for(let k=0;k<4;k++) stone.box(x,ground(x,300)+k*.49,300,1.52,.52,1.6-k*.17,k%2?0x777765:0x99947d,0,r()*.09);
     for(let k=0;k<36;k++) {
@@ -367,24 +299,16 @@ export function scenery(scene,random) {
   }
   function* thicket(cell) {
     const {trees,x0,z0}=cell,g=new T.Group();
-    const conifer=builder(g,pine.cross),broad=builder(g,oak.cross),trunk=builder(g,detail),patches=new Map();
+    const conifer=builder(g,mats.pine),broad=builder(g,mats.broad),trunk=builder(g,detail),patches=new Map();
     const r=random(371+x0*753+z0);
-    for(const {x,z,y,w,h,c,needle} of trees) {
-      trunk.part('pole',x,y+h*.26,z,h*.024,h*.55,h*.024,0x594331);
-      for(let l=0;l<3;l++)(needle?conifer:broad).part('leaves',x,y,z,w,h,w,c,0,x+l*1.047);
+    for(const {x,z,y,h,c,needle,kind} of trees) {
+      const turn=(x*3.7+z*1.9)%6.283,name=needle?'pine':'broad';
+      trunk.part(name+'Wood'+kind,x,y,z,h,h,h,barkOf(needle,kind),0,turn);
+      (needle?conifer:broad).part(name+'Leaf'+kind,x,y,z,h,h,h,c,0,turn);
       const apple=!needle && Math.abs(x-757)<80 && Math.abs(z+471)<62;
-      if(apple || !needle && h>10) {
-        const w=apple?.28:.4;
-        trunk.part('pole',x,y+1,z,w,2.3,w,0x513629);
-        for(let i=0;i<6;i++){
-          const a=i*2.4+x,l=h*.39;
-          trunk.part('pole',x+l*.36*Math.cos(a),y+h*.35,z-l*.36*Math.sin(a),w*.54,l,w*.53,0x563c2a,-.87,a);
-          trunk.part('pole',x+.44*Math.cos(a),y+.41,z-.44*Math.sin(a),w*.47,1.26,w*.45,0x65422e,-2,a);
-        }
-      }
       if(apple)for(let l=0;l<34;l++) {
-        const a=l*2.4,d=h*(.169+r()*.18),v=y+h*(.46+r()*.26);
-        trunk.part('rock',x+d*Math.sin(a),v,z+d*Math.cos(a),.117,.129,.11,l%4?0xcd331b:0xee8a24);
+        const a=l*2.4,v=y+h*(.42+r()*.3),d=h*(.36-.5*Math.max(0,(v-y)/h-.58))*(.92+.16*r());
+        trunk.part('rock',x+d*Math.sin(a),v,z+d*Math.cos(a),.082,.09,.08,l%4?0xcd331b:0xee8a24);
       }
     }
     const glade=Math.hypot(x0+48-480,z0+48+2330)<162;
@@ -448,6 +372,12 @@ export function scenery(scene,random) {
         m.visible=Math.hypot(ex-center.x,ez-center.z)<63+radius;
       }
     }
+    // Pictures step aside for models only once every model around the eye is standing.
+    let ready=true;
+    for(let i=Math.floor((ex-NEAR[1])/SIZE);i<=Math.floor((ex+NEAR[1])/SIZE);i++)
+      for(let j=Math.floor((ez-NEAR[1])/SIZE);j<=Math.floor((ez+NEAR[1])/SIZE);j++)
+        if(Math.hypot(Math.max(0,Math.abs(ex-i*SIZE-48)-48),Math.max(0,Math.abs(ez-j*SIZE-48)-48))<NEAR[1] && !cells.get(i+j*256)?.near)ready=false;
+    trees.near.value=Math.min(1,Math.max(0,trees.near.value+(ready?.06:-1)));
     const end=performance.now()+1.8;
     while(todo.length && performance.now()<end) {
       const {i,j,d}=todo[0],key=i+j*256;
@@ -463,8 +393,9 @@ export function scenery(scene,random) {
   }
   function time(now) {
     const a=now.ambient,b=now.ambientMorning;
-    for(const mat of [oak.bill,oak.cross,pine.bill,pine.cross])
-      mat.color.setRGB(a.r/b.r,a.g/b.g,a.b/b.b).multiplyScalar(.52+.55*now.day);
+    trees.photograph(now.renderer);
+    for(const mat of Object.values(mats))
+      mat.color.setRGB(a.r/b.r,a.g/b.g,a.b/b.b).multiplyScalar(.8+.27*now.day);
     crown.rake.value=Math.min(1,now.rake*1.6);
     crown.lightAt.value.copy(now.light);
     if(now.moonlit){crown.lit.value.setRGB(2.3,2.7,3.1);crown.dim.value.setRGB(.8,.8,.85);}
