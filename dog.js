@@ -194,6 +194,9 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
   // api.pace: a scene carries him along (opening.js). api.guide {x,z,v}: he runs ahead to a moving point (missions.js).
   api.pace = null; api.guide = null;
   api.speak = () => action('Bark');
+  api.bow = () => action('Play_Bow');                                // front end down: how he digs (bones.js)
+  let head = null;                                                   // the tip of his nose, wherever his head is
+  api.muzzle = v => { head ??= model.getObjectByName('jaw') ?? model.getObjectByName('head'); head.getWorldPosition(v); v.x += Math.cos(state.yaw) * 0.07; v.z -= Math.sin(state.yaw) * 0.07; return v; };
   api.shake = () => { if (once || jump.on || current?.getClip().name !== 'Idle') return false; action('Shake'); return true; };
   api.height = () => group.position.y;
   function companion(dt) {

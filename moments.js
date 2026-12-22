@@ -6,6 +6,7 @@ import {builder} from './scenery.js';
 import {places,ground,trails,solid} from './valley.js';
 import {story2} from './story.js';
 import {saveStory} from './world.js';
+import {bones} from './bones.js';
 
 const {hypot,atan2,min,max,PI,round,sin,cos,abs}=Math;
 const SCARECROW=[684,-66],OUTHOUSE=[4,-2204],SIGN=[986,-740];
@@ -69,6 +70,7 @@ export function moments({scene,camera,canvas,film,horse,dog,sound,splash,dayligh
     };
     shot=true;film.play({from:from(0),to:from(.35),secs,easeIn:.5}).catch(()=>{}).finally(()=>{shot=false;});
   }
+  const filmed=o=>{shot=true;film.play(o).catch(()=>{}).finally(()=>{shot=false;});};
   const talking=()=>!!line || queue.length>0;
   function words(dt) {
     if(!line && queue.length && (queue[0].wait-=dt)<=0) {
@@ -258,6 +260,9 @@ export function moments({scene,camera,canvas,film,horse,dog,sound,splash,dayligh
   }
   const region=(x,z)=>ground(x,z)>-.98;
 
+  // ── the dog's seven bones (bones.js) ──
+  const digs=bones({scene,dog,horse,sound,say,aside,busy:()=>busy(),talking,quests,filmed,camera,seen});
+
   // ── what sets each one off ──
   const busy=()=>film.active || film.scene || show?.busy || quests.busy || quiet() || !!s.crash || !!s.fall || !!wrecks()?.active;
   const T0={walk:0,stand:0,run:0};let hurt=false;
@@ -272,6 +277,7 @@ export function moments({scene,camera,canvas,film,horse,dog,sound,splash,dayligh
     if(hurt && v<1 && dog.ready && !dog.active && d<14){hurt=false;if(once('fell'))aside('I saw that. I won’t tell anyone. Nobody ever asks me.',.4);return;}
     if(T0.run>7 && dog.ready && !dog.active && d<45 && !seen.chase){once('chase');say('The dog','WHAT ARE WE CHASING?',dogHead);say('The dog','I’M GOING TO BITE IT.',dogHead,.7);return;}
     if(T0.stand>22 && hypot(s.x,s.z)>200 && !seen.lost){once('lost');return aside('Are we lost? It’s fine. I’ve peed on everything since the farm.',.4);}
+    if(with_ && digs.talk(T0))return;
     const h=daylight.t*24;
     if(T0.stand>6 && (h>21 || h<4) && !seen.moon){once('moon');return aside('The moon’s back. I told you barking works.',.4);}
   }
@@ -302,8 +308,8 @@ export function moments({scene,camera,canvas,film,horse,dog,sound,splash,dayligh
     for(const p of [crow,privy,radar])p.g.visible=hypot(p.x-s.x,p.z-s.z)<380;
     if(radar.g.visible)speedSign(hypot(radar.x-s.x,radar.z-s.z));
     if((film.active && !shot && !quests.cur?.shot) || film.scene){el.hidden=true;} else {if(line)el.hidden=false;words(dt);}
-    duckling(dt);water(dt);chatter(dt);strangers();messages(dt);
+    duckling(dt);water(dt);chatter(dt);strangers();messages(dt);digs.update(dt);
     dressing(dt);
   }
-  return {update,call,seen,say,worn,props:{crow,privy,radar},get bird(){return bird;},get line(){return line;},get message(){return message;},idle(){gap=0;rest=60;}};
+  return {update,call,seen,say,worn,digs,props:{crow,privy,radar},get bird(){return bird;},get line(){return line;},get message(){return message;},idle(){gap=0;rest=60;}};
 }
