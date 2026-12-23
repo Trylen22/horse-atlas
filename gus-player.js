@@ -86,7 +86,7 @@ export function createGusPlayer({scene, region, obstacles, horse, showGait}) {
       if (free(x,z)) Object.assign(state,{x,z});
       else { state.v=0; api.setGait(0); }
     }
-    group.position.set(state.x,region ? Math.max(-.25,region.height(state.x,state.z)) : 0,state.z);
+    group.position.set(state.x,region ? region.height(state.x,state.z) : 0,state.z);
     group.rotation.y = state.yaw+Math.PI/2;
     const band = state.v<.08 ? 0 : state.v<1.85 ? 1 : state.v<5.65 ? 2 : 4;
     if (current!==actions[band]) {

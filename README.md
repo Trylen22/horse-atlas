@@ -6,7 +6,13 @@
 
 ## The valley
 
-Ride through the gap in the north fence beside the barn. The track leads to the covered bridge. Your position is saved in this browser. Choose **Start at the farm** in the ≡ menu to return home.
+You are the new farm horse. Juniper, an old chestnut mare, got out in November, and people keep seeing her. Answer the phone at the farm and find her.
+
+- **Riding:** the gait bar or W and S set the pace, the arrows or A and D turn, Space jumps, and holding Stand or S backs him up. He swims in deep water.
+- **The story:** ten missions, with letters and notes to read in between. The yellow diamond on the map is what comes next.
+- **Everything else:** nobody will tell you to do it. The dog has buried seven bones and forgotten where. People ring. Ask at the outhouse. Look at the oak, the church and the windpump, and look up now and then.
+
+Your place is saved in this browser. **Start at the farm** in the ≡ menu takes you home.
 
 The [Pass 1 field notes](docs/bigworld/PASS1.md) include a labelled map, location screenshots, GPU measurements and the remaining work.
 
