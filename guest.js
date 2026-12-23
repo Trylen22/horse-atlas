@@ -152,6 +152,7 @@ export async function guest(a,{sun,scene,fine=true}) {
     if(!dt)return;
     const far=v.setFromMatrixPosition(g.matrixWorld).distanceTo(camera.position),want=(fine?1:.5)*(far<5?1:far<12?.5:.25);
     if(want!==part)some(part=want);
+    hair.share=far>9?4:2;                         // how many frames the strands take turns over
     renderer.getDrawingBufferSize(size);
     hair.u.uPixel.value=Math.tan(camera.fov*Math.PI/360)*2/size.y;
     const u=it.uniforms;u.uTime.value+=dt;u.uBreath.value=(.5+.5*Math.sin(u.uTime.value*1.6))*.007;

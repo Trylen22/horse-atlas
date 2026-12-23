@@ -26,6 +26,13 @@ with sync_playwright() as pw:
     p.wait_for_function("document.getElementById('aside').hidden",timeout=15000);p.wait_for_timeout(2500);p.evaluate("()=>{placeHorse(20,-90,1.57);dog.jump(18,-88,1.57)}");p.wait_for_timeout(600);p.keyboard.press('2');hear('Do you sniff butt too? Or is that just me?',28)
     p.wait_for_function("!film.active",timeout=9000)
     said=p.evaluate("heard.filter(t=>t.startsWith('Occupied')).length");assert said==1
+    # out on somebody else's horse, and back on his own: one remark each, never twice
+    p.evaluate("horse.setGait(0,true,true)")
+    for key,text in (('palomino','You look like a dessert. I mean that as a friend.'),('own','Oh good, it’s you again. The others don’t share.')):
+        p.wait_for_function("document.getElementById('aside').hidden && !film.active",timeout=15000)
+        p.evaluate("k=>{fun.seen.mount=k;stall.wear(k);placeHorse(20,-90,1.57);dog.jump(18,-88,1.57)}",key);hear(text,30)
+    p.wait_for_function("document.getElementById('aside').hidden && !film.active",timeout=15000);p.wait_for_timeout(3000)
+    assert p.evaluate("heard.filter(t=>t.startsWith('You look like a dessert')).length")==1
     p.evaluate("()=>{horse.setGait(0,true,true);quests.start();quests.go('gus')}");p.wait_for_function("fun.worn.headset?.landed");p.wait_for_timeout(500)
     assert p.evaluate("fun.worn.headset.on && !fun.worn.hat.on")
     for _ in range(90):

@@ -49,6 +49,17 @@ function duck() {
   g.userData={head,wings};g.scale.setScalar(1.25);return g;
 }
 
+// What the dog makes of each horse in the stable, the first time out on him.
+const RODE={
+  bay:'You’re the same colour as before. But I can smell Biscuit.',
+  chestnut:'You’ve gone orange. Was it something you ate?',
+  black:'When it gets dark, keep talking. I once lost Midnight for a whole weekend.',
+  grey:'You’re going white, Pewter. Don’t panic. It’s only your entire body.',
+  palomino:'You look like a dessert. I mean that as a friend.',
+  pinto:'Somebody started painting you and then went to lunch.',
+  own:'Oh good, it’s you again. The others don’t share.',
+};
+
 export function moments({scene,camera,canvas,film,horse,dog,sound,splash,daylight,quests,show,wrecks,sites,quiet,reach,audio,place,gait}) {
   const s=horse.state,seen=story2.moments??={},kept={};
   const once=id=>{if(seen[id])return false;seen[id]=1;saveStory();return true;};
@@ -288,6 +299,9 @@ export function moments({scene,camera,canvas,film,horse,dog,sound,splash,dayligh
     if(hurt && v<1 && dog.ready && !dog.active && d<14){hurt=false;if(once('fell'))aside('I saw that. I won’t tell anyone. Nobody ever asks me.',.4);return;}
     if(T0.run>7 && dog.ready && !dog.active && d<45 && !seen.chase){once('chase');say('The dog','WHAT ARE WE CHASING?',dogHead);say('The dog','I’M GOING TO BITE IT.',dogHead,.7);return;}
     if(T0.stand>22 && hypot(s.x,s.z)>200 && !seen.lost){once('lost');return aside('Are we lost? It’s fine. I’ve peed on everything since the farm.',.4);}
+    // somebody else's horse (stable.js), and then his own again
+    const as=seen.mount||'own';
+    if((T0.walk>1.5 || T0.stand>1.5) && RODE[as] && (as!=='own' || Object.keys(seen).some(k=>k.startsWith('rode-'))) && once('rode-'+as))return aside(RODE[as],.3);
     if(with_ && digs.talk(T0))return;
     const h=daylight.t*24;
     if(T0.stand>6 && (h>21 || h<4) && !seen.moon){once('moon');return aside('The moon’s back. I told you barking works.',.4);}
