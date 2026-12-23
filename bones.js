@@ -9,7 +9,7 @@ import {saveStory,region,obstacles} from './world.js';
 const {hypot,atan2,min,max,PI,sin,cos,abs,random}=Math;
 export const SPOTS={
   pump:[429,-380,'One’s at the windpump, between the mill and the orchard. The cows saw me do it.','Still here. You can trust a cow.'],
-  siding:[1064,-865,'One’s at the Siding, out past the orchard. I was saving it for a train.','The train never came. More for me.'],
+  siding:[1064,-865,'One’s at the Siding, out past the orchard. I was waiting for a train and I got bored.','The train came. I was busy.'],
   mine:[-144,-1621,'One’s at the old mine, north of the lake. Somebody had already started the hole.','This is my best hole. Don’t look in the other one.'],
   camp:[354,-1306,'One’s at the oak camp, east of the lake. They told me to stay. I stayed, and I dug.','It’s a tent peg. No. No, it’s a bone.'],
   creek:[906,-1210,'One’s beside Willow Creek, north of the Siding. I tried burying it in the water first.','It’s gone soggy. I like soggy.'],

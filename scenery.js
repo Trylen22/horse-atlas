@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {SIZE} from './terrain.js';
-import {yard,laneDistance,wear,solid,release,ground,noise,ramp,bank,forest,meadow,trailDistance,inPass,trails} from './valley.js';
+import {line,yard,laneDistance,wear,solid,release,ground,noise,ramp,bank,forest,meadow,trailDistance,inPass,trails} from './valley.js';
 import {keepClear as onCourse} from './course.js';
 import {makeTrees,kindOf,barkOf,NEAR} from './trees.js';
 
@@ -176,7 +176,7 @@ export function scenery(scene,random) {
       stretch+=d;
       if(!d || stretch<235)continue;
       const x=u+4.9*(b-v)/d,z=v+4.9*(u-a)/d;
-      if(laneDistance(x,z)<9 || bank(x,z)<10 || trailDistance(x,z)<4 || Math.hypot(x,z)<90)continue;
+      if(laneDistance(x,z)<9 || line.near(x,z)<9 || bank(x,z)<10 || trailDistance(x,z)<4 || Math.hypot(x,z)<90)continue;
       markers.push([x,z,Math.atan2(b-v,u-a)]);stretch=0;
     }
   }
@@ -188,7 +188,7 @@ export function scenery(scene,random) {
   function survey(i,j,add) {
     const x0=i*SIZE,z0=j*SIZE,r=random((i+87)*7919+j*1301);
     function tree(x,z,h,needle,c) {
-      if(laneDistance(x,z)<12)return;
+      if(laneDistance(x,z)<12 || line.near(x,z)<7.5)return;
       const orchard=Math.abs(x-757)<80 && Math.abs(z+471)<62,kind=orchard?0:kindOf(x,z,needle);
       // Birches run yellow; one maple in four has turned.
       if(!needle && kind===2)c=new T.Color(0x9fae3e).lerp(new T.Color(0xdcb43a),kindOf(z,x,false)/2);
@@ -240,14 +240,14 @@ export function scenery(scene,random) {
       if(noise(x,z,48)<.56 && y<70 && bank(x,z)>3)continue;
       if(laneDistance(x,z)<11)continue;
       // Its edge has to clear the path, not just its middle: a big one used to lie half across. (The two draws keep the rest of the cell as it was.)
-      if(trailDistance(x,z)<2.4+1.4*s){r();r();continue;}
+      if(trailDistance(x,z)<2.4+1.4*s || line.near(x,z)<4.5+1.4*s){r();r();continue;}
       const rock=stone.part('rock',x,y,z,s*1.4,s*.85,s,0x787867,r(),r()*6);
       if(s>.42 && y>-1.4)rockContact(group,rock);
     }
     if(z0>-551 && z0<-70 && Math.abs(x0)<1180 && r()<.53) {
       for(let k=0;k<6;k++) {
         const x=x0+9+r()*78,z=z0+9+r()*78;
-        if(laneDistance(x,z)<11 || trailDistance(x,z)<5 || bank(x,z)<6 || forest(x,z)>.3 || noise(x,z,46)>.52 || keepClear(x,z))continue;
+        if(laneDistance(x,z)<11 || trailDistance(x,z)<5 || bank(x,z)<6 || forest(x,z)>.3 || noise(x,z,46)>.52 || keepClear(x,z) || line.near(x,z)<8)continue;
         const y=ground(x,z);
         solid(group,x,z,1.59,1.66,1.13);
         solid(group,x,z,1.59,1.14,1.53);
@@ -266,7 +266,7 @@ export function scenery(scene,random) {
       let prior;
       for(let l=0;l<25;l++) {
         const x=cx+(across?l*3-36:0),z=cz+(across?0:l*3-36),y=ground(x,z);
-        if(laneDistance(x,z)<13 || bank(x,z)<11 || trailDistance(x,z)<6 || noise(x,z,46)>.56 || r()<.08 || yard(x,z)) {
+        if(laneDistance(x,z)<13 || bank(x,z)<11 || trailDistance(x,z)<6 || noise(x,z,46)>.56 || r()<.08 || yard(x,z) || line.near(x,z)<7.5) {
           prior=null;continue;
         }
         if(!wall)solid(group,x,z,.17,.17,1.325);

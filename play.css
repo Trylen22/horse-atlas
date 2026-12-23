@@ -497,6 +497,13 @@ body:has(#begin) #view :is(#bar,#playHeader,.steerF,#minimap,#rideHint,#goal,#pi
 @keyframes sweep { from { transform:translateX(-100%) } }
 #act { position:absolute; z-index:4; transform:translate(-50%,-100%); min-height:44px; padding:8px 18px; border-radius:24px; background:#ffd98a; color:#14171a; font:600 17px system-ui,sans-serif; box-shadow:0 3px 14px #0007 }
 #act kbd { margin-left:6px; font-size:10px; opacity:.65 }
+/* the same button for other things he can do on the spot (train.js) */
+.act { position:absolute; z-index:4; transform:translate(-50%,-100%); min-height:44px; padding:8px 18px; border-radius:24px; background:#ffd98a; color:#14171a; font:600 17px system-ui,sans-serif; box-shadow:0 3px 14px #0007 }
+.act:hover { background:#ffe3a6 }
+.act kbd { margin-left:6px; font-size:10px; opacity:.65 }
+.act[hidden] { display:none }
+#view:is(.scene,.closeup) .act { opacity:0; pointer-events:none }
+@media (hover:none) { .act kbd { display:none } }
 #talk { position:absolute; z-index:9; left:50%; bottom:max(4%,env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(920px,94vw); display:flex; align-items:flex-end; cursor:pointer }
 #clock, #meter { position:absolute; z-index:3; left:50%; transform:translateX(-50%); color:var(--paper); background:var(--hud); pointer-events:none; border-radius:6px }
 #clock { top:max(14px,env(safe-area-inset-top)); padding:7px 18px 8px; text-align:center }

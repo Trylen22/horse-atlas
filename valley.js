@@ -13,6 +13,9 @@ export const places = {
 // Room around the places of outposts.js: no trees, boulders, bales or old walls inside.
 const yards=[['church',4,0,17],['pump',2,4,24],['siding',0,0,17],['siding',-2,-20,15],['siding',-2,20,15],['mine',6,3,21],['camp',-3,2,15],['boathouse',2,0,16],['fold',0,8,27]];
 export const yard=(x,z)=>yards.some(([n,a,b,r])=>(x-places[n][0]-a)**2+(z-places[n][1]-b)**2<r*r);
+// The railway (train.js) fills this in: metres from its rails, the cut and fill it makes in the ground under them, and
+// the deck of the flatcar while he is riding on it.
+export const line={near:()=>99,worn:()=>99,bed:null,deck:null};
 const {sin,cos,abs,min,max,sqrt}=Math;
 const mix=(a,b,k)=>a+(b-a)*k;
 export function ramp(a,b,x) {
@@ -125,7 +128,7 @@ export function ground(x,z) {
   const w=x-gorge(z);
   y=mix(-45+6*rock,y,ramp(0,28,w));
   if(w<-46) y+=ramp(-46,-184,w)*(55+196*rock);
-  return y;
+  return line.bed?line.bed(x,z,y):y;
 }
 export const onPier=(x,z)=>abs(x+96)<1.9 && z>=-1052 && z<=-972;
 export function bare(x,z) {
@@ -135,7 +138,7 @@ export function bare(x,z) {
 }
 // Dale's course (course.js) is folded into the walkable surface like the bridge deck.
 export function height(x,z) {
-  const y=bare(x,z),k=deck(x,z);
+  const y=bare(x,z),k=line.deck?line.deck(x,z):deck(x,z);
   return k>y?k:y;
 }
 export function wet(x,z) {return height(x,z)<-1;}
@@ -260,7 +263,7 @@ export function wear(x,z) {
   if(abs(x+870)<13 && abs(z+1240)<13)
     return abs(Math.hypot(x+870,z+1240)-ring.radius)*1.72;
   if(x>=-110 && x<=-99)return abs(z-marshTrail(x))*1.6;
-  return min(12,laneDistance(x,z)*1.35);
+  return min(12,laneDistance(x,z)*1.35,line.worn(x,z)*.8);
 }
 export function trailDistance(x,z) {
   const lines=grid.get(Math.floor(x/64)+256*Math.floor(z/64));
