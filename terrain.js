@@ -231,6 +231,7 @@ export function surfaceShader(mat,shade) {
         vec2 a=floor(p),b=fract(p);b=b*b*(3.-2.*b);
         return mix(mix(grain(a),grain(a+vec2(1,0)),b.x),mix(grain(a+vec2(0,1)),grain(a+1.),b.x),b.y);
       }
+      float chipping(vec2 q){return mottled(q*.37)+mottled(q*.084)+.54*mottled(q*.029);}
     `+sh.fragmentShader.replace('#include <color_fragment>',`
       #ifdef USE_MAP
         vec2 p=fieldXZ;
@@ -246,12 +247,26 @@ export function surfaceShader(mat,shade) {
         vec3 stone=vec3(.232,.23,.208)*(.58+1.9*diffuseColor.g+.16*fleck);
         diffuseColor.rgb*=1.+.26*gust(p)*(1.-smoothstep(260.,520.,vFogDepth))*country;
         diffuseColor.rgb=mix(diffuseColor.rgb,stone,crag);
-        // Blue-grey scree in the shade, bands of snow on the high shoulders.
-        vec2 faceUV=p+altitude*vec2(.69,.36);
-        float chips=mottled(faceUV*.37)+mottled(faceUV*.084)+.54*mottled(faceUV*.029);
+        // Blue-grey scree in the shade, bands of snow on the high shoulders. On a steep face the pattern is laid on
+        // the wall itself, from its two sides: laid from above it smears into streaks.
+        vec3 lie=(vec4(normalize(vNormal),0.)*viewMatrix).xyz;
+        float wall=crag*smoothstep(.90,.66,lie.y);
+        float chips=chipping(p),ledges=1.;
+        if(wall>.01) {
+          float across=smoothstep(.3,.7,abs(lie.x)/(abs(lie.x)+abs(lie.z)+.001));
+          vec2 a=vec2(p.x,altitude*1.25),b=vec2(p.y+61.,altitude*1.25);
+          chips=mix(chips,across<.02?chipping(a):across>.98?chipping(b):mix(chipping(a),chipping(b),across),wall);
+          // Beds of rock, gently folded: each its own tone, with a dark seam under it, and cracks that stop at the seams.
+          float bed=altitude*.11+2.7*mottled(vec2(altitude*.085,4.))+2.6*mottled(p*.017)+.6*mottled(p*.09),layer=floor(bed),up=bed-layer,tone=grain(vec2(layer,layer*1.7+3.));
+          float along=mix(p.x,p.y,across)*(.16+.12*tone)+7.*tone+.5*chips,crack=abs(fract(along)-.5)*2.;
+          float close=1.-smoothstep(170.,460.,vFogDepth),broken=smoothstep(.22,.72,mottled(p*.055+layer*3.7));      // a seam comes and goes along its length
+          ledges=(.72+.56*tone)*(1.-close*(.50*broken*smoothstep(.05+.16*broken,.0,up)+.30*smoothstep(.90,1.,crack)*step(.35,grain(vec2(floor(along),layer))))+.16*close*smoothstep(.72,1.,up));
+          ledges=mix(1.,ledges,wall);
+          diffuseColor.rgb*=mix(vec3(1.),mix(vec3(1.09,1.,.87),vec3(.92,.98,1.07),tone),wall*.8);
+        }
         grade=mix(grade,abs(normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)))*mat3(viewMatrix)).y,.56);
         float snow=smoothstep(242.,274.,altitude+chips*32.+145.*(grade-.92)+12.*sin(p.x*.06)+7.*sin(p.y*.18));
-        diffuseColor.rgb*=mix(1.,.36+.38*chips,crag);
+        diffuseColor.rgb*=mix(1.,.36+.38*chips,crag)*ledges;
         float stand=smoothstep(175.,580.,vFogDepth)*(1.-smoothstep(88.,181.,altitude));
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.046,.103,.063)*(.45+chips*.44),stand*.54);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.81,.88,.92),snow);

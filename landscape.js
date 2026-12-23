@@ -82,11 +82,11 @@ function atmosphere(scene, sun, noise) {
       float n=broad+.34*(fine-.5);
       float toward1=texture2D(field,at+drift+lean).r+.34*(texture2D(field,(at+lean)*3.3+2.*drift).r-.5);
       float body=smoothstep(.50,.605,n), lit=clamp(.66+4.6*(n-toward1)-.50*smoothstep(.58,.78,n),0.,1.);
-      vec3 cloud=mix(cloudShade,cloudLit,lit);
+      vec3 cloud=mix(cloudShade,cloudLit*mix(1.,.62+.6*f*f,low),lit);
       cloud+=cloudGlow*pow(near,5.)*(1.-.75*body)*1.6;
       // Thin high streaks behind them.
       float wisp=texture2D(field,vec2(at.x*.55+at.y*.2,at.y*1.9)+drift+.37).r;
-      sky=mix(sky,cloudLit,.20*smoothstep(.50,.78,wisp)*smoothstep(.08,.35,y));
+      sky=mix(sky,cloudLit*mix(1.,.55+.6*f,low),(.20+.22*low)*smoothstep(.50,.78,wisp)*smoothstep(.08,.35,y));
       float c=body*smoothstep(.03,.17,y);
       return mix(sky,cloud,.94*c);
     }
@@ -131,7 +131,7 @@ function ranges(scene,noise) {
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   g.setAttribute('color',new T.Float32BufferAttribute(color,3));g.setIndex(indices);
   g.computeVertexNormals();
-  const tint={sunHaze:{value:new T.Color()},farHaze:{value:new T.Color()},toward:{value:new T.Vector2()}};
+  const tint={sunHaze:{value:new T.Color()},farHaze:{value:new T.Color()},toward:{value:new T.Vector2()},alpen:{value:0}};
   const mat=new T.MeshLambertMaterial({vertexColors:true,fog:false,flatShading:true});
   mat.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,tint);
@@ -142,7 +142,7 @@ function ranges(scene,noise) {
     sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>',`
       #include <project_vertex>
       gl_Position.z=gl_Position.w*(.999982+.000000002*length(position));`);
-    sh.fragmentShader='uniform vec3 sunHaze,farHaze; uniform vec2 toward;\n'+sh.fragmentShader
+    sh.fragmentShader='uniform vec3 sunHaze,farHaze; uniform vec2 toward; uniform float alpen;\n'+sh.fragmentShader
       .replace('#include <color_fragment>',`
         vec3 p=-(vec4(vViewPosition,0.)*viewMatrix).xyz;
         float distanceBand=vColor.b;
@@ -152,10 +152,14 @@ function ranges(scene,noise) {
         float snow=smoothstep(.78,.92,altitude+abs(slope.y)*.37-.21*(1.-distanceBand));
         vec3 rock=mix(vec3(.041,.085,.076),vec3(.18,.175,.185),smoothstep(.19,.49,altitude));
         diffuseColor.rgb=mix(rock,vec3(.84,.9,1.),snow)*(.7+.35*grain);
-      `).replace('#include <tonemapping_fragment>',`
+        // The last sun is on the summits after it has left the valley: rose on the snow that faces it.
+        float lastSun=alpen*smoothstep(.26,.70,vColor.r)*smoothstep(-.15,.75,dot(slope,normalize(vec3(toward.x,.12,toward.y))));
+      `).replace('#include <opaque_fragment>',`
+        outgoingLight=outgoingLight*mix(vec3(1.),vec3(.95,.62,.60),lastSun)+lastSun*mix(vec3(.30,.075,.045),vec3(.95,.20,.17),snow);
+        #include <opaque_fragment>`).replace('#include <tonemapping_fragment>',`
         float face=.5+.5*dot(normalize(p.xz),toward);
         vec3 air=mix(farHaze,sunHaze,face*face)*vec3(.59,.72,.89);
-        float haze=clamp(.23+.35*distanceBand+.48*(1.-smoothstep(-.05,.64,vColor.r)),0.,.96);
+        float haze=(1.-.45*lastSun)*clamp(.23+.35*distanceBand+.48*(1.-smoothstep(-.05,.64,vColor.r)),0.,.96);
         #include <tonemapping_fragment>
         gl_FragColor.rgb=mix(gl_FragColor.rgb,air,haze);`);
   };
@@ -183,7 +187,7 @@ function ranges(scene,noise) {
   scene.add(mesh);
   const time=now=>{
     tint.sunHaze.value.copy(now.sunward);tint.farHaze.value.copy(now.horizonFar);
-    tint.toward.value.copy(now.toward);
+    tint.toward.value.copy(now.toward);tint.alpen.value=now.fire;
   };
   time.mesh=mesh;
   return time;

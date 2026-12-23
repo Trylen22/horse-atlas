@@ -119,6 +119,7 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
     soilDay: new T.Color(0x5d7038), soilNight: new T.Color(0x2b3a4a),
     bolt: col(.80,.90,1.25), moonLight: col(.62,.76,1), afterglow: col(1,.68,.62),
     ember: col(1.75,.50,.07), rose: col(.92,.24,.36), moonFace: col(1,.96,.86),
+    coral: col(1.9,.60,.23), pink: col(.95,.27,.34), plum: col(.40,.19,.30), violet: col(.075,.035,.17),
     blueZenith: col(.035,.075,.21), blueHorizon: col(.13,.17,.30),
     deepZenith: col(.016,.028,.075), deepHorizon: col(.040,.058,.115),
   };
@@ -132,6 +133,7 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
     light: sunDir, lightPower: 0, moonlit: false, shade: 1,   // the shadow light, and how dark its shadows are
     lightColor: sun.color,
     sun: sunAt, moon: moonAt, toward: new T.Vector2(1,0),     // true directions; sun's compass heading
+    fire: 0,                              // 0..1: the last light, coming up from under the clouds and onto the summits
     rake: 0,                              // 0..1: how much a low light rakes through grass and crowns; 0 in the morning
     canopy: 0, cover: 0,                  // 0..1: tree cover over the rider: set by the map, and as the eye has adjusted to it
     hazeSun: new T.Color(), hazeFar: new T.Color(),   // fog toward and away from the sun, for materials that mix it after the sRGB curve
@@ -214,11 +216,14 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
     const below = ramp(1.5,-5,el), deep = ramp(-4,-13,el), glow = below*(1+.35*moonUp*dark);
     sky.nightZenith.value.copy(P.blueZenith).lerp(P.deepZenith,deep).multiplyScalar(glow);
     sky.nightHorizon.value.copy(P.blueHorizon).lerp(P.deepHorizon,deep).multiplyScalar(glow);
+    // Overhead the warm air and the blue cancel to slate as the sun goes: violet lies over them for that half hour.
+    const fire = ramp(13,2,el)*ramp(-9,-2.5,el);
+    now.fire = fire; add(sky.nightZenith.value,P.violet,fire);
     const glowing = ramp(16,2,el)*ramp(-11,-2,el);
     sky.ember.value.copy(P.ember).multiplyScalar(.85*glowing);
     sky.rose.value.copy(P.rose).multiplyScalar(.24*ramp(7,-1,el)*ramp(-10,-3,el));
     // How much of the clear blue shows overhead, the glare round the sun, and which way the clouds are lit from.
-    sky.clear.value = ramp(-5,5,el)*lerp(1,.62,ramp(20,3,el));
+    sky.clear.value = ramp(-5,5,el)*lerp(1,.86,ramp(20,3,el));
     sky.glare.value.setRGB(1,lerp(.92,.50,low),lerp(.78,.16,low)).multiplyScalar(ramp(-3,2,el)*lerp(.5,.85,low));
     lift(tmpDir,el < -7 ? moonAt : sunAt,.12); sky.sunFlat.value.set(tmpDir.x,tmpDir.z);
     const az = Math.hypot(sunAt.x,sunAt.z) || 1, sx = sunAt.x/az, sz = sunAt.z/az;
@@ -294,6 +299,10 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
     tmp.copy(hemi.color).multiplyScalar(hemi.intensity*lerp(.3,1,day));
     add(add(now.cloudLit.copy(tmp2).multiplyScalar(.3*high),tmp,lerp(.5,.16,golden*day)),P.moonLight,.22*moonPower);
     add(now.cloudShade.copy(tmp2).multiplyScalar(.07*high),tmp,lerp(.95,.42,golden*day));
+    // Around sunset the last light comes up from under them: coral on the lit side, plum in the folds.
+    const spent = ramp(1,-7,el);
+    now.cloudLit.lerp(tmp.copy(P.coral).lerp(P.pink,spent),.88*fire);
+    now.cloudShade.lerp(tmp.copy(P.plum).multiplyScalar(lerp(1,.55,spent)),.80*fire);
     if (bolt) { add(now.cloudLit,P.bolt,1.5*bolt); add(now.cloudShade,P.bolt,.7*bolt); }
     now.cloudGlow.copy(tmp2).multiplyScalar(.2*high*(.4+.6*golden));
 
