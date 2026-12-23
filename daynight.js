@@ -121,7 +121,7 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
     ember: col(1.75,.50,.07), rose: col(.92,.24,.36), moonFace: col(1,.96,.86),
     coral: col(1.9,.60,.23), pink: col(.95,.27,.34), plum: col(.40,.19,.30), violet: col(.075,.035,.17),
     blueZenith: col(.035,.075,.21), blueHorizon: col(.13,.17,.30),
-    deepZenith: col(.016,.028,.075), deepHorizon: col(.040,.058,.115),
+    deepZenith: col(.013,.024,.070), deepHorizon: col(.040,.070,.135),
   };
   const tmp = new T.Color(), tmp2 = new T.Color(), tmpDir = new T.Vector3();
   // The palette handed to onTime callbacks. Colours are linear; "shown" ones are as displayed
@@ -297,11 +297,12 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
     const high = sunlight(Math.max(el,1.5))*ramp(-8,-.5,el);
     tmp2.setRGB(sunRGB[0],sunRGB[1],sunRGB[2]).lerp(P.afterglow,.75*ramp(5,-2,el));   // lit from below, last
     tmp.copy(hemi.color).multiplyScalar(hemi.intensity*lerp(.3,1,day));
-    add(add(now.cloudLit.copy(tmp2).multiplyScalar(.3*high),tmp,lerp(.5,.16,golden*day)),P.moonLight,.22*moonPower);
+    add(add(now.cloudLit.copy(tmp2).multiplyScalar(.3*high),tmp,lerp(.5,.16,golden*day)),P.moonLight,.075*moonPower);
     add(now.cloudShade.copy(tmp2).multiplyScalar(.07*high),tmp,lerp(.95,.42,golden*day));
     // Around sunset the last light comes up from under them: coral on the lit side, plum in the folds.
     const spent = ramp(1,-7,el);
     now.cloudLit.lerp(tmp.copy(P.coral).lerp(P.pink,spent),.88*fire);
+    now.cloudLit.multiplyScalar(lerp(1,.62,dark)); now.cloudShade.multiplyScalar(lerp(1,.34,dark));   // dark against the stars
     now.cloudShade.lerp(tmp.copy(P.plum).multiplyScalar(lerp(1,.55,spent)),.80*fire);
     if (bolt) { add(now.cloudLit,P.bolt,1.5*bolt); add(now.cloudShade,P.bolt,.7*bolt); }
     now.cloudGlow.copy(tmp2).multiplyScalar(.2*high*(.4+.6*golden));
