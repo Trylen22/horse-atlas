@@ -1,8 +1,9 @@
 // Farm animals: a flock that moves off as one when a horse comes at it, and cows that only step aside.
-// Each kind is three instanced meshes (body, head, legs), placed by hand every frame while he is near.
+// Sheep are three instanced meshes (body, head, legs), placed by hand every frame while he is near. Cows are drawn by cow.js.
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {ground,walkable,bank,nearby} from './valley.js';
+import {cowsOf} from './cow.js';
 
 const {sin,cos,hypot,atan2,min,max,PI,exp}=Math;
 export const skin=new T.MeshLambertMaterial({vertexColors:true});
@@ -24,24 +25,18 @@ const kinds={
     leg:[lump('box',0,-.2,0,.07,.42,.07,0x37312d)],
     neck:[.44,.72],hips:[[.27,.42,.14],[.27,.42,-.14],[-.27,.42,.14],[-.27,.42,-.14]],stride:.75,walk:.55,run:5.2,shy:15,graze:-1.05,up:.28
   }),
-  cow:()=>({
-    body:[lump('ball',0,1.02,0,.86,.4,.36,0xf3ede0),lump('box',-.5,1.13,0,.56,.5,.55,0x4b3125),lump('ball',.5,1.05,0,.42,.43,.33,0x4b3125),lump('ball',.02,1.2,.12,.32,.22,.26,0x4b3125),lump('ball',-.36,.68,0,.17,.13,.15,0xe5b3a0),lump('box',-.86,.92,0,.05,.72,.05,0x4b3125,.1),lump('ball',-.9,.55,0,.06,.12,.06,0x2b1e18)],
-    head:[lump('ball',.1,.08,0,.34,.2,.14,0x4b3125,.5),lump('ball',.36,.17,0,.17,.17,.13,0x4b3125),lump('box',.47,-.02,0,.19,.42,.18,0x4b3125,.45),lump('box',.53,-.0,0,.12,.4,.09,0xf3ede0,.45),lump('ball',.58,-.2,0,.12,.1,.12,0xe5b3a0),
-      lump('box',.3,.24,.2,.07,.07,.2,0x4b3125,0,.35),lump('box',.3,.24,-.2,.07,.07,.2,0x4b3125,0,-.35),lump('box',.32,.36,.11,.04,.15,.04,0xe9e0c8),lump('box',.32,.36,-.11,.04,.15,.04,0xe9e0c8)],
-    leg:[lump('box',0,-.2,0,.17,.46,.16,0xefe7d8),lump('box',0,-.55,0,.11,.36,.11,0xf3ede0),lump('box',0,-.75,0,.13,.08,.13,0x2b221d)],
-    neck:[.8,1.2],hips:[[.5,.79,.19],[.5,.79,-.19],[-.56,.79,.19],[-.56,.79,-.19]],stride:1.5,walk:.7,run:1.9,shy:4.2,graze:-1.12,up:.1
-  })
+  cow:()=>({stride:1.5,walk:.7,run:1.9,shy:4.2})
 };
 
 export function herdOf(scene,kind,home,count,random) {
   const k=kinds[kind](),meshes=[],make=(parts,n)=>{const m=new T.InstancedMesh(mergeGeometries(parts),skin,n);m.frustumCulled=false;m.castShadow=m.receiveShadow=true;m.layers.enable(1);scene.add(m);meshes.push(m);parts.forEach(g=>g.dispose());return m;};
-  const body=make(k.body,count),head=make(k.head,count),leg=make(k.leg,count*4);
+  const cows=kind==='cow'?cowsOf(scene,count):null,[body,head,leg]=cows?[]:[make(k.body,count),make(k.head,count),make(k.leg,count*4)];
   const spread=kind==='sheep'?1.5:3.6,all=[];
   for(let i=0;i<count;i++) {
     const a=i*2.4,d=spread*Math.sqrt(i+1),s=kind==='sheep'?.9+.2*random():.94+.14*random();
     all.push({x:home[0]+d*cos(a),z:home[1]+d*sin(a),yaw:random()*6.3,v:0,s,step:random()*6,nod:random()*20,down:1,idle:random()*9,go:null});
-    // Brown or black and white cows; one dark sheep in the flock.
-    const c=kind==='cow'?new T.Color(1,1,1).multiplyScalar(.9+.14*random()):i===3?new T.Color(.3,.27,.25):new T.Color(1,1,1).multiplyScalar(.93+.1*random());
+    if(cows){random();continue;}
+    const c=i===3?new T.Color(.3,.27,.25):new T.Color(1,1,1).multiplyScalar(.93+.1*random());                                       // one dark sheep in the flock
     body.setColorAt(i,c);head.setColorAt(i,c);
   }
   const o=new T.Object3D(),root=new T.Matrix4(),m=new T.Matrix4(),q=new T.Quaternion(),flat=new T.Quaternion(),e=new T.Euler(),p=new T.Vector3(),one=new T.Vector3(),boxes=[];
@@ -66,7 +61,7 @@ export function herdOf(scene,kind,home,count,random) {
       u=a.go[0]-a.x;w=a.go[1]-a.z;const l=hypot(u,w);
       if(l<.8){a.go=null;a.idle=6+16*random();}else{u/=l;w/=l;want=far>30?k.walk*2:k.walk;}
     }
-    for(const b of all)if(b!==a){const ex=a.x-b.x,ez=a.z-b.z,l=hypot(ex,ez),r=kind==='sheep'?.95:2.3;if(l<r && l>1e-4){const f=(r-l)/r*1.6;u+=ex/l*f;w+=ez/l*f;if(l<r*.75)want=max(want,k.walk*.7);}}
+    for(const b of all)if(b!==a){const ex=a.x-b.x,ez=a.z-b.z,l=hypot(ex,ez),r=kind==='sheep'?.95:2.7;if(l<r && l>1e-4){const f=(r-l)/r*1.6;u+=ex/l*f;w+=ez/l*f;if(l<r*.75)want=max(want,k.walk*.7);}}
     if(a.slide){if((a.slide[1]-=dt)<0)a.slide=null;else{u=cos(a.slide[0]);w=-sin(a.slide[0]);}}
     a.v+=(want-a.v)*(1-exp(-(want>a.v?4:2.4)*dt));
     if(a.v>.03 && (u||w)) {
@@ -80,15 +75,18 @@ export function herdOf(scene,kind,home,count,random) {
         a.yaw+=way*(1-exp(-9*dt));a.slide=[a.yaw+way*.6,herd.steer?.3:.7];if(d>k.shy)a.go=null;
       }
     }
-    const watch=d<k.shy*2.1 || a.v>.35 || sin(t*.23+a.nod)>.86;
+    const watch=d<k.shy*2.1 || a.v>.35 || a.low>0 && (a.low-=dt)>0 || sin(t*.23+a.nod)>.86;
     a.down+=((watch?0:1)-a.down)*(1-exp(-(watch?5:2)*dt));
   }
   let drawn=false;
   return Object.assign(herd,{all,meshes,update(x,z,dt,t) {
     const d=hypot(x-all[0].x,z-all[0].z),show=d<460;
     for(const mesh of meshes)mesh.visible=show;
+    cows?.show(show);
     if(!show || d>170 && drawn)return;                       // too far off to see them move
-    drawn=true;dt=min(dt,.05);
+    dt=min(dt,.05);
+    if(cows){if(d<=170)all.forEach((a,i)=>think(a,i,x,z,dt,t));drawn=cows.draw(all,dt,x,z);return;}
+    drawn=true;
     all.forEach((a,i)=>{
       if(d<=170)think(a,i,x,z,dt,t);
       const c=cos(a.yaw),n=sin(a.yaw),r=k.hips[0][0]*a.s,g=ground(a.x,a.z);
@@ -108,5 +106,6 @@ export function herdOf(scene,kind,home,count,random) {
       });
     });
     for(const mesh of meshes)mesh.instanceMatrix.needsUpdate=true;
-  },dispose(){for(const mesh of meshes){scene.remove(mesh);mesh.geometry.dispose();mesh.dispose();}}});
+  },low(i,seconds){if(cows?.herd[i]){all[i].low=seconds+.4;cows.herd[i].moo(seconds);}},          // a moo, for as long as the sound lasts
+  dispose(){cows?.dispose();for(const mesh of meshes){scene.remove(mesh);mesh.geometry.dispose();mesh.dispose();}}});
 }

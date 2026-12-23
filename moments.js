@@ -315,11 +315,21 @@ export function moments({scene,camera,canvas,film,horse,dog,sound,splash,dayligh
   }
   if(seen.hat){hat.visible=false;kept.hat=true;wear('hat',strawHat,true);worn.hat.y=0;worn.hat.landed=true;}
 
+  // One of the cows at the windpump lows now and then while he is about.
+  let lowIn=1;
+  function lowing(dt) {
+    if((lowIn-=dt)>0)return;
+    lowIn=1.5;const herd=sites.get('pump')?.stock;if(!herd || film.active)return;
+    const about=herd.all.map((a,i)=>[hypot(a.x-s.x,a.z-s.z),i]).filter(q=>q[0]<95);if(!about.length)return;
+    const [d,i]=about[Math.random()*about.length|0],[name,secs]=[['moo_a',1.75],['moo_b',1.3],['moo_c',1.85]][Math.random()*3|0],rate=.92+.15*Math.random();
+    herd.low(i,secs/rate);sound(name,.7*(1-d/100)**1.5,rate);lowIn=13+24*Math.random();
+  }
+
   function update(dt) {
     for(const p of [crow,privy,radar])p.g.visible=hypot(p.x-s.x,p.z-s.z)<380;
     if(radar.g.visible)speedSign(hypot(radar.x-s.x,radar.z-s.z));
     if((film.active && !shot && !quests.cur?.shot) || film.scene){el.hidden=true;} else {if(line)el.hidden=false;words(dt);}
-    duckling(dt);water(dt);chatter(dt);strangers();messages(dt);digs.update(dt);wild.update(dt);rower.update(dt);pipe.update(dt);
+    duckling(dt);water(dt);chatter(dt);strangers();messages(dt);digs.update(dt);wild.update(dt);rower.update(dt);pipe.update(dt);lowing(dt);
     dressing(dt);
   }
   return {update,call,seen,say,worn,digs,wild,rower,pipe,props:{crow,privy,radar},get bird(){return bird;},get line(){return line;},get message(){return message;},idle(){gap=0;rest=60;}};

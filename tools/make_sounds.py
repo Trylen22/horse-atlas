@@ -31,6 +31,9 @@ SFX = {
     "crack":     ("one sharp loud bone fracture snap, a thick bone breaking, dry crack with a short wet crunch, close, nothing else", 0.6),
     "thud_a":    ("a very heavy body slamming into hard ground, deep dull thud with a grunt of air knocked out, close, nothing else", 0.9),
     "thud_b":    ("a five hundred kilogram animal crashing down onto packed earth, one deep heavy impact thump with a little rattle, close", 0.9),
+    "moo_a":     ("one dairy cow mooing once, a long low natural moo that rises a little and falls away, outdoors in a pasture, close, nothing else", 2.8),
+    "moo_b":     ("one adult cow lowing once, short soft deep moo with a breathy end, outdoors, close, nothing else", 2.0),
+    "moo_c":     ("one cow calling loudly once across a field, full open moo, natural field recording, nothing else", 3.0),
     "door":      ("an old heavy wooden mill door creaking open slowly on iron hinges, close, nothing else", 2.0),
 }
 

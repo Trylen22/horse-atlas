@@ -182,7 +182,9 @@
   "./missions.js": "./missions.js?v=20261223b",
   "./flyers.js": "./flyers.js?v=20261222e",
   "./outposts.js": "./outposts.js?v=20261223t",
-  "./stock.js": "./stock.js?v=20261222v",
+  "./cow.js": "./cow.js?v=20261223w",
+  "./cow-rig.js": "./cow-rig.js?v=20261223w",
+  "./stock.js": "./stock.js?v=20261223w",
   "./quests.js": "./quests.js?v=20261222w",
   "./sheep.js": "./sheep.js?v=20261222x",
   "./ducks.js": "./ducks.js?v=20261222v",
@@ -217,7 +219,7 @@
   "./wreck.js": "./wreck.js?v=20261221w4",
   "./turf.js": "./turf.js?v=20261221w3",
   "./registration.js": "./registration.js?v=20261213c",
-  "./sound.js": "./sound.js?v=20261222c",
+  "./sound.js": "./sound.js?v=20261223w",
   "./minimap.js": "./minimap.js?v=20261223u",
   "./moments.js": "./moments.js?v=20261223w",
   "./thin.js": "./thin.js?v=20261222p",
@@ -2633,6 +2635,7 @@ async function compileQuiet(objs) {
     await nextFrame();
   }
 }
+scene.userData.warm = compileQuiet;   // for what streams in with a shader of its own (cow.js)
 A.rider.arms = (FRESH['rider.arms'] = A => (null))(A); A.basketOn = (FRESH['basketOn'] = A => (false))(A); A.rider.root = (FRESH['rider.root'] = A => (null))(A);
 A.rider.trotStyle = (FRESH['rider.trotStyle'] = A => (0))(A); A.rider.legs = (FRESH['rider.legs'] = A => (null))(A); A.rider.head = (FRESH['rider.head'] = A => (null))(A); A.tack = (FRESH['tack'] = A => (null))(A); A.rider.up = (FRESH['rider.up'] = A => (null))(A); A.reins = (FRESH['reins'] = A => ([]))(A); A.rider.handMk = (FRESH['rider.handMk'] = A => ([]))(A); A.bitMk = (FRESH['bitMk'] = A => ([]))(A); A.rider.clothesOn = (FRESH['rider.clothesOn'] = A => (true))(A); A.rider.form = (FRESH['rider.form'] = A => ('anthro'))(A); A.rider.ctx = (FRESH['rider.ctx'] = A => (null))(A);
 const riderVariants = {};
