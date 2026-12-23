@@ -168,7 +168,8 @@ export function walkable(x,z,swimmer=false) {
   // On the course an edge is a drop he can take (or a side the boxes hold), not a slope.
   if(onCourse(x,z,2)) return true;
   const dx=height(x+.7,z)-height(x-.7,z),dz=height(x,z+.7)-height(x,z-.7);
-  return dx*dx+dz*dz<1.21;
+  // Half in the water he can climb a bank he couldn't walk up dry: without this he swims to the edge and is held there.
+  return dx*dx+dz*dz<(swimmer && height(x,z)<.35 ? 5.3 : 1.21);
 }
 export function contain(s,oldX,oldZ,blocked,swimmer=false) {
   if(blocked?.(s.x,s.z) && !blocked(oldX,oldZ)) {

@@ -7,6 +7,7 @@ import {places,ground,trails,solid} from './valley.js';
 import {story2} from './story.js';
 import {saveStory} from './world.js';
 import {bones} from './bones.js';
+import {wonders} from './wonders.js';
 
 const {hypot,atan2,min,max,PI,round,sin,cos,abs}=Math;
 const SCARECROW=[684,-66],OUTHOUSE=[4,-2204],SIGN=[986,-740];
@@ -263,6 +264,9 @@ export function moments({scene,camera,canvas,film,horse,dog,sound,splash,dayligh
   // ── the dog's seven bones (bones.js) ──
   const digs=bones({scene,dog,horse,sound,say,aside,busy:()=>busy(),talking,quests,filmed,camera,seen});
 
+  // ── things to come across (wonders.js) ──
+  const wild=wonders({scene,dog,horse,daylight,sound,say,aside,once,busy:()=>busy(),talking,quests,seen,prop,solid,camera,filmed,seat:digs.seat,digging:()=>digs.close});
+
   // ── what sets each one off ──
   const busy=()=>film.active || film.scene || show?.busy || quests.busy || quiet() || !!s.crash || !!s.fall || !!wrecks()?.active;
   const T0={walk:0,stand:0,run:0};let hurt=false;
@@ -308,8 +312,8 @@ export function moments({scene,camera,canvas,film,horse,dog,sound,splash,dayligh
     for(const p of [crow,privy,radar])p.g.visible=hypot(p.x-s.x,p.z-s.z)<380;
     if(radar.g.visible)speedSign(hypot(radar.x-s.x,radar.z-s.z));
     if((film.active && !shot && !quests.cur?.shot) || film.scene){el.hidden=true;} else {if(line)el.hidden=false;words(dt);}
-    duckling(dt);water(dt);chatter(dt);strangers();messages(dt);digs.update(dt);
+    duckling(dt);water(dt);chatter(dt);strangers();messages(dt);digs.update(dt);wild.update(dt);
     dressing(dt);
   }
-  return {update,call,seen,say,worn,digs,props:{crow,privy,radar},get bird(){return bird;},get line(){return line;},get message(){return message;},idle(){gap=0;rest=60;}};
+  return {update,call,seen,say,worn,digs,wild,props:{crow,privy,radar},get bird(){return bird;},get line(){return line;},get message(){return message;},idle(){gap=0;rest=60;}};
 }

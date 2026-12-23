@@ -52,6 +52,16 @@ with sync_playwright() as pw:
     ev("()=>{const b=rail.track.spans.reduce((a,b)=>b.n>a.n?b:a);rail.put((b.i+b.n/2)*rail.length/Math.round(rail.length/2)+46,10)}");p.wait_for_timeout(1200);shot('bridge')
     ev("film.letterbox(true)");p.wait_for_function("!rail.riding",timeout=8000);ev("film.letterbox(false)");p.wait_for_timeout(600)
     r=ev("[VV.walkable(S.x,S.z),VV.line.near(S.x,S.z),VV.bank(S.x,S.z),!!(S.crash||S.fall)]");print('put down for a scene',r);assert r[0] and r[1]>3 and r[2]>2 and not r[3]
+    # Walt's car: left across the rails it stops the train, and is moved off them once he is far away; driven at the train, it stays outside.
+    ev("()=>{const [x,z,a]=by(3000,0,0);car.put(x,z,a+1.5);const [u,w]=by(3000,0,12);placeHorse(u,w,0);dog.jump(u+2,w,0);rail.put(2950,12)}")
+    p.wait_for_function("rail.v<.05",timeout=30000);r=ev("3000-rail.p");print('stopped short of the car by',r);assert r>3
+    ev("placeHorse(260,60,0);dog.jump(257,62,0)");p.wait_for_function("VV.line.near(car.car.x,car.car.z)>5",timeout=5000)
+    ev("()=>{rail.put(3040);rail.update(1e-6);const c=rail.cars[3];window.sp=[c.x+24*c.n,c.z+24*c.c,c.yaw+Math.PI/2];car.put(...sp);placeHorse(sp[0]+3*c.c,sp[1]-3*c.n,sp[2]);rail.put(3010,0)}")
+    p.wait_for_timeout(500);ev("car.getIn()");p.wait_for_function("car.mode==='drive'")
+    ev("""()=>{car.put(...sp);rail.put(3004,11);window.least=99;window.fast=0;setInterval(()=>{const c=car.car,co=Math.cos(c.yaw),n=Math.sin(c.yaw);fast=Math.max(fast,c.v);for(const q of rail.cars)for(const f of [2.4,1.2,0,-1.2,-2.4]){const x=c.x+co*f-q.x,z=c.z-n*f-q.z;
+      least=Math.min(least,Math.max(Math.abs(x*q.c-z*q.n)-q.long/2,Math.abs(x*q.n+z*q.c)-2.4))}},25)}""")
+    p.keyboard.press('5');p.wait_for_timeout(4500);shot('car');r=ev("[fast,least,rail.ask.hidden,car.driving]");print('drove into it at %.1f m/s; nearest %.2f'%tuple(r[:2]));assert r[0]>8 and r[1]>-.5 and r[2] and r[3]
+    p.keyboard.press('1');p.wait_for_timeout(1500);ev("car.leave(true)")
     ev("()=>{let t=performance.now();for(let i=0;i<600;i++)rail.update(1/60);window.cost=(performance.now()-t)/600}");print('ms a frame beside it',ev("cost"))
     # It stands aside at the Siding while Juniper is with him (last, because the story then sets the dog to wait by her).
     ev("placeHorse(260,60,0)")

@@ -384,7 +384,7 @@ function voice(audio) {
 }
 
 // ───────── running it ─────────
-export function railway({scene,camera,canvas,horse,dog,daylight,quests,fun,film,woods,gus,tales,sound,audio,place:put,gait,seat}) {
+export function railway({scene,camera,canvas,horse,dog,daylight,quests,fun,film,woods,gus,tales,sound,audio,place:put,gait,seat,motor}) {
   const s=horse.state,track=works(scene),seen=story2.moments,horn=voice(audio);
 
   // ── the cars ──
@@ -472,12 +472,15 @@ export function railway({scene,camera,canvas,horse,dog,daylight,quests,fun,film,
   }
   const range=(x,z,q=p)=>{let d=1e9;for(let k=0;k<=LONG;k+=LONG/4){place(q-k,point);d=min(d,hypot(point.x-x,point.z-z));}return d;};
   // Those who might be on the line. On a trestle he passes underneath.
-  const bodies=[];
+  // Walt's car (car.js) counts as one of them, at both ends and in the middle.
+  const bodies=[],ends=[-2.2,0,2.2].map(u=>({u,x:0,z:0}));
+  const onLine=c=>{let on=false;for(const e of ends){e.x=c.x+e.u*cos(c.yaw);e.z=c.z-e.u*sin(c.yaw);if(find(e.x,e.z) && F.d<2.9 && !under(e,Y[F.i]))on=true;}return on;};
   function who() {
     bodies.length=0;
     if(!riding){bodies.push(s);if(dog.ready)bodies.push(dog.state);}
     const g=gus?.();if(g?.active)bodies.push(g.state);
     const m=tales?.mare?.h;if(m)bodies.push(m);
+    const c=motor?.()?.car;if(c && onLine(c))bodies.push(...ends);
   }
   const under=(b,y)=>y-ground(b.x,b.z)>2.7;
   // Metres of clear line in front of the engine.
@@ -502,7 +505,10 @@ export function railway({scene,camera,canvas,horse,dog,daylight,quests,fun,film,
     const held=quests.cur || story2.mare.where==='following' || tales?.dawn?.busy;
     // Every half second, and only well out of sight: put right whatever has made it late.
     if((tick-=dt)<0 || fresh) {
-      tick=.5;const now=range(s.x,s.z);
+      tick=.5;const now=range(s.x,s.z),k=motor?.();
+      // A car left on the rails is moved off them once he is well away, or the train would wait there for good.
+      if(k && !k.driving && hypot(k.car.x-s.x,k.car.z-s.z)>260 && onLine(k.car)){const c=k.car;
+        out:for(let r=4;r<40;r+=2)for(let a=0;a<12;a++){const x=c.x+r*cos(a*PI/6),z=c.z+r*sin(a*PI/6);if(line.near(x,z)>5.5 && bank(x,z)>4 && k.open(x,z,c.yaw)){k.put(x,z,c.yaw);break out;}}}
       if(fresh){snap();fresh=false;}
       else if(!riding && now>560) {
         const to=held?HOME:should();
@@ -557,6 +563,11 @@ export function railway({scene,camera,canvas,horse,dog,daylight,quests,fun,film,
       }
     }
     if(!most)return;
+    if(b.vx!==undefined) {                                                 // the car: shoved off sideways, with a knock
+      const x=ox/most,z=oz/most,hit=-(b.vx*x+b.vz*z);b.x+=ox;b.z+=oz;
+      if(hit>0){b.vx+=1.15*hit*x;b.vz+=1.15*hit*z;if(hit>1.5 && bump<=0){bump=.8;sound('thud_b',min(.7,.2+hit*.05),.7);}}
+      return;
+    }
     const into=-(c*ox-n*oz)/most*b.v;                                      // how fast he was going at it
     b.x+=ox;b.z+=oz;
     if(into>.7) {
@@ -605,7 +616,7 @@ export function railway({scene,camera,canvas,horse,dog,daylight,quests,fun,film,
   }
   const ride={x:0,z:0},beside={x:0,z:0,yaw:0,v:0};
   const dogsPlace=()=>{spotOn(1.75,.55,beside);beside.yaw+=.35;beside.v=0;return beside;};
-  const able=()=>!quests.cur && !quests.busy && !film.active && !film.scene && story2.mare.where!=='following' && !(story2.mare.where==='barn' && !story2.ending) && !s.crash && !s.fall && !s.flight && !s.swim && !dog.active && !gus?.()?.active && !fun.digs?.dig && document.getElementById('journal').hidden && document.getElementById('act').hidden;
+  const able=()=>!motor?.()?.driving && !quests.cur && !quests.busy && !film.active && !film.scene && story2.mare.where!=='following' && !(story2.mare.where==='barn' && !story2.ending) && !s.crash && !s.fall && !s.flight && !s.swim && !dog.active && !gus?.()?.active && !fun.digs?.dig && document.getElementById('journal').hidden && document.getElementById('act').hidden;
   const pause=secs=>new Promise(r=>setTimeout(r,secs*1000));
   async function board() {
     if(moving || riding)return;
@@ -675,7 +686,7 @@ export function railway({scene,camera,canvas,horse,dog,daylight,quests,fun,film,
   // ── what the dog has to say about it ──
   let speech=null;
   function remarks(dt) {
-    if(quests.cur || quests.busy || film.active || film.scene || fun.line || dog.active || !dog.ready)return;
+    if(quests.cur || quests.busy || film.active || film.scene || fun.line || dog.active || !dog.ready || motor?.()?.driving)return;
     if(speech){if(!moving && (look+=dt)>1.2){fun.say('The dog',speech,null);speech=null;look=0;}return;}
     if(riding || moving)return;
     const d=hypot(dog.state.x-s.x,dog.state.z-s.z);if(d>14)return;
@@ -712,10 +723,12 @@ export function railway({scene,camera,canvas,horse,dog,daylight,quests,fun,film,
     away=1e9;for(const c of cars)away=min(away,max(0,hypot(c.x-s.x,c.z-s.z)-c.long/2));
     if(riding)carry();
     if(riding && !moving && asked!==null && v<.05 && abs(apart(asked,p))<1){if(!landing(p))asked=null;off();}          // pulled up where he asked: down he gets
-    if(!riding && away<40){if(!s.crash && !s.fall)fend(s,1,.42,true);}
-    if(!riding && dog.ready && away<120)fend(dog.state,.42,.22,false);
+    const auto=motor?.(),driving=!!auto?.driving;
+    if(!riding && !driving && away<40){if(!s.crash && !s.fall)fend(s,1,.42,true);}
+    if(driving && away<60)fend(auto.car,2.1,.95,false);
+    if(!riding && !driving && dog.ready && away<120)fend(dog.state,.42,.22,false);
     const g=gus?.();if(g?.active)fend(g.state,.2,.35,false);
-    if(!riding && !moving && away<30)unhide(dt);
+    if(!riding && !moving && !driving && away<30)unhide(dt);
     track.update(s.x,s.z);show(dt);
     const ex=loco.x-camera.position.x,ez=loco.z-camera.position.z,e=camera.matrixWorld.elements,far=hypot(ex,ez);
     horn.update(dt,far,far>1?(ex*e[0]+ez*e[2])/far:0,v,work,slowing);

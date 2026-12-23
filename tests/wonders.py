@@ -1,0 +1,30 @@
+"""Things to come across (wonders.js): python3 tests/wonders.py [port=8445] [first|second] [shots=folder]
+first: the stone, the marks and the notice. second: the crows, the balloon and the star."""
+import sys
+from playwright.sync_api import sync_playwright
+opt=dict(a.split('=',1) for a in sys.argv[1:] if '=' in a);port=opt.get('port','8445');shots=opt.get('shots')
+first,second='second' not in sys.argv,'first' not in sys.argv
+with sync_playwright() as pw:
+    b=pw.chromium.launch(channel='chrome',args=['--use-angle=gl','--enable-gpu','--mute-audio']);p=b.new_page(viewport=dict(width=1180,height=820));err=[];p.on('pageerror',lambda e:err.append(str(e)));p.set_default_timeout(40000)
+    p.goto(opt.get('url',f'http://127.0.0.1:{port}/'));p.wait_for_function("window.quests&&window.fun&&Number.isFinite(window.introDone)&&dog.ready")
+    def shot(n):shots and p.screenshot(path=f'{shots}/w-{n}.jpg',type='jpeg',quality=85)
+    p.evaluate("""()=>Promise.all([import('./story.js'),import('./wonders.js')]).then(([m,w])=>{window.st=m.story2;window.WW=w;st.opened=true;window.S=horse.PLAYER.animal.state;st.mission={n:2,step:'leads',done:{gus:40,flyers:75}};quests.start();window.said=[];
+      for(const k of ['hat','cows','sheep','butt','chase','lost','moon','fell','privy','duck','bonesTold','msg-gus','msg-sandra1'])fun.seen[k]=1;for(const k of ['stone','marks','notice','crows','balloon','star'])delete fun.seen[k];
+      fun.digs.give(['pump','camp','siding','mine','creek','upper','ridge']);fun.seen.bonesShown=1;
+      setInterval(()=>{const l=fun.line;if(l&&said.at(-1)!==l.who+': '+l.text)said.push(l.who+': '+l.text)},80)})""")
+    key="g=>{if(S.gait!==g)document.body.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit'+(g+1),key:''+(g+1),bubbles:true}))}"
+    def heard(name,n,extra=''):
+        p.wait_for_function("n=>said.length>=n&&!fun.line",arg=n,timeout=30000);print(name,p.evaluate("said"),flush=True);p.evaluate("said.length=0")
+    if first:
+        for id,where,off,yaw,n in [('stone','STONE',(5.2,3),2.6,2),('marks','MARKS',(2,5.5),1.9,2),('notice','NOTICE',(1,6),1.7,2)]:
+            p.evaluate("([w,dx,dz,yaw])=>{const [x,z]=WW[w];placeHorse(x+dx,z+dz,yaw);dog.jump(x+dx+1.6,z+dz+1.2,yaw)}",[where,off[0],off[1],yaw])
+            p.wait_for_function("id=>fun.seen[id]",arg=id,timeout=15000);p.wait_for_timeout(4300);shot(id);heard(id,n)
+    if second:
+        p.evaluate("()=>{const [x,z]=WW.MEETING;placeHorse(x-16,z+10,.55);dog.jump(x-19,z+11,0)}");p.wait_for_function("fun.wild.crows.length",timeout=15000);p.wait_for_function("said.some(l=>/Next item/.test(l))",timeout=25000);p.wait_for_timeout(1800);shot('crows')
+        p.wait_for_function("said.some(l=>/Caw/.test(l))",timeout=25000);p.wait_for_function("fun.seen.crows",timeout=12000);p.wait_for_timeout(800);shot('crows-off');heard('crows',4)
+        p.evaluate("()=>{placeHorse(-222,-300,0);dog.jump(-225,-298,0);window.go=setInterval(()=>{("+key+")(2);S.steer=.25},60);fun.wild.hurry()}")
+        p.wait_for_function("fun.wild.ship",timeout=15000);p.wait_for_timeout(6500);shot('balloon-far');p.wait_for_function("said.some(l=>/OHIO/.test(l))",timeout=45000);p.wait_for_timeout(1900);shot('balloon')
+        p.wait_for_timeout(5200);shot('balloon-2');heard('balloon',4);p.evaluate("clearInterval(go);S.steer=0;("+key+")(0)");p.wait_for_timeout(5000);shot('balloon-up')
+        p.evaluate("horse.setTime?.(.93)??window.daylight?.set(.93)")
+        p.evaluate("fun.wild.hurry()");p.wait_for_function("fun.seen.star",timeout=20000);p.wait_for_timeout(2050);shot('star');heard('star',1)
+    assert not err,err;print('wonders ok');b.close()

@@ -152,6 +152,7 @@ export function createMinimap(region, host) {
       const [a, b] = region.places[name], x = (px(a) - sx) / sw * S, y = (pz(b) - sy) / sw * S;
       g.beginPath(); g.arc(x, y, 7, 0, 7); g.fillStyle = LAMP; g.strokeStyle = DARK; g.lineWidth = 4; g.fill(); g.stroke();
     }
+    for (const { at, name } of spots.values()) { const x = (px(at.x) - sx) / sw * S, y = (pz(at.z) - sy) / sw * S; if (name) dot(g, x, y, 6); }
     g.restore();
     if (aim) { let u = (px(aim[0]) - sx) / sw * S - S / 2, v = (pz(aim[1]) - sy) / sw * S - S / 2; const d = Math.hypot(u, v), k = Math.min(1, 112 / (d || 1)); pin(g, S / 2 + u * k, S / 2 + v * k, 10); }
     arrow(g, S / 2, S / 2, 15);
@@ -173,6 +174,10 @@ export function createMinimap(region, host) {
       g.beginPath(); g.arc(x, y, 8, 0, 7); g.fillStyle = LAMP; g.strokeStyle = DARK; g.lineWidth = 5; g.stroke(); g.fill();
       g.lineWidth = 8; g.strokeText(NAMES[name], x, y - 16); g.fillStyle = PAPER; g.fillText(NAMES[name], x, y - 16);
     }
+    for (const { at, name } of spots.values()) {
+      const x = px(at.x) * k, y = pz(at.z) * k; dot(g, x, y, 8);
+      g.lineWidth = 8; g.strokeStyle = DARK; g.strokeText(name, x, y + f + 8); g.fillStyle = PAPER; g.fillText(name, x, y + f + 8);
+    }
     if (aim) pin(g, px(aim[0]) * k, pz(aim[1]) * k, 13);
     arrow(g, px(X) * k, pz(Z) * k, 17);
     const bar = 500 / (2 * HALF) * S, bx = 40, by = S - 44;                   // scale bar: 500 m
@@ -188,6 +193,9 @@ export function createMinimap(region, host) {
     g.save(); g.translate(x, y); g.rotate(Math.PI / 4); g.fillStyle = '#ffb938'; g.strokeStyle = DARK; g.lineWidth = r * .5;
     g.beginPath(); g.rect(-r, -r, 2 * r, 2 * r); g.stroke(); g.fill(); g.restore();
   }
+  // Things of his own that can move (car.js): `at` is live, so it only has to be handed over once.
+  const spots = new Map();
+  function dot(g, x, y, r) { g.fillStyle = '#9fd6d2'; g.strokeStyle = DARK; g.lineWidth = r * .6; g.beginPath(); g.rect(x - r, y - r, 2 * r, 2 * r); g.stroke(); g.fill(); }
   let tick = 0;
   function update(dt, s) {
     el.hidden = false;
@@ -198,5 +206,5 @@ export function createMinimap(region, host) {
     dirty = false; drawSmall(); if (open) drawBig();
   }
   addEventListener('pagehide', persist);
-  return { update, toggle, mark(at) { aim = at; dirty = true; }, hide() { el.hidden = true; }, get open() { return open; } };
+  return { update, toggle, mark(at) { aim = at; dirty = true; }, spot(id, at, name) { spots.set(id, { at, name }); dirty = true; }, hide() { el.hidden = true; }, get open() { return open; } };
 }

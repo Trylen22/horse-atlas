@@ -154,8 +154,8 @@ export function bones({scene,dog,horse,sound,say,aside,busy,talking,quests,filme
     const id=left().find(i=>away(i)<60);if(!id){smelt=null;return;}
     const d=away(id);
     if(smelt!==id && far(D.x,D.z)<30){smelt=id;say('The dog',seen.bonesTold?'I can smell it. Or I can smell me. It’s one of those.':'Stop. I know this place. I buried something here.',null);if(!seen.bonesTold){seen.bonesTold=1;saveStory();}return;}
-    if(d<27 && abs(s.v)<6.5 && far(D.x,D.z)<40)begin(id);
+    if(d<27 && !dog.guide && abs(s.v)<6.5 && far(D.x,D.z)<40)begin(id);
   }
-  return {update,talk,found,work,give(ids){for(const id of ids)if(!found.includes(id)){found.push(id);patch[id].dug();}build();},   // (give: for the test)
-    get dig(){return dig;},SPOTS,STATUE};
+  return {update,talk,seat,found,work,give(ids){for(const id of ids)if(!found.includes(id)){found.push(id);patch[id].dug();}build();},   // (give: for the test)
+    get dig(){return dig;},get close(){return !!dig || left().some(id=>away(id)<45);},SPOTS,STATUE};
 }

@@ -11,7 +11,7 @@ with sync_playwright() as pw:
     p.goto(opt.get('url',f'http://127.0.0.1:{port}/'));p.wait_for_function("window.quests&&window.fun&&Number.isFinite(window.introDone)&&dog.ready")
     def shot(n):shots and p.screenshot(path=f'{shots}/bones-{n}.jpg',type='jpeg',quality=85)
     p.evaluate("""()=>Promise.all([import('./story.js'),import('./valley.js')]).then(([m,v])=>{window.VV=v;window.st=m.story2;st.opened=true;window.S=horse.PLAYER.animal.state;st.mission={n:2,step:'leads',done:{gus:40}};quests.start();window.B=fun.digs;window.said=[];
-      for(const k of ['hat','cows','sheep','butt','chase','lost','moon','fell','privy','duck'])fun.seen[k]=1;for(const k of ['gus','sandra1'])fun.seen['msg-'+k]=1;
+      for(const k of ['hat','cows','sheep','butt','chase','lost','moon','fell','privy','duck','stone','marks','notice','crows','balloon','star'])fun.seen[k]=1;for(const k of ['gus','sandra1'])fun.seen['msg-'+k]=1;
       setInterval(()=>{const l=fun.line;if(l&&said.at(-1)!==l.who+': '+l.text)said.push(l.who+': '+l.text)},100)})""")
     p.evaluate("placeHorse(60,-300,0);dog.jump(57,-298,0)")
     p.wait_for_function("said.some(l=>l.includes('seven bones'))",timeout=30000);p.wait_for_timeout(1500);shot('told')
