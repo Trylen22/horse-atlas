@@ -10,7 +10,7 @@ DONE=['gus','flyers','course','sheep','tail','ducks','storm','hay'];SECS=dict(gu
 # name, where he sets off, missions done, papers read
 P=['flyer','earl-log','letter-meadow','letter-pier','board','lily-lookout','letter-cleft']
 LEGS=[('orchard to Dale’s Course',[757,-471],2,1),('course to Linda',[1,-50],3,1),('fold to homestead',[-429,-214],4,1),('tail to the meadow stone',[-904,-640],5,2),
- ('meadow to Ducks',[-870,-1230],5,3),('boathouse to the pier',[-430,-1225],6,3),('pier to the whiteboard',[-96,-1215],6,4),('whiteboard to Thunder',[-866,-1845],6,5),
+ ('meadow to Ducks',[-870,-1230],5,3),('boathouse to the pier',[-430,-1225],6,3),('pier to the whiteboard',[-96,-1000],6,4),('whiteboard to Thunder',[-866,-1845],6,5),
  ('lookout to Hay',[-1030,-2345],7,6),('falls to Hidden Valley',[480,-2020],8,7)]
 LANES={'1':[0,1],'2':[2,3,4],'3':[5,6,7],'4':[8,9]}
 ROUTE="""(to)=>{const V=VV,C=9,X0=-1500,Z0=-2800,W=334,H=334,at=(x,z)=>Math.round((x-X0)/C)+W*Math.round((z-Z0)/C),px=i=>[X0+C*(i%W),Z0+C*Math.floor(i/W)];

@@ -7,6 +7,7 @@ import {places,ground,trails,solid} from './valley.js';
 import {story2} from './story.js';
 import {saveStory} from './world.js';
 import {bones} from './bones.js';
+import {boat} from './boat.js';
 import {wonders} from './wonders.js';
 
 const {hypot,atan2,min,max,PI,round,sin,cos,abs}=Math;
@@ -267,8 +268,11 @@ export function moments({scene,camera,canvas,film,horse,dog,sound,splash,dayligh
   // ── things to come across (wonders.js) ──
   const wild=wonders({scene,dog,horse,daylight,sound,say,aside,once,busy:()=>busy(),talking,quests,seen,prop,solid,camera,filmed,seat:digs.seat,digging:()=>digs.close});
 
+  // ── Walt's boat, out on the lake (boat.js) ──
+  const rower=boat({scene,dog,horse,say,once,busy:()=>busy(),talking,quests,seen,camera,filmed,splash,sound});
+
   // ── what sets each one off ──
-  const busy=()=>film.active || film.scene || show?.busy || quests.busy || quiet() || !!s.crash || !!s.fall || !!wrecks()?.active;
+  const busy=()=>film.active || film.scene || show?.busy || quests.busy || quiet() || rower.o.mode!=='rest' && !rower.asking || !!s.crash || !!s.fall || !!wrecks()?.active;
   const T0={walk:0,stand:0,run:0};let hurt=false;
   function chatter(dt) {
     const D=dog.state,d=hypot(D.x-s.x,D.z-s.z),v=abs(s.v),with_=dog.ready && !dog.active && !dog.post && d<6;
@@ -312,8 +316,8 @@ export function moments({scene,camera,canvas,film,horse,dog,sound,splash,dayligh
     for(const p of [crow,privy,radar])p.g.visible=hypot(p.x-s.x,p.z-s.z)<380;
     if(radar.g.visible)speedSign(hypot(radar.x-s.x,radar.z-s.z));
     if((film.active && !shot && !quests.cur?.shot) || film.scene){el.hidden=true;} else {if(line)el.hidden=false;words(dt);}
-    duckling(dt);water(dt);chatter(dt);strangers();messages(dt);digs.update(dt);wild.update(dt);
+    duckling(dt);water(dt);chatter(dt);strangers();messages(dt);digs.update(dt);wild.update(dt);rower.update(dt);
     dressing(dt);
   }
-  return {update,call,seen,say,worn,digs,wild,props:{crow,privy,radar},get bird(){return bird;},get line(){return line;},get message(){return message;},idle(){gap=0;rest=60;}};
+  return {update,call,seen,say,worn,digs,wild,rower,props:{crow,privy,radar},get bird(){return bird;},get line(){return line;},get message(){return message;},idle(){gap=0;rest=60;}};
 }

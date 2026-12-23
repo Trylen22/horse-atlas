@@ -12,6 +12,7 @@ import {chapters} from './quests.js';
 import {gusScene} from './gusscene.js';
 
 const {hypot,atan2,min,max,PI,round,sin,cos}=Math;
+const PIN={lake:[-95,-1027]};                                 // where to look, when that isn't the middle of the place: the letter is on the pier
 const PHONE=[-16.6,-23.6],GAP=[3.25,-36.5],MARE=[27,-497];
 const read=id=>story2.papers.has(id),has=id=>story2.evidence.has(id);
 // The order of things after the first mission. A string is a mission (quests.js); a row is a place with something to read.
@@ -310,7 +311,7 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
     for(const step of PLAN) {
       if(typeof step!=='string') {
         if(step[2]())continue;
-        return aim('Find Juniper',step[1],[...places[step[0]],22,6]);
+        return aim('Find Juniper',step[1],[...(PIN[step[0]] ?? places[step[0]]),22,6]);
       }
       const ch=list.find(q=>q.id===step);
       if(!ch || step in done())continue;
