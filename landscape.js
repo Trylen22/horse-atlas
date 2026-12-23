@@ -35,6 +35,7 @@ function atmosphere(scene, sun, noise) {
     cloudLit:{value:new T.Color(2,1.9,1.6)},cloudShade:{value:new T.Color(1.4,1.4,1.45)},
     cloudGlow:{value:new T.Color(0)},warm:{value:new T.Color(1,1,1)},
     ember:{value:new T.Color(0)},rose:{value:new T.Color(0)},toward:{value:new T.Vector2(1,0)},
+    sunFlat:{value:new T.Vector2()},clear:{value:1},glare:{value:new T.Color(0)},
     stars:{value:0},moonDir:{value:new T.Vector3(0,-1,0)},moon:{value:new T.Color(0)}
   });
   uniforms.sunPosition.value.copy(sun);
@@ -44,7 +45,7 @@ function atmosphere(scene, sun, noise) {
     fragmentShader:base.fragmentShader.replace('void main() {',`
     uniform sampler2D field; uniform vec2 drift; uniform float daylight, stars;
     uniform vec3 nightZenith, nightHorizon, cloudLit, cloudShade, cloudGlow, warm, moonDir, moon, ember, rose;
-    uniform vec2 toward;
+    uniform vec2 toward, sunFlat; uniform float clear; uniform vec3 glare;
     float cell(vec3 p){p=fract(p*.3183099+.1)*17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
     vec3 nightSky(vec3 d){
       // One star at most per cell of a grid on the unit sphere.
@@ -67,11 +68,27 @@ function atmosphere(scene, sun, noise) {
       float f=.5+.5*dot(d.xz,toward)/max(.001,length(d.xz)), low=(1.-warm.b)/.68;
       vec3 tint=mix(vec3(1.-.26*low,1.-.24*low,1.+.1*low),warm,f*f);   // slate away from the sun
       vec3 sky=air*daylight*mix(vec3(1.),tint,exp(-mix(.7,2.,f)*y))+mix(nightHorizon,nightZenith,1.-exp(-4.*y))+twilight(d,y)+nightSky(d);
-      float n=texture2D(field,.24*d.xz/(y+.055)+drift).r;
-      float c=smoothstep(.49,.69,n)*smoothstep(.04,.21,y);
-      vec3 cloud=mix(cloudShade,cloudLit,smoothstep(.48,.65,n));
-      cloud+=cloudGlow*pow(max(0.,toSun),5.)*(1.-.6*smoothstep(.55,.8,n));
-      return mix(sky,cloud,.86*c);
+      // Clear air: Preetham's zenith is nearly white once tone mapped. Deepen it with height, by day only, and leave
+      // the strip above the hills alone, because fog and haze are matched to it (horizon() in daynight.js).
+      float high=smoothstep(.02,.42,y)*clear;
+      sky*=mix(vec3(1.),vec3(.17,.44,.90),high);
+      // The sun's own glare, wide and soft, then tight.
+      float near=max(0.,toSun);
+      sky+=glare*(.30*pow(near,14.)+.9*pow(near,220.)+5.*pow(near,2600.));
+      // Heaped clouds: a broad shape, broken up by a finer one. The same field read a step toward the sun tells how
+      // much cloud the light has come through, so each heap has a bright side, a shaded belly and a thin lit rim.
+      vec2 at=.155*d.xz/(y+.10), lean=.019*sunFlat;
+      float broad=texture2D(field,at+drift).r, fine=texture2D(field,at*3.3+2.*drift).r;
+      float n=broad+.34*(fine-.5);
+      float toward1=texture2D(field,at+drift+lean).r+.34*(texture2D(field,(at+lean)*3.3+2.*drift).r-.5);
+      float body=smoothstep(.50,.605,n), lit=clamp(.66+4.6*(n-toward1)-.50*smoothstep(.58,.78,n),0.,1.);
+      vec3 cloud=mix(cloudShade,cloudLit,lit);
+      cloud+=cloudGlow*pow(near,5.)*(1.-.75*body)*1.6;
+      // Thin high streaks behind them.
+      float wisp=texture2D(field,vec2(at.x*.55+at.y*.2,at.y*1.9)+drift+.37).r;
+      sky=mix(sky,cloudLit,.20*smoothstep(.50,.78,wisp)*smoothstep(.08,.35,y));
+      float c=body*smoothstep(.03,.17,y);
+      return mix(sky,cloud,.94*c);
     }
     void main() {`).replace(hook,'gl_FragColor = vec4( dayNight( retColor, direction, cosTheta ), 1.0 );')
   }));

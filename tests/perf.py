@@ -1,6 +1,6 @@
 """What a frame costs, place by place: python3 tests/perf.py [port=8445] [size=1180x820@2] [slow=1] [profile] [parts]
 He rides at a canter for two seconds in each place at full quality. cpu: our script per frame (ms, median and worst twentieth);
-gpu: the card's own timer (ms); draws and triangles count every pass (shadows and the reflection too).
+gpu: the card's own timer (ms), all passes of a frame together; draws and triangles count every pass (shadows and the reflection too).
 slow=N slows the processor N times. profile: the costliest functions. parts: what one frame draws, by pass and object."""
 import sys
 from collections import Counter
@@ -11,10 +11,10 @@ SPOTS=dict(farm=(3,-60,1.57),mill=(8,-640,-1.57),orchard=(700,-430,.6),meadow=(-
 only=arg('at','');SPOTS={k:v for k,v in SPOTS.items() if not only or k in only.split(',')}
 SETUP="""()=>{document.getElementById('begin')?.remove();horse.IDLE.auto=false;const q=document.getElementById('autoQ');if(q?.classList.contains('on'))q.click();
  window.S=horse.PLAYER.animal.state;const r=horse.renderer,gl=r.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');window.M={cpu:[],gpu:[],n:[],gap:[]};window.HASGPU=!!ext;
- r.info.autoReset=false;let depth=0,open=[];const draw=r.render.bind(r);
- r.render=(...a)=>{if(depth)return draw(...a);depth++;let q=null;if(ext&&open.length<6){q=gl.createQuery();gl.beginQuery(ext.TIME_ELAPSED_EXT,q)}draw(...a);if(q){gl.endQuery(ext.TIME_ELAPSED_EXT);open.push(q)}depth--;};
- const raf=window.requestAnimationFrame.bind(window);let lastT=0;window.requestAnimationFrame=f=>raf(t=>{if(f.name!=='frame')return f(t);r.info.reset();const t0=performance.now();f(t);M.cpu.push(performance.now()-t0);M.gap.push(t-lastT);lastT=t;M.n.push([r.info.render.calls,r.info.render.triangles]);
-   while(open.length&&gl.getQueryParameter(open[0],gl.QUERY_RESULT_AVAILABLE)){const q=open.shift();M.gpu.push(gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6);gl.deleteQuery(q)}});
+ r.info.autoReset=false;let depth=0,open=[],F=0,sumF=-1,sumMs=0;const draw=r.render.bind(r);
+ r.render=(...a)=>{if(depth)return draw(...a);depth++;let q=null;if(ext&&open.length<60){q=gl.createQuery();gl.beginQuery(ext.TIME_ELAPSED_EXT,q)}draw(...a);if(q){gl.endQuery(ext.TIME_ELAPSED_EXT);open.push([q,F])}depth--;};
+ const raf=window.requestAnimationFrame.bind(window);let lastT=0;window.requestAnimationFrame=f=>raf(t=>{if(f.name!=='frame')return f(t);r.info.reset();F++;const t0=performance.now();f(t);M.cpu.push(performance.now()-t0);M.gap.push(t-lastT);lastT=t;M.n.push([r.info.render.calls,r.info.render.triangles]);
+   while(open.length&&gl.getQueryParameter(open[0][0],gl.QUERY_RESULT_AVAILABLE)){const [q,k]=open.shift();if(k!==sumF){if(sumF>=0)M.gpu.push(sumMs);sumF=k;sumMs=0}sumMs+=gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6;gl.deleteQuery(q)}});
  window.sum=()=>{const s=a=>[...a].sort((x,y)=>x-y),q=(a,p)=>a.length?+s(a)[Math.floor(p*(a.length-1))].toFixed(1):null;return {cpu:q(M.cpu,.5),cpu95:q(M.cpu,.95),gpu:q(M.gpu,.5),gpu95:q(M.gpu,.95),gap95:q(M.gap,.95),draws:q(M.n.map(n=>n[0]),.5),tris:Math.round(q(M.n.map(n=>n[1]),.5)/1000)}};
  window.zero=()=>{for(const k in M)M[k].length=0}}"""
 with sync_playwright() as pw:

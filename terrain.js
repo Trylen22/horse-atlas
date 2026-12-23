@@ -158,10 +158,24 @@ export function terrain(scene,material) {
   return {update,live};
 }
 
+// Gusts rolling across the open ground. Blades lean and flash their pale sides as one passes, and the ground beyond the
+// blades brightens with the same wave, so the wind is seen crossing the whole meadow. One clock with the water.
+const breeze={value:0};
+const gusts=`uniform float breeze;
+  float gustCell(vec2 p){ vec3 v=fract(p.xyx*vec3(.1031,.103,.0973)); v+=dot(v,v.yzx+33.33); return fract((v.x+v.y)*v.z); }
+  float gust(vec2 p){
+    vec2 q=vec2(dot(p,vec2(.83,.56)),dot(p,vec2(-.56,.83)))*vec2(.085,.034)-vec2(.62,.05)*breeze;
+    q.x+=.55*sin(q.y*2.1);
+    vec2 a=floor(q),f=fract(q); f=f*f*(3.-2.*f);
+    float n=mix(mix(gustCell(a),gustCell(a+vec2(1,0)),f.x),mix(gustCell(a+vec2(0,1)),gustCell(a+1.),f.x),f.y);
+    return smoothstep(.42,.95,n);
+  }
+`;
 export function surfaceShader(mat,shade) {
   const build=mat.onBeforeCompile;
   mat.onBeforeCompile=sh=>{
     build.call(mat,sh);
+    sh.uniforms.breeze=breeze;
     sh.uniforms.shade={value:shade.texture};
     sh.uniforms.shadeOn=shade.enabled;
     sh.uniforms.shadeDepth=shade.strength;
@@ -175,6 +189,7 @@ export function surfaceShader(mat,shade) {
         uniform vec2 rider;
       #endif
       uniform sampler2D localGrid; uniform vec2 gridOrigin;
+      ${gusts}
     `+sh.vertexShader.replace('#include <project_vertex>',`
       #ifdef USE_INSTANCING
         fieldXZ=ipos.xz;
@@ -186,6 +201,14 @@ export function surfaceShader(mat,shade) {
         vec4 dx=texelFetch(localGrid,cell+ivec2(int(sign(f.x)),0),0);
         vec4 dz=texelFetch(localGrid,cell+ivec2(0,int(sign(f.y))),0);
         s+=abs(f.x)*(dx-s)+abs(f.y)*(dz-s);
+        // Lean with the wind. The blade is turned and scaled by its instance, so the push is taken back into its own axes.
+        float blow=gust(fieldXZ),up=position.y;
+        vec3 push=vec3(.83,0.,.56)*(blow*up*up*.95*length(instanceMatrix[1].xyz));
+        transformed.x+=dot(instanceMatrix[0].xyz,push)/dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz);
+        transformed.z+=dot(instanceMatrix[2].xyz,push)/dot(instanceMatrix[2].xyz,instanceMatrix[2].xyz);
+        transformed.y*=1.-.24*blow;
+        // Dark at the root, light at the tip, paler where it lies over.
+        vColor.rgb*=mix(.62,1.16,up)*(1.+.42*blow*up);
         transformed*=smoothstep(.72,2.,s.g+gpatch*.4)*s.b;
         transformed.y+=(s.r-ipos.y)/instanceMatrix[1].y;
         vColor.rgb*=1.-s.a*.57;
@@ -200,7 +223,7 @@ export function surfaceShader(mat,shade) {
         transformed.y=mix(transformed.y,levels.w,smoothstep(280.,376.,range));
       #endif
       #include <project_vertex>`);
-    sh.fragmentShader=`varying vec2 fieldXZ; uniform sampler2D shade; uniform bool shadeOn; uniform float shadeDepth,rake;
+    sh.fragmentShader=gusts+`varying vec2 fieldXZ; uniform sampler2D shade; uniform bool shadeOn; uniform float shadeDepth,rake;
       float grain(vec2 p) {
         vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);
       }
@@ -221,6 +244,7 @@ export function surfaceShader(mat,shade) {
         vec3 greens=mix(vec3(.26,.30,.32),vec3(1.46,1.,.85),smoothstep(.0,.85,t));
         diffuseColor.rgb*=mix(vec3(1.),greens,country);
         vec3 stone=vec3(.232,.23,.208)*(.58+1.9*diffuseColor.g+.16*fleck);
+        diffuseColor.rgb*=1.+.26*gust(p)*(1.-smoothstep(260.,520.,vFogDepth))*country;
         diffuseColor.rgb=mix(diffuseColor.rgb,stone,crag);
         // Blue-grey scree in the shade, bands of snow on the high shoulders.
         vec2 faceUV=p+altitude*vec2(.69,.36);
@@ -268,7 +292,7 @@ export function water(scene) {
     swimmer.value.set(s.x,s.z,s.swim||0,Math.min(1,Math.abs(s.v)/1.7));
     travel.value.set(Math.cos(s.yaw),-Math.sin(s.yaw)).multiplyScalar(s.v<0?-1:1);
   }
-  const clock={value:0},sky={value:new T.Color()};
+  const clock=breeze,sky={value:new T.Color()};
   // A small second view of the bank, sky and structures only. Project in
   // world space so ripples slide across the image as the horse moves.
   const reflection=new T.WebGLRenderTarget(640,384);

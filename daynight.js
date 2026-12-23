@@ -118,11 +118,11 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
     hemiDay: new T.Color(0xc4d8f0), hemiDusk: col(.62,.62,.86), hemiBlue: col(.50,.60,1), hemiNight: new T.Color(0x93a7d6),
     soilDay: new T.Color(0x5d7038), soilNight: new T.Color(0x2b3a4a),
     bolt: col(.80,.90,1.25), moonLight: col(.62,.76,1), afterglow: col(1,.68,.62),
-    ember: col(1.25,.42,.09), rose: col(.62,.26,.30), moonFace: col(1,.96,.86),
+    ember: col(1.75,.50,.07), rose: col(.92,.24,.36), moonFace: col(1,.96,.86),
     blueZenith: col(.035,.075,.21), blueHorizon: col(.13,.17,.30),
     deepZenith: col(.016,.028,.075), deepHorizon: col(.040,.058,.115),
   };
-  const tmp = new T.Color(), tmp2 = new T.Color();
+  const tmp = new T.Color(), tmp2 = new T.Color(), tmpDir = new T.Vector3();
   // The palette handed to onTime callbacks. Colours are linear; "shown" ones are as displayed
   // (after the tone curve), for unlit materials that skip tone mapping.
   const now = {
@@ -208,14 +208,18 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
     sky.mieCoefficient.value = mie; sky.mieDirectionalG.value = G;
     sky.daylight.value = ramp(-10,-1.5,el)*(1-.5*ramp(15,0,el));   // the high sky deepens before the horizon does
     // Preetham's low sun stays pale once tone mapped: redden the air near the horizon, as ozone and dust do.
-    sky.warm.value.setRGB(1,lerp(1,.62,low),lerp(1,.32,low));
+    sky.warm.value.setRGB(1,lerp(1,.55,low),lerp(1,.32,low));
     model.set(sky.sunPosition.value.y, turbidity, rayleigh, mie, G);
     const below = ramp(1.5,-5,el), deep = ramp(-4,-13,el), glow = below*(1+.35*moonUp*dark);
     sky.nightZenith.value.copy(P.blueZenith).lerp(P.deepZenith,deep).multiplyScalar(glow);
     sky.nightHorizon.value.copy(P.blueHorizon).lerp(P.deepHorizon,deep).multiplyScalar(glow);
     const glowing = ramp(16,2,el)*ramp(-11,-2,el);
-    sky.ember.value.copy(P.ember).multiplyScalar(.62*glowing);
+    sky.ember.value.copy(P.ember).multiplyScalar(.85*glowing);
     sky.rose.value.copy(P.rose).multiplyScalar(.24*ramp(7,-1,el)*ramp(-10,-3,el));
+    // How much of the clear blue shows overhead, the glare round the sun, and which way the clouds are lit from.
+    sky.clear.value = ramp(-5,5,el)*lerp(1,.62,ramp(20,3,el));
+    sky.glare.value.setRGB(1,lerp(.92,.50,low),lerp(.78,.16,low)).multiplyScalar(ramp(-3,2,el)*lerp(.5,.85,low));
+    lift(tmpDir,el < -7 ? moonAt : sunAt,.12); sky.sunFlat.value.set(tmpDir.x,tmpDir.z);
     const az = Math.hypot(sunAt.x,sunAt.z) || 1, sx = sunAt.x/az, sz = sunAt.z/az;
     now.toward.set(sx,sz); sky.toward.value.copy(now.toward);
     sky.stars.value = 2.2*ramp(-4,-12,el);

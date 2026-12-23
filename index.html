@@ -192,12 +192,12 @@
   "./millyard.js": "./millyard.js?v=20261221w",
   "./papers.js": "./papers.js?v=20261222g",
   "./atlas.js": "./atlas.js?v=20261214q3",
-  "./daynight.js": "./daynight.js?v=20261222t",
+  "./daynight.js": "./daynight.js?v=20261223gfx1",
   "./train.js": "./train.js?v=20261223d",
   "./valley.js": "./valley.js?v=20261223u",
   "./effects.js": "./effects.js?v=20261213g",
   "./cascade.js": "./cascade.js?v=20261221l1",
-  "./terrain.js": "./terrain.js?v=20261222q",
+  "./terrain.js": "./terrain.js?v=20261223gfx1",
   "./scenery.js": "./scenery.js?v=20261223t",
   "./trees.js": "./trees.js?v=20261221t1",
   "./horizon.js": "./horizon.js?v=20261214r1",
@@ -205,7 +205,8 @@
   "./landmarks.js": "./landmarks.js?v=20261221w",
   "./herons.js": "./herons.js?v=20261214r1",
   "./jump.js": "./jump.js?v=20261222d",
-  "./landscape.js": "./landscape.js?v=20261222d",
+  "./lens.js": "./lens.js?v=20261223gfx1",
+  "./landscape.js": "./landscape.js?v=20261223gfx1",
   "./ragdoll.js": "./ragdoll.js?v=20261221w2",
   "./injuries.js": "./injuries.js?v=20261214g1",
   "./vetbill.js": "./vetbill.js?v=20261221w4",
@@ -682,6 +683,7 @@ import { story2 } from "./story.js";
 import { gus } from "./gus.js";
 import { pip } from "./pip.js";
 import {rides} from "./rides.js";
+import { lens } from './lens.js';
 import { dislodge, tickRails, obstacles, buildField, receiveShade, pivotRoom, guide, clearBehind, manualJump, resume, save, home, region, FARM } from './world.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -948,7 +950,7 @@ function keys(k, x) {
 
 /* ───────────────────────────── renderer / scene ───────────────────────────── */
 const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });   // lens.js does the smoothing: see why there
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 const viewEl = document.getElementById('view');
 renderer.setSize(viewEl.clientWidth || innerWidth, viewEl.clientHeight || innerHeight, false);
@@ -956,6 +958,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.56;
+const look = lens(renderer);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(34, (viewEl.clientWidth || innerWidth) / (viewEl.clientHeight || innerHeight), 0.1, 8000);
@@ -1059,12 +1062,12 @@ function drawView(A) {
   if (REC.pos < 0) pmPlanes(A);
   pmWeld(A);   // 1.8.8-Pushmi: the waist cut follows the horse as drawn. 1.8.16-Recorder: on a recorded frame the cuts are the recorded ones (recApply), nothing is recomputed
   activeField.woods?.cull?.(BENCH.on ? null : camera);
-  if (!BENCH.on) { renderer.render(scene, camera); BENCH.last = camera; return; }
+  if (!BENCH.on) { look.render(scene, camera); BENCH.last = camera; return; }
   const W = viewEl.clientWidth || innerWidth, H = viewEl.clientHeight || innerHeight;
   if (BENCH.view !== 'split') {
     const cam = benchCam(W / Math.max(1, H));
     if (cam !== camera) { CAMF.U.uFadeCam.value.copy(cam.position); CAMF.U.uFadeTgt.value.copy(BENCH.lastT); }   // close-up fade: this camera
-    renderer.render(scene, cam); BENCH.last = cam; return;
+    look.render(scene, cam); BENCH.last = cam; return;
   }
   // split screen: both views side by side / stacked. Not offered at the moment; kept for a picture-in-picture view later.
   renderer.setScissorTest(true);
@@ -10889,7 +10892,7 @@ setTimeout(() => {
     PLAYER.animal.group.updateMatrixWorld(true);
     for (const L of PLAYER.animal.legs) { homeWorld(PLAYER.animal, L, L.lock); L.gNow.copy(L.lock); }
     console.log(`horse built in ${Math.round(performance.now() - t0)} ms — ${PLAYER.animal.mesh.geometry.attributes.position.count} vertices, ${PLAYER.animal.mesh.geometry.index.count / 3} triangles, ${PLAYER.animal.boneList.length} bones`);
-    window.horse = { gusPlayer, activeField, ground, region, ANIMALS, PLAYER, TYPES, ITEMS, addHorse, removeHorse, setControl, lookPtr: () => ({ x: pointer.x, y: pointer.y, t: pointerTime }), DUFP, riderArmsF: () => PLAYER.animal.rider.arms.sides, DUF, dufBuild, dufStart, dufCancel, tack: () => PLAYER.animal.tack, IDLE: PLAYER.animal.idle, pmIdleStart, pmIdleOk, hIdleOk, PM: PLAYER.animal.pm, PMC, REC, pmSet, frame, CORNER, SCENE, sceneStart, sceneGo, selfGrid, turnBy, spook, rearTune: (r, w, c) => { REAR_REACH = r; REAR_WAIST = w; if (c !== undefined) REAR_CROUCH = c; }, refreshAvail, AVAIL, canUse, WAVE: PLAYER.animal.wave, BRAIN: PLAYER.animal.brain, LONG: PLAYER.animal.long, setLongCount, layoutLong, longOrder, RT: PLAYER.animal.rider.tail, RF: PLAYER.animal.rider.rf, rfToggle, rfJump, rfSwitch, riderCtx: () => PLAYER.animal.rider.ctx, riderRoot: () => PLAYER.animal.rider.root, HAIR, CLUMP: PLAYER.animal.clump, FEED: PLAYER.animal.feed, startFeed, CART: PLAYER.animal.cart, toggleCart, updCart: updateCart, updLong: updateLong, SKIN, CAMF, setSkin, camClose, RELIEF, xrayToggle: () => toggleWire(), bodyMesh: PLAYER.animal.mesh, state: PLAYER.animal.state, setGait, rearUp, camera, controls, legs: PLAYER.animal.legs, B: PLAYER.animal.B, renderer, scene };
+    window.horse = { look, gusPlayer, activeField, ground, region, ANIMALS, PLAYER, TYPES, ITEMS, addHorse, removeHorse, setControl, lookPtr: () => ({ x: pointer.x, y: pointer.y, t: pointerTime }), DUFP, riderArmsF: () => PLAYER.animal.rider.arms.sides, DUF, dufBuild, dufStart, dufCancel, tack: () => PLAYER.animal.tack, IDLE: PLAYER.animal.idle, pmIdleStart, pmIdleOk, hIdleOk, PM: PLAYER.animal.pm, PMC, REC, pmSet, frame, CORNER, SCENE, sceneStart, sceneGo, selfGrid, turnBy, spook, rearTune: (r, w, c) => { REAR_REACH = r; REAR_WAIST = w; if (c !== undefined) REAR_CROUCH = c; }, refreshAvail, AVAIL, canUse, WAVE: PLAYER.animal.wave, BRAIN: PLAYER.animal.brain, LONG: PLAYER.animal.long, setLongCount, layoutLong, longOrder, RT: PLAYER.animal.rider.tail, RF: PLAYER.animal.rider.rf, rfToggle, rfJump, rfSwitch, riderCtx: () => PLAYER.animal.rider.ctx, riderRoot: () => PLAYER.animal.rider.root, HAIR, CLUMP: PLAYER.animal.clump, FEED: PLAYER.animal.feed, startFeed, CART: PLAYER.animal.cart, toggleCart, updCart: updateCart, updLong: updateLong, SKIN, CAMF, setSkin, camClose, RELIEF, xrayToggle: () => toggleWire(), bodyMesh: PLAYER.animal.mesh, state: PLAYER.animal.state, setGait, rearUp, camera, controls, legs: PLAYER.animal.legs, B: PLAYER.animal.B, renderer, scene };
     window.THREE_ = THREE;   // for the headless tests
     availReady = true; refreshAvail();
     for (const t of ['click', 'keydown', 'pointerup']) window.addEventListener(t, () => setTimeout(refreshAvail, 0));
