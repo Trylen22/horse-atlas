@@ -26,7 +26,8 @@ function skeleton() {
 // ── body ──
 let grown=null;
 export const loadCow=(url='assets/cow.bin?v=1')=>grown??=fetch(url).then(r=>{if(!r.ok)throw new Error('cow.bin '+r.status);return r.arrayBuffer();}).then(raise).catch(e=>{grown=null;throw e;});
-function raise(file) {
+const pause=()=>new Promise(r=>setTimeout(r));
+async function raise(file) {
   const [magic,n,t]=new Uint32Array(file,0,4);if(magic!==0x31574f43)throw new Error('not a cow');
   let o=16;const take=(A,c)=>{const a=new A(file,o,c);o+=a.byteLength;return a;};
   const nor=take(Int8Array,n*4),lie=take(Int8Array,n*4),is=take(Uint8Array,n*4),bi=take(Uint8Array,n*4),bw=take(Uint8Array,n*4),at=take(Int16Array,n*3),tri=take(Uint16Array,t);
@@ -48,13 +49,15 @@ function raise(file) {
     w.sort((p,q)=>q[0]-p[0]);w.length=min(4,w.length);const sum=w.reduce((p,q)=>p+q[0],0);let left=255;
     w.forEach(([q,j],i)=>{const u=i===w.length-1?left:Math.round(q/sum*255);left-=u;si[b+i]=j;sw[b+i]=u;});
   }
+  await pause();
   const index=new Uint16Array(t*2);index.set(tri);
   for(let i=0;i<t;i+=3){index[t+i]=twin[tri[i]];index[t+i+1]=twin[tri[i+2]];index[t+i+2]=twin[tri[i+1]];}
   const geo=new T.BufferGeometry(),put=(k,a,c,norm)=>geo.setAttribute(k,new T.BufferAttribute(a,c,norm));
   put('position',pos,3);put('normal',normal,4,true);put('tangent',tangent,4,true);put('mask',mask,4,true);put('skinIndex',si,4);put('skinWeight',sw,4,true);
   geo.setIndex(new T.BufferAttribute(index,1));
-  const bodies={geo,full:geo.index,levels:[[4.5,thin(geo,.017)],[9,thin(geo,.027)],[20,thin(geo,.043)],[45,thin(geo,.075)]],shade:thin(geo,.034),hair:strands(),noise:noise()};
-  return bodies;
+  const kit={geo,full:geo.index,levels:[]};
+  for(const [from,size] of [[4.5,.017],[9,.027],[20,.043],[45,.075]]){await pause();kit.levels.push([from,thin(geo,size)]);}
+  await pause();kit.shade=thin(geo,.034);await pause();kit.hair=strands();kit.noise=noise();return kit;
 }
 function noise() {
   const r=dice(11),a=new Uint8Array(64**3);for(let i=0;i<a.length;i++)a[i]=r()*256;
@@ -251,18 +254,18 @@ class Cow {
       this.u.uPixel.value=2/(f*renderer.domElement.height)*1.2;
     };
     scene.add(g);
-    Object.assign(this,{t:random()*50,phase:random(),feet:null,look:0,lookUp:0,ears:[0,0],earGoal:[0,0],earIn:1,blink:3*random(),swish:0,side:1,chew:random()*9,sway:0,swayV:0,roll:0,fit:1,wander:0,long:1,lead:random()<.5?'L':'R',air:random()*6,call:-1,callFor:2.4});
+    Object.assign(this,{t:random()*50,phase:random(),feet:null,v:0,look:0,lookUp:0,ears:[0,0],earGoal:[0,0],earIn:1,blink:3*random(),swish:0,side:1,chew:random()*9,sway:0,swayV:0,roll:0,fit:1,wander:0,long:1,lead:random()<.5?'L':'R',air:random()*6,call:-1,callFor:2.4});
   }
   // Where a foot belongs under her, on the ground.
   // Grazing, she stands with one front foot out ahead.
   home(l,a,ahead=0) {
-    const x=(PIVOT[l.hind].x+(l.hind || a.v>.06 || a.down<.5?0:l.s===this.lead?.15:-.05))*a.s+ahead,z=l.z*a.s,c=cos(a.yaw),n=sin(a.yaw);return [a.x+c*x+n*z,a.z-n*x+c*z];
+    const x=(PIVOT[l.hind].x+(l.hind || this.v>.06 || a.down<.5?0:l.s===this.lead?.15:-.05))*a.s+ahead,z=l.z*a.s,c=cos(a.yaw),n=sin(a.yaw);return [a.x+c*x+n*z,a.z-n*x+c*z];
   }
   plant(a){this.feet=LEGS.map(l=>{const [x,z]=this.home(l,a);return {x,z,y:ground(x,z),up:0,fly:false,u:0,x0:x,z0:z,y0:0,T:.5};});this.was=[a.x,a.z];}
   step(a,dt) {
     if(!this.feet || hypot(a.x-this.was[0],a.z-this.was[1])>1.2)this.plant(a);
-    this.was=[a.x,a.z];
-    const v=a.v,go=v>.06,trot=ease(1.15,1.7,v),stride=(.74+.42*v)*a.s,beat=go?max(v/stride,.42):0,duty=mix(.67,.52,trot);
+    this.v=near(this.v,min(3,hypot(a.x-this.was[0],a.z-this.was[1])/max(dt,.004)),12,dt);this.was=[a.x,a.z];   // by the ground she covers
+    const v=this.v,go=v>.06,trot=ease(1.15,1.7,v),stride=(.74+.42*v)*a.s,beat=go?max(v/stride,.42):0,duty=mix(.67,.52,trot);
     this.phase=frac(this.phase+beat*dt);this.beat=beat;this.trot=trot;this.moving=near(this.moving??0,go?1:0,5,dt);
     LEGS.forEach((l,i)=>{
       const f=this.feet[i],p=frac(this.phase+1-mix(l.walk,l.trot,trot)),reach=go?v*duty/beat/2:0;
@@ -373,7 +376,7 @@ export function looks(i,seed=0) {
 }
 export function cowsOf(scene,count) {
   let kit=null,gone=false,shown=false;const herd=[];
-  loadCow().then(k=>{if(gone)return;kit=k;for(let i=0;i<count;i++){const c=new Cow(scene,k,looks(i));c.group.visible=false;herd.push(c);}}).catch(e=>console.error('The cows did not load:',e));
+  loadCow().then(k=>{if(gone)return;kit=k;for(let i=0;i<count;i++){const c=new Cow(scene,k,looks(i));c.group.visible=false;herd.push(c);}scene.userData.warm?.([herd[0].group]);}).catch(e=>console.error('The cows did not load:',e));
   return {herd,get ready(){return !!kit;},show(on){shown=on;if(!on)for(const c of herd)c.group.visible=false;},
     draw(all,dt,x,z){if(kit)herd.forEach((c,i)=>{c.pose(all[i],dt,x,z);c.group.visible=shown;});return !!kit;},
     dispose(){gone=true;for(const c of herd)c.dispose();herd.length=0;}};

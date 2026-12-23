@@ -29,7 +29,7 @@ page = (ROOT / "tools/cow/cow.html").read_text()
 imports = ",\n".join(f'"{k}":"{data(v, "text/javascript")}"' for k, v in modules.items())
 page, n = re.subn(r'<script type="importmap">.*?</script>', lambda _: '<script type="importmap">{"imports":{' + imports + "}}</script>", page, flags=re.S)
 assert n == 1
-moos = ",".join(f'"{data(p.read_bytes(), "audio/mpeg")}"' for p in sorted((ROOT / "assets/sound").glob("moo-*.mp3")))
+moos = ",".join(f'"{data(p.read_bytes(), "audio/mpeg")}"' for p in sorted((ROOT / "assets/sound").glob("moo_*.mp3")))
 pack = f'<script>window.COW_DATA={{bin:"{data((ROOT / "assets/cow.bin").read_bytes(), "application/octet-stream")}",moos:[{moos}]}};</script>\n'
 page = page.replace('<script type="module">', pack + '<script type="module">', 1)
 assert "http" not in re.sub(r"data:[^\"]+", "", page).replace("http://www.w3.org", ""), "still reaches for the network"
