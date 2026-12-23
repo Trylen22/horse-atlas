@@ -2,7 +2,7 @@ import * as T from 'three';
 import {SIZE,gust} from './terrain.js';
 import {line,yard,laneDistance,wear,solid,release,ground,noise,ramp,bank,forest,meadow,trailDistance,inPass,trails} from './valley.js';
 import {keepClear as onCourse} from './course.js';
-import {makeTrees,kindOf,barkOf,NEAR} from './trees.js';
+import {makeTrees,kindOf,barkOf,veil,NEAR} from './trees.js';
 
 // All chunks borrow these shapes. Release instance buffers on eviction, never
 // dispose the shared geometries, textures or shader programs with a chunk.
@@ -70,6 +70,7 @@ const occlusion=`
 `;
 export const through={clock,focus,glsl:occlusion};      // for other modules' foliage: the wind's clock and the rider's place
 function fade(mat,start,end,bloom=false,bark=false) {
+  mat.alphaToCoverage=true;
   mat.customProgramCacheKey=()=>[start,end,bloom,bark].join('/');
   mat.onBeforeCompile=sh=>{
     sh.uniforms.breeze=clock; sh.uniforms.focus=focus; sh.uniforms.lightAt=crown.lightAt;
@@ -98,9 +99,9 @@ function fade(mat,start,end,bloom=false,bark=false) {
       diffuseColor.rgb*=grainAt.w*(1.02+.75*plate)*(1.-.5*smoothstep(.72,.98,edge));`);
     // A petal is lit the same from both sides: light comes through it.
     if(bloom)sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n normal=normalize(vNormal);');
-    sh.fragmentShader='varying float depthFade; varying vec4 grainAt;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>',`
+    sh.fragmentShader='varying float depthFade; varying vec4 grainAt;\n'+veil+sh.fragmentShader.replace('#include <clipping_planes_fragment>',`
       #include <clipping_planes_fragment>
-      if(depthFade<fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))))discard;`).replace('#include <fog_fragment>',`
+      if(depthFade<.02)discard;`).replace('#include <opaque_fragment>','diffuseColor.a*=veil(depthFade);\n#include <opaque_fragment>').replace('#include <fog_fragment>',`
       gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*vec3(.69,.77,.84),.7*smoothstep(30.,375.,vFogDepth));`);
   };
   return mat;

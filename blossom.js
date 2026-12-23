@@ -2,6 +2,7 @@
 // for itself: a trunk that forks three times, flower clusters on small cards along the twigs, and its fallen petals.
 import * as T from 'three';
 import {petal,through} from './scenery.js';
+import {veil} from './trees.js';
 
 const {PI,sin,cos,sqrt,abs,max,min}=Math,TAU=2*PI,V=(x,y,z)=>new T.Vector3(x,y,z);
 
@@ -79,7 +80,7 @@ function bark() {
   return m;
 }
 function bloom(map,base) {              // base: a height just under the crown; nothing below it sways
-  const m=new T.MeshLambertMaterial({map,vertexColors:true,alphaTest:.42,side:T.DoubleSide});m.shadowSide=T.DoubleSide;
+  const m=new T.MeshLambertMaterial({map,vertexColors:true,alphaTest:.42,side:T.DoubleSide,alphaToCoverage:true});m.shadowSide=T.DoubleSide;
   m.customProgramCacheKey=()=>'crabapple bloom';
   m.onBeforeCompile=sh=>{
     sh.uniforms.breeze=through.clock;sh.uniforms.focus=through.focus;
@@ -91,9 +92,9 @@ function bloom(map,base) {              // base: a height just under the crown; 
       open=min(max(clearView(at.xz,1.5),smoothstep(2.,5.,at.y-cameraPosition.y)),smoothstep(1.5,4.5,distance(at,cameraPosition)));
       if(up<=0.)open=1.;
       #include <project_vertex>`);
-    sh.fragmentShader='varying float open;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>',`
+    sh.fragmentShader='varying float open;\n'+veil+sh.fragmentShader.replace('#include <clipping_planes_fragment>',`
       #include <clipping_planes_fragment>
-      if(open<fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))))discard;`)
+      if(open<.02)discard;`).replace('#include <opaque_fragment>','diffuseColor.a*=veil(open);\n#include <opaque_fragment>')
       .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n normal=normalize(vNormal);')
       .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
       #if NUM_DIR_LIGHTS > 0

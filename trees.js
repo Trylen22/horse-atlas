@@ -12,6 +12,9 @@ export const kindOf=(x,z,needle)=>{
   const n=abs(sin(x*12.9898+z*78.233)*43758.5453)%1;
   return needle ? n<.45?0:n<.8?1:2 : n<.5?0:n<.78?1:2;
 };
+// Fading by coverage: lens.js samples each pixel four times, and `veil` says how many of the four a half-faded leaf
+// keeps, with a little noise between the steps. For materials with alphaToCoverage; it reads as glass, not as a mesh.
+export const veil=`float veil(float a){return a>.995?1.:clamp(a+.10*(fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))-.5),0.,1.);}\n`;
 export const barkOf=(needle,kind)=>!needle && kind===2 ? 0xd9d3c4 : needle ? 0x5b4231 : 0x5f4a38;
 
 // ---------- drawn once: a tuft of leaves, and a conifer's bough ----------
@@ -148,11 +151,11 @@ export function makeTrees(random,uniforms,clearView) {
   const air=`float air=1.-exp(-.00138*max(0.,vFogDepth-48.));
         gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*vec3(.71,.82,.91),air);`;
   function model(map,key) {
-    const mat=new T.MeshBasicMaterial({map,alphaTest:.46,side:T.DoubleSide}); mat.shadowSide=T.DoubleSide;
+    const mat=new T.MeshBasicMaterial({map,alphaTest:.46,side:T.DoubleSide,alphaToCoverage:true}); mat.shadowSide=T.DoubleSide;
     mat.customProgramCacheKey=()=>'tree model';
     mat.onBeforeCompile=sh=>{
       Object.assign(sh.uniforms,shared);
-      sh.vertexShader='uniform vec2 focus;uniform float clock;attribute float shade;varying float alphaLOD,tone;'+light+clearView+sh.vertexShader.replace('#include <project_vertex>',`
+      sh.vertexShader='uniform vec2 focus;uniform float clock;attribute float shade;varying float alphaLOD,tone,seen;'+light+clearView+sh.vertexShader.replace('#include <project_vertex>',`
         vec3 root=instanceMatrix[3].xyz; float h=length(instanceMatrix[1].xyz);
         alphaLOD=(1.-smoothstep(${NEAR[0]}.,${NEAR[1]}.,distance(cameraPosition.xz,root.xz)));
         if(alphaLOD<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
@@ -162,21 +165,22 @@ export function makeTrees(random,uniforms,clearView) {
         at.y+=.03*sin(clock*2.1+dot(at.xyz,vec3(1.2,.7,.9)));
         // Only the boughs actually in the way of the rider thin out, and any that would brush the lens.
         float clear=max(clearView(at.xz,1.5),smoothstep(2.,5.,at.y-cameraPosition.y));
-        alphaLOD*=min(clear,smoothstep(2.,5.5,distance(at.xyz,cameraPosition)));
+        seen=min(clear,smoothstep(2.,5.5,distance(at.xyz,cameraPosition)));
         vec4 mvPosition=viewMatrix*at; gl_Position=projectionMatrix*mvPosition;
         tone=shade; crownLight=leafLight(normalize(mat3(instanceMatrix)*normal));`);
-      sh.fragmentShader='varying float alphaLOD,tone;varying vec3 crownLight;\n'+sh.fragmentShader.replace('#include <color_fragment>',`
+      sh.fragmentShader='varying float alphaLOD,tone,seen;varying vec3 crownLight;\n'+veil+sh.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
         diffuseColor.rgb*=crownLight*tone;`).replace('#include <alphatest_fragment>',`
         if(alphaLOD<${dither})discard;
-        #include <alphatest_fragment>`).replace('#include <fog_fragment>',air);
+        #include <alphatest_fragment>
+        diffuseColor.a*=veil(seen); if(diffuseColor.a<.02)discard;`).replace('#include <fog_fragment>',air);
     };
     return mat;
   }
   // The picture holds shade in red and leaf-or-wood in green, so each tree keeps its own leaf colour.
   function picture(name) {
     const wide=WIDE[name],needle=name==='pine';
-    const mat=new T.MeshBasicMaterial({map:new T.Texture(),alphaTest:.36,side:T.DoubleSide,vertexColors:true});
+    const mat=new T.MeshBasicMaterial({map:new T.Texture(),alphaTest:.36,side:T.DoubleSide,vertexColors:true,alphaToCoverage:true});
     mat.customProgramCacheKey=()=>'tree picture '+name;
     const bark=[0,1,2].map(k=>new T.Color(barkOf(needle,k)).multiplyScalar(1.5));
     mat.onBeforeCompile=sh=>{

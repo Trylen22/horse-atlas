@@ -206,12 +206,12 @@
   "./effects.js": "./effects.js?v=20261213g",
   "./cascade.js": "./cascade.js?v=20261221l1",
   "./terrain.js": "./terrain.js?v=20261223gfx12",
-  "./scenery.js": "./scenery.js?v=20261223gfx7",
-  "./trees.js": "./trees.js?v=20261221t1",
+  "./scenery.js": "./scenery.js?v=20261223gfx16",
+  "./trees.js": "./trees.js?v=20261223gfx17",
   "./horizon.js": "./horizon.js?v=20261214r1",
   "./rides.js": "./rides.js?v=20261214t2",
   "./landmarks.js": "./landmarks.js?v=20261223gfx9",
-  "./blossom.js": "./blossom.js?v=20261223gfx9",
+  "./blossom.js": "./blossom.js?v=20261223gfx16",
   "./herons.js": "./herons.js?v=20261214r1",
   "./jump.js": "./jump.js?v=20261222d",
   "./lens.js": "./lens.js?v=20261223gfx1",
@@ -254,6 +254,21 @@
 // Judged by when the finger went down (timeStamp): the build keeps the page busy, so a tap can arrive after loading ended.
 // Such a late tap starts the scene too and never reaches the buttons that have appeared under it.
 window.introDone = Infinity;   // when the horse was first on screen
+// One file lost to a blink of the wifi used to leave this screen up for good. Try again by itself, three times in a
+// minute at most, then ask for a tap (or wait for the connection to come back).
+window.loadTrouble = () => {
+  const say = s => { document.getElementById('loaderSub').textContent = s; }, now = Date.now();
+  let tries = [];
+  try { tries = JSON.parse(sessionStorage.loadTries || '[]').filter(t => now - t < 60000); } catch (e) { tries = [0, 0, 0]; }
+  const again = () => location.reload();
+  if (tries.length < 3) {
+    try { sessionStorage.loadTries = JSON.stringify([...tries, now]); } catch (e) {}
+    say('The connection dropped. Trying again'); setTimeout(again, 700 + 1500*tries.length);
+  } else {
+    say('Can’t reach the game. Check the wifi, then tap to try again');
+    window.addEventListener('pointerdown', again, true); window.addEventListener('online', again);
+  }
+};
 document.addEventListener('pointerdown', e => {
   if (e.timeStamp >= window.introDone) return;
   window.introTap = true; window.introAudio?.(); e.stopImmediatePropagation();
@@ -670,7 +685,7 @@ document.addEventListener('pointerdown', e => {
 </div>
 </aside>
 
-<script type="module">
+<script type="module" onerror="loadTrouble()">
 import { rigImpact, crash, tumble, fallCrash } from './ragdoll.js';
 import { FALL_MIN, startFall, stepFall, contact as fallContact, nudge as fallNudge, pointSpeed, motion as fallMotion, tilt as fallTilt } from './fall.js';
 import { blocks, inTrough, trough as TROUGH, deck as courseDeck } from './course.js';
