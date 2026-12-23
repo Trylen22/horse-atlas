@@ -9,6 +9,7 @@ import {saveStory} from './world.js';
 import {bones} from './bones.js';
 import {boat} from './boat.js';
 import {wonders} from './wonders.js';
+import {pipe as drain} from './pipe.js';
 
 const {hypot,atan2,min,max,PI,round,sin,cos,abs}=Math;
 const SCARECROW=[684,-66],OUTHOUSE=[4,-2204],SIGN=[986,-740];
@@ -48,7 +49,7 @@ function duck() {
   g.userData={head,wings};g.scale.setScalar(1.25);return g;
 }
 
-export function moments({scene,camera,canvas,film,horse,dog,sound,splash,daylight,quests,show,wrecks,sites,quiet,reach}) {
+export function moments({scene,camera,canvas,film,horse,dog,sound,splash,daylight,quests,show,wrecks,sites,quiet,reach,audio,place,gait}) {
   const s=horse.state,seen=story2.moments??={},kept={};
   const once=id=>{if(seen[id])return false;seen[id]=1;saveStory();return true;};
 
@@ -264,6 +265,8 @@ export function moments({scene,camera,canvas,film,horse,dog,sound,splash,dayligh
 
   // ── the dog's seven bones (bones.js) ──
   const digs=bones({scene,dog,horse,sound,say,aside,busy:()=>busy(),talking,quests,filmed,camera,seen});
+  // ── the pipe behind Orchard Hill (pipe.js) ──
+  const pipe=drain({scene,camera,canvas,film,dog,horse,sound,say,busy:()=>busy(),talking,quests,seen,audio,place,gait});
 
   // ── things to come across (wonders.js) ──
   const wild=wonders({scene,dog,horse,daylight,sound,say,aside,once,busy:()=>busy(),talking,quests,seen,prop,solid,camera,filmed,seat:digs.seat,digging:()=>digs.close});
@@ -316,8 +319,8 @@ export function moments({scene,camera,canvas,film,horse,dog,sound,splash,dayligh
     for(const p of [crow,privy,radar])p.g.visible=hypot(p.x-s.x,p.z-s.z)<380;
     if(radar.g.visible)speedSign(hypot(radar.x-s.x,radar.z-s.z));
     if((film.active && !shot && !quests.cur?.shot) || film.scene){el.hidden=true;} else {if(line)el.hidden=false;words(dt);}
-    duckling(dt);water(dt);chatter(dt);strangers();messages(dt);digs.update(dt);wild.update(dt);rower.update(dt);
+    duckling(dt);water(dt);chatter(dt);strangers();messages(dt);digs.update(dt);wild.update(dt);rower.update(dt);pipe.update(dt);
     dressing(dt);
   }
-  return {update,call,seen,say,worn,digs,wild,rower,props:{crow,privy,radar},get bird(){return bird;},get line(){return line;},get message(){return message;},idle(){gap=0;rest=60;}};
+  return {update,call,seen,say,worn,digs,wild,rower,pipe,props:{crow,privy,radar},get bird(){return bird;},get line(){return line;},get message(){return message;},idle(){gap=0;rest=60;}};
 }
