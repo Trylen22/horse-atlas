@@ -51,6 +51,7 @@ export function createMinimap(region, host) {
       lg.lineWidth = w; lg.strokeStyle = ink;
       for (const path of region.trails) { lg.beginPath(); path.forEach(([x, z], i) => i ? lg.lineTo(px(x), pz(z)) : lg.moveTo(px(x), pz(z))); lg.stroke(); }
     }
+    region.line.draw?.(lg, px, pz);                                               // the railway (train.js)
   }
   later(paintRows);
 

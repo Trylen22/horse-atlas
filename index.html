@@ -152,7 +152,7 @@
   #loader > div { width: 73.2%; white-space: nowrap; letter-spacing: .08em; line-height: 1.2; overflow-wrap: break-word; }
   #loader small { display: block; white-space: normal; font-size: .8em; opacity: .6; margin-top: .5em; letter-spacing: .02em; }
 </style>
-<link rel="stylesheet" href="play.css?v=20261222q">
+<link rel="stylesheet" href="play.css?v=20261223t">
 <link rel="stylesheet" href="minimap.css?v=20261221c1">
 <style>
 .playing-gus :is(#examine,#jumpMove,#rear,#tK,#rideHint) { display:none !important }
@@ -177,7 +177,7 @@
   "./opening.js": "./opening.js?v=20261221v",
   "./missions.js": "./missions.js?v=20261222x",
   "./flyers.js": "./flyers.js?v=20261222e",
-  "./outposts.js": "./outposts.js?v=20261222v",
+  "./outposts.js": "./outposts.js?v=20261223t",
   "./stock.js": "./stock.js?v=20261222v",
   "./quests.js": "./quests.js?v=20261222w",
   "./sheep.js": "./sheep.js?v=20261222x",
@@ -188,11 +188,12 @@
   "./papers.js": "./papers.js?v=20261222g",
   "./atlas.js": "./atlas.js?v=20261214q3",
   "./daynight.js": "./daynight.js?v=20261222t",
-  "./valley.js": "./valley.js?v=20261222q",
+  "./train.js": "./train.js?v=20261223a",
+  "./valley.js": "./valley.js?v=20261223t",
   "./effects.js": "./effects.js?v=20261213g",
   "./cascade.js": "./cascade.js?v=20261221l1",
   "./terrain.js": "./terrain.js?v=20261222q",
-  "./scenery.js": "./scenery.js?v=20261222t",
+  "./scenery.js": "./scenery.js?v=20261223t",
   "./trees.js": "./trees.js?v=20261221t1",
   "./horizon.js": "./horizon.js?v=20261214r1",
   "./rides.js": "./rides.js?v=20261214t2",
@@ -207,7 +208,7 @@
   "./turf.js": "./turf.js?v=20261221w3",
   "./registration.js": "./registration.js?v=20261213c",
   "./sound.js": "./sound.js?v=20261222c",
-  "./minimap.js": "./minimap.js?v=20261221x1",
+  "./minimap.js": "./minimap.js?v=20261223t",
   "./moments.js": "./moments.js?v=20261222y",
   "./thin.js": "./thin.js?v=20261222p",
   "./dog.js": "./dog.js?v=20261222y",
@@ -670,6 +671,7 @@ import { firstLight } from "./firstlight.js";
 import { opening as openingShow } from "./opening.js";
 import { missions } from "./missions.js";
 import { moments } from "./moments.js";
+import { railway } from "./train.js";
 import { story2 } from "./story.js";
 import { gus } from "./gus.js";
 import { pip } from "./pip.js";
@@ -10623,8 +10625,18 @@ const quests = region ? missions({ sites: activeField.posts.sites, say: (...a) =
   gus: miller, wrecks: () => wrecks, rain: v => sounds.rain(v), behind: rideBehind, jump: () => manualJump(ANIMALS[0]),
   cue: (...a) => soundOn ? sounds.cue(...a) : null, load: (...a) => sounds.load(...a), headset: on => fun.call(on), splash: p => activeField.splash(p, ANIMALS[0].state.time) }) : null;
 const fun = region ? moments({ scene, camera, canvas, film, horse: ANIMALS[0], dog, sound: playEffect, splash: p => activeField.splash(p, ANIMALS[0].state.time), daylight, quests, show, wrecks: () => wrecks, sites: activeField.posts.sites,
-  quiet: () => gusPlayer?.active || dog.active || !document.getElementById('journal').hidden || !menu.hidden || !!exchange || PLAYER.animal !== ANIMALS[0] }) : null;
+  quiet: () => gusPlayer?.active || rail?.riding || dog.active || !document.getElementById('journal').hidden || !menu.hidden || !!exchange || PLAYER.animal !== ANIMALS[0] }) : null;
 window.fun = fun;
+// The Valley Line (train.js). On the flatcar the camera swings out to one side of him, and can be dragged about.
+let trainView = null;
+function trainSeat(on) {
+  if (!on) { if (trainView !== null) CHASE.on = trainView; trainView = null; CHASE.ready = false; return; }
+  trainView ??= CHASE.on; CHASE.on = false; CHASE.w = 0;
+  camera.position.set(-5.6, 1.7, 5.4).multiplyScalar(Math.max(1, .8 / camera.aspect)).applyAxisAngle(YA, ANIMALS[0].state.yaw).add(controls.target);
+}
+const rail = region ? railway({ scene, camera, canvas, horse: ANIMALS[0], dog, daylight, quests, fun, film, woods: activeField.woods, gus: () => gusPlayer, tales: { mare: oldMare, dawn: dawnTales },
+  sound: playEffect, audio: () => soundOn && actx ? { ctx: actx, out: master } : null, place: placeHorse, gait: sceneGait, seat: trainSeat }) : null;
+window.rail = rail;
 window.show = show; window.quests = quests; window.placeHorse = placeHorse;
 const playShow = then => { if (show.busy || film.scene || quests?.busy) return; setMenu(false); book.close(); introStop(); show.play({ jump: manualJump, then }); };
 document.getElementById('watchOpening').onclick = () => playShow();
@@ -10646,7 +10658,7 @@ let lastInput = performance.now(), lastDraw = 0, resting = false;
 for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, () => { lastInput = performance.now(); }, { passive: true, capture: true });
 function idleSkip(now, A) {
   const s = A.state, still = now - lastInput;
-  if (s.swim || gusPlayer?.active || still < 8000 || s.v > .05 || s.gait || s.crash || s.flight || s.fall || REC.pos >= 0 || wrecks?.active || XRAY.slow < 1 ||
+  if (rail?.near || s.swim || gusPlayer?.active || still < 8000 || s.v > .05 || s.gait || s.crash || s.flight || s.fall || REC.pos >= 0 || wrecks?.active || XRAY.slow < 1 ||
       (miller && miller.state !== 'inside')) return resting = false;
   resting = true;
   if (now - lastDraw < (still > 60000 ? 66 : 33) - 2) return true;
@@ -10740,6 +10752,7 @@ function frame(now) { const A = PLAYER.animal;
   prev.copy(camFoc);
   const previousYaw = A.state.yaw;
   activeField.fence?.(A.state,dt);
+  if (dt > 0 && !show?.busy && !exchange && REC.pos < 0 && !BENCH.on) rail?.update(dt);   // before him: on the flatcar it moves him
   if (dt > 0) { introTick(A, dt); benchTick(A, dt); updateAnimal(A, dt); for (const C of ANIMALS) if ((C === ANIMALS[0] || C.free) && C !== A) updateAnimal(C, dt); herdHairLod(); dog.update(dt); gusPlayer.update(dt); }
   // the world follows whoever you steer (the horse, or the rider on foot): camera, light, ground, grass, hills
   if (REC.pos < 0) {   // Crossing: on a recorded frame the camera is locked on him in recFrame instead
@@ -10792,7 +10805,7 @@ function frame(now) { const A = PLAYER.animal;
   hoofTurf.update(dt, daylight.now, REC.pos < 0 && !studying && !exchange);
   updateGrass(hx, hz);
   grassU.uTime.value = A.state.time; grassU.uCenter.value.set(hx, hz);
-  if(now-lastSave>2500 && REC.pos<0 && !BENCH.on && !show?.busy) {
+  if(now-lastSave>2500 && REC.pos<0 && !BENCH.on && !show?.busy && !rail?.riding) {
     save(ANIMALS[0].state);lastSave=now;
   }
   const kmh = Math.round(Math.abs(gusPlayer.active ? gusPlayer.state.v : dog.active ? dog.state.v : A.state.v) * 3.6);

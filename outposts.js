@@ -150,9 +150,9 @@ function pump(k) {
   return t=>{turn.rotation.x=t*1.35+.6*sin(t*.31);head.rotation.y=.35*sin(t*.07)+.1*sin(t*.5);rod.position.y=k.y+5+.16*sin(t*2.7);};
 }
 
-// ── a siding with cars nobody came back for ──
+// ── a siding with cars nobody came back for. The line itself (train.js) runs between them and the platform ──
 function siding(k) {
-  const {box,part,beam,wall,at,r,roof,boards,glow}=k,X0=-3;
+  const {box,part,beam,wall,at,r,roof,boards,glow}=k,X0=-8.3,MAIN=-3;
   const line=z=>at(X0,z)*.5+at(X0-.8,z)*.25+at(X0+.8,z)*.25-k.y;
   for(let z=-31;z<31;z+=.78) {
     if(Math.abs(z)>26 && r()<.4)continue;
@@ -198,7 +198,7 @@ function siding(k) {
   for(const h of [7.2,8.3,9.4,10.3])part('disc',wx,k.y+wy+h,wz,2.29,.1,2.29,iron);
   for(let i=0;i<22;i++){const a=i*PI/11;part('box',wx+2.25*cos(a),k.y+wy+8.7,wz+2.25*sin(a),.05,3.8,.05,0x94603c);}
   part('cone',wx,k.y+wy+10.6,wz,2.6,1.7,2.6,0x7d6656);part('sphere',wx,k.y+wy+12.3,wz,.2,.2,.2,iron);
-  beam([wx-1.6,wy+7,wz],[X0+1.1,wy+4.9,wz],.24,iron);wall(wx,wz,3.6,3.6,6);
+  beam([wx-1.6,wy+7,wz],[MAIN+1.4,wy+5.3,wz],.24,iron);wall(wx,wz,3.6,3.6,6);
   // platform, shelter and name board
   const px=2.6,pz=6;box(px,.42,pz,3.4,.9,15,0x9b7a58);for(let q=-7;q<7.4;q+=.5)box(px,.89,pz+q,3.42,.03,.06,0x6f5238);
   for(const s of [-1,1])box(px+s*1.66,.88,pz,.1,.1,15,cream);
