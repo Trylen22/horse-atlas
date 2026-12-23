@@ -68,6 +68,7 @@ const occlusion=`
     return smoothstep(width,width+1.2,distance(p,eye+ray*t));
   }
 `;
+export const through={clock,focus,glsl:occlusion};      // for other modules' foliage: the wind's clock and the rider's place
 function fade(mat,start,end,bloom=false,bark=false) {
   mat.customProgramCacheKey=()=>[start,end,bloom,bark].join('/');
   mat.onBeforeCompile=sh=>{

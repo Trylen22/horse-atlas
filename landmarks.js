@@ -6,6 +6,7 @@ import {falls} from './cascade.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {builder,rockContact} from './scenery.js';
+import {crabapple,tallGrass} from './blossom.js';
 import {solid,release,ground,bank,ramp,places,trailDistance,wear} from './valley.js';
 
 const {sin,cos,PI}=Math;
@@ -689,36 +690,28 @@ function hidden(site,r) {
     part('rock',x,ground(x+480,z-2330),z,s,2+r()*4,s,r()>.5?0x747a62:0x717457,r(),a);
     solid(site,x,z,1.57*s,1.57*s);
   }
-  // An ancient flowering crabapple. Roots radiate from the split trunk.
-  const x=-6,z=-12,y=ground(480+x,z-2330);
+  // An ancient flowering crabapple (blossom.js).
+  const x=-6,z=-12,at=(u,v)=>ground(480+u,v-2330),y=at(x,z),tufts=[];
   solid(site,x,z,1.55,1.55);
-  part('pole',x,y+1.64,z,.87,4.06,.74,0x645342,.17);
-  for(let i=0;i<11;i++){
-    const a=i*2.4,h=2.6+r()*2.4,d=2.6+r()*3;
-    const u=x-.34+d*cos(a),v=z-d*sin(a);
-    part('pole',x+cos(a),y+.12,z-sin(a),.28,2.4,.32,0x5c4c38,-1.78,a);
-    part('pole',x-.34+.5*d*cos(a),y+2.12+.5*h,z-.5*d*sin(a),.32,Math.hypot(h,d)+.52,.33,0x685342,-Math.atan2(d,h),a);
-    for(let j=0;j<134;j++) {
-      const b=j*2.4,l=r()**.61*2.82;
-      part('rock',u+l*cos(b),y+h+3-l*.42+r()*.83,v+l*sin(b),.52,.43,.53,
-        [0xf0c8ba,0xeea598,0xffe1d9,0xffeee1,0xa96368][j%5],r(),b);
-    }
-  }
+  const tree=crabapple(site,x,y,z,at);
   const sparks=[],petals=[];
   for(let i=0;i<1100;i++) {
     const a=i*2.4,d=1+r()**1.5*83,u=d*cos(a),v=d*sin(a),h=ground(480+u,v-2330);
     sparks.push([u,h+.43+r()*2.5,v,.088,.088,i*.37]);
-    if(i<430)petals.push([x+r()*18-9,y,v*.11+z,.059,.036,i*.048]);
-    if(i<190)for(let j=0;j<6;j++)part('pole',u+.17*cos(j),h+.16,v-.17*sin(j),.072,.52,.033,0x87973b,-.92,j);
+    if(i<430){const b=r()*6.28,l=7.5*Math.sqrt(r());petals.push([x+l*cos(b),y,z+l*sin(b),.062,.044,i*.048]);}
+    if(i<190 && Math.hypot(u-x,v-z)>3)tufts.push([u,h,v,.75+.5*r(),i]);
   }
   finish(true);
-  const drift=motes(site,petals,'p.y+=7.*fract(k-t*.085);p.x+=sin(t+k)*1.6;p.z+=1.3*cos(t*.74+k);','f');
+  tallGrass(site,tufts);
+  // Petals tumble as they come down, edge on and then flat.
+  const drift=motes(site,petals,'p.y+=5.5*fract(k-t*.085);p.x+=sin(t+k)*1.6;p.z+=1.3*cos(t*.74+k);scale.x*=.25+.75*abs(sin(t*2.6+k*9.));','smoothstep(.0,.35,f)');
   const fireflies=motes(site,sparks,`
     p.x+=1.2*sin(t*.59+k);p.y+=.37*sin(t*1.18+k);
     opacity*=pow(.5+.5*sin(t*2.+k*5.),3.);
   `,'f*f',true);
   return (t,now)=>{
-    drift(t,.93*now.day,0xffc6af);
+    tree();
+    drift(t,.93*now.day,0xffd3dc);
     fireflies(t,(1.-ramp(.72,.94,now.day))*.68+.49*now.golden,0xffdc69);
   };
 }
