@@ -46,6 +46,12 @@ with sync_playwright() as pw:
     press();p.wait_for_function("!rail.riding&&!rail.moving",timeout=40000);p.wait_for_timeout(700);shot('down')
     r=ev("[VV.walkable(S.x,S.z),VV.line.near(S.x,S.z),VV.bank(S.x,S.z),Math.hypot(dog.state.x-S.x,dog.state.z-S.z),!!(S.crash||S.fall),VV.line.deck===null,gap()]");print('down',r);assert r[0] and r[1]>3 and r[2]>2 and r[3]<4 and not r[4] and r[5] and r[6]>.3
     x=ev("[S.x,S.z]");p.keyboard.press('w');p.wait_for_timeout(3000);r=ev("([x,z])=>Math.hypot(S.x-x,S.z-z)",x);print('and walked',r);assert r>1
+    # From the halt by the boathouse; then a scene begins while he is over a bridge, and he is put down safely all the same.
+    ev("()=>{rail.put(rail.stops[1].p);rail.update(1e-6);const f=rail.flat;placeHorse(f.x+4*f.n,f.z+4*f.c,f.yaw);dog.jump(f.x+5.5*f.n,f.z+5.5*f.c,f.yaw)}")
+    p.wait_for_function("!rail.ask.hidden",timeout=15000);p.wait_for_timeout(300);press();p.wait_for_function("rail.riding&&!rail.moving")
+    ev("()=>{const b=rail.track.spans.reduce((a,b)=>b.n>a.n?b:a);rail.put((b.i+b.n/2)*rail.length/Math.round(rail.length/2)+46,10)}");p.wait_for_timeout(1200);shot('bridge')
+    ev("film.letterbox(true)");p.wait_for_function("!rail.riding",timeout=8000);ev("film.letterbox(false)");p.wait_for_timeout(600)
+    r=ev("[VV.walkable(S.x,S.z),VV.line.near(S.x,S.z),VV.bank(S.x,S.z),!!(S.crash||S.fall)]");print('put down for a scene',r);assert r[0] and r[1]>3 and r[2]>2 and not r[3]
     ev("()=>{let t=performance.now();for(let i=0;i<600;i++)rail.update(1/60);window.cost=(performance.now()-t)/600}");print('ms a frame beside it',ev("cost"))
     # It stands aside at the Siding while Juniper is with him (last, because the story then sets the dog to wait by her).
     ev("placeHorse(260,60,0)")

@@ -565,6 +565,21 @@ export function railway({scene,camera,canvas,horse,dog,daylight,quests,fun,film,
     }
   }
 
+  // The camera usually looks at him from one side, and a train can come between: then it goes round to his side of the line.
+  let dragging=false;canvas.addEventListener('pointerdown',()=>{dragging=true;});for(const e of ['pointerup','pointercancel'])addEventListener(e,()=>{dragging=false;});
+  function unhide(dt) {
+    if(dragging || film.active || film.scene || s.crash || s.fall)return;
+    const e=camera.position,hy=ground(s.x,s.z)+1.4;if(hypot(e.x-s.x,e.z-s.z)>30)return;
+    for(const k of cars) {
+      if(hypot(k.x-s.x,k.z-s.z)>k.long/2+20 || k.y-hy>1.3)continue;
+      const w0=(s.x-k.x)*k.n+(s.z-k.z)*k.c,q=sign(w0),w1=((e.x-k.x)*k.n+(e.z-k.z)*k.c)*q;if(w1>2)continue;
+      const t=clamp((abs(w0)-1.5)/max(.1,abs(w0)-w1),0,1),x=s.x+(e.x-s.x)*t-k.x,z=s.z+(e.z-s.z)*t-k.z;
+      if(abs(x*k.c-z*k.n)>k.long/2+.8 || hy+(e.y-hy)*t>k.y+4.5)continue;
+      const now=atan2(e.z-s.z,e.x-s.x),d=wrap(atan2(q*k.c,q*k.n)-now),a=sign(d)*min(abs(d),2.6*dt),c=cos(a),n=sin(a),dx=e.x-s.x,dz=e.z-s.z;
+      e.x=s.x+dx*c-dz*n;e.z=s.z+dx*n+dz*c;e.y=max(e.y,ground(e.x,e.z)+.8);return;
+    }
+  }
+
   // ── riding on the flatcar ──
   const ask=document.createElement('button');ask.id='board';ask.className='act';ask.hidden=true;film.host.append(ask);
   const label=t=>{if(ask.dataset.t!==t){ask.dataset.t=t;ask.innerHTML=t+(t.endsWith('…')?'':' <kbd>Enter</kbd>');}};
@@ -576,7 +591,10 @@ export function railway({scene,camera,canvas,horse,dog,daylight,quests,fun,film,
   const spotOn=(u,w,o)=>{const k=cos(flat.pitch);o.x=flat.x+flat.c*u*k+flat.n*w;o.z=flat.z-flat.n*u*k+flat.c*w;o.yaw=flat.yaw;return o;};
   function carry() {
     spotOn(SPOT,0,him);
-    if(film.scene || quests.busy || quests.cur || hypot(s.x-ride.x,s.z-ride.z)>4)return drop();               // something else has him now
+    if(hypot(s.x-ride.x,s.z-ride.z)>4)return drop();                                                          // something else has moved him
+    if((film.scene || quests.cur) && !moving) {                                                               // the story wants him: straight down, wherever that can be
+      for(let d=0;d<160;d+=4)for(const q of [p-d,p+d]){const to=landing(go(q));if(to){const both=dog.pace===dogsPlace;drop();put(to.x,to.z,to.yaw);s.supY=null;if(both)dog.jump(to.x-1.9*cos(to.yaw),to.z+1.9*sin(to.yaw),to.yaw);return;}}
+    }
     const dx=him.x-s.x,dz=him.z-s.z,a=wrap(him.yaw-s.yaw),c=cos(a),n=sin(a);
     // His feet are planted in the world, so they are carried along with the boards they are on.
     for(const l of horse.legs)for(const q of [l.lock,l.gNow,l.p0]){const x=q.x-s.x,z=q.z-s.z;q.x=s.x+x*c+z*n+dx;q.z=s.z-x*n+z*c+dz;}
@@ -697,6 +715,7 @@ export function railway({scene,camera,canvas,horse,dog,daylight,quests,fun,film,
     if(!riding && away<40){if(!s.crash && !s.fall)fend(s,1,.42,true);}
     if(!riding && dog.ready && away<120)fend(dog.state,.42,.22,false);
     const g=gus?.();if(g?.active)fend(g.state,.2,.35,false);
+    if(!riding && !moving && away<30)unhide(dt);
     track.update(s.x,s.z);show(dt);
     const ex=loco.x-camera.position.x,ez=loco.z-camera.position.z,e=camera.matrixWorld.elements,far=hypot(ex,ez);
     horn.update(dt,far,far>1?(ex*e[0]+ez*e[2])/far:0,v,work,slowing);
