@@ -1,9 +1,10 @@
 // Things to come across. Three that stay where they are and say something about the people who lived here: the stone at
-// the church, the marks on the oak, a sign at the windpump. A pay phone that rings. Four that happen once: a man in a balloon, the crows'
+// the church, the marks on the oak, a sign at the windpump. A pay phone that rings. A goat with a toll (goat.js). Four that happen once: a man in a balloon, the crows'
 // meeting, a star, and Gary (gary.js). None is a mission, and all of them wait while anything else is going on.
 import * as T from 'three';
 import {ground,places,trails} from './valley.js';
 import {gary} from './gary.js';
+import {goat} from './goat.js';
 import {story2} from './story.js';
 import {saveStory} from './world.js';
 
@@ -228,16 +229,17 @@ export function wonders({scene,dog,horse,daylight,sound,say,aside,once,busy,talk
   }
 
   const big=gary({scene,canvas,horse,dog,say,once,seen,quests,camera,filmed,woods,gait,sound});
+  const toll=goat({scene,horse,dog,say,talking,once,seen,camera,seat,filmed,send,prop,solid,gait,sound});
   function update(dt) {
     if(guide && (sent-=dt)<0){if(dog.guide===guide)dog.guide=null;guide=null;}
     const free=quests.on && !quests.cur && !story2.ending && story2.mare.where!=='following' && !dog.active && !dog.post && !busy() && !talking();
     kept.calm=free && !digging()?(kept.calm??0)+dt:0;          // a few quiet seconds between one thing and the next
-    if(big.update(dt,kept.calm>2.5))return;
+    if(big.update(dt,kept.calm>2.5) || toll.update(dt,kept.calm>1.5))return;
     for(const f of fixed) {
       const d=far(...f.at);f.p.g.visible=d<220;
       if(kept.calm>2.5 && d<f.near && abs(s.v)<f.slow && !seen[f.id] && hypot(D.x-s.x,D.z-s.z)<16){once(f.id);f.go();return;}
     }
     phone(dt,free);council(dt,free);sail(dt,free);shooting(dt,free);
   }
-  return {update,booth,gary:big,get ship(){return ship;},get crows(){return crows;},get star(){return star;},hurry(){kept.road=60;kept.night=60;}};
+  return {update,booth,gary:big,toll,get ship(){return ship;},get crows(){return crows;},get star(){return star;},hurry(){kept.road=60;kept.night=60;}};
 }
