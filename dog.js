@@ -108,7 +108,7 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
   }
   function place() {
     group.position.set(state.x, ground(state.x, state.z), state.z);
-    group.rotation.y = state.yaw + Math.PI / 2;
+    group.rotation.y = state.yaw + Math.PI / 2; group.rotation.z = 0;
   }
 
   // ---------- moving ----------
@@ -193,6 +193,7 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
   }
   // api.pace: a scene carries him along (opening.js). api.guide {x,z,v}: he runs ahead to a moving point (missions.js).
   api.pace = null; api.guide = null;
+  api.ride = null;                                                  // sitting in something that carries him (car.js): it places him
   api.speak = () => action('Bark');
   api.bow = () => action('Play_Bow');                                // front end down: how he digs (bones.js)
   let head = null;                                                   // the tip of his nose, wherever his head is
@@ -200,6 +201,7 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
   api.shake = () => { if (once || jump.on || current?.getClip().name !== 'Idle') return false; action('Shake'); return true; };
   api.height = () => group.position.y;
   function companion(dt) {
+    if (api.ride) { once = null; jump.on = false; mode = 'follow'; still = blocked = band = 0; play('Sit_Idle', 0.3); if (current) current.timeScale = 1; return void api.ride(group, state); }
     if (api.pace) {
       const p = api.pace(); once = null; mode = 'follow'; still = 0;
       Object.assign(state, { x: p.x, z: p.z, yaw: p.yaw, v: p.v });

@@ -183,6 +183,7 @@
   "./sheep.js": "./sheep.js?v=20261222x",
   "./ducks.js": "./ducks.js?v=20261222v",
   "./bones.js": "./bones.js?v=20261222y",
+  "./car.js": "./car.js?v=20261223a",
   "./gusscene.js": "./gusscene.js?v=20261222c",
   "./millyard.js": "./millyard.js?v=20261221w",
   "./papers.js": "./papers.js?v=20261222g",
@@ -207,10 +208,10 @@
   "./turf.js": "./turf.js?v=20261221w3",
   "./registration.js": "./registration.js?v=20261213c",
   "./sound.js": "./sound.js?v=20261222c",
-  "./minimap.js": "./minimap.js?v=20261221x1",
+  "./minimap.js": "./minimap.js?v=20261223c",
   "./moments.js": "./moments.js?v=20261222y",
   "./thin.js": "./thin.js?v=20261222p",
-  "./dog.js": "./dog.js?v=20261222y",
+  "./dog.js": "./dog.js?v=20261223c",
   "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js",
   "./canine/study.js": "./canine/study.js?v=20261213d",
   "./canine/skeleton.js": "./canine/skeleton.js?v=20261213a",
@@ -670,6 +671,7 @@ import { firstLight } from "./firstlight.js";
 import { opening as openingShow } from "./opening.js";
 import { missions } from "./missions.js";
 import { moments } from "./moments.js";
+import { motorcar } from './car.js';
 import { story2 } from "./story.js";
 import { gus } from "./gus.js";
 import { pip } from "./pip.js";
@@ -9031,6 +9033,7 @@ function fallLand(A,c) {
 }
 
 function updateAnimal(A, dt) {
+  if (A.motor) return A.motor(dt);   // at the wheel (car.js): none of what follows
   if (A===PLAYER.animal) tickRails(A,dt);
   if (A.state.crash) {
     A.state.time+=dt;
@@ -10623,8 +10626,12 @@ const quests = region ? missions({ sites: activeField.posts.sites, say: (...a) =
   gus: miller, wrecks: () => wrecks, rain: v => sounds.rain(v), behind: rideBehind, jump: () => manualJump(ANIMALS[0]),
   cue: (...a) => soundOn ? sounds.cue(...a) : null, load: (...a) => sounds.load(...a), headset: on => fun.call(on), splash: p => activeField.splash(p, ANIMALS[0].state.time) }) : null;
 const fun = region ? moments({ scene, camera, canvas, film, horse: ANIMALS[0], dog, sound: playEffect, splash: p => activeField.splash(p, ANIMALS[0].state.time), daylight, quests, show, wrecks: () => wrecks, sites: activeField.posts.sites,
-  quiet: () => gusPlayer?.active || dog.active || !document.getElementById('journal').hidden || !menu.hidden || !!exchange || PLAYER.animal !== ANIMALS[0] }) : null;
+  quiet: () => car?.driving || gusPlayer?.active || dog.active || !document.getElementById('journal').hidden || !menu.hidden || !!exchange || PLAYER.animal !== ANIMALS[0] }) : null;
 window.fun = fun;
+const car = region ? motorcar({ scene, camera, canvas, film, horse: ANIMALS[0], dog, quests, show, say: (...a) => fun.say(...a), talking: () => !!fun.line, sound: playEffect, splash: p => activeField.splash(p, ANIMALS[0].state.time), daylight, minimap,
+  sites: activeField.posts.sites, woods: activeField.woods, audio: () => soundOn && actx ? { ctx: actx, to: master } : null, secondary: poseSecondary, gait: i => setGait(i, false, true), place: placeHorse, view: rideBehind, chase: () => CHASE,
+  turnedOff: () => !document.getElementById('journal').hidden || !menu.hidden || !!exchange, blockedFor: () => gusPlayer?.active || PLAYER.animal !== ANIMALS[0] || opening || studying, reversing: () => !!BACK.key && performance.now() >= BACK.at }) : null;
+window.car = car;
 window.show = show; window.quests = quests; window.placeHorse = placeHorse;
 const playShow = then => { if (show.busy || film.scene || quests?.busy) return; setMenu(false); book.close(); introStop(); show.play({ jump: manualJump, then }); };
 document.getElementById('watchOpening').onclick = () => playShow();
@@ -10659,7 +10666,7 @@ function idleSkip(now, A) {
 // Drag = look around (OrbitControls takes over), let go = eases back. Wheel = chase distance.
 // It hands the camera back to the old orbit for Examine, replays, wrecks, the bench, the Lab and Pushmi.
 const CHASE = { on: (() => { try { return localStorage.getItem('horseAtlasCam') === 'chase'; } catch (e) { return false; } })(),
-  yaw: 0, rate: 0, s: 0, w: 0, zoom: 1, ptr: false, drag: false, hold: 0, fovK: 1, bank: 0, ready: false, grade: 0, jolt: 0,
+  yaw: 0, rate: 0, s: 0, w: 0, zoom: 1, far: 1, ptr: false, drag: false, hold: 0, fovK: 1, bank: 0, ready: false, grade: 0, jolt: 0,
   pos: new V3(), look: new V3(), aim: new V3(), fov0: camera.fov };
 try { CHASE.zoom = clamp(+localStorage.getItem('horseAtlasCamZoom') || 1, 0.55, 2.4); } catch (e) {}
 addEventListener('pointerdown', e => { if (e.target === canvas) CHASE.ptr = true; }, { capture: true });   // (capture: before OrbitControls fires start)
@@ -10693,7 +10700,7 @@ function chaseCam(A, dt) {
   CHASE.yaw = wrapPi(CHASE.yaw + CHASE.rate * dt);
   const fx = Math.cos(CHASE.yaw), fz = -Math.sin(CHASE.yaw);
   const port = Math.max(1, 0.69 / camera.aspect);   // portrait phone: further back, as the orbit does
-  const dist = (foot ? 3.8 + 1.2 * s : 5.6 + 1.9 * s) * CHASE.zoom * port;
+  const dist = (foot ? 3.8 + 1.2 * s : 5.6 + 1.9 * s) * CHASE.zoom * CHASE.far * port;
   const up = (foot ? 1.55 : 1.85 + .4*A.state.swim) + 0.45 * s + 0.25 * (CHASE.zoom - 1);
   // turning: aim a little into the turn, bank the horizon a touch
   const turn = clamp(CHASE.rate, -2, 2);
@@ -10769,7 +10776,7 @@ function frame(now) { const A = PLAYER.animal;
   daylight.update(gamePaused ? 0 : rdt);   // pause stops the clock too
   if (!show?.busy) minimap.update(rdt, gusPlayer.active ? gusPlayer.state : dog.active ? dog.state : A.state);
   sounds.update(rdt, soundOn && !gamePaused, daylight.night, Math.abs(A.state.v), !A.state.gait && Math.abs(A.state.v) < 0.1, region?.waterSound(hx,hz));
-  if (dt > 0) sounds.breathe(dt, soundOn && !gusPlayer.active && !dog.active, A.state.crash || A.state.flight ? 0 : Math.abs(A.state.v), frac(A.state.phase - A.G.off[1]));
+  if (dt > 0) sounds.breathe(dt, soundOn && !gusPlayer.active && !dog.active, A.state.crash || A.state.flight || A.motor ? 0 : Math.abs(A.state.v), frac(A.state.phase - A.G.off[1]));
   let cx = sx, cz = sz, half = daylight.reach;
   if(region)half+=18*sstep(0,35,Math.max(Math.abs(hx)-52,Math.abs(hz)-36));
   if (A.long.n && A.long.farShadow) {
@@ -10785,7 +10792,7 @@ function frame(now) { const A = PLAYER.animal;
   const filmed=REC.pos<0 && !exchange && !studying && film?.shoot(camera,rdt);   // a scene has the camera for this frame (cinema.js)
   updateLandscape(camera,grassQ.density);
   updateField(camera,hx,hz,grassQ.density,sun.castShadow,A.state.time,controls.target,exchange || studying || filmed,filmed);
-  if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on){activeField.herd?.update(A,dt,daylight.t);if(show?.busy)show.update(dt);else{oldMare?.update(ANIMALS[0],dt,daylight.t);dawnTales?.update(dt);quests?.update(dt);fun?.update(dt);}besideHer();}
+  if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on){activeField.herd?.update(A,dt,daylight.t);if(show?.busy)show.update(dt);else{oldMare?.update(ANIMALS[0],dt,daylight.t);dawnTales?.update(dt);quests?.update(dt);fun?.update(dt);car?.update(dt);}besideHer();}
   if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on && !gusPlayer.active && !dog.following())rideLanes?.(A.state,dt);
   if (!show?.busy) book?.update(A.state,daylight.t,!exchange && !studying && REC.pos<0 && !BENCH.on);
   if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on){ tickBolt(A,dt); miller?.update(A,dt,daylight.t); pipEgg?.update(A,dt,daylight.t,true); }
