@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {builder} from './scenery.js';
+import {builder,petal} from './scenery.js';
 import {local} from './effects.js';
 import {ground,solid,ring,marshTrail} from './valley.js';
 import {papers} from './papers.js';
@@ -8,7 +8,6 @@ import {story2} from './story.js';
 import {FRONT} from './millyard.js';
 
 const {cos,sin,PI}=Math;
-const flowerPaint=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
 const ink='#233147',red='#a92c20';
 function canvas(w,h) {
   const c=document.createElement('canvas');
@@ -311,7 +310,7 @@ export function clues(site,name,r,props=[]) {
     spoor(site,r,name,props);
   } else if(name==='meadow') {
     spoor(site,r,name,props);
-    const flowers=builder(site,flowerPaint);
+    const flowers=builder(site,petal);
     for(let i=0;i<750;i++) {
       const a=r()*PI*2,d=ring.radius+(i%2?1:-1)*(1.14+4*r()**2);
       const x=d*cos(a),z=d*sin(a);

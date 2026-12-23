@@ -161,7 +161,7 @@ export function terrain(scene,material) {
 // Gusts rolling across the open ground. Blades lean and flash their pale sides as one passes, and the ground beyond the
 // blades brightens with the same wave, so the wind is seen crossing the whole meadow. One clock with the water.
 const breeze={value:0};
-const gusts=`uniform float breeze;
+export const gust=`
   float gustCell(vec2 p){ vec3 v=fract(p.xyx*vec3(.1031,.103,.0973)); v+=dot(v,v.yzx+33.33); return fract((v.x+v.y)*v.z); }
   float gust(vec2 p){
     vec2 q=vec2(dot(p,vec2(.83,.56)),dot(p,vec2(-.56,.83)))*vec2(.085,.034)-vec2(.62,.05)*breeze;
@@ -189,7 +189,7 @@ export function surfaceShader(mat,shade) {
         uniform vec2 rider;
       #endif
       uniform sampler2D localGrid; uniform vec2 gridOrigin;
-      ${gusts}
+      uniform float breeze; ${gust}
     `+sh.vertexShader.replace('#include <project_vertex>',`
       #ifdef USE_INSTANCING
         fieldXZ=ipos.xz;
@@ -223,7 +223,7 @@ export function surfaceShader(mat,shade) {
         transformed.y=mix(transformed.y,levels.w,smoothstep(280.,376.,range));
       #endif
       #include <project_vertex>`);
-    sh.fragmentShader=gusts+`varying vec2 fieldXZ; uniform sampler2D shade; uniform bool shadeOn; uniform float shadeDepth,rake;
+    sh.fragmentShader='uniform float breeze;'+gust+`varying vec2 fieldXZ; uniform sampler2D shade; uniform bool shadeOn; uniform float shadeDepth,rake;
       float grain(vec2 p) {
         vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);
       }

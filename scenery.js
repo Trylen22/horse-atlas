@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {SIZE} from './terrain.js';
+import {SIZE,gust} from './terrain.js';
 import {line,yard,laneDistance,wear,solid,release,ground,noise,ramp,bank,forest,meadow,trailDistance,inPass,trails} from './valley.js';
 import {keepClear as onCourse} from './course.js';
 import {makeTrees,kindOf,barkOf,NEAR} from './trees.js';
@@ -68,16 +68,24 @@ const occlusion=`
     return smoothstep(width,width+1.2,distance(p,eye+ray*t));
   }
 `;
-function fade(mat,start,end,wind=false,bark=false) {
-  mat.customProgramCacheKey=()=>[start,end,wind,bark].join('/');
+function fade(mat,start,end,bloom=false,bark=false) {
+  mat.customProgramCacheKey=()=>[start,end,bloom,bark].join('/');
   mat.onBeforeCompile=sh=>{
     sh.uniforms.breeze=clock; sh.uniforms.focus=focus; sh.uniforms.lightAt=crown.lightAt;
-    sh.vertexShader='uniform vec2 focus;'+occlusion+'uniform float breeze; uniform vec3 lightAt; varying float depthFade; varying vec4 grainAt;\n'+sh.vertexShader.replace('#include <project_vertex>',`
+    sh.vertexShader='uniform vec2 focus;'+occlusion+'uniform float breeze; uniform vec3 lightAt; varying float depthFade; varying vec4 grainAt;\n'+(bloom?'attribute float part;'+gust:'')+sh.vertexShader.replace('#include <project_vertex>',`
       vec3 root=(modelMatrix*instanceMatrix[3]).xyz;
       depthFade=1.-smoothstep(${start}.,${end}.,distance(cameraPosition.xz,root.xz));
       if(depthFade<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
       ${start===67?'depthFade*=clearView(root.xz,.85);':''}
-      ${wind?'transformed.x+=.12*sin(root.x*2.+root.z+breeze*1.7)*position.y;':''}
+      ${bloom?`
+        // Stems and leaves are green and the eye is yellow whatever the petals are; a yellow flower has a brown eye.
+        if(part<.5)vColor=color*vec3(.15,.31,.06);
+        else if(part>1.5)vColor=color*mix(vec3(.86,.44,.03),vec3(.16,.065,.02),step(instanceColor.b,.05)*step(.35,instanceColor.g));
+        // They nod on their own, and bow with the gusts that cross the grass.
+        vec3 push=vec3(.83,0.,.56)*gust(root.xz)*.42+vec3(.10,0.,.05)*sin(root.x*2.+root.z+breeze*1.7);
+        push*=position.y*position.y*length(instanceMatrix[1].xyz);
+        transformed.x+=dot(instanceMatrix[0].xyz,push)/dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz);
+        transformed.z+=dot(instanceMatrix[2].xyz,push)/dot(instanceMatrix[2].xyz,instanceMatrix[2].xyz);`:''}
       ${bark?`grainAt=vec4(position.xz,position.y*instanceMatrix[1].y+root.x,
         1.+.42*dot(normalize(mat3(instanceMatrix)*vec3(position.x,0.,position.z)+1e-4).xz,normalize(lightAt.xz)));`:''}
       #include <project_vertex>`);
@@ -87,6 +95,8 @@ function fade(mat,start,end,wind=false,bark=false) {
       float turn=atan(grainAt.y,grainAt.x)*4.6,strip=floor(turn),edge=abs(fract(turn)-.5)*2.;
       float plate=fract(sin(strip*12.99+floor(grainAt.z*1.1+fract(strip*.618)*7.)*78.23)*43758.5);
       diffuseColor.rgb*=grainAt.w*(1.02+.75*plate)*(1.-.5*smoothstep(.72,.98,edge));`);
+    // A petal is lit the same from both sides: light comes through it.
+    if(bloom)sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n normal=normalize(vNormal);');
     sh.fragmentShader='varying float depthFade; varying vec4 grainAt;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>',`
       #include <clipping_planes_fragment>
       if(depthFade<fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))))discard;`).replace('#include <fog_fragment>',`
@@ -96,45 +106,68 @@ function fade(mat,start,end,wind=false,bark=false) {
 }
 const detail=fade(new T.MeshLambertMaterial(),67,99,false,true);
 
-const petal=fade(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),36,62,true);
+export const petal=fade(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),36,62,true);
 const far=fade(new T.MeshLambertMaterial(),265,346);
 
-// Build a sprig once, then scatter it in large drifts.
-function sprig(spike=false) {
-  const pos=[],colors=[];
-  function tri(a,b,c,light) {
-    pos.push(...a,...b,...c);
-    for(let i=0;i<3;i++)colors.push(light,light,light);
+// Build a sprig once, then scatter it in large drifts. Four stems: open flowers with rounded, cupped petals round an
+// eye, or lupins, whose florets climb from open and pale-lipped to tight buds. `part` says what a corner belongs to
+// (0 green, 1 petal, 2 eye), since the instance's tint is for the petals only. `fine` is the one seen from close by.
+function sprig(spike,fine) {
+  const pos=[],colors=[],normals=[],parts=[],V=(x,y,z)=>new T.Vector3(x,y,z),n=V(),e=V(),up=V(0,1,0);
+  // light: brightness at each corner. Normals lean to the sky, so a drift of flowers is lit as one soft surface.
+  function tri(kind,a,b,c,light,soft=.72) {
+    n.subVectors(b,a).cross(e.subVectors(c,a)).normalize();if(n.y<0)n.negate();n.lerp(up,soft).normalize();
+    [a,b,c].forEach((p,i)=>{pos.push(p.x,p.y,p.z);normals.push(n.x,n.y,n.z);parts.push(kind);const l=light[i]??light;colors.push(l,l,l);});
   }
   for(let i=0;i<4;i++) {
-    const x=Math.sin(i*4)*.35,z=Math.cos(i*4)*.38,h=.65+.12*i;
-    const base=[x,h,z];
-    tri([x-.04,0,z],[x+.005,0,z],base,.16);
-    tri([x,h*.43,z],[x-.09,h*.56,z+.04],[x-.14,h*.79,z+.07],.32);
+    const x=Math.sin(i*4)*.35,z=Math.cos(i*4)*.38,h=.65+.12*i,a0=i*1.9,out=V(Math.cos(a0),0,Math.sin(a0));
+    const foot=V(x-.05*out.x,0,z-.05*out.z),top=V(x,h,z),side=V(-out.z,0,out.x).multiplyScalar(fine?.011:.017);
+    tri(0,foot.clone().sub(side),foot.clone().add(side),top,[.55,.55,1.15]);
+    if(fine) {
+      const s2=out.clone().multiplyScalar(.011);
+      tri(0,foot.clone().sub(s2),foot.clone().add(s2),top,[.55,.55,1.15]);
+    }
+    for(let k=0;k<(spike?4:2);k++) {      // long leaves that rise and fall over
+      const a=a0+1.3+k*(spike?1.6:2.9),d=V(Math.cos(a),0,Math.sin(a)),w=V(-d.z,0,d.x).multiplyScalar(.028),y=h*(spike?.10+.09*k:.12+.2*k),l=spike?.19:.15;
+      const root=V(x,y,z).lerp(foot,1-y/h),bend=root.clone().addScaledVector(d,l*.6).setY(y+l*.62),tip=root.clone().addScaledVector(d,l*1.25).setY(y+l*.45);
+      tri(0,root,bend.clone().sub(w),bend.clone().add(w),[.6,1,1]);
+      if(fine)tri(0,bend.clone().sub(w),tip,bend.clone().add(w),[1,1.35,1]);
+    }
     if(spike) {
-      for(let j=0;j<10;j++) {
-        const l=.11-j*.007,a=j*2.4,w=x+l*Math.cos(a),v=z+l*Math.sin(a),b=h-.42+j*.047;
-        tri([x,b,z],[w-l*.38,b+.065,v],[w+l*.38,b+.096,v+.039],1.4);
-        tri([x,b,z],[w,b+.083,v-.047],[w,b+.083,v+.047],.9);
+      const rows=fine?13:8;
+      for(let j=0;j<rows;j++) {
+        const u=j/(rows-1),y=h-.44+.47*u,l=(fine?.105:.185)*(1-.70*u),k=fine?3:2;
+        for(let q=0;q<k;q++) {
+          const a=j*1.1+q*Math.PI*2/k,d=V(Math.cos(a),0,Math.sin(a)),w=V(-d.z,0,d.x).multiplyScalar(l*.46);
+          const hold=V(x,y-.012,z),lip=V(x,y+.035*(1-u)+.012,z).addScaledVector(d,l),hood=V(x,y+.075-.02*u,z).addScaledVector(d,l*.55);
+          tri(1,hold,lip.clone().sub(w),lip.clone().add(w),fine?[.62,1.5-.7*u,1.5-.7*u]:[.8,1.3-.4*u,1.3-.4*u],.4);
+          if(fine)tri(1,lip.clone().sub(w.multiplyScalar(.8)),hood,lip.clone().add(w),[1.0,.72,1.0],.55);
+        }
       }
       continue;
     }
-    function rim(k,r,dy){
-      const a=k*Math.PI/5;
-      return [x+r*Math.cos(a),h+dy,z+r*Math.sin(a)];
+    // The flower faces up and a little outward.
+    const face=V(out.x*.34,1,out.z*.34).normalize(),u=V(-out.z,0,out.x),v=face.clone().cross(u);
+    const at=(a,r,lift,w=0)=>top.clone().addScaledVector(u,Math.cos(a)*r-Math.sin(a)*w).addScaledVector(v,Math.sin(a)*r+Math.cos(a)*w).addScaledVector(face,lift);
+    const petals=fine?7:5,R=.135+.02*(i%2);
+    for(let k=0;k<petals;k++) {
+      const a=k*Math.PI*2/petals+i,dip=.012*((k*5+i)%3-1);
+      const m=fine?.046:.078,heart=at(a,.012,0),l=at(a,R*.6,.036,-m),r=at(a,R*.6,.036,m);
+      if(!fine){tri(1,heart,at(a,R*.95,.03,-m),at(a,R*.95,.03,m),[.62,1.1,1.1]);continue;}
+      const tl=at(a,R*.93,.026+dip,-m*.72),tr=at(a,R*.93,.026+dip,m*.72),tip=at(a,R*1.05,.012+dip);
+      tri(1,heart,l,r,[.5,.98,.98]);tri(1,l,tl,tr,[.98,1.12,1.12]);tri(1,l,tr,r,[.98,1.12,.98]);tri(1,tl,tip,tr,[1.12,1.2,1.12]);
     }
-    for(let j=0;j<10;j++) {
-      const edge=k=>k%2?rim(k,.075,.026):rim(k,.15,.071);
-      tri(base,edge(j+1),edge(j),j%2?1.21:.95);
-    }
+    const eye=fine?6:3;
+    for(let k=0;k<eye;k++)tri(2,at(k*Math.PI*2/eye,.034,.014),at((k+1)*Math.PI*2/eye,.034,.014),at(0,0,.036),[.8,.8,1.25],.4);
   }
   const g=new T.BufferGeometry();
-  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
-  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-  g.computeVertexNormals();
+  for(const [name,list,size] of [['position',pos,3],['color',colors,3],['normal',normals,3],['part',parts,1]])
+    g.setAttribute(name,new T.Float32BufferAttribute(list,size));
   return g;
 }
-forms.sprig=sprig();forms.spike=sprig(true);
+forms.sprig=sprig(false,true);forms.spike=sprig(true,true);
+// A patch well away from the eye wears the plain ones.
+const plain=new Map([[forms.sprig,sprig(false,false)],[forms.spike,sprig(true,false)]]);
 
 forms.leaves=new T.PlaneGeometry().translate(0,.5,0);
 // Two static draws cover the valley. Each instance is a root, a height and a
@@ -420,7 +453,9 @@ export function scenery(scene,random) {
       c.near.visible=d<103 || Math.hypot(x-c.x0-48,z-c.z0-48)<85;
       for(const m of c.near.children)if(m.material===petal) {
         const {center,radius}=m.boundingSphere;
-        m.visible=Math.hypot(ex-center.x,ez-center.z)<63+radius;
+        const away=Math.hypot(ex-center.x,ez-center.z)-radius;
+        m.visible=away<63;
+        m.userData.fine??=m.geometry;m.geometry=away<5?m.userData.fine:plain.get(m.userData.fine);
       }
     }
     // Pictures step aside for models only once every model around the eye is standing.
