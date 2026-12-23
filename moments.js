@@ -95,7 +95,7 @@ export function moments({scene,camera,canvas,film,horse,dog,sound,splash,dayligh
   const dogHead=v=>v.set(dog.state.x+cos(dog.state.yaw)*.3,dog.height()+.78,dog.state.z-sin(dog.state.yaw)*.3);
 
   // ── things he wears ──
-  const worn={},spot=new T.Group();spot.position.set(.125,.12,0);spot.rotation.z=-.22;horse.B.head.add(spot);
+  const worn={},spot=new T.Group();spot.userData.dressing=true;spot.position.set(.125,.12,0);spot.rotation.z=-.22;horse.B.head.add(spot);
   function wear(name,make,on) {
     const w=worn[name]??={g:make(),t:0,on:false,v:0,y:0};
     if(on===w.on)return;

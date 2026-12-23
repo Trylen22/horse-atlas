@@ -152,7 +152,7 @@
   #loader > div { width: 73.2%; white-space: nowrap; letter-spacing: .08em; line-height: 1.2; overflow-wrap: break-word; }
   #loader small { display: block; white-space: normal; font-size: .8em; opacity: .6; margin-top: .5em; letter-spacing: .02em; }
 </style>
-<link rel="stylesheet" href="play.css?v=20261223t">
+<link rel="stylesheet" href="play.css?v=20261223w">
 <link rel="stylesheet" href="minimap.css?v=20261221c1">
 <style>
 .playing-gus :is(#examine,#jumpMove,#rear,#tK,#rideHint) { display:none !important }
@@ -170,6 +170,10 @@
   "./journal.js": "./journal.js?v=20261222e",
   "./clues.js": "./clues.js?v=20261221w",
   "./barn.js": "./barn.js?v=20261221s",
+  "./stable.js": "./stable.js?v=20261223w",
+  "./guest.js": "./guest.js?v=20261223w",
+  "./fireship.js": "./fireship.js?v=20261223w",
+  "./fireship-body.js": "./fireship-body.js?v=20261223w",
   "./cinema.js": "./cinema.js?v=20261221s",
   "./cards.js": "./cards.js?v=20261222g",
   "./juniper.js": "./juniper.js?v=20261222a",
@@ -186,7 +190,7 @@
   "./wonders.js": "./wonders.js?v=20261223g",
   "./boat.js": "./boat.js?v=20261223c",
   "./car.js": "./car.js?v=20261223d",
-  "./pipe.js": "./pipe.js?v=20261223p",
+  "./pipe.js": "./pipe.js?v=20261223w",
   "./flat.js": "./flat.js?v=20261223p",
   "./gusscene.js": "./gusscene.js?v=20261222c",
   "./millyard.js": "./millyard.js?v=20261221w",
@@ -215,9 +219,9 @@
   "./registration.js": "./registration.js?v=20261213c",
   "./sound.js": "./sound.js?v=20261222c",
   "./minimap.js": "./minimap.js?v=20261223u",
-  "./moments.js": "./moments.js?v=20261223v",
+  "./moments.js": "./moments.js?v=20261223w",
   "./thin.js": "./thin.js?v=20261222p",
-  "./dog.js": "./dog.js?v=20261223c",
+  "./dog.js": "./dog.js?v=20261223w",
   "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js",
   "./canine/study.js": "./canine/study.js?v=20261213d",
   "./canine/skeleton.js": "./canine/skeleton.js?v=20261213a",
@@ -679,6 +683,7 @@ import { missions } from "./missions.js";
 import { moments } from "./moments.js";
 import { railway } from "./train.js";
 import { motorcar } from './car.js';
+import { stable } from './stable.js';
 import { story2 } from "./story.js";
 import { gus } from "./gus.js";
 import { pip } from "./pip.js";
@@ -4442,6 +4447,7 @@ function pmManeMat(A, src) {
 // opt.all: copy every skinned mesh (tail too); opt.hairMat(mat): material for a copied hair mesh (free horses, makeAnimal).
 function makeDuplicate(A, D, opt = {}) {
   const root = new THREE.Group(); root.matrixAutoUpdate = false; scene.add(root); D.group = root;
+  if (A === ANIMALS[0]) window.stall?.bare(true);   // copy his own body, not the one he has on (guest.js)
   // 1.8.29-Pushmi (user, 2026-12-10: two riders at once): his rider rides ON his bones (the saddle on B.body, the bit
   // rings and the apple's mouth on B.head), so cloning B.body copied the rider too whenever he was added before the
   // first pushmi-pullyu. Take them off for the copy and put them back; pmTack puts them on the clone when needed.
@@ -4471,6 +4477,7 @@ function makeDuplicate(A, D, opt = {}) {
       if (c.material.userData && c.material.userData.hairU) { (D.hairMeshes ||= []).push(c); if (opt.all) (D.own ||= []).push(c.material); }
     } else if (opt.other) opt.other(m);                                         // his tail: hidden while he is a pushmi-pullyu
   }
+  if (A === ANIMALS[0]) window.stall?.bare(false);
   return D;
 }
 // Phase B (one duplicate system; M4 "+ Add horse"): a free horse of his own - a duplicate of src with its own body
@@ -10673,6 +10680,10 @@ const car = region ? motorcar({ scene, camera, canvas, film, horse: ANIMALS[0], 
   sites: activeField.posts.sites, woods: activeField.woods, audio: () => soundOn && actx ? { ctx: actx, to: master } : null, secondary: poseSecondary, gait: i => setGait(i, false, true), place: placeHorse, view: rideBehind, chase: () => CHASE,
   turnedOff: () => !document.getElementById('journal').hidden || !menu.hidden || !!exchange, blockedFor: () => gusPlayer?.active || rail?.riding || PLAYER.animal !== ANIMALS[0] || opening || studying, reversing: () => !!BACK.key && performance.now() >= BACK.at }) : null;
 window.car = car;
+// The stable (stable.js): who he is today. The Fireship horse wears our horse's bones, so nothing else has to know.
+const stall = region ? stable({ scene, camera, canvas, renderer, film, horse: ANIMALS[0], dog, quests, sun: sunDir, busy: () => !!exchange || studying || !!show?.busy || !!fun?.line, place: placeHorse, gait: sceneGait,
+  copy: (...args) => makeAnimal(ANIMALS[0], ...args, true), pose: poseHerd, sound: playEffect, rail: () => rail, car: () => car, gus: () => gusPlayer }) : null;
+window.stall = stall;
 window.show = show; window.quests = quests; window.placeHorse = placeHorse;
 const playShow = then => { if (show.busy || film.scene || quests?.busy) return; setMenu(false); book.close(); introStop(); show.play({ jump: manualJump, then }); };
 document.getElementById('watchOpening').onclick = () => playShow();
@@ -10781,7 +10792,7 @@ addEventListener('keydown', e => { if (e.code !== 'KeyL' || e.repeat || e.ctrlKe
   setChase(!CHASE.on); });
 setChase(CHASE.on);
 function frame(now) { const A = PLAYER.animal;
-  if (studying || dog.open || fun?.pipe.open) { minimap.hide(); sounds.quiet(); last = now; requestAnimationFrame(frame); return; }
+  if (studying || dog.open || fun?.pipe.open || stall?.open) { minimap.hide(); sounds.quiet(); last = now; requestAnimationFrame(frame); return; }
   if (idleSkip(now, A)) { requestAnimationFrame(frame); return; }
   const rdt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now;
   const dt = benchDt(rdt) * XRAY.slow * wrecks.slow(rdt);   // Crossing: 0 while paused. X-ray break moment: slowed while it plays
@@ -10857,6 +10868,7 @@ function frame(now) { const A = PLAYER.animal;
   const replayShot = wrecks?.frameReplay(rdt);
   const eyeAt = _eyeAt.copy(camera.position), eyeTurn = _eyeTurn.copy(camera.quaternion);
   if (REC.pos < 0 && !filmed) { camera.position.y -= wrecks.landingDip(rdt); wrecks.jolt(rdt, camera); }
+  stall?.update(dt, studying || !!exchange);
   drawView(A);
   camera.position.copy(eyeAt); camera.quaternion.copy(eyeTurn);
   if (filmed) film.release(camera);

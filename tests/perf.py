@@ -21,6 +21,7 @@ with sync_playwright() as pw:
     b=pw.chromium.launch(channel="chrome",args=["--use-angle=gl","--enable-gpu","--mute-audio"]);c=b.new_context(viewport=dict(width=W,height=H),device_scale_factor=float(dpr));c.add_init_script("localStorage.horseAtlasCam='chase';localStorage.horseAtlasRidden='1'")
     p=c.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
     p.goto(f"http://127.0.0.1:{arg('port','8445')}/");p.wait_for_function("Number.isFinite(window.introDone)",timeout=60000);p.wait_for_selector('#loader',state='hidden');p.evaluate(SETUP)
+    if arg('mount',''):p.evaluate("k=>stall.wear(k)",arg('mount',''));p.wait_for_function('stall.suit?.on');p.wait_for_timeout(500)
     cdp=c.new_cdp_session(p)
     if arg('slow','1')!='1':cdp.send('Emulation.setCPUThrottlingRate',dict(rate=float(arg('slow','1'))))
     if 'profile' in sys.argv:cdp.send('Profiler.enable');cdp.send('Profiler.setSamplingInterval',dict(interval=500))

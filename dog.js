@@ -389,6 +389,6 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
     zoom(dt);
     mixer.update(dt);
   };
-  api.names = NAMES;
+  api.names = NAMES; api.group = group;
   return api;
 }

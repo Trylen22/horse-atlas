@@ -10,6 +10,8 @@ You are the new farm horse. Juniper, an old chestnut mare, got out in November, 
 
 - **Riding:** the gait bar or W and S set the pace, the arrows or A and D turn, Space jumps, and holding Stand or S backs him up. He swims in deep water.
 - **The story:** ten missions, with letters and notes to read in between. The yellow diamond on the map is what comes next.
+- **The stable:** walk up to the barn at the farm and open it to choose who to be: the gelding, six boarders or the dog.
+- **Getting about:** a steam train goes round the lake twice a day and stops for a horse. There is an old car under a tarp, a boat adrift by the pier, and a green pipe where no pipe should be.
 - **Everything else:** nobody will tell you to do it. The dog has buried seven bones and forgotten where. People ring. Ask at the outhouse. Look at the oak, the church and the windpump, and look up now and then.
 
 Your place is saved in this browser. **Start at the farm** in the ≡ menu takes you home.
@@ -18,6 +20,9 @@ The [Pass 1 field notes](docs/bigworld/PASS1.md) include a labelled map, locatio
 
 ## Credits
 - Horse page base: https://github.com/liangforstudy/fireship-fable-5-2-horse-with-addons (MIT), typescript.dev / Fireship.
+- The six boarders in the stable (Biscuit, Copper, Midnight, Pewter, Custard, Patches): horse model, coats and hair by Fireship, from
+  https://www.terminal.dev/. Fireship's code is in `fireship.js` and `fireship-body.js` and nowhere else; the page carries no license. `guest.js` fits
+  it to our horse's bones.
 - Skeleton: "Horse Skeleton" by SA Anatomy, Sketchfab, CC BY 4.0.
 - Head CT: "Horse (Equus ferus caballus)", The University of Edinburgh Open.Ed; CT courtesy of Dr. Tobias Schwarz,
   adapted by Brian Mather, Royal (Dick) School of Veterinary Studies. CC BY 4.0.

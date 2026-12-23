@@ -159,7 +159,7 @@ export function pipe({scene,camera,canvas,film,dog,horse,sound,say,busy,talking,
   function dress() {
     const p=seen.pipe,k=p?.won?(p.shoes?.length>3?'gold':'blue'):'';if(k===kind)return;
     kind=k;ribbon?.removeFromParent();ribbon=null;if(!k)return;
-    ribbon=rosette(k==='gold');B.neck1.add(ribbon);ribbon.position.set(...RIBBON.at);ribbon.rotation.set(...RIBBON.turn);
+    ribbon=rosette(k==='gold');ribbon.userData.dressing=true;B.neck1.add(ribbon);ribbon.position.set(...RIBBON.at);ribbon.rotation.set(...RIBBON.turn);
   }
   const RIBBON={at:[.1,-.02,.19],turn:[0,0,0]};
 

@@ -539,3 +539,40 @@ body:has(#begin) #view :is(#bar,#playHeader,.steerF,#minimap,#rideHint,#goal,#pi
 #aside { position:absolute; left:0; top:0; z-index:4; width:max-content; max-width:min(300px,72vw); padding:9px 15px 11px; background:#fff8e6; color:#1d2b27; border-radius:14px; font:18px/1.32 Georgia,serif; pointer-events:none; box-shadow:0 4px 16px #162c2533 }
 #aside[hidden] { display:none }
 #aside b { display:block; margin-bottom:2px; font:600 13px/1.4 system-ui,sans-serif; color:#266454 }
+
+/* The stable (stable.js): the button at the barn doors, and the board beside each stall. */
+#stableIn { position:absolute; z-index:4; transform:translate(-50%,-100%); min-height:44px; padding:8px 18px; border-radius:24px; background:#ffd98a; color:#14171a; font:600 17px system-ui,sans-serif; box-shadow:0 3px 14px #0007; white-space:nowrap }
+#stableIn kbd { margin-left:6px; font-size:10px; opacity:.65 }
+#stableIn[hidden], #stable[hidden], #stableIn.second kbd { display:none }
+#view:is(.scene,.closeup) #stableIn { opacity:0; pointer-events:none }
+#view.instable > :not(canvas) { visibility:hidden }
+#stable { position:fixed; inset:0; z-index:2147481000; color:#f4ead6; font:400 16px/1.5 system-ui,sans-serif; touch-action:none; user-select:none; -webkit-user-select:none }
+#stable .curtain { position:absolute; inset:0; background:#050302; opacity:0; pointer-events:none }
+#stable header { position:absolute; inset:max(18px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) auto max(22px,env(safe-area-inset-left)); display:flex; justify-content:space-between; align-items:center }
+#stable h2 { margin:0; font:400 28px/1.1 Georgia,serif }
+#stable button { font:600 16px system-ui,sans-serif; color:inherit; background:#1c1510d9; border:0; border-radius:24px; min-height:44px; padding:8px 18px; cursor:pointer }
+#stable button:hover { background:#332519 }
+#stable button:focus-visible { outline:2px solid #ffd98a; outline-offset:3px }
+#stable kbd { margin-left:6px; font-size:10px; opacity:.65; background:none; border:0; color:inherit }
+#stable .turn { position:absolute; top:50%; width:56px; height:56px; margin-top:-28px; padding:0; border-radius:50%; display:grid; place-items:center }
+#stable .turn svg { width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round }
+#stable .turn:disabled { opacity:.25; cursor:default }
+#stable .prev { left:max(22px,env(safe-area-inset-left)) } #stable .next { right:404px }
+#stable section { position:absolute; right:max(28px,env(safe-area-inset-right)); top:50%; width:348px; box-sizing:border-box; padding:26px 28px 22px; border-radius:6px; background:#140e0aeb; transform:translate(40px,-50%); opacity:0 }
+#stable section.in { transform:translate(0,-50%); opacity:1; transition:transform .5s cubic-bezier(.2,.8,.2,1), opacity .35s }
+#stable section p { margin:0 } #stable .stall { font-size:14px; color:#c7b492 }
+#stable h3 { margin:2px 0 4px; font:400 40px/1.1 Georgia,serif }
+#stable .what { color:#ffd98a } #stable .about { margin-top:14px }
+#stable dl { display:grid; grid-template-columns:auto 1fr; gap:4px 16px; margin:16px 0 20px } #stable dt { color:#c7b492 } #stable dd { margin:0 }
+#stable .ride { width:100%; min-height:50px; background:#ffd98a; color:#14171a; font-size:17px } #stable .ride:hover { background:#ffe6b0 }
+#stable .credit { margin-top:12px; font-size:13px; color:#c7b492 } #stable .credit:empty { display:none } #stable .credit a { color:inherit }
+#stable:not(.ready) :is(header,.turn,section) { opacity:0; pointer-events:none; transition:opacity .3s } #stable.ready :is(header,.turn:not(:disabled)) { opacity:1; transition:opacity .5s }
+@media (hover:none) { #stableIn kbd, #stable kbd { display:none } }
+@media (max-width:760px), (max-aspect-ratio:21/20) {
+  #stable section { top:auto; left:12px; right:12px; bottom:max(12px,env(safe-area-inset-bottom)); width:auto; max-width:560px; margin:auto; padding:16px 20px 16px; transform:translateY(30px) }
+  #stable section.in { transform:none } #stable h3 { font-size:30px } #stable .about { margin-top:8px } #stable dl { margin:8px 0 12px }
+  #stable .turn { top:36% } #stable .next { right:max(22px,env(safe-area-inset-right)) } #stable h2 { font-size:22px }
+}
+@media (max-height:520px) and (min-aspect-ratio:21/20) {
+  #stable section { width:310px; padding:14px 18px; line-height:1.35; font-size:15px } #stable h3 { font-size:26px } #stable .about { margin-top:6px } #stable dl { margin:8px 0 } #stable .ride { min-height:44px } #stable .credit { margin-top:6px } #stable .next { right:356px } #stable header { right:350px }
+}
