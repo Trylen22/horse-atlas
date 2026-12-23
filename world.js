@@ -422,7 +422,7 @@ export function buildField(scene, random, sunDir) {
   repaired.visible=false;
   const shade=shadeMap(fixtures,broken,repaired);
   shade.grid=survey();
-  const skyline=horizon(scene),stops=landmarks(scene,random),posts=outposts(scene,random),woods=scenery(scene,random),stream=water(scene),eye=new T.Vector3();
+  const skyline=horizon(scene),stops=landmarks(scene,random),posts=outposts(scene,random),woods=scenery(scene,random),stream=water(scene,shade.grid),eye=new T.Vector3();
   parkour(scene,random);
   stops.sites.set('farm',{group:fixtures,papers:placePapers(fixtures,'farm'),props});
   // Lamplight: window panes, gable louvres and the aisle bulbs warm up

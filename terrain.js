@@ -286,7 +286,7 @@ export function surfaceShader(mat,shade) {
   };
 }
 
-export function water(scene) {
+export function water(scene,grid) {
   const swimmer={value:new T.Vector4()}, travel={value:new T.Vector2()};
   function wake(s) {
     swimmer.value.set(s.x,s.z,s.swim||0,Math.min(1,Math.abs(s.v)/1.7));
@@ -297,7 +297,8 @@ export function water(scene) {
   // world space so ripples slide across the image as the horse moves.
   const reflection=new T.WebGLRenderTarget(640,384);
   const reflected=new T.PerspectiveCamera(),aim=new T.Vector3(),matrix=new T.Matrix4();
-  const strength={value:0},rake={value:0},sunSky={value:new T.Color()},farSky={value:new T.Color()},toward={value:new T.Vector2(1,0)},behind=new T.Color();
+  const strength={value:0},rake={value:0},toward={value:new T.Vector2(1,0)};
+  const skySun={value:new T.Color()},skyFar={value:new T.Color()},skyHigh={value:new T.Color()},black=new T.Color(0),kept=new T.Color();
   const mat=new T.MeshLambertMaterial({color:0x24595c});
   function mirror(renderer,camera,x,z) {
     const d=bank(x,z);
@@ -308,32 +309,34 @@ export function water(scene) {
     reflected.updateProjectionMatrix();
     reflected.position.y=-2-camera.position.y;
     camera.getWorldDirection(aim); aim.y*=-1;
-    const facing=.5+.5*(aim.x*toward.value.x+aim.z*toward.value.y)/(Math.hypot(aim.x,aim.z)||1);
     reflected.lookAt(aim.add(reflected.position));
     reflected.updateMatrixWorld();
     matrix.multiplyMatrices(reflected.projectionMatrix,reflected.matrixWorldInverse);
     const old=renderer.getRenderTarget(), background=scene.background,shadow=renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate=false;
-    behind.copy(farSky.value).lerp(sunSky.value,facing*facing);
-    scene.background=behind.lerpColors(sky.value,behind,Math.min(1,1.6*rake.value));
+    // Empty where there is only sky: the water works that part out for itself, ripple by ripple.
+    const alpha=renderer.getClearAlpha();renderer.getClearColor(kept);
+    scene.background=null;renderer.setClearColor(black,0);
     renderer.setRenderTarget(reflection);
     renderer.render(scene,reflected);
+    renderer.setClearColor(kept,alpha);
     renderer.setRenderTarget(old);
     renderer.shadowMap.autoUpdate=shadow;
     scene.background=background;
     return renderer.info.render.calls;
   }
   mat.onBeforeCompile=sh=>{
-    Object.assign(sh.uniforms,{swimmer,travel,rake,sunSky,farSky,toward,waterTime:clock,skyLight:sky,mirrorMatrix:{value:matrix},
+    Object.assign(sh.uniforms,{swimmer,travel,rake,toward,skySun,skyFar,skyHigh,localGrid:{value:grid.texture},gridOrigin:{value:grid.origin},gridCenter:{value:grid.center},waterTime:clock,skyLight:sky,mirrorMatrix:{value:matrix},
       reflectedView:{value:reflection.texture},bankStrength:strength});
-    sh.vertexShader='varying vec2 waterXZ; varying vec4 projected; uniform mat4 mirrorMatrix;\n'+
+    sh.vertexShader='varying vec3 waterAt; varying vec4 projected; uniform mat4 mirrorMatrix;\n'+
       sh.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
-        waterXZ=(modelMatrix*vec4(position,1.)).xz;
+        waterAt=(modelMatrix*vec4(position,1.)).xyz;
         projected=mirrorMatrix*modelMatrix*vec4(position,1.);`);
-    sh.fragmentShader=`varying vec2 waterXZ; varying vec4 projected;
+    sh.fragmentShader=`varying vec3 waterAt; varying vec4 projected;
+      uniform sampler2D localGrid; uniform vec2 gridOrigin,gridCenter;
       uniform sampler2D reflectedView; uniform vec4 swimmer; uniform vec2 travel;
-      uniform float waterTime,bankStrength; uniform vec3 skyLight,sunSky,farSky; uniform vec2 toward; uniform float rake;
+      uniform float waterTime,bankStrength; uniform vec3 skyLight,skySun,skyFar,skyHigh; uniform vec2 toward; uniform float rake;
       float wave(vec2 v){
         vec3 a=fract(v.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);
       }
@@ -342,25 +345,46 @@ export function water(scene) {
         return mix(mix(wave(a),wave(a+vec2(1.,0.)),f.x),
                    mix(wave(a+vec2(0.,1.)),wave(a+1.),f.x),f.y);
       }
+      // How deep it is here, from the survey of the ground round the rider; farther off, just deep.
+      float depthAt(vec3 at){
+        vec2 q=at.xz-gridOrigin; float near=1.-smoothstep(24.,34.,distance(at.xz,gridCenter));
+        if(near<=0.)return 4.;
+        ivec2 c=ivec2(floor(q)); vec2 f=fract(q);
+        float g=mix(mix(texelFetch(localGrid,c,0).r,texelFetch(localGrid,c+ivec2(1,0),0).r,f.x),
+          mix(texelFetch(localGrid,c+ivec2(0,1),0).r,texelFetch(localGrid,c+ivec2(1,1),0).r,f.x),f.y);
+        return mix(4.,max(0.,at.y-g),near);
+      }
     `+sh.fragmentShader.replace('#include <opaque_fragment>',`
-      vec2 p=waterXZ; float t=waterTime;
-      float r=ripple(p*vec2(1.8,8.)+vec2(.48,-.85)*t)
-            +.5*ripple(p*vec2(7.,21.)+vec2(-.74,.24)*t)-.75;
-      float fresnel=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+      vec2 p=waterAt.xz; float t=waterTime;
+      vec3 look=(vec4(-vViewPosition,0.)*viewMatrix).xyz; float far=length(look); look/=far;
+      // Wavelets: two crossing sets, read as the slope of the surface. They flatten with distance, where a pixel holds many.
+      float a=ripple(p*vec2(1.5,3.4)+vec2(.48,-.85)*t),b=ripple(p.yx*vec2(1.2,2.9)+vec2(-.40,.62)*t+9.),
+        c=ripple(p*vec2(6.1,9.7)+vec2(-.9,.7)*t);
+      float calm=1./(1.+far*.022),r=a+.5*c-.75;
+      vec3 wavelet=normalize(vec3(((a-.5)*.20+(c-.5)*.10)*calm,1.,((b-.5)*.22+(c-.5)*.10)*calm));
+      float fresnel=.03+.97*pow(1.-max(0.,dot(-look,wavelet)),5.);
+      // The sky the wavelet faces: glowing low toward the sun, cooler away from it, deep overhead.
+      // Far off, the faces of the chop that show are the ones tipped this way, and they hold a higher, bluer sky.
+      vec3 up=reflect(look,wavelet); float low=min(1.,1.6*rake); up.y=abs(up.y)+mix(.46,.045,low)*(1.-calm);
+      float facing=.5+.5*dot(up.xz,toward)/max(.001,length(up.xz));
+      vec3 reflected=mix(mix(skyFar,skySun,facing*facing),skyHigh,1.-exp(-3.4*up.y));
       vec2 uv=.5+.5*projected.xy/projected.w;
-      vec3 bankView=texture2D(reflectedView,uv+vec2(.008,.044)*r).rgb;
-      // With a low light the far water takes the sky it faces, and the sun or moon lays a broken path across it.
-      vec3 look=(vec4(vViewPosition,0.)*viewMatrix).xyz;
-      float facing=.5-.5*dot(normalize(look.xz),toward);
-      vec3 skyward=mix(skyLight*vec3(.42,.63,.76),mix(farSky,sunSky,facing*facing)*vec3(.8,.88,.97),min(1.,1.6*rake));
-      vec3 reflected=mix(skyward,bankView*vec3(.73,.92,.98),bankStrength*(1.-smoothstep(46.,125.,length(vViewPosition))));
-      outgoingLight=mix(outgoingLight,reflected,.22+.53*fresnel+.11*r);
-      outgoingLight+=skyLight*(.44*smoothstep(.41,.67,r));
+      vec4 bankView=texture2D(reflectedView,uv+vec2(.010,.05)*(r+.12)*(.35+.65*calm))*bankStrength*(1.-smoothstep(46.,125.,far));
+      reflected=reflected*(1.-bankView.a)+bankView.rgb*vec3(.80,.93,.97);
+      // The water's own colour: dark green-blue where it is deep, over pale sand at the edge.
+      vec3 lit=outgoingLight/max(diffuseColor.rgb,vec3(.001));
+      float depth=depthAt(waterAt);
+      vec3 body=mix(lit*vec3(.30,.27,.17),lit*vec3(.055,.21,.185),1.-exp(-3.6*depth));
+      body=mix(body,lit*vec3(.012,.085,.125),1.-exp(-.9*depth));
+      outgoingLight=mix(body,reflected,fresnel*mix(1.,.62+.38*calm,1.-.75*low));
+      // A thin line of foam laps in and out along the bank.
+      float lap=.075+.05*sin(t*.9+4.*ripple(p*.35))+.07*(c-.5);
+      outgoingLight+=lit*.34*(1.-smoothstep(lap*.55,lap,depth))*smoothstep(-.1,.35,c-.2);
       #if NUM_DIR_LIGHTS > 0
         float chop=ripple(p*vec2(3.1,2.3)-vec2(.3,.6)*t)-.5;
         vec3 crest=normalize((viewMatrix*vec4(.34*chop,1.,.3*r,0.)).xyz);
         float glint=pow(max(0.,dot(crest,normalize(directLight.direction+geometryViewDir))),260.);
-        outgoingLight+=directLight.color*glint*min(1.,2.5*rake)*.85*smoothstep(3.,40.,length(vViewPosition));
+        outgoingLight+=directLight.color*glint*mix(.45,1.,min(1.,2.5*rake))*.85*smoothstep(3.,40.,far);
       #endif
       // Ripples while treading, and two broken foam trails behind the shoulders.
       vec2 delta=p-swimmer.xy;
@@ -384,7 +408,7 @@ export function water(scene) {
         outgoingLight=mix(outgoingLight,skyLight*1.72,clamp(foam,0.,1.));
       }
       #include <opaque_fragment>`).replace('#include <fog_fragment>',`
-        gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*vec3(.68,.79,.85),.63*smoothstep(58.,540.,vFogDepth));`);
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*vec3(.68,.79,.85),.34*smoothstep(120.,640.,vFogDepth));`);
   };
   const sheet=new T.PlaneGeometry(3200,3200,1,400);
   const edge=sheet.attributes.position;
@@ -396,7 +420,7 @@ export function water(scene) {
   river.rotation.x=-Math.PI/2;river.position.set(-1490,-35,-1150);scene.add(river);
   return {clock,mirror,wake,time(now){
     sky.value.copy(now.horizonFar).lerp(now.sunward,.35);
-    sunSky.value.copy(now.sunward);farSky.value.copy(now.horizonFar);
+    skySun.value.copy(now.skySun);skyFar.value.copy(now.skyFar);skyHigh.value.copy(now.skyHigh);
     toward.value.copy(now.toward);rake.value=now.rake;
   }};
 }

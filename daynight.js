@@ -137,6 +137,7 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
     hazeSun: new T.Color(), hazeFar: new T.Color(),   // fog toward and away from the sun, for materials that mix it after the sRGB curve
     sunward: new T.Color(),                                   // shown sky behind the hills right under the sun
     horizonSun: new T.Color(), horizonFar: new T.Color(),     // shown sky behind the hills, toward and away from the sun
+    skySun: new T.Color(), skyFar: new T.Color(), skyHigh: new T.Color(),   // the sky's own light, before the tone curve: low toward the sun, low away from it, and well up
     ambient: new T.Color(), ambientMorning: new T.Color(),    // shown mid-grey under the current light, and at MORNING
     cloudLit: new T.Color(), cloudShade: new T.Color(), cloudGlow: new T.Color(), drift: new T.Vector2()
   };
@@ -161,8 +162,8 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
     const f = .5+.5*facing;
     return [Math.exp(-8*y)*f*f*f, Math.exp(-(((y-.17)/.15)**2))*(.3+.7*f)];
   }
-  function horizon(azimuthX, azimuthZ, out) {   // sky just above the hills, before tone mapping
-    const y = .06, k = Math.sqrt(1-y*y);
+  function horizon(azimuthX, azimuthZ, out, y = .06) {   // the sky at that height, just above the hills unless told, before tone mapping
+    const k = Math.sqrt(1-y*y);
     const s = sky.sunPosition.value;
     model.air(y, azimuthX*k*s.x+y*s.y+azimuthZ*k*s.z, out);
     const d = sky.daylight.value, n = 1-Math.exp(-4*y), warm = sky.warm.value;
@@ -206,9 +207,9 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
     lift(sky.sunPosition.value, sunAt, Math.sin(-1.5*deg));
     sky.turbidity.value = turbidity; sky.rayleigh.value = rayleigh;
     sky.mieCoefficient.value = mie; sky.mieDirectionalG.value = G;
-    sky.daylight.value = ramp(-10,-1.5,el)*(1-.5*ramp(15,0,el));   // the high sky deepens before the horizon does
+    sky.daylight.value = ramp(-10,-1.5,el)*(1-.60*ramp(15,1,el));   // the high sky deepens before the horizon does
     // Preetham's low sun stays pale once tone mapped: redden the air near the horizon, as ozone and dust do.
-    sky.warm.value.setRGB(1,lerp(1,.55,low),lerp(1,.32,low));
+    sky.warm.value.setRGB(1,lerp(1,.54,low),lerp(1,.32,low));
     model.set(sky.sunPosition.value.y, turbidity, rayleigh, mie, G);
     const below = ramp(1.5,-5,el), deep = ramp(-4,-13,el), glow = below*(1+.35*moonUp*dark);
     sky.nightZenith.value.copy(P.blueZenith).lerp(P.deepZenith,deep).multiplyScalar(glow);
@@ -267,6 +268,9 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
     horizon(-sx, -sz, b3);
     fog.setRGB(lerp(b3[0],a3[0],.4),lerp(b3[1],a3[1],.4),lerp(b3[2],a3[2],.4));
     if (bolt) fog.lerp(P.bolt,.32*Math.min(1,bolt));
+    now.skySun.setRGB(a3[0],a3[1],a3[2]); now.skyFar.setRGB(b3[0],b3[1],b3[2]);
+    horizon(-sz,sx,c3,.5);                   // to one side, and with the clear blue the dome puts there
+    { const k = sky.clear.value; now.skyHigh.setRGB(c3[0]*lerp(1,.17,k),c3[1]*lerp(1,.44,k),c3[2]*lerp(1,.90,k)); }
     model.display(a3,c3); now.sunward.setRGB(c3[0],c3[1],c3[2]);
     model.display(b3,c3); now.horizonFar.setRGB(c3[0],c3[1],c3[2]);
     now.horizonSun.copy(now.sunward).lerp(now.horizonFar,.7*golden);   // for mist seen from every side
@@ -288,8 +292,8 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
     const high = sunlight(Math.max(el,1.5))*ramp(-8,-.5,el);
     tmp2.setRGB(sunRGB[0],sunRGB[1],sunRGB[2]).lerp(P.afterglow,.75*ramp(5,-2,el));   // lit from below, last
     tmp.copy(hemi.color).multiplyScalar(hemi.intensity*lerp(.3,1,day));
-    add(add(now.cloudLit.copy(tmp2).multiplyScalar(.3*high),tmp,.5),P.moonLight,.22*moonPower);
-    add(now.cloudShade.copy(tmp2).multiplyScalar(.07*high),tmp,.95);
+    add(add(now.cloudLit.copy(tmp2).multiplyScalar(.3*high),tmp,lerp(.5,.16,golden*day)),P.moonLight,.22*moonPower);
+    add(now.cloudShade.copy(tmp2).multiplyScalar(.07*high),tmp,lerp(.95,.42,golden*day));
     if (bolt) { add(now.cloudLit,P.bolt,1.5*bolt); add(now.cloudShade,P.bolt,.7*bolt); }
     now.cloudGlow.copy(tmp2).multiplyScalar(.2*high*(.4+.6*golden));
 

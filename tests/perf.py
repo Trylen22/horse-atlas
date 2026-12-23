@@ -7,7 +7,7 @@ from collections import Counter
 from playwright.sync_api import sync_playwright
 arg=lambda k,d:next((a[len(k)+1:] for a in sys.argv if a.startswith(k+'=')),d)
 wh,dpr=arg('size','1180x820@2').split('@');W,H=map(int,wh.split('x'))
-SPOTS=dict(farm=(3,-60,1.57),mill=(8,-640,-1.57),orchard=(700,-430,.6),meadow=(-840,-1200,1),forest=(-700,-1700,1.8),lake=(-60,-960,1.9),falls=(505,-1960,1.6),hollow=(480,-2290,1.57))
+SPOTS=dict(shore=(-20,-985,1.75),farm=(3,-60,1.57),mill=(8,-640,-1.57),orchard=(700,-430,.6),meadow=(-840,-1200,1),forest=(-700,-1700,1.8),lake=(-60,-960,1.9),falls=(505,-1960,1.6),hollow=(480,-2290,1.57))
 only=arg('at','');SPOTS={k:v for k,v in SPOTS.items() if not only or k in only.split(',')}
 SETUP="""()=>{document.getElementById('begin')?.remove();horse.IDLE.auto=false;const q=document.getElementById('autoQ');if(q?.classList.contains('on'))q.click();
  window.S=horse.PLAYER.animal.state;const r=horse.renderer,gl=r.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');window.M={cpu:[],gpu:[],n:[],gap:[]};window.HASGPU=!!ext;
