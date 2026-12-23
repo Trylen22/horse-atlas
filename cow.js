@@ -377,11 +377,12 @@ export function looks(i,seed=0) {
   return {dark:red?new T.Color(.150,.043,.018):new T.Color(.0135,.0112,.0105),seed:new T.Vector3(r()*40,r()*40,r()*40),cover:mix(-.045,.085,r()),blaze:i%3===2?0:mix(.25,1,r()),pink:red?.9:r()*.75};
 }
 export function cowsOf(scene,count) {
-  let kit=null,gone=false,shown=false,turn=0;const herd=[];
-  loadCow().then(k=>{if(gone)return;kit=k;for(let i=0;i<count;i++){const c=new Cow(scene,k,looks(i));c.group.visible=false;herd.push(c);}scene.userData.warm?.([herd[0].group]);}).catch(e=>console.error('The cows did not load:',e));
+  let kit=null,gone=false,shown=false,turn=0,warming=null;const herd=[];
+  loadCow().then(k=>{if(gone)return;kit=k;for(let i=0;i<count;i++){const c=new Cow(scene,k,looks(i));c.group.visible=false;herd.push(c);}warming=scene.userData.warm?.([herd[0].group]);}).catch(e=>console.error('The cows did not load:',e));
   return {herd,get ready(){return !!kit;},show(on){shown=on;if(!on)for(const c of herd)c.group.visible=false;},
     // Past fifty metres each is moved every other frame.
     draw(all,dt,x,z){turn++;if(kit)herd.forEach((c,i)=>{const a=all[i];c.owed=(c.owed??0)+dt;c.group.visible=shown;if(c.feet && turn+i&1 && hypot(a.x-x,a.z-z)>50)return;c.pose(a,min(.05,c.owed),x,z);c.owed=0;});return !!kit;},
-    dispose(){gone=true;for(const c of herd)c.dispose();herd.length=0;}};
+    // Ridden away from before their shaders are ready: out of sight now, thrown away once the compiler is done with them.
+    dispose(){gone=true;const all=herd.splice(0),end=()=>{for(const c of all)c.dispose();};for(const c of all)c.group.removeFromParent();if(warming)warming.then(end,end);else end();}};
 }
 export {Cow};

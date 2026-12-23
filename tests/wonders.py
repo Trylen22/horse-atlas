@@ -1,15 +1,15 @@
-"""Things to come across (wonders.js): python3 tests/wonders.py [port=8445] [first|second|phone] [shots=folder]
-first: the stone, the marks, the notice and the phone. second: the crows, the balloon and the star."""
+"""Things to come across (wonders.js): python3 tests/wonders.py [port=8445] [first|second|phone|gary] [shots=folder]
+first: the stone, the marks, the notice and the phone. second: Gary, the crows, the balloon and the star."""
 import sys
 from playwright.sync_api import sync_playwright
 opt=dict(a.split('=',1) for a in sys.argv[1:] if '=' in a);port=opt.get('port','8445');shots=opt.get('shots')
-first,second=not {'second','phone'}&set(sys.argv),not {'first','phone'}&set(sys.argv)
+first,second=not {'second','phone','gary'}&set(sys.argv),not {'first','phone','gary'}&set(sys.argv)
 with sync_playwright() as pw:
-    b=pw.chromium.launch(channel='chrome',args=['--use-angle=gl','--enable-gpu','--mute-audio']);p=b.new_page(viewport=dict(width=1180,height=820));err=[];p.on('pageerror',lambda e:err.append(str(e)));p.set_default_timeout(40000)
+    b=pw.chromium.launch(channel='chrome',args=['--use-angle=gl','--enable-gpu','--mute-audio']);p=b.new_page(viewport=dict(width=1180,height=820));err=[];p.on('pageerror',lambda x:err.append((getattr(x,'stack',None) or str(x))[:700]));p.set_default_timeout(40000)
     p.goto(opt.get('url',f'http://127.0.0.1:{port}/'));p.wait_for_function("window.quests&&window.fun&&Number.isFinite(window.introDone)&&dog.ready")
     def shot(n):shots and p.screenshot(path=f'{shots}/w-{n}.jpg',type='jpeg',quality=85)
     p.evaluate("""()=>Promise.all([import('./story.js'),import('./wonders.js')]).then(([m,w])=>{window.st=m.story2;window.WW=w;st.opened=true;window.S=horse.PLAYER.animal.state;st.mission={n:2,step:'leads',done:{gus:40,flyers:75}};quests.start();window.said=[];
-      for(const k of ['hat','cows','sheep','butt','chase','lost','moon','fell','privy','duck','bonesTold','msg-gus','msg-sandra1'])fun.seen[k]=1;for(const k of ['stone','marks','notice','crows','balloon','star'])delete fun.seen[k];
+      for(const k of ['hat','cows','sheep','butt','chase','lost','moon','fell','privy','duck','bonesTold','msg-gus','msg-sandra1','gary'])fun.seen[k]=1;for(const k of ['stone','marks','notice','crows','balloon','star'])delete fun.seen[k];
       fun.digs.give(['pump','camp','siding','mine','creek','upper','ridge']);fun.seen.bonesShown=1;
       setInterval(()=>{const l=fun.line;if(l&&said.at(-1)!==l.who+': '+l.text)said.push(l.who+': '+l.text)},80)})""")
     key="g=>{if(S.gait!==g)document.body.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit'+(g+1),key:''+(g+1),bubbles:true}))}"
@@ -24,6 +24,11 @@ with sync_playwright() as pw:
         for n,lines in ((1,5),(2,2)):
             p.evaluate("()=>{const [x,z]=WW.PHONE;placeHorse(x-3,z-22,-1.2);dog.jump(x-5,z-21,-1.2)}");p.wait_for_timeout(1500);p.evaluate("()=>{const [x,z]=WW.PHONE,m=fun.wild.booth.g.rotation.y;placeHorse(x+Math.sin(m)*3.6,z+Math.cos(m)*3.6,m+1.2);dog.jump(x+Math.sin(m)*5,z+Math.cos(m)*5,m)}")
             p.wait_for_function("n=>fun.seen['phone'+n]",arg=n,timeout=15000);p.wait_for_timeout(3000);shot(f'phone{n}');heard('phone',lines);p.evaluate("placeHorse(300,-700,0)");p.wait_for_timeout(1500)
+    if second or 'gary' in sys.argv:
+        p.evaluate("()=>{delete fun.seen.gary;placeHorse(-560,-1730,-.57);dog.jump(-563,-1732,-.57);window.go=setInterval(()=>{("+key+")(1)},60)}")
+        p.wait_for_function("fun.wild.gary.out",timeout=20000);p.evaluate("clearInterval(go)")
+        for i in range(6):p.wait_for_timeout(1430);shot(f'gary{i}')
+        heard('gary',3);p.wait_for_function("!document.querySelector('canvas.footage') && !fun.wild.gary.out",timeout=20000);assert p.evaluate("document.getElementById('footage').hidden && !film.active")
     if second:
         p.evaluate("()=>{const [x,z]=WW.MEETING;placeHorse(x-16,z+10,.55);dog.jump(x-19,z+11,0)}");p.wait_for_function("fun.wild.crows.length",timeout=15000);p.wait_for_function("said.some(l=>/Next item/.test(l))",timeout=25000);p.wait_for_timeout(1800);shot('crows')
         p.wait_for_function("said.some(l=>/Caw/.test(l))",timeout=25000);p.wait_for_function("fun.seen.crows",timeout=12000);p.wait_for_timeout(800);shot('crows-off');heard('crows',4)

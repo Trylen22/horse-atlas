@@ -60,7 +60,7 @@ const RODE={
   own:'Oh good, it’s you again. The others don’t share.',
 };
 
-export function moments({scene,camera,canvas,film,horse,dog,sound,splash,daylight,quests,show,wrecks,sites,quiet,reach,audio,place,gait}) {
+export function moments({scene,camera,canvas,film,horse,dog,sound,splash,daylight,quests,show,wrecks,sites,quiet,reach,audio,place,gait,woods}) {
   const s=horse.state,seen=story2.moments??={},kept={};
   const once=id=>{if(seen[id])return false;seen[id]=1;saveStory();return true;};
 
@@ -280,7 +280,7 @@ export function moments({scene,camera,canvas,film,horse,dog,sound,splash,dayligh
   const pipe=drain({scene,camera,canvas,film,dog,horse,sound,say,busy:()=>busy(),talking,quests,seen,audio,place,gait});
 
   // ── things to come across (wonders.js) ──
-  const wild=wonders({scene,dog,horse,daylight,sound,say,aside,once,busy:()=>busy(),talking,quests,seen,prop,solid,camera,filmed,seat:digs.seat,digging:()=>digs.close});
+  const wild=wonders({scene,dog,horse,daylight,sound,say,aside,once,busy:()=>busy(),talking,quests,seen,prop,solid,camera,filmed,seat:digs.seat,digging:()=>digs.close,canvas,woods,gait});
 
   // ── Walt's boat, out on the lake (boat.js) ──
   const rower=boat({scene,dog,horse,say,once,busy:()=>busy(),talking,quests,seen,camera,filmed,splash,sound});

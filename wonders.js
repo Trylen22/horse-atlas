@@ -1,8 +1,9 @@
 // Things to come across. Three that stay where they are and say something about the people who lived here: the stone at
-// the church, the marks on the oak, a sign at the windpump. A pay phone that rings. Three that happen once: a man in a balloon, the crows'
-// meeting, a star. None is a mission, and all of them wait while anything else is going on.
+// the church, the marks on the oak, a sign at the windpump. A pay phone that rings. Four that happen once: a man in a balloon, the crows'
+// meeting, a star, and Gary (gary.js). None is a mission, and all of them wait while anything else is going on.
 import * as T from 'three';
 import {ground,places,trails} from './valley.js';
+import {gary} from './gary.js';
 import {story2} from './story.js';
 import {saveStory} from './world.js';
 
@@ -19,7 +20,7 @@ function lettering(w,h,draw,back) {
   return new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshLambertMaterial({map,transparent:!back}));
 }
 
-export function wonders({scene,dog,horse,daylight,sound,say,aside,once,busy,talking,quests,seen,prop,solid,camera,filmed,seat,digging}) {
+export function wonders({scene,dog,horse,daylight,sound,say,aside,once,busy,talking,quests,seen,prop,solid,camera,filmed,seat,digging,canvas,woods,gait}) {
   const s=horse.state,D=dog.state,far=(x,z)=>hypot(s.x-x,s.z-z),fixed=[];
   const over=(x,z,up)=>v=>v.set(x,ground(x,z)+up,z);
   // The camera rides beside him, so what he is looking at is mostly out of the picture: each of these gets a look of its own.
@@ -226,15 +227,17 @@ export function wonders({scene,dog,horse,daylight,sound,say,aside,once,busy,talk
     trail.material.opacity=star<1.15?1:max(0,1-(star-1.15)*3);if(star>1.6){trail.visible=false;star=null;}
   }
 
+  const big=gary({scene,canvas,horse,dog,say,once,seen,quests,camera,filmed,woods,gait,sound});
   function update(dt) {
     if(guide && (sent-=dt)<0){if(dog.guide===guide)dog.guide=null;guide=null;}
     const free=quests.on && !quests.cur && !story2.ending && story2.mare.where!=='following' && !dog.active && !dog.post && !busy() && !talking();
     kept.calm=free && !digging()?(kept.calm??0)+dt:0;          // a few quiet seconds between one thing and the next
+    if(big.update(dt,kept.calm>2.5))return;
     for(const f of fixed) {
       const d=far(...f.at);f.p.g.visible=d<220;
       if(kept.calm>2.5 && d<f.near && abs(s.v)<f.slow && !seen[f.id] && hypot(D.x-s.x,D.z-s.z)<16){once(f.id);f.go();return;}
     }
     phone(dt,free);council(dt,free);sail(dt,free);shooting(dt,free);
   }
-  return {update,booth,get ship(){return ship;},get crows(){return crows;},get star(){return star;},hurry(){kept.road=60;kept.night=60;}};
+  return {update,booth,gary:big,get ship(){return ship;},get crows(){return crows;},get star(){return star;},hurry(){kept.road=60;kept.night=60;}};
 }
