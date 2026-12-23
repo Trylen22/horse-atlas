@@ -33,7 +33,7 @@ with sync_playwright() as pw:
     p.evaluate("placeHorse(-20,20,-.6);horse.setGait(4,false,true)");p.wait_for_timeout(2200);v=p.evaluate("S.v");p.keyboard.press('Space');p.wait_for_timeout(350);shot('jump');assert v>7,v
     off=p.evaluate("""()=>{const T=stall.suit.skeleton,A=horse.ANIMALS[0],i=T.bones.findIndex(b=>b.name==='hoofR'),m=T.bones[i].matrixWorld.elements,o=A.B.hoofR.matrixWorld.elements;return [Math.hypot(m[12]-o[12],m[13]-o[13],m[14]-o[14]),A.mesh.layers.mask&1,stall.suit.it.mesh.visible]}""");assert off[0]<.001 and not off[1],off
     p.evaluate("horse.setGait(0)");p.wait_for_timeout(1500)
-    p.evaluate("document.getElementById('examine').click()");p.wait_for_function("document.querySelector('#atlas,.atlas')||true");p.wait_for_timeout(4200);assert not p.evaluate("stall.suit.on"),'Examine should open his own body';shot('examine')
+    p.evaluate("document.getElementById('examine').click()");p.get_by_text('Back to horse').wait_for(state='visible',timeout=90000);p.wait_for_timeout(3200);assert not p.evaluate("stall.suit.on"),'Examine should open his own body';shot('examine')
     p.keyboard.press('Escape');p.wait_for_function("stall.suit.on");p.wait_for_timeout(3200);say('examine ok')
     p.reload();ready();p.wait_for_function("stall.suit?.on");assert p.evaluate("stall.mount")=='palomino';say('still him after a reload')
     enter();assert p.evaluate("stall.at")==5;
