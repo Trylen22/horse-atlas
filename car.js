@@ -71,7 +71,7 @@ function build() {
     add('plain',block(1.3,.05,.26,.02),0x2a2b2c,-.18,.27,q*.93);
     for(let i=0;i<4;i++)add('chrome',block(1.24,.012,.014,.004),0xffffff,-.18,.3,q*(.84+i*.06));
     // lamps on stalks
-    add('paint',ball(),sun,1.86,.86,q*.6,0,0,0,.2,.135,.135);add('chrome',new T.TorusGeometry(.128,.02,8,22),0xffffff,1.98,.862,q*.6,0,PI/2);
+    add('paint',ball(),sun,1.84,.86,q*.6,0,0,0,.17,.135,.135);add('chrome',new T.TorusGeometry(.128,.02,8,22),0xffffff,1.98,.862,q*.6,0,PI/2);
     add('chrome',rod(.02,.22),0xffffff,1.84,.72,q*.6);
     add('chrome',ball(12),0xffffff,-2.27,.66,q*.6,0,0,0,.05,.07,.055);add('plain',ball(12),0xa32018,-2.3,.66,q*.6,0,0,0,.05,.052,.04);
   }
@@ -125,7 +125,7 @@ function build() {
   const glass=new T.MeshStandardMaterial({color:0xdcefee,transparent:true,opacity:.2,roughness:.08,metalness:.1,side:T.DoubleSide,depthWrite:false});
   for(const q of [-1,1]){const p=new T.Mesh(new T.PlaneGeometry(.72,.4),glass);p.position.set(...at(.225,q*.38));p.rotation.set(0,PI/2,0);p.rotateX(tilt);p.renderOrder=6;body.add(p);}
   const lens=new T.MeshStandardMaterial({color:0xf4efd8,emissive:0xffe2a0,emissiveIntensity:.08,roughness:.2});
-  const lenses=[-1,1].map(q=>{const p=new T.Mesh(new T.SphereGeometry(.118,16,10),lens);p.scale.x=.4;p.position.set(1.975,.862,q*.6);body.add(p);return p;});
+  const lenses=[-1,1].map(q=>{const p=new T.Mesh(new T.SphereGeometry(.118,16,10),lens);p.scale.x=.4;p.position.set(1.985,.862,q*.6);body.add(p);return p;});
   // what somebody painted on the back of it that morning
   const c=document.createElement('canvas');c.width=512;c.height=192;const q=c.getContext('2d');q.textAlign='center';q.fillStyle='#fffaf0';q.font='italic 700 74px Georgia,serif';q.save();q.translate(256,84);q.rotate(-.03);q.fillText('Just Married',0,0);q.restore();q.font='italic 700 58px Georgia,serif';q.fillText('W + M',250,160);
   q.globalCompositeOperation='destination-out';for(let i=0;i<420;i++){q.globalAlpha=.25+.6*random();q.fillRect(random()*512,random()*192,2+random()*7,1+random()*4);}
@@ -239,7 +239,7 @@ export function motorcar({scene,camera,canvas,film,horse,dog,quests,show,say,tal
     const y=max(sum/4,V.height(c.x,c.z)-.14),pitch=atan2((heights[0]+heights[1]-heights[2]-heights[3])/2,2*AXLE),roll=-atan2((heights[1]+heights[3]-heights[0]-heights[2])/2,2*TRACK);
     if(snap){Object.assign(c,{y,vy:0,air:false,pitch,roll,ground:y});}
     else {
-      const last=c.ground??y;c.ground=mix(last,y,1-exp(-dt*22));
+      const last=c.ground??y;c.ground=y;
       const fall=c.y+c.vy*dt,gap=fall-c.ground;
       if(gap>0 && (c.air || hypot(c.vx,c.vz)>7)) {              // over a crest: the springs hold the wheels down for the first of it
         c.air=gap>(c.air?.05:.13);c.y=fall;c.vy-=(c.air?9.8:20)*dt;
@@ -247,21 +247,23 @@ export function motorcar({scene,camera,canvas,film,horse,dog,quests,show,say,tal
         if(c.air) {
           const hit=-c.vy-max(0,-(c.ground-last)/dt);
           if(hit>2){c.hop-=min(1.6,hit*.22);sound('thud_b',min(.6,hit*.09),.9);sound('thud_a',min(.3,hit*.05),1.5);dust(6,1);chase().jolt=min(1,hit*.12);}
-          c.air=false;
+          c.air=false;c.vy=(c.ground-last)/dt;
         }
-        c.vy=clamp((c.ground-c.y)/dt,-14,9);c.y=c.ground;
+        c.vy=mix(c.vy,clamp((c.ground-last)/dt,-14,9),1-exp(-dt*25));c.y=c.ground;
       }
-      if(!c.air){const k=1-exp(-dt*13);c.pitch+=(pitch-c.pitch)*k;c.roll+=(roll-c.roll)*k;}
+      if(c.air)c.pitch+=(clamp(atan2(c.vy,abs(c.v)+4)*sign(c.v||1),-.5,.5)-c.pitch)*(1-exp(-dt*3.5));   // nose follows it over
+      else {const k=1-exp(-dt*18);c.pitch+=(pitch-c.pitch)*k;c.roll+=(roll-c.roll)*k;}
     }
   }
   // Everything that shows, from c.
   function draw(dt) {
     c.bump+=dt*(-160*c.dip-13*c.bump);c.bump+=c.hop*3;c.hop=0;c.dip=clamp(c.dip+c.bump*dt,-.14,.12);
-    g.position.set(c.x,c.y,c.z);g.rotation.set(c.roll,c.yaw,c.pitch,'YZX');
+    const sp=sin(c.pitch),sr=sin(c.roll);let lift=0;            // however it is tilted, no wheel goes further into the ground than its spring allows
+    for(const [i,w] of wheels.entries())lift=max(lift,heights[i]-c.y-w.x*sp+w.s*TRACK*sr-.14);
+    c.lift=lift;g.position.set(c.x,c.y+lift,c.z);g.rotation.set(c.roll,c.yaw,c.pitch,'YZX');
     body.position.y=c.dip;body.rotation.set(c.lean,0,c.squat);
-    const sp=sin(c.pitch),sr=sin(c.roll);
     for(const [i,w] of wheels.entries()) {
-      const flat=c.y+w.x*sp-w.s*TRACK*sr,h=clamp(heights[i]-flat,-.17,.15);w.h+=(h-w.h)*(1-exp(-dt*30));
+      const flat=c.y+lift+w.x*sp-w.s*TRACK*sr,h=clamp(heights[i]-flat,-.17,.15);w.h+=(h-w.h)*(1-exp(-dt*30));
       w.hub.position.y=RIM+w.h;if(w.front)w.hub.rotation.y=c.steer;
       w.spin.rotation.z=(w.spin.rotation.z-(w.s<0?-1:1)*c.v*dt/RIM)%(2*PI);
     }
@@ -273,7 +275,7 @@ export function motorcar({scene,camera,canvas,film,horse,dog,quests,show,say,tal
     const a=new T.BufferGeometry(),pos=new Float32Array(N*3).fill(-99),life=new Float32Array(N*2);
     a.setAttribute('position',new T.BufferAttribute(pos,3));a.setAttribute('life',new T.BufferAttribute(life,2));
     const m=new T.ShaderMaterial({uniforms:{tint:{value:new T.Color(0xcdb68c)},scale:{value:600}},transparent:true,depthWrite:false,
-      vertexShader:'attribute vec2 life;uniform float scale;varying float a;void main(){vec4 e=modelViewMatrix*vec4(position,1.);a=life.x<=0.?0.:life.x*(1.-life.x)*2.2*smoothstep(.6,3.,-e.z);gl_PointSize=a<=0.?0.:scale*(.4+1.5*life.y*(1.-life.x))/max(.4,-e.z);gl_Position=projectionMatrix*e;}',
+      vertexShader:'attribute vec2 life;uniform float scale;varying float a;void main(){vec4 e=modelViewMatrix*vec4(position,1.);a=life.x<=0.?0.:life.x*(1.-life.x)*2.2*smoothstep(2.,7.,-e.z);gl_PointSize=a<=0.?0.:scale*(.4+1.5*life.y*(1.-life.x))/max(.4,-e.z);gl_Position=projectionMatrix*e;}',
       fragmentShader:'uniform vec3 tint;varying float a;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(tint,a*.85*smoothstep(1.,.1,r));\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'});
     const o=new T.Points(a,m);o.frustumCulled=false;o.visible=false;o.renderOrder=5;scene.add(o);
     return {o,pos,life,vel:new Float32Array(N*3),next:0,left:0,owed:0};
@@ -290,7 +292,7 @@ export function motorcar({scene,camera,canvas,film,horse,dog,quests,show,say,tal
     if((cloud.left-=dt)<0){cloud.o.visible=false;return;}
     const {pos,life,vel}=cloud;for(let i=0;i<N;i++)if(life[i*2]>0){life[i*2]=max(0,life[i*2]-dt*.72);for(let k=0;k<3;k++){pos[i*3+k]+=vel[i*3+k]*dt;vel[i*3+k]*=1-1.3*dt;}}
     cloud.o.geometry.attributes.position.needsUpdate=cloud.o.geometry.attributes.life.needsUpdate=true;
-    const light=.25+.75*(1-daylight.night);cloud.o.material.uniforms.tint.value.copy(GREEN).lerp(DRY,c.trail).multiplyScalar(light);
+    const light=.07+.93*(1-daylight.night);cloud.o.material.uniforms.tint.value.copy(GREEN).lerp(DRY,c.trail).multiplyScalar(light);
     cloud.o.material.uniforms.scale.value=canvas.height/(2*tan(camera.fov*PI/360));
   }
 
@@ -506,6 +508,7 @@ export function motorcar({scene,camera,canvas,film,horse,dog,quests,show,say,tal
     exit=null;place(...p);unload();s.supY=V.height(p[0],p[1]);horse.group.position.set(p[0],s.supY,p[1]);horse.group.rotation.set(0,p[2],0);
     if(hide)tuck(p[0],p[1]);
   }
+  const getOut=()=>leave();
   // Out of the way of a mission that starts here: off the trail and out of the camera's way, but still in sight.
   function tuck(x,z,r=17) {
     const at=quests.cur?.at ?? quests.offered?.at,free=(u,w)=>hypot(u-x,w-z)>r && V.trailDistance(u,w)>7 && (!at || hypot(u-at[0],w-at[1])>r) && hypot(u-s.x,w-s.z)>9 && !(abs(u)<56 && abs(w)<40);
@@ -608,7 +611,7 @@ export function motorcar({scene,camera,canvas,film,horse,dog,quests,show,say,tal
       settle(dt);co=cos(c.yaw);si=sin(c.yaw);c.v=c.vx*co-c.vz*si;c.side=c.vx*si+c.vz*co;
       if(!g0 && !back && abs(c.v)<.25 && abs(c.pitch)<.5)c.vx=c.vz=c.v=0;
       const slip=abs(c.side)>2.2 || !g0 && abs(c.v)>7;
-      if(!c.air && (abs(c.v)>3 || slip)){cloud.owed+=dt*(abs(c.v)*.55*mix(.35,1,c.trail)+(slip?16:0));if(cloud.owed>1){dust(floor(cloud.owed),slip?.9:.25+abs(c.v)*.025);cloud.owed%=1;}}
+      if(!c.air && !wet && (abs(c.v)>3 || slip)){cloud.owed+=dt*(abs(c.v)*.55*mix(.35,1,c.trail)+(slip?16:0));if(cloud.owed>1){dust(floor(cloud.owed),slip?.9:.25+abs(c.v)*.025);cloud.owed%=1;}}
       if(slip && !wet && (dusted-=dt)<0){dusted=.13;burst(500,.2,.12,'bandpass',1.2,.6);}
       if(wet && abs(c.v)>1 && (dusted-=dt)<0){dusted=.16;for(const w of [-1,1])splash({x:c.x+co*AXLE+si*w,z:c.z-si*AXLE+co*w});sound('water',.3,.8+random()*.3);}
       // wedged: it is being asked to move and it isn't
@@ -624,7 +627,6 @@ export function motorcar({scene,camera,canvas,film,horse,dog,quests,show,say,tal
     own=[s.x=c.x,s.z=c.z];s.yaw=s.headF=c.yaw;s.v=c.v;s.omega=c.rate;s.bend=0;s.idle=true;s.act=0;s.pitch=S.back;s.wind=clamp(abs(c.v)/14,0,1);s.windV={x:-c.v,z:0,bx:0,bz:0};
     sit(dt,1);hum(1);
     const seen=chase(),far=1+.5*clamp(abs(c.v)/26,0,1);seen.far=mix(seen.far??1,far,1-exp(-dt*1.5));
-    if(abs(c.v)<2.2 && !answering())offer('Get out',()=>leave());else offer();
     if(!kept.carFast && dog.ride && abs(c.v)>16 && !talking()){kept.carFast=1;saveStory();say('The dog','I’m driving. You just hold the wheel.',null);}
     if((c.save=(c.save??0)-dt)<0){c.save=1;remember();mark();}
   }
@@ -636,15 +638,15 @@ export function motorcar({scene,camera,canvas,film,horse,dog,quests,show,say,tal
     for(let i=0;i<=n;i++){const p=line.getPointAt(i/n),d=line.getTangentAt(i/n);for(const q of [-1,1])for(const e of [-1,1]){const o=q*TRACK+e*.17,x=p.x-d.z*o,z=p.z+d.x*o;pos.push(x,V.ground(x,z)+.045,z);uv.push((e+1)/2,i/n*60);}
       if(i<n)for(const k of [0,2]){const a=i*4+k;ix.push(a,a+1,a+4,a+1,a+5,a+4);}}
     const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(ix);geo.computeVertexNormals();
-    const m=new T.MeshLambertMaterial({color:0x8a6b44,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
-    m.onBeforeCompile=sh=>{sh.vertexShader='varying vec2 rut;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nrut=uv;');sh.fragmentShader='varying vec2 rut;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.a*=.8*smoothstep(0.,.3,rut.x)*smoothstep(1.,.7,rut.x)*(.62+.38*sin(rut.y*2.7)*sin(rut.y*.83+2.));');};
+    const m=new T.MeshLambertMaterial({color:0x7a5a38,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
+    m.onBeforeCompile=sh=>{sh.vertexShader='varying vec2 rut;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nrut=uv;');sh.fragmentShader='varying vec2 rut;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.a*=smoothstep(0.,.3,rut.x)*smoothstep(1.,.7,rut.x)*(.62+.38*sin(rut.y*2.7)*sin(rut.y*.83+2.));');};
     m.defines={USE_UV:''};
     const o=new T.Mesh(geo,m);o.receiveShadow=true;o.renderOrder=1;scene.add(o);return o;
   })();
-  const flare=(()=>{const k=document.createElement('canvas');k.width=k.height=64;const q=k.getContext('2d'),r=q.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'#fff');r.addColorStop(.12,'#fff8');r.addColorStop(.5,'#fff1');r.addColorStop(1,'#fff0');q.fillStyle=r;q.fillRect(0,0,64,64);q.fillStyle='#fff9';q.fillRect(31,4,2,56);q.fillRect(4,31,56,2);return new T.CanvasTexture(k);})();
-  const shine=()=>new T.SpriteMaterial({map:flare,blending:T.AdditiveBlending,depthWrite:false,transparent:true,toneMapped:false,fog:false});
-  const gleam=new T.Sprite(shine());gleam.position.set(2.05,1.0,-.58);g.add(gleam);          // the sun on the lamp that isn't covered
-  const beams=[-1,1].map(q=>{const o=new T.Sprite(shine());o.material.color.set(0xffdf9e);o.position.set(2.06,.86,q*.6);o.scale.setScalar(1.5);g.add(o);return o;});
+  const flare=cross=>{const k=document.createElement('canvas');k.width=k.height=64;const q=k.getContext('2d'),r=q.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'#fff');r.addColorStop(.12,'#fff8');r.addColorStop(.5,'#fff1');r.addColorStop(1,'#fff0');q.fillStyle=r;q.fillRect(0,0,64,64);if(cross){q.fillStyle='#fff9';q.fillRect(31,4,2,56);q.fillRect(4,31,56,2);}return new T.CanvasTexture(k);};
+  const shine=map=>new T.SpriteMaterial({map,blending:T.AdditiveBlending,depthWrite:false,transparent:true,toneMapped:false,fog:false});
+  const gleam=new T.Sprite(shine(flare(true)));gleam.position.set(2.05,1.0,-.58);g.add(gleam);          // the sun on the lamp that isn't covered
+  const halo=flare(false),beams=[-1,1].map(q=>{const o=new T.Sprite(shine(halo));o.material.color.set(0xffdf9e);o.position.set(2.06,.86,q*.6);o.scale.setScalar(1.5);g.add(o);return o;});
   // Light on the road ahead after dark, laid over the ground. No real light: every material would pay for one.
   const pool=(()=>{const geo=new T.PlaneGeometry(1,1,8,14),m=new T.ShaderMaterial({uniforms:{power:{value:0}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,
       vertexShader:'varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -653,8 +655,8 @@ export function motorcar({scene,camera,canvas,film,horse,dog,quests,show,say,tal
   function lights() {
     const k=mode==='drive'?clamp(daylight.night*1.5,0,1):0;P.lens.emissiveIntensity=.08+2.2*k;for(const b of beams){b.visible=k>.02;b.material.opacity=k;}
     pool.visible=k>.02;if(!pool.visible)return;
-    pool.material.uniforms.power.value=.42*k;const p=pool.geometry.attributes.position,co=cos(c.yaw),si=sin(c.yaw);
-    for(let j=0;j<=14;j++)for(let i=0;i<=8;i++){const v=1-j/14,u=2.3+20*v,w=(i/8-.5)*(3+11*v),x=c.x+co*u+si*w,z=c.z-si*u+co*w;p.setXYZ(j*9+i,x,max(-1,V.height(x,z))+.07,z);}
+    pool.material.uniforms.power.value=.5*k;const p=pool.geometry.attributes.position,co=cos(c.yaw),si=sin(c.yaw);
+    for(let j=0;j<=14;j++)for(let i=0;i<=8;i++){const v=1-j/14,u=2.3+34*v,w=(i/8-.5)*(3+17*v),x=c.x+co*u+si*w,z=c.z-si*u+co*w;p.setXYZ(j*9+i,x,max(-1,V.height(x,z))+.07,z);}
     p.needsUpdate=true;
   }
   function uncover(dt) {
@@ -682,7 +684,9 @@ export function motorcar({scene,camera,canvas,film,horse,dog,quests,show,say,tal
     const home=hypot(HOME[0]-s.x,HOME[1]-s.z);ruts.visible=home<330;cover.visible=home<330 && (!kept.carUsed || cover.userData.t>=0);
     if(d<90)trailing(dt);
     uncover(dt);lights();flap();
-    if(mode!=='parked'){gleam.visible=false;return;}
+    if(mode!=='parked'){                                       // (here, not in drive: missions.js has had its say about the button by now)
+      gleam.visible=false;offer('Get out',mode==='drive' && !jump && abs(c.v)<2.2 && !answering()?getOut:null);return;
+    }
     const seen=chase();if(seen.far!==1)seen.far=abs(seen.far-1)<.01?1:mix(seen.far,1,1-exp(-dt*3));
     gleam.visible=!kept.carUsed && daylight.night<.3 && d<260;
     if(gleam.visible){const k=max(0,sin(s.time*.9))**9;gleam.material.opacity=k;gleam.scale.setScalar(max(.01,(.7+d*.012)*k));gleam.material.rotation=s.time*.12;}
