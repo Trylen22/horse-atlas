@@ -27,7 +27,7 @@ with sync_playwright() as pw:
     if 'profile' in sys.argv:cdp.send('Profiler.enable');cdp.send('Profiler.setSamplingInterval',dict(interval=500))
     tot=Counter();N=0
     for k,(x,z,yaw) in SPOTS.items():
-        p.evaluate("([x,z,y])=>{daylight.playing=false;daylight.set(.42);placeHorse(x,z,y);horse.setGait?.(0)}",[x,z,yaw]);p.wait_for_timeout(1500)
+        p.evaluate("([x,z,y,t])=>{daylight.playing=false;daylight.set(t);placeHorse(x,z,y);horse.setGait?.(0)}",[x,z,yaw,float(arg('t','.42'))]);p.wait_for_timeout(1500)
         p.keyboard.press('4');p.wait_for_timeout(700)
         if 'parts' in sys.argv:
             rows=p.evaluate("""async()=>{const r=horse.renderer,was=r.renderBufferDirect,T={};

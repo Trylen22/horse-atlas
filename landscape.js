@@ -27,6 +27,9 @@ function atmosphere(scene, sun, noise) {
   // The Sky addon's Preetham scattering paints the dome. Night gradient, stars, moon and
   // clouds are composited onto its radiance before tone mapping. daynight.js mirrors the
   // gradient on the CPU for fog and ridge colours, so keep the two in step.
+  // The Milky Way stands over the north, across the sky from the moon: `core` is its bright middle, `pole` the axis it circles.
+  const core=new T.Vector3(.16,.40,-.90).normalize(),pole=core.clone().cross(new T.Vector3(.62,.70,.34)).normalize();
+  const glsl=v=>`vec3(${v.toArray().map(x=>x.toFixed(5)).join(',')})`;
   const base=Sky.SkyShader, hook='gl_FragColor = vec4( retColor, 1.0 );';
   if(!base.fragmentShader.includes(hook)) throw new Error('Sky shader changed: update landscape.js');
   const uniforms=Object.assign(T.UniformsUtils.clone(base.uniforms),{
@@ -36,27 +39,43 @@ function atmosphere(scene, sun, noise) {
     cloudGlow:{value:new T.Color(0)},warm:{value:new T.Color(1,1,1)},
     ember:{value:new T.Color(0)},rose:{value:new T.Color(0)},toward:{value:new T.Vector2(1,0)},
     sunFlat:{value:new T.Vector2()},clear:{value:1},glare:{value:new T.Color(0)},
-    stars:{value:0},moonDir:{value:new T.Vector3(0,-1,0)},moon:{value:new T.Color(0)}
+    stars:{value:0},twinkle:{value:0},moonDir:{value:new T.Vector3(0,-1,0)},moon:{value:new T.Color(0)}
   });
   uniforms.sunPosition.value.copy(sun);
   const dome=new T.Mesh(new T.SphereGeometry(3500,48,24),new T.ShaderMaterial({
     name:'DayNightSky',side:T.BackSide,depthWrite:false,uniforms,
     vertexShader:base.vertexShader,
     fragmentShader:base.fragmentShader.replace('void main() {',`
-    uniform sampler2D field; uniform vec2 drift; uniform float daylight, stars;
+    uniform sampler2D field; uniform vec2 drift; uniform float daylight, stars, twinkle;
     uniform vec3 nightZenith, nightHorizon, cloudLit, cloudShade, cloudGlow, warm, moonDir, moon, ember, rose;
     uniform vec2 toward, sunFlat; uniform float clear; uniform vec3 glare;
     float cell(vec3 p){p=fract(p*.3183099+.1)*17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
     vec3 nightSky(vec3 d){
-      // One star at most per cell of a grid on the unit sphere.
-      vec3 p=d*150., i=floor(p);
-      float h=cell(i), r=length(p-i-.5-.3*(vec3(cell(i+7.),cell(i+13.),cell(i+29.))-.5));
-      float glint=step(.955,h)*smoothstep(.2,.02,r)*(.25+.75*cell(i+3.))*smoothstep(.0,.16,d.y);
-      vec3 hue=mix(vec3(1.,.86,.7),vec3(.75,.86,1.),cell(i+5.));
-      float m=dot(d,moonDir);
-      float disc=smoothstep(.99978,.99984,m);
-      float seas=.55+.45*smoothstep(.4,.62,texture2D(field,d.xy*2.3+d.zx*1.7).r);
-      return stars*glint*hue*(1.-disc)+moon*(1.5*disc*seas+.10*pow(max(0.,m),900.)+.035*pow(max(0.,m),40.));
+      vec3 light=vec3(0.); float m=dot(d,moonDir), up=smoothstep(.0,.16,d.y);
+      if(stars>.001){
+        // The Milky Way: a soft band, brightest and warmest at its core, torn by lanes of dust.
+        float b=dot(d,${glsl(pole)}),heart=pow(.5+.5*dot(d,${glsl(core)}),3.);
+        float cloudy=texture2D(field,d.xy*.62+d.zx*.41).r,torn=texture2D(field,d.zy*1.35+d.xz*.9+.31).r;
+        float wide=exp(-b*b/(.030+.022*heart)),dust=smoothstep(.40,.66,torn+.16*exp(-b*b/.0022));
+        float fineDust=texture2D(field,d.xy*3.3+d.zx*2.4).r;
+        float way=wide*(.18+.82*heart)*(.10+1.0*cloudy+.85*fineDust)*(1.-.72*dust*exp(-b*b/.016));
+        light+=stars*up*way*mix(vec3(.030,.040,.085),vec3(.100,.078,.084),heart*exp(-b*b/.012));
+        // One star at most per cell of a grid on the unit sphere, and more of them along the band. A few are bright.
+        vec3 p=d*150., i=floor(p);
+        float h=cell(i), r=length(p-i-.5-.3*(vec3(cell(i+7.),cell(i+13.),cell(i+29.))-.5));
+        float lead=step(.9945,h),glint=step(.952-.13*way,h)*smoothstep(.2+.16*lead,.02,r)*(.22+.75*cell(i+3.)+2.2*lead);
+        glint*=1.-(.18+.30*lead)*(.5+.5*sin(twinkle*(1.3+2.4*cell(i+11.))+h*900.));
+        vec3 hue=mix(vec3(1.,.80,.60),vec3(.68,.82,1.),cell(i+5.));
+        light+=stars*glint*up*hue*(1.-smoothstep(.9988,.9993,m));
+      }
+      // The moon: a storybook size, with its seas, a little darker at the limb, and a halo in the thin air.
+      if(m>.0){
+        float edge=clamp((1.-m)/.00048,0.,1.),disc=1.-smoothstep(.90,1.,edge);
+        vec3 q=(d-moonDir)*17.; float seas=texture2D(field,q.xy*.23+q.zx*.17+.62).r,pits=texture2D(field,q.xz*.9+q.yy*.7).r;
+        float face=(1.-.62*smoothstep(.42,.56,seas))*(.82+.36*pits)*(1.-.30*edge*edge);
+        light=light*(1.-disc)+moon*(disc*.78*face*vec3(1.,.97,.90)+(1.-disc)*(.16*pow(m,2600.)+.075*pow(m,420.)+.030*pow(m,40.)));
+      }
+      return light;
     }
     // Sunset bands: embers along the horizon under the sun, rose above them and right around the sky.
     vec3 twilight(vec3 d,float y){
@@ -81,14 +100,17 @@ function atmosphere(scene, sun, noise) {
       float broad=texture2D(field,at+drift).r, fine=texture2D(field,at*3.3+2.*drift).r;
       float n=broad+.34*(fine-.5);
       float toward1=texture2D(field,at+drift+lean).r+.34*(texture2D(field,(at+lean)*3.3+2.*drift).r-.5);
-      float body=smoothstep(.50,.605,n), lit=clamp(.66+4.6*(n-toward1)-.50*smoothstep(.58,.78,n),0.,1.);
+      float gone=min(1.,stars*.5), body=smoothstep(.50+.045*gone,.605+.035*gone,n), lit=clamp(.66+4.6*(n-toward1)-.50*smoothstep(.58,.78,n),0.,1.);
       vec3 cloud=mix(cloudShade,cloudLit*mix(1.,.62+.6*f*f,low),lit);
       cloud+=cloudGlow*pow(near,5.)*(1.-.75*body)*1.6;
+      // By night a cloud is a dark shape with stars showing at its thin edge, and silver where it passes near the moon.
+      float moonward=max(0.,dot(d,moonDir));
+      cloud+=moon*vec3(.62,.80,1.12)*(.50*pow(moonward,26.)+.10*pow(moonward,5.))*(1.-.80*body*smoothstep(.56,.74,n))*gone;
       // Thin high streaks behind them.
       float wisp=texture2D(field,vec2(at.x*.55+at.y*.2,at.y*1.9)+drift+.37).r;
-      sky=mix(sky,cloudLit*mix(1.,.55+.6*f,low),(.20+.22*low)*smoothstep(.50,.78,wisp)*smoothstep(.08,.35,y));
+      sky=mix(sky,cloudLit*mix(1.,.55+.6*f,low)*(1.+.9*gone*pow(moonward,12.)),(.20+.22*low)*(1.-.35*gone)*smoothstep(.50,.78,wisp)*smoothstep(.08,.35,y));
       float c=body*smoothstep(.03,.17,y);
-      return mix(sky,cloud,.94*c);
+      return mix(sky,cloud,(.94-.10*gone)*c);
     }
     void main() {`).replace(hook,'gl_FragColor = vec4( dayNight( retColor, direction, cosTheta ), 1.0 );')
   }));
@@ -232,7 +254,7 @@ export function landscape(scene,sun,noise) {
   const ridge=ranges(scene,noise),bars=shafts(scene);
 
   function update(camera) {
-    dome.position.copy(camera.position);
+    dome.position.copy(camera.position);dome.material.uniforms.twinkle.value=performance.now()*.001%1000;
     ridge.mesh.position.copy(camera.position);
   }
   update.sky=dome.material.uniforms;
