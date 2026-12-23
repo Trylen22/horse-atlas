@@ -48,7 +48,7 @@ export function stable({scene,camera,canvas,renderer,film,horse,dog,quests,sun,b
   const act=document.createElement('button');act.id='stableIn';act.hidden=true;act.innerHTML='Open the stable <kbd>Enter</kbd>';film.host.append(act);
   const who=()=>dog.active?dog.state:s;
   const can=()=>{const p=who();return !open && !going && !quests.cur && !quests.busy && !story2.ending && story2.mare.where!=='following' && story2.mare.where!=='barn' && !busy() && !film.active
-    && !s.flight && !s.swim && !rail?.()?.riding && !car?.()?.driving && !gus?.()?.active && Math.hypot(p.x-DOOR[0],p.z-DOOR[1]-1)<6.4 && abs(p.v)<4;};
+    && !s.flight && !s.crash && !s.swim && !rail?.()?.riding && !car?.()?.driving && !gus?.()?.active && Math.hypot(p.x-DOOR[0],p.z-DOOR[1]-1)<6.4 && abs(p.v)<4;};
   const spot=new T.Vector3();
   function button() {
     const near=can();if(act.hidden===near)act.hidden=!near;if(!near)return;
@@ -315,10 +315,10 @@ export function stable({scene,camera,canvas,renderer,film,horse,dog,quests,sun,b
   },true);
 
   // once a frame, last thing before the valley is drawn
-  function update(dt,own) {                              // own: Examine opens our own horse, so he is himself for that
+  function update(dt,own,slow=0) {                              // own: Examine opens our own horse, so he is himself for that
     button();
     if(suit && coats[mount] && suit.on===own){if(own)suit.hide();else suit.show(mount);}
-    suit?.update(dt,{camera,renderer,speed:s.v});
+    suit?.update(dt || slow,{camera,renderer,speed:s.v});
   }
   return {update,enter,leave,turn,wear,hurry,bare:v=>suit?.bare(v),get open(){return open;},get going(){return going;},get mount(){return mount;},get suit(){return suit;},get room(){return room;},get at(){return at;}};
 }

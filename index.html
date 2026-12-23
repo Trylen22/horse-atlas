@@ -170,8 +170,8 @@
   "./journal.js": "./journal.js?v=20261222e",
   "./clues.js": "./clues.js?v=20261223gfx2",
   "./barn.js": "./barn.js?v=20261221s",
-  "./stable.js": "./stable.js?v=20261223w",
-  "./guest.js": "./guest.js?v=20261223w",
+  "./stable.js": "./stable.js?v=20261223y",
+  "./guest.js": "./guest.js?v=20261223y",
   "./fireship.js": "./fireship.js?v=20261223w",
   "./fireship-body.js": "./fireship-body.js?v=20261223w",
   "./cinema.js": "./cinema.js?v=20261221s",
@@ -10871,7 +10871,7 @@ function frame(now) { const A = PLAYER.animal;
   const replayShot = wrecks?.frameReplay(rdt);
   const eyeAt = _eyeAt.copy(camera.position), eyeTurn = _eyeTurn.copy(camera.quaternion);
   if (REC.pos < 0 && !filmed) { camera.position.y -= wrecks.landingDip(rdt); wrecks.jolt(rdt, camera); }
-  stall?.update(dt, studying || !!exchange);
+  stall?.update(dt, studying || !!exchange, replayShot ? rdt * .4 : 0);
   drawView(A);
   camera.position.copy(eyeAt); camera.quaternion.copy(eyeTurn);
   if (filmed) film.release(camera);

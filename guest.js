@@ -148,8 +148,8 @@ export async function guest(a,{sun,scene,fine=true}) {
   function update(dt,{camera,renderer,speed=0}) {
     if(!on)return;
     stand.visible=a.mesh.layers.mask!==0;                // the slow X-ray of a bad fall has his body off (xray.js)
+    place();                                             // even with the clock stopped: a replay moves him without it
     if(!dt)return;
-    place();
     const far=v.setFromMatrixPosition(g.matrixWorld).distanceTo(camera.position),want=(fine?1:.5)*(far<5?1:far<12?.5:.25);
     if(want!==part)some(part=want);
     renderer.getDrawingBufferSize(size);
