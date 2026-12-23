@@ -253,6 +253,8 @@ class Cow {
       kit.hair.setDrawRange(0,stops[Math.floor((stops.length-1)*clamp(1.15-z/34,.16,1))]);
       this.u.uPixel.value=2/(f*renderer.domElement.height)*1.2;
     };
+    // Her bones are placed once a frame, by pose(); the scene's own round of updates passes her by.
+    this.settle=()=>T.Group.prototype.updateMatrixWorld.call(g,true);g.updateMatrixWorld=()=>{};
     scene.add(g);
     Object.assign(this,{t:random()*50,phase:random(),feet:null,v:0,look:0,lookUp:0,ears:[0,0],earGoal:[0,0],earIn:1,blink:3*random(),swish:0,side:1,chew:random()*9,sway:0,swayV:0,roll:0,fit:1,wander:0,long:1,lead:random()<.5?'L':'R',air:random()*6,call:-1,callFor:2.4});
   }
@@ -324,7 +326,7 @@ class Cow {
     B.body.rotation.set(this.roll,w*(1-trot)*.018*cos(ph),pitch);
     B.pelvis.rotation.set(w*(1-trot)*.045*sin(ph-.5),0,0);B.chest.rotation.set(-w*(1-trot)*.03*sin(ph-.5),0,-.02*eat);
     B.udder.rotation.set(w*.07*sin(ph-1),0,w*.05*sin(2*ph-1));
-    g.updateMatrixWorld(true);
+    B.body.updateWorldMatrix(true,false);B.pelvis.updateWorldMatrix(false,false);B.chest.updateWorldMatrix(false,false);
     LEGS.forEach((l,i)=>this.leg(l,this.feet[i],pitch+(l.hind?0:B.chest.rotation.z)));
     // neck and head: down to the grass wherever it is, or up and looking
     const dx=hx-a.x,dz=hz-a.z,d=hypot(dx,dz),to=wrap(atan2(-dz,dx)-a.yaw),sees=d<17 && abs(to)<2.3 && eat<.5;
@@ -363,7 +365,7 @@ class Cow {
     B.tail1.rotation.set(this.sway*.35,0,lift*.6-pitch-slope*.5);
     for(let i=2;i<7;i++)B['tail'+i].rotation.set(this.sway*(.42+.03*i)-late*(.10+.05*i),0,i<4?lift*.25:-lift*.12);
     this.u.uSway.value.set(0,0,0);this.u.uSway.value.z=clamp(this.swayV*.018,-.08,.08);
-    g.updateMatrixWorld(true);
+    this.settle();
   }
   dispose(){this.group.removeFromParent();this.skel.dispose();this.body.material.dispose();this.hair.material.dispose();}
 }
@@ -375,10 +377,11 @@ export function looks(i,seed=0) {
   return {dark:red?new T.Color(.150,.043,.018):new T.Color(.0135,.0112,.0105),seed:new T.Vector3(r()*40,r()*40,r()*40),cover:mix(-.045,.085,r()),blaze:i%3===2?0:mix(.25,1,r()),pink:red?.9:r()*.75};
 }
 export function cowsOf(scene,count) {
-  let kit=null,gone=false,shown=false;const herd=[];
+  let kit=null,gone=false,shown=false,turn=0;const herd=[];
   loadCow().then(k=>{if(gone)return;kit=k;for(let i=0;i<count;i++){const c=new Cow(scene,k,looks(i));c.group.visible=false;herd.push(c);}scene.userData.warm?.([herd[0].group]);}).catch(e=>console.error('The cows did not load:',e));
   return {herd,get ready(){return !!kit;},show(on){shown=on;if(!on)for(const c of herd)c.group.visible=false;},
-    draw(all,dt,x,z){if(kit)herd.forEach((c,i)=>{c.pose(all[i],dt,x,z);c.group.visible=shown;});return !!kit;},
+    // Past fifty metres each is moved every other frame.
+    draw(all,dt,x,z){turn++;if(kit)herd.forEach((c,i)=>{const a=all[i];c.owed=(c.owed??0)+dt;c.group.visible=shown;if(c.feet && turn+i&1 && hypot(a.x-x,a.z-z)>50)return;c.pose(a,min(.05,c.owed),x,z);c.owed=0;});return !!kit;},
     dispose(){gone=true;for(const c of herd)c.dispose();herd.length=0;}};
 }
 export {Cow};
