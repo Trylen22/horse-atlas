@@ -1,9 +1,9 @@
-"""Things to come across (wonders.js): python3 tests/wonders.py [port=8445] [first|second] [shots=folder]
-first: the stone, the marks and the notice. second: the crows, the balloon and the star."""
+"""Things to come across (wonders.js): python3 tests/wonders.py [port=8445] [first|second|phone] [shots=folder]
+first: the stone, the marks, the notice and the phone. second: the crows, the balloon and the star."""
 import sys
 from playwright.sync_api import sync_playwright
 opt=dict(a.split('=',1) for a in sys.argv[1:] if '=' in a);port=opt.get('port','8445');shots=opt.get('shots')
-first,second='second' not in sys.argv,'first' not in sys.argv
+first,second=not {'second','phone'}&set(sys.argv),not {'first','phone'}&set(sys.argv)
 with sync_playwright() as pw:
     b=pw.chromium.launch(channel='chrome',args=['--use-angle=gl','--enable-gpu','--mute-audio']);p=b.new_page(viewport=dict(width=1180,height=820));err=[];p.on('pageerror',lambda e:err.append(str(e)));p.set_default_timeout(40000)
     p.goto(opt.get('url',f'http://127.0.0.1:{port}/'));p.wait_for_function("window.quests&&window.fun&&Number.isFinite(window.introDone)&&dog.ready")
@@ -19,6 +19,11 @@ with sync_playwright() as pw:
         for id,where,off,yaw,n in [('stone','STONE',(5.2,3),2.6,2),('marks','MARKS',(2,5.5),1.9,2),('notice','NOTICE',(1,6),1.7,2)]:
             p.evaluate("([w,dx,dz,yaw])=>{const [x,z]=WW[w];placeHorse(x+dx,z+dz,yaw);dog.jump(x+dx+1.6,z+dz+1.2,yaw)}",[where,off[0],off[1],yaw])
             p.wait_for_function("id=>fun.seen[id]",arg=id,timeout=15000);p.wait_for_timeout(4300);shot(id);heard(id,n)
+    if first or 'phone' in sys.argv:
+        # it rings until he walks up to it, once now and once when he has been away
+        for n,lines in ((1,5),(2,2)):
+            p.evaluate("()=>{const [x,z]=WW.PHONE;placeHorse(x-3,z-22,-1.2);dog.jump(x-5,z-21,-1.2)}");p.wait_for_timeout(1500);p.evaluate("()=>{const [x,z]=WW.PHONE,m=fun.wild.booth.g.rotation.y;placeHorse(x+Math.sin(m)*3.6,z+Math.cos(m)*3.6,m+1.2);dog.jump(x+Math.sin(m)*5,z+Math.cos(m)*5,m)}")
+            p.wait_for_function("n=>fun.seen['phone'+n]",arg=n,timeout=15000);p.wait_for_timeout(3000);shot(f'phone{n}');heard('phone',lines);p.evaluate("placeHorse(300,-700,0)");p.wait_for_timeout(1500)
     if second:
         p.evaluate("()=>{const [x,z]=WW.MEETING;placeHorse(x-16,z+10,.55);dog.jump(x-19,z+11,0)}");p.wait_for_function("fun.wild.crows.length",timeout=15000);p.wait_for_function("said.some(l=>/Next item/.test(l))",timeout=25000);p.wait_for_timeout(1800);shot('crows')
         p.wait_for_function("said.some(l=>/Caw/.test(l))",timeout=25000);p.wait_for_function("fun.seen.crows",timeout=12000);p.wait_for_timeout(800);shot('crows-off');heard('crows',4)

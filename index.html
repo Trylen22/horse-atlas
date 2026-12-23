@@ -189,7 +189,7 @@
   "./sheep.js": "./sheep.js?v=20261222x",
   "./ducks.js": "./ducks.js?v=20261222v",
   "./bones.js": "./bones.js?v=20261223t",
-  "./wonders.js": "./wonders.js?v=20261223g",
+  "./wonders.js": "./wonders.js?v=20261223zd",
   "./boat.js": "./boat.js?v=20261223c",
   "./car.js": "./car.js?v=20261223d",
   "./pipe.js": "./pipe.js?v=20261223w",
@@ -236,7 +236,7 @@
   "./canine/materials.js": "./canine/materials.js?v=20261213a",
   "./canine/tissue.js": "./canine/tissue.js?v=20261213a",
   "./specimen.js": "./specimen.js?v=20261213c",
-  "./world.js": "./world.js?v=20261223gfx4",
+  "./world.js": "./world.js?v=20261223zc",
   "./xray.js": "./xray.js?v=20261214d",
   "./course.js": "./course.js?v=20261214k3",
   "./parkour.js": "./parkour.js?v=20261214k2",
@@ -9205,8 +9205,8 @@ function updateAnimal(A, dt) {
     const s=A.state, last=s.stroke;
     s.stroke += dt*(3.6+1.35*Math.abs(s.v));
     if (A===PLAYER.animal && Math.floor(last/Math.PI)!==Math.floor(s.stroke/Math.PI)) {
-      const side=Math.sin(last)>0 ? .34 : -.34;
-      activeField.splash({x:s.x+.55*Math.cos(s.yaw)+side*Math.sin(s.yaw), z:s.z-.55*Math.sin(s.yaw)+side*Math.cos(s.yaw)},s.time);
+      const side=Math.sin(last)>0 ? .5 : -.5;   // where his shoulders break the water, clear of his sides
+      activeField.splash({x:s.x+1.25*Math.cos(s.yaw)+side*Math.sin(s.yaw), z:s.z-1.25*Math.sin(s.yaw)+side*Math.cos(s.yaw)},s.time);
       if(soundOn) sounds.play('water',.18*water,.9+.15*Math.random());
     }
   }

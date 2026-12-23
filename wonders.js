@@ -1,14 +1,14 @@
 // Things to come across. Three that stay where they are and say something about the people who lived here: the stone at
-// the church, the marks on the oak, a sign at the windpump. Three that happen once: a man in a balloon, the crows'
+// the church, the marks on the oak, a sign at the windpump. A pay phone that rings. Three that happen once: a man in a balloon, the crows'
 // meeting, a star. None is a mission, and all of them wait while anything else is going on.
 import * as T from 'three';
-import {ground,places} from './valley.js';
+import {ground,places,trails} from './valley.js';
 import {story2} from './story.js';
 import {saveStory} from './world.js';
 
 const {hypot,min,max,PI,sin,cos,abs,random,round}=Math;
 const at=(name,x,z)=>[places[name][0]+x,places[name][1]+z];
-export const STONE=at('church',13.3,1),MARKS=at('camp',0,.0),NOTICE=at('pump',7.5,12.2),MEETING=[606,-333];
+export const STONE=at('church',13.3,1),MARKS=at('camp',0,.0),NOTICE=at('pump',7.5,12.2),MEETING=[606,-333],PHONE=[632,-993];
 
 // Words on something: painted or cut, on a plane of w by h metres.
 function lettering(w,h,draw,back) {
@@ -70,6 +70,44 @@ export function wonders({scene,dog,horse,daylight,sound,say,aside,once,busy,talk
     },'#f3eddc');words.position.set(0,1.2,.03);g.add(words);
   },o=>solid(o,0,0,1.9,.3,1.7));
   fixed.push({at:NOTICE,p:notice,id:'notice',near:8,slow:4.5,go(){look(...NOTICE,0,4.4,1.4,1.05,8,40,.3);say('A cow','We’ve been waiting to see Walt.',over(NOTICE[0]-15,NOTICE[1]-6,.6),2);say('Another cow','Nobody’s told us anything.',over(NOTICE[0]+13,NOTICE[1]-8,.6),.5);}});
+
+  // ── the pay phone on the creek road, a long way from anything ──
+  let road=[1e9,0,0];for(const t of trails)for(let i=1;i<t.length;i++){const [a,b]=t[i-1],u=t[i][0]-a,w=t[i][1]-b,k=max(0,min(1,((PHONE[0]-a)*u+(PHONE[1]-b)*w)/(u*u+w*w))),d=hypot(a+u*k-PHONE[0],b+w*k-PHONE[1]);if(d<road[0])road=[d,a+u*k,b+w*k];}
+  const front=Math.atan2(road[1]-PHONE[0],road[2]-PHONE[1]),hand=new T.Group(),cord=new T.Mesh(new T.CylinderGeometry(.007,.007,1,6),new T.MeshLambertMaterial({color:0x8d9396}));
+  const booth=prop(PHONE,(b,g)=>{
+    g.rotation.y=front;
+    b.box(0,.04,0,.7,.1,.6,0x9a978c);b.box(0,.62,-.06,.13,1.2,.13,0x8d9396);
+    b.box(0,1.5,-.14,.74,.98,.05,0x58a6e0);for(const q of [-1,1])b.box(q*.36,1.52,.04,.04,.94,.38,0x58a6e0);
+    b.box(0,2.03,.02,.8,.09,.46,0x3f86bd);
+    b.box(0,1.48,-.03,.36,.6,.18,0x24272a);b.box(.06,1.62,.065,.17,.07,.01,0xd9dcd2);b.box(-.03,1.23,.065,.14,.09,.01,0x565c60);
+    for(let i=0;i<12;i++)b.box(.02+(i%3)*.045,1.535-(i/3|0)*.048,.068,.032,.034,.016,0xc9cdc6);
+    const sign=lettering(.74,.2,(c,w,h)=>{c.fillStyle='#f6f1e2';c.font='bold 104px Arial,sans-serif';c.fillText('PHONE',w/2,h*.54);},'#2f6f9f');sign.position.set(0,2.18,.12);g.add(sign);b.box(0,2.18,.09,.78,.24,.05,0x3f86bd);
+    const black=new T.MeshStandardMaterial({color:0x15171a,roughness:.45}),bit=(y,r,h)=>{const o=new T.Mesh(new T.CylinderGeometry(r,r,h,12),black);o.position.set(0,y,.02);o.rotation.x=PI/2;hand.add(o);};
+    const grip=new T.Mesh(new T.BoxGeometry(.04,.2,.04),black);hand.add(grip);bit(.1,.034,.07);bit(-.1,.034,.07);g.add(hand,cord);
+  },o=>solid(o,0,0,.8,.7,2.2));
+  let ring=0,up=0,off=false,away=true;
+  function lift(dt) {
+    up=max(0,min(1,up+(off?dt*3:-dt*2.5)));const swing=off?sin(performance.now()*.003)*.14*up:0;
+    hand.position.set(-.12-.1*up+swing*.5,1.55-.72*up,.15);hand.rotation.set(0,0,swing+.1*up);
+    const y0=1.24,y1=hand.position.y-.1+.2*up,l=max(.05,hypot(hand.position.x+.12,y0-y1));cord.position.set((hand.position.x-.12)/2,(y0+y1)/2,.15);cord.scale.y=l;cord.rotation.z=Math.atan2(hand.position.x+.12,y0-y1)*(y0>y1?1:-1);cord.visible=booth.g.visible;
+  }
+  function phone(dt,free) {
+    const d=far(...PHONE),n=seen.phone1?2:1;booth.g.visible=d<260;if(d>150)away=true;
+    if(!booth.g.visible)return;
+    if(off && !talking())off=false;
+    lift(dt);
+    if(seen.phone2 || !away || !free || d>75 || hypot(D.x-s.x,D.z-s.z)>16)return;
+    if((ring-=dt)<0){ring=3.7;sound('phone',.34*(1-d/85));}
+    if(d>5.6 || abs(s.v)>2.4)return;
+    once('phone'+n);off=true;away=false;ring=0;sound('phone_up',.5);
+    const him=over(...PHONE,2.62),man=(t,w)=>say('A man on the phone',t,him,w),pup=(t,w)=>say('The dog',t,null,w);
+    look(...PHONE,front,6,1.5,1.45,n===1?15:7,40,.5);send(PHONE[0]+sin(front)*1.5+cos(front)*1.1,PHONE[1]+cos(front)*1.5-sin(front)*1.1,n===1?16:8);
+    if(n===1) {
+      man('Walt Pruitt! We’ve been trying to reach you about your car’s warranty.',.9);
+      pup(seen.carSaw?'Walt’s dead. The horse drives it now.':'Walt’s dead. His car’s under a sheet, near the sheep.',.5);
+      man('So that’s a yes?',.6);pup('I’m a dog.',.4);man('Wonderful. Could you spell that for me?',.6);
+    } else {man('This is your final notice, Mr. Dog.',.9);pup('I’m going to bite it.',.6);}
+  }
 
   // ── the crows' meeting ──
   const black=new T.MeshStandardMaterial({color:0x15171c,roughness:.5}),horn=new T.MeshStandardMaterial({color:0x3b3f46,roughness:.4}),ball=new T.SphereGeometry(1,10,8),cone=new T.ConeGeometry(1,1,6);
@@ -196,7 +234,7 @@ export function wonders({scene,dog,horse,daylight,sound,say,aside,once,busy,talk
       const d=far(...f.at);f.p.g.visible=d<220;
       if(kept.calm>2.5 && d<f.near && abs(s.v)<f.slow && !seen[f.id] && hypot(D.x-s.x,D.z-s.z)<16){once(f.id);f.go();return;}
     }
-    council(dt,free);sail(dt,free);shooting(dt,free);
+    phone(dt,free);council(dt,free);sail(dt,free);shooting(dt,free);
   }
-  return {update,get ship(){return ship;},get crows(){return crows;},get star(){return star;},hurry(){kept.road=60;kept.night=60;}};
+  return {update,booth,get ship(){return ship;},get crows(){return crows;},get star(){return star;},hurry(){kept.road=60;kept.night=60;}};
 }

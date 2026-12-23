@@ -440,7 +440,7 @@ export function buildField(scene, random, sunDir) {
   scene.add(light);
   // Reuse eight short-lived bursts. Hoof landings also trigger the sound,
   // but muted players still see the splash.
-  const drops=Array.from({length:34},()=>[0,0,0,.012+r()*.024,.023+r()*.035,r()*31]);
+  const drops=Array.from({length:64},()=>[0,0,0,.006+r()*.014,.01+r()*.022,r()*31]);
   const bursts=Array.from({length:8},()=>{
     const g=new T.Group();scene.add(g);g.visible=false;
     const draw=motes(g,drops,`
