@@ -152,7 +152,7 @@
   #loader > div { width: 73.2%; white-space: nowrap; letter-spacing: .08em; line-height: 1.2; overflow-wrap: break-word; }
   #loader small { display: block; white-space: normal; font-size: .8em; opacity: .6; margin-top: .5em; letter-spacing: .02em; }
 </style>
-<link rel="stylesheet" href="play.css?v=20261223zu">
+<link rel="stylesheet" href="play.css?v=20261223zv">
 <link rel="stylesheet" href="minimap.css?v=20261221c1">
 <style>
 .playing-gus :is(#examine,#jumpMove,#rear,#tK,#rideHint) { display:none !important }
@@ -163,12 +163,12 @@
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-  "./story.js": "./story.js?v=20261222q",
+  "./story.js": "./story.js?v=20261223zv",
   "./steady.js": "./steady.js?v=20261223zh",
   "./herd.js": "./herd.js?v=20261221s",
   "./gus.js": "./gus.js?v=20261223zh",
   "./pip.js": "./pip.js?v=20261213v",
-  "./journal.js": "./journal.js?v=20261222e",
+  "./journal.js": "./journal.js?v=20261223zv",
   "./clues.js": "./clues.js?v=20261223gfx24",
   "./barn.js": "./barn.js?v=20261221s",
   "./stable.js": "./stable.js?v=20261223zn",
@@ -201,7 +201,8 @@
   "./gnome.js": "./gnome.js?v=20261223zm",
   "./vista.js": "./vista.js?v=20261223zq",
   "./forage.js": "./forage.js?v=20261223zs",
-  "./sleep.js": "./sleep.js?v=20261223zu",
+  "./sleep.js": "./sleep.js?v=20261223zv",
+  "./album.js": "./album.js?v=20261223zv",
   "./goat.js": "./goat.js?v=20261223zp",
   "./wonders.js": "./wonders.js?v=20261223wx1",
   "./boat.js": "./boat.js?v=20261223c",
@@ -752,6 +753,7 @@ import { missions } from "./missions.js";
 import { moments } from "./moments.js";
 import { forage } from "./forage.js";
 import { sleeping } from "./sleep.js";
+import { album } from "./album.js";
 import { railway } from "./train.js";
 import { motorcar } from './car.js';
 import { stable } from './stable.js';
@@ -10773,6 +10775,9 @@ window.car = car;
 const stall = region ? stable({ scene, camera, canvas, renderer, film, horse: ANIMALS[0], dog, quests, sun: sunDir, busy: () => !!exchange || studying || !!show?.busy || !!fun?.line, place: placeHorse, gait: sceneGait,
   copy: (...args) => makeAnimal(ANIMALS[0], ...args, true), pose: poseHerd, sound: playEffect, rail: () => rail, car: () => car, gus: () => gusPlayer }) : null;
 window.stall = stall;
+// The album (album.js): a picture of each odd thing the first time it happens, for the journal's third page.
+const snaps = window.album = region ? album({ canvas, camera, daylight, sound: playEffect, game: { s: ANIMALS[0].state, rail, car, bed, fun, sites: activeField.posts.sites }, woods: activeField.woods, draw: () => drawView(PLAYER.animal), talking: () => !!fun.line, filming: () => film.active, open: id => book.photo(id),
+  quiet: () => film.scene || film.black || show?.busy || quests.busy || quests.ending || stall?.open || stall?.going || studying || !!exchange || !document.getElementById('journal').hidden || !menu.hidden || !!document.getElementById('begin') }) : null;
 // A shower now and then, and a rainbow after it (weather.js). It is called off for a mission and waits while a scene has the screen.
 // A shot over his shoulder while he rides on (film.active alone) is not a scene: rain that stopped for it would look odd.
 const rain = window.weather = region ? weather({ scene, camera, renderer, sun, hemi, sunDir, sky: updateLandscape.sky, daylight, region, grid: shade.grid, sounds, heard: () => soundOn,
@@ -10984,7 +10989,7 @@ function frame(now) { const A = PLAYER.animal;
   const eyeAt = _eyeAt.copy(camera.position), eyeTurn = _eyeTurn.copy(camera.quaternion);
   if (REC.pos < 0 && !filmed) { camera.position.y -= wrecks.landingDip(rdt); wrecks.jolt(rdt, camera); }
   stall?.update(dt, studying || !!exchange, replayShot ? rdt * .4 : 0);
-  drawView(A);
+  drawView(A); if (dt > 0 && REC.pos < 0 && !BENCH.on && !studying && !exchange) snaps?.frame(rdt);
   camera.position.copy(eyeAt); camera.quaternion.copy(eyeTurn);
   if (filmed) film.release(camera);
   else if (!replayShot) activeField.restore?.(camera,controls.target);

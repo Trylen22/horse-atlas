@@ -5,6 +5,7 @@ import {story2} from './story.js';
 import {saveStory,resetStory} from './world.js';
 import {closeUp} from './cinema.js';
 import {card,roster,meetPeople,news} from './cards.js';
+import {pages,page as print,fresh} from './album.js';
 
 const $=id=>document.getElementById(id);
 const byId=new Map(papers.map(p=>[p.id,p]));
@@ -22,7 +23,7 @@ export function journal(field,camera,canvas,closeMenu,examine,sound,film) {
   }
   function open(title,index=false) {
     closeMenu();
-    back.hidden=index;
+    back.hidden=index;back.textContent='‹ '+(title==='People' || title==='Album'?title:'Papers');
     heading.textContent=title;
     body.className='';
     body.replaceChildren();
@@ -49,6 +50,13 @@ export function journal(field,camera,canvas,closeMenu,examine,sound,film) {
     body.append(card(id));
     saveStory();
     back.onclick=()=>index('people');
+  }
+  function photo(id) {
+    const {title,node}=print(id);
+    open('Album');
+    body.className='photo';body.setAttribute('aria-label',title);
+    body.append(node);
+    back.onclick=()=>index('album');
   }
   function read(page,first=false) {
     open(page.title);
@@ -91,16 +99,17 @@ export function journal(field,camera,canvas,closeMenu,examine,sound,film) {
     if(met)saveStory();
   }
   function index(tab='papers') {
-    open(tab==='people'?'People':'Papers',true);
-    body.className=tab==='people'?'people':'';
+    open({people:'People',album:'Album'}[tab]??'Papers',true);
+    body.className=tab==='papers'?'':tab;
     meetPeople();
     const tabs=document.createElement('nav');
-    for(const [id,word] of [['papers','Papers'],['people','People']]) {
+    for(const [id,word] of [['papers','Papers'],['people','People'],['album','Album']]) {
       const b=document.createElement('button');b.textContent=word;b.dataset.tab=id;b.setAttribute('aria-pressed',id===tab);
-      if(id==='people' && news())b.append(document.createElement('i'));
+      if(id==='people' && news() || id==='album' && tab!=='album' && fresh())b.append(document.createElement('i'));
       b.onclick=()=>index(id);tabs.append(b);
     }
     body.append(tabs);
+    if(tab==='album'){body.append(...pages(id=>{photo(id);back.focus();}));$('paperClose').focus();return;}
     if(tab==='people') {
       const row=document.createElement('div');row.className='roster';
       row.append(...roster(person));body.append(row);
@@ -260,5 +269,5 @@ export function journal(field,camera,canvas,closeMenu,examine,sound,film) {
     }
     if(Math.abs(Math.hypot(s.x+870,s.z+1240)-8)<4)find('meadow');
   }
-  return {update,close,receive,find};
+  return {update,close,receive,find,photo,index};
 }

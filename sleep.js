@@ -60,7 +60,7 @@ export function sleeping({camera,canvas,film,horse,dog,daylight,quests,fun,woods
     if(i>=0){told.push(i);return DREAMS[i][1];}
     const n=seen.slept??0;return ALWAYS[n%ALWAYS.length];
   }
-  let hold=0;                                                     // seconds more the dog keeps his place, once the scene is over
+  let asleep=false,hold=0;                                                     // seconds more the dog keeps his place, once the scene is over
   async function scene(play) {
     if(busy)return;busy=true;skip=false;release=[];ask.hidden=true;gait(0);
     const running=daylight.playing;daylight.playing=false;
@@ -80,8 +80,8 @@ export function sleeping({camera,canvas,film,horse,dog,daylight,quests,fun,woods
         return {pos:at.set(s.x-v.u*b,max(y,ground(s.x-v.u*b,s.z-v.w*b))+1.15,s.z-v.w*b).clone(),look:new T.Vector3(s.x+v.u*3,y+up,s.z+v.w*3),fov:44};};
       film.play({from:pose,to:pose,secs:60}).catch(()=>{});
       lie();film.fade(0,.9);sound('breath',.3,.7);await beat(4.6);
-      beat(1.6).then(()=>{if(!skip)tell(dream(),5);});
-      await run(WAKE,8.6);
+      beat(1.6).then(()=>{if(!skip){tell(dream(),5);asleep=true;}});
+      await run(WAKE,8.6);asleep=false;
       if(skip){await film.fade(1,.25);daylight.set(WAKE);}
       hush(false);seen.slept=(seen.slept??0)+1;
       I.out=true;sound('snort',.35,.9);run(WAKE+.006,5);film.fade(0,.8);
@@ -118,5 +118,5 @@ export function sleeping({camera,canvas,film,horse,dog,daylight,quests,fun,woods
   }
   ask.onclick=e=>{e.stopPropagation();const o=offer;if(o && !busy)o.go();};
   addEventListener('keydown',e=>{if(e.key==='Enter' && !e.repeat && !ask.hidden && !busy && !e.target.closest?.('button,input,[contenteditable]')){e.preventDefault();e.stopImmediatePropagation();ask.click();}},true);
-  return {update,bed,platform,get busy(){return busy;},get holding(){return busy || hold>0;},get offer(){return offer?.text??null;},room};
+  return {update,bed,platform,get busy(){return busy;},get asleep(){return asleep;},get holding(){return busy || hold>0;},get offer(){return offer?.text??null;},room};
 }

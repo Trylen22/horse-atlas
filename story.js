@@ -25,7 +25,9 @@ export const FLAGS={
 export const knows=flag=>FLAGS[flag].filter(id=>story2.evidence.has(id)).length>=2;
 export const seen=()=>['hollow','lookout-view','lily-lookout','letter-cleft'].some(id=>story2.evidence.has(id));
 
+export const ALBUM='horseAtlasAlbum1';                         // the pictures (album.js), too big to go in with the rest
 export function resetStory2() {
+  try {localStorage.removeItem(ALBUM);} catch {}
   story2.papers.clear();story2.evidence.clear();story2.cards={};story2.mission=null;story2.opened=false;
   story2.mare=freshMare();for(const k in story2.moments)delete story2.moments[k];story2.ending=null;story2.day=0;
 }
