@@ -7,6 +7,7 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {builder,rockContact} from './scenery.js';
 import {crabapple,tallGrass} from './blossom.js';
+import {bank as bankPlants,willows} from './waterside.js';
 import {solid,release,ground,bank,ramp,places,trailDistance,wear} from './valley.js';
 
 const {sin,cos,PI}=Math;
@@ -222,17 +223,14 @@ function mill(site,r) {
   // A low landing at the door and timber sills for the wheel bearings.
   for(let i=0;i<11;i++)box(-10,-.44,-7+i*.26,3.5,.15,.25,i%2?oak:honey);
   for(const x of [-18.9,-11.1])box(x,.64,-5.8,.25,.28,4.3,chestnut);
-  // Bank stones, cattails, reed rafts and five mallards.
+  // Bank stones, cattails and five mallards.
+  const shore=bankPlants(site);
   for(let i=0;i<740;i++) {
     const x=r()*114-42,z=r()*74-45,d=bank(x,z-560);
     if(Math.abs(x)<4 || Math.abs(d)>2.6)continue;
     const y=ground(x,z-560),a=r()*.5+.14;
     part(a>.42?'boulder':'cobble',x,y,z,a*1.4,a*.73,a,stone(),r(),r()*5);
-    if(d>0 && i%3)for(let j=0;j<10;j++) {
-      const u=x+r()-.5,v=z+r()-.5,h=.6+r();
-      part('pole',u,y+h/2,v,.034,h,.041,0x7c8530,r()*.34-.17);
-      if(j%4===1)part('pole',u,y+h,v,.071,.32,.069,0x6d361b);
-    }
+    if(d>0 && i%3){for(let j=0;j<40;j++)r();const h=1+a*1.6;shore.plant('cattail',x,y-.05,z,h*1.1,h,[0xffffff,0xe6f0c8,0xf4e2b4][i%3]);}
   }
   const ducks=new T.Group();site.add(ducks);
   const birds=builder(ducks);
@@ -243,7 +241,7 @@ function mill(site,r) {
     birds.box(x-.47,-.724,z,.19,.043,.125,0xf6ac2c);
     for(const s of [-1,1])birds.part('sphere',x-.343,-.667,z+s*.126,.021,.021,.021,iron);
   }
-  birds.finish();finish(true);lit.finish();
+  birds.finish();finish(true);lit.finish();shore.finish();
   const splash=builder(site);
   for(let i=0;i<130;i++)splash.part('sphere',-15.85+r()*3,-.98+r()*.093,-6.15+2.3*r(),.11,.055,.066,0xcee4d7);
   splash.finish();
@@ -540,22 +538,13 @@ function lookout(site,r) {
   finish(true);
 }
 // Sedge fans grow both below the waterline and on the mud above it.
-function rush(b,r,x,y,z,h) {
-  for(let i=0;i<10;i++) {
-    const a=i*2.4,l=h*(.35+r()*.54),w=.12+r()*.35;
-    b.part('pole',x+w*cos(a),y+l*.36,z-w*sin(a),.048,l,.024,
-      [0x89933b,0x525f28,0xc0af4f,0x708738][i%4],-.15-r()*.46,a);
-  }
-  for(let i=0;i<3;i++) {
-    const u=x+r()*.44-.22,v=z+r()*.44-.22,l=h*(.79+r()*.3);
-    b.part('pole',u,y+l*.46,v,.018,l*1.22,.018,0x808338);
-    b.part('pole',u,y+l*.93,v,.052,.284,.052,0x652e18);
-    b.part('pole',u,y+l*1.07+.06,v,.013,.15,.013,0xdfbe75);
-  }
+function rush(shore,r,x,y,z,h) {
+  const k=r(),q=r();for(let i=0;i<37;i++)r();             // as many draws as the old rushes took, so nothing after them moves
+  shore.plant('cattail',x,y-.05,z,h*(.95+.3*k),h,[0xffffff,0xe2eec4,0xf2deb0,0xd2e6b8][Math.floor(q*4)]);
 }
 
 function lake(site,r) {
-  const b=builder(site),{box,part}=b;
+  const b=builder(site),{box,part}=b,shore=bankPlants(site);
   const plank=()=>[0xab764f,0x926244,0x997553,0x865736][Math.floor(4*r())];
   for(let k=0;k<72;k++) {
     const z=188+k*.4;
@@ -598,7 +587,7 @@ function lake(site,r) {
     const a=r()*PI*2,d=.86+r()*.26;
     const x=302*d*cos(a),z=232*d*sin(a),u=x-96,v=z-1240;
     if(wear(u,v)<2 || Math.abs(bank(u,v))>2.6 || Math.abs(x)<3)continue;
-    rush(b,r,x,ground(u,v),z,1.25+r()*1.3);
+    rush(shore,r,x,ground(u,v),z,1.25+r()*1.3);
   }
   // Follow the actual undulating edge at the landing, with a channel left
   // open around the posts. Lily pads, iris flowers and rounded gravel.
@@ -609,10 +598,9 @@ function lake(site,r) {
     if(d>-2.2) {
       const k=.08+r()*.37;
       part('cobble',x,y,z,k,k*.55,k*.91,i%2?0x82776a:0x605f52,r()*.42,r()*6);
-      if(i%3===0)rush(b,r,x,y,z,1.1+r()*1.35);
+      if(i%3===0)rush(shore,r,x,y,z,1.1+r()*1.35);
     } else if(d>-8 && i%3 && Math.sin(x*1.1+z*.54)>.15) {
-      part('disc',x,-.98,z,.19,.024,.16,0x496930);
-      if(i%7===1)for(let j=0;j<8;j++)part('sphere',x+.065*cos(j*2.4),-.929,z+.065*sin(j*2.4),.041,.056,.084,0xffeada,.3,j*2.4);
+      const k=.9+.5*Math.sin(i*1.7)**2;shore.plant(i%7===1 || i%7===4?'lotus':'lily',x,-.985,z,k,k,[0xffffff,0xf2ffe0,0xfff0dc][i%3]);
     }
   }
   const fish=herons(site);
@@ -626,7 +614,7 @@ function lake(site,r) {
     ducks.box(x-.45,-.659,z,.18,.048,.131,0xffb43c);
     for(const s of [-1,1])ducks.part('sphere',x-.31,-.602,z+s*.134,.027,.027,.027,iron);
   }
-  ducks.finish();b.finish(true);
+  ducks.finish();b.finish(true);shore.finish();
   const seeds=[];
   for(let i=0;i<430;i++) {
     const a=i*2.4,d=.66+r()*.28;
@@ -642,7 +630,7 @@ function lake(site,r) {
 }
 
 function creek(site,r) {
-  const b=builder(site),{part}=b;
+  const b=builder(site),{part}=b,shore=bankPlants(site),spots=[];
   const cross=site.position.x!==920 && site.position.z>-710;
   for(const side of [-1,1])for(let i=0;i<320;i++) {
     const a=r()*29-14.5,d=side*(3.9+r()**1.6*16);
@@ -651,25 +639,17 @@ function creek(site,r) {
     if(y<-1.49 || bank(u,v)>3)continue;
     const rock=part(k>.36?'boulder':'cobble',x,y,z,k*1.27,k*.61,k,[0x63594b,0x8a806d,0x948c7d][i%3],r()*.42,r()*6);
     if(k>.5)rockContact(site,rock);
-    if(y>-.99 && i%5===1)rush(b,r,x,y,z,1+r()*.81);
+    if(y>-.99 && i%5===1)rush(shore,r,x,y,z,1+r()*.81);
     if(y<-1 && k>.4)for(let j=0;j<8;j++)
       part('rock',x+k*sin(j),-.98,z+.71*k*cos(j),.12,.038,.057,0xdbf3eb,0,j);
   }
   for(const s of [-1,1]) {
     const x=s*13,z=s*10,y=ground(site.position.x+x,site.position.z+z);
     solid(site,x,z,1,1);
-    part('pole',x,y+2.3,z,.65,4.8,.61,0x604331);
-    for(let k=0;k<11;k++) {
-      const a=k*2.4;
-      part('pole',x+1.4*cos(a),y+4,z-1.4*sin(a),.24,3.9,.24,0x5a4836,-.88,a);
-      for(let j=0;j<10;j++){
-        const u=x+3*cos(a)+r()*2-1,v=z-3*sin(a)+r()*2-1,h=2+r()*3;
-        part('rock',u,y+5.25,v,1,.85,1,j%2?0x80993a:0x69793b,0,j);
-        for(let l=0;l<4;l++)part('pole',u+r()*.82,y+5.28-h*.5,v+r()*.63,.079,h,.047,l%2?0x819635:0x628335,.12*sin(j));
-      }
-    }
+    spots.push([x,y,z,s*1.3+site.position.x,s>0?1:1.12]);
   }
-  b.finish(true);
+  b.finish(true);shore.finish();
+  return willows(site,spots);
 }
 function hidden(site,r) {
   const {part,finish}=builder(site);

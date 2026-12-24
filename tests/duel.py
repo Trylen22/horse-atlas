@@ -1,7 +1,7 @@
 """duel.py spot,spot t name=port ... : every build open in one browser, taking turns; ms of card time per drawn view, flat out."""
 import sys,statistics as st
 from playwright.sync_api import sync_playwright
-SP=dict(wood=(-866,-1840,1.2),forest=(-700,-1700,1.8),wood2=(-640,-1740,.4),meadow=(-840,-1200,1),crab=(474,-2323,1.57),farm=(3,-60,1.57),lake=(-60,-960,1.9))
+SP=dict(willow=(936,-1200,2.4),pier=(-96,-1024,1.57),bankl=(-88,-1012,1.2),wood=(-866,-1840,1.2),forest=(-700,-1700,1.8),wood2=(-640,-1740,.4),meadow=(-840,-1200,1),crab=(474,-2323,1.57),farm=(3,-60,1.57),creek=(905,-1205,.4),look=(-1040,-2370,1.2),hollow=(480,-2290,1.57),mill=(8,-600,-1.57),lake=(-60,-960,1.9))
 spots=sys.argv[1].split(',');t=float(sys.argv[2]);builds=[a.split('=') for a in sys.argv[3:]]
 RUN="""async()=>{const r=horse.renderer,gl=r.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');r.setPixelRatio(1.5);horse.look.render(horse.scene,horse.camera);
  await new Promise(requestAnimationFrame);r.setPixelRatio(1.5);const Q=[];for(let i=0;i<30;i++){const q=gl.createQuery();gl.beginQuery(ext.TIME_ELAPSED_EXT,q);horse.look.render(horse.scene,horse.camera);gl.endQuery(ext.TIME_ELAPSED_EXT);Q.push(q)}

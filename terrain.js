@@ -346,7 +346,31 @@ export function water(scene,grid) {
   function mirror(renderer,camera,x,z) {
     const d=bank(x,z);
     strength.value=ramp(59,22,d);
-    if(!strength.value || camera.position.y<=-1){strength.value=0;return 0;}
+    if(camera.position.y<=-1){strength.value=0;return 0;}
+    if(!strength.value){if(d<190)rehearse(renderer,camera);return 0;}
+    return draw(renderer,camera);
+  }
+  // The card gets each material ready for the mirror the first time it is drawn there. All of them at once held up a frame
+  // as he came near any water, so on the way there they are drawn one a frame, unseen.
+  const ready=new WeakSet(),compiled=new WeakSet();let rest=0,busy=false;
+  function rehearse(renderer,camera) {
+    if(busy || rest-->0)return;
+    const all=[];let next;
+    scene.traverseVisible(o=>{if(o.isMesh && o.layers.mask&2){all.push(o);if(!next && !ready.has(o.material) && !Array.isArray(o.material))next=o;}});
+    if(!next){rest=40;return;}
+    if(!compiled.has(next.material)) {                     // its program first, in the background
+      const old=renderer.getRenderTarget(),m=next.material,done=()=>{busy=false;};
+      compiled.add(m);busy=true;reflected.layers.set(1);renderer.setRenderTarget(reflection);
+      try{renderer.compileAsync(next,reflected,scene).then(done,done);}catch(e){done();}
+      renderer.setRenderTarget(old);return;
+    }
+    ready.add(next.material);
+    for(const o of all)if(o!==next)o.layers.disable(1);
+    const culled=next.frustumCulled;next.frustumCulled=false;
+    draw(renderer,camera);
+    next.frustumCulled=culled;for(const o of all)o.layers.enable(1);
+  }
+  function draw(renderer,camera) {
     reflected.copy(camera,false); reflected.layers.set(1);
     reflected.far=110;
     reflected.updateProjectionMatrix();
