@@ -42,13 +42,23 @@ function tuft(r) {         // short leafy twigs lying every way, none from the m
     }
   });
 }
-function bough(r) {        // the stem runs along the bottom edge from left (trunk) to right (tip)
-  return sheet(256,128,g=>{
-    for(let i=0;i<330;i++) {
-      const k=i/330,u=r(),x=6+236*u,reach=(112*(1-u)**.62+10)*(.55+.45*r())*(1-.45*k),lean=.55+.5*u;
-      g.strokeStyle=grey(92+118*k+34*r()); g.lineWidth=5.5-2*k;
-      g.beginPath(); g.moveTo(x,126); g.quadraticCurveTo(x+reach*lean*.25,126-reach*.6,x+reach*lean*.75,126-reach); g.stroke();
+function bough(r) {        // a spruce spray: the stem runs along the bottom edge from left (trunk) to right (tip), twigs sweep forward off it
+  return sheet(512,256,g=>{
+    const twig=(x,y,a,len,v,fat)=>{
+      const c=cos(a),s=sin(a),X=t=>x+c*len*t,Y=t=>y-s*len*t+len*.10*t*t;      // each sags a little toward its end
+      // A dark blade under the needles, so the spray stays whole when it is small on screen.
+      g.fillStyle=grey(v*.70);g.beginPath();g.moveTo(X(0),Y(0));
+      g.quadraticCurveTo(X(.45)-s*fat,Y(.45)-c*fat,X(1),Y(1));g.quadraticCurveTo(X(.45)+s*fat,Y(.45)+c*fat,X(0),Y(0));g.fill();
+      for(let t=.04;t<1;t+=3.1/len)for(const q of [-1,1]) {
+        const n=(fat*1.15+3)*(1.05-.62*t)*(.8+.4*r()),e=a+q*(.62+.25*r()),w=v*(.80+.34*t+.22*r());
+        g.strokeStyle=grey(w);g.lineWidth=2.1;g.beginPath();g.moveTo(X(t),Y(t));g.lineTo(X(t)+cos(e)*n,Y(t)-sin(e)*n);g.stroke();
+      }
+    };
+    for(let layer=0;layer<3;layer++)for(let i=0;i<17;i++) {
+      const u=(i+.8*r())/17,x=4+476*u,reach=(206*(1-u)**.70+34)*(.78+.24*r())*(1-.16*layer);
+      twig(x,254,1.12-.42*u+.22*(r()-.5)-.06*layer,reach,104+30*layer+34*u,11-1.5*layer);
     }
+    twig(330,252,.05,176,170,9);
   });
 }
 
@@ -99,12 +109,16 @@ function conifer(r,{skirt,full,rows,droop,ragged}) {
       const a=turn+TAU*(j+.35*(r()-.5))/n,len=R*(1+ragged*(r()-.62)),drop=len*(droop*(1-t*.75)+.16*(r()-.5));
       if(ragged>.6 && r()<.12)continue;
       const o=[cos(a),0,-sin(a)],w=[sin(a),0,cos(a)],h=y+(r()-.5)*.018,from=[0,h+len*.1,0],tip=[o[0]*len,h-drop,o[2]*len];
-      const wide=len*(.5+.1*r()),lip=wide*.62;           // each bough is a small roof: two cards from one ridge
+      const wide=len*(.5+.1*r()),lip=wide*.56,s=.62+.38*t;
+      // Each bough is a small roof, two cards from one ridge. It leaves the trunk level, sags, and lifts again at the tip.
+      const mid=[o[0]*len*.55,h+len*.1-(drop+len*.1)*.72,o[2]*len*.55],lift=len*.05*(1-t);tip[1]+=lift;
       for(const q of [-1,1]) {
-        const lo=add(from,w,q*wide),hi=add(tip,w,q*wide); lo[1]-=lip; hi[1]-=lip;
+        const edge=(p,k,d)=>{const e=add(p,w,q*wide*k);e[1]-=lip*d;return e;};
+        // The spray narrows toward its tip; the card is cut to it (v: how much of the picture's height is kept), so no empty corners are drawn.
+        const v0=.88,v1=.72,v2=.36,a0=edge(from,.92*v0,.86*v0),a1=edge(mid,v1,v1),a2=edge(tip,.86*v2,.72*v2);
         const up=unit(o[0]*.75+w[0]*q*.4,.75,o[2]*.75+w[2]*q*.4),dn=unit(o[0]+w[0]*q*.6,.1,o[2]+w[2]*q*.6);
-        const s=.62+.38*t;
-        leaf.quad(from,tip,hi,lo,[up,up,dn,dn],[.42*s,1.12*s,.86*s,.34*s]);
+        leaf.quad(from,mid,a1,a0,[up,up,dn,dn],[.36*s,.84*s,.70*s,.31*s],[0,0,.55,0,.55,v1,0,v0]);
+        leaf.quad(mid,tip,a2,a1,[up,up,dn,dn],[.84*s,1.24*s,1.16*s,.70*s],[.55,0,1,0,1,v2,.55,v1]);
       }
     }
   }
