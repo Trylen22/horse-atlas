@@ -4,14 +4,14 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {places,ground} from './valley.js';
 import {lump,skin} from './stock.js';
+import {shapes,duckling,plumage,nape} from './waterfowl.js';
 
 const {hypot,atan2,min,max,cos,sin,abs,random,floor,round,exp,PI}=Math;
 const [BX,BZ]=places.boathouse,WATER=-1,START=[BX-4,BZ-16],NEST=[BX+20,BZ-23],COUNT=5,LIMIT=420;
 const wrap=a=>atan2(sin(a),cos(a));
-const chick=(tint,face)=>mergeGeometries([lump('ball',0,.07,0,.17,.1,.115,tint),lump('ball',-.15,.12,0,.06,.045,.05,tint,-.5),lump('ball',.11,.2,0,.088,.088,.082,face),lump('ball',.2,.185,0,.045,.018,.034,0xe08a24),
-  lump('ball',.15,.225,.062,.015,.017,.012,0x14110f),lump('ball',.15,.225,-.062,.015,.017,.012,0x14110f),lump('ball',-.02,.1,.1,.09,.05,.026,face),lump('ball',-.02,.1,-.1,.09,.05,.026,face)]);
-const hen=()=>mergeGeometries([lump('ball',0,.12,0,.34,.17,.2,0x9a7650),lump('ball',-.3,.2,0,.12,.06,.09,0x7b5b3c,-.5),lump('ball',.2,.26,0,.1,.16,.09,0xa9845c),lump('ball',.25,.42,0,.115,.1,.095,0x8a6846),lump('ball',.37,.4,0,.08,.024,.05,0xd98f2f),
-  lump('ball',.29,.45,.077,.017,.02,.013,0x14110f),lump('ball',.29,.45,-.077,.017,.02,.013,0x14110f),lump('ball',-.05,.17,.17,.22,.1,.05,0x80603f),lump('ball',-.05,.17,-.17,.22,.1,.05,0x80603f),lump('box',-.12,.17,.215,.12,.05,.02,0x3f6fb0),lump('box',-.12,.17,-.215,.12,.05,.02,0x3f6fb0)]);
+// Head and body in one piece, a little over life size so he can find them on the lake.
+const whole=(g,[x,y],k)=>{const h=g.head.clone().translate(x,y,0),m=mergeGeometries([g.body,h]).scale(k,k,k);h.dispose();return m;};
+const chick=(tint,face)=>whole(duckling(face,tint),nape.chick,1.45),hen=()=>whole(shapes().hen,nape.hen,1.15);
 // Long, flat in the head, fins set right back; the top of him is just out of the water.
 const pike=()=>mergeGeometries([lump('ball',0,-.05,0,1.0,.17,.17,0x4c5f33),lump('ball',.05,-.13,0,.95,.13,.15,0xc9c89a),lump('ball',.92,-.03,0,.42,.085,.13,0x56693a),lump('box',-.62,.12,0,.3,.24,.03,0x7a4a2a,.35),lump('box',-1.08,-.02,0,.3,.36,.03,0x7a4a2a),
   lump('ball',.86,.05,.085,.035,.035,.025,0xe8c33a),lump('ball',.86,.05,-.085,.035,.035,.025,0xe8c33a),lump('ball',.87,.055,.102,.016,.02,.014,0x14110f),lump('ball',.87,.055,-.102,.016,.02,.014,0x14110f),
@@ -26,11 +26,11 @@ export function ducks(c) {
 
   function build() {
     flock=new T.Group();flock.name='Ducklings';c.scene.add(flock);
-    const mesh=g=>{const m=new T.Mesh(g,skin);m.castShadow=true;m.frustumCulled=false;flock.add(m);return m;};
+    const mesh=(g,coat=plumage)=>{const m=new T.Mesh(g,coat);m.castShadow=true;m.frustumCulled=false;flock.add(m);return m;};
     all=[[...boat,'boat'],[BX+39,BZ-14,'still'],[BX+52,BZ-34,'still'],[BX+72,BZ-6,'run'],[0,0,'pike'],[0,0,'extra']].map(([x,z,job],i)=>(
-      {i,job,x,z,y:job==='boat'?.36:0,yaw:random()*6,v:0,mode:'out',m:mesh(chick(job==='extra'?0x8d7a52:0xf4cd45,job==='extra'?0xb49a63:0xf9dc6e)),tired:0,n:random()*6}));
+      {i,job,x,z,y:job==='boat'?.36:0,yaw:random()*6,v:0,mode:'out',m:mesh(chick(job==='extra'?0x5a4a34:0x6a5130,job==='extra'?0xa08a5e:0xf2cf55)),tired:0,n:random()*6}));
     mother={x:NEST[0],z:NEST[1],yaw:.4,m:mesh(hen())};
-    Object.assign(P,{x:BX+66,z:BZ-46,yaw:0,v:.7,mode:'idle',t:0});fish=mesh(pike());
+    Object.assign(P,{x:BX+66,z:BZ-46,yaw:0,v:.7,mode:'idle',t:0});fish=mesh(pike(),skin);
     all[5].m.visible=false;
   }
   // Swim toward a point, no quicker than `most`.
