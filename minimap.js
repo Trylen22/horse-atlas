@@ -1,6 +1,7 @@
 // The valley map. A small north-up minimap follows the player; M (or a tap on it) opens the whole valley.
 // Ground he has not been near stays under fog, so the map fills in as he explores and shows how much is left.
 // The picture is painted once from valley.js (height, water, forest, meadow, trails), a few rows per idle slice.
+import { snow } from './snow.js';
 export const NAMES = {
   farm: 'Home Farm', mill: 'Old Mill', homestead: 'Abandoned Homestead', orchard: 'Orchard Hill',
   meadow: 'Wildflower Meadow', lake: 'Juniper Lake', creek: 'Willow Creek', forest: 'Old Pine Forest',
@@ -21,7 +22,8 @@ export function createMinimap(region, host) {
   // ---------- the painted valley ----------
   const land = document.createElement('canvas'); land.width = land.height = N;
   const lg = land.getContext('2d'), img = lg.createImageData(N, 8);
-  let row = 0;
+  let row = 0, painting = false, white;
+  function paint() { if (painting) return; painting = true; white = snow.on; row = 0; later(paintRows); }
   const inside = (x, z) => z < 298 && x > region.gorge(z) + 25 && x < region.east(z) && z > region.north(x);
   function paintRows() {
     const d = img.data, step = 2 * HALF / N;
@@ -34,6 +36,9 @@ export function createMinimap(region, host) {
         const f = Math.min(1, Math.max(0, region.forest(x, z))), m = Math.min(1, Math.max(0, region.meadow(x, z)));
         const rock = Math.min(1, Math.max(0, (h - 70) / 130));
         r = 146 + 48 * m - 92 * f; g = 178 + 14 * m - 58 * f; b = 92 - 10 * m - 18 * f;
+        if (snow.on) {                                                             // under snow: white fields, dark woods, blue in the hollows
+          const w = .90 - .42 * f; r += (232 - r) * w; g += (238 - g) * w; b += (246 - b) * w;
+        }
         r += (176 - r) * rock; g += (172 - g) * rock; b += (166 - b) * rock;
         const s = 1 + Math.max(-.32, Math.min(.32, lit * .035));                   // light from the north-west
         r *= s; g *= s; b *= s;
@@ -42,7 +47,7 @@ export function createMinimap(region, host) {
       d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = 255;
     }
     lg.putImageData(img, 0, row); row += 8;
-    if (row < N) later(paintRows); else { trails(); dirty = true; }
+    if (row < N) later(paintRows); else { trails(); dirty = true; painting = false; if (white !== snow.on) paint(); }
   }
   const later = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 400 }) : f => setTimeout(f, 30);
   function trails() {
@@ -53,7 +58,7 @@ export function createMinimap(region, host) {
     }
     region.line.draw?.(lg, px, pz);                                               // the railway (train.js)
   }
-  later(paintRows);
+  snow.heard(paint);                                                              // now, and again when the snow is turned on or off
 
   // ---------- fog: one bit per cell, kept between visits ----------
   const seen = new Uint8Array(FOG * FOG), fog = document.createElement('canvas'); fog.width = fog.height = FOG * 2;
