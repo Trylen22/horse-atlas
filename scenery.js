@@ -127,7 +127,13 @@ function fade(mat,start,end,bloom=false,bark=false,skin='') {
       }
       // Moss climbs a dark trunk from the ground, higher on one side.
       float climb=.35+.5*sin(turn*.217+1.)+.75*fine_+.40*grain_;
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.135,.022)*(.80+.95*grain_)*(1.-.45*furrow),.86*smoothstep(.0,.60,climb-foot*.62)*smoothstep(.3,.2,vColor.r));`);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.135,.022)*(.80+.95*grain_)*(1.-.45*furrow),.86*smoothstep(.0,.60,climb-foot*.62)*smoothstep(.3,.2,vColor.r));
+      // Where it goes into the ground: litter and earth against the bark, or a bank of drifted snow, deeper on one side.
+      float bank_=.5+.5*sin(turn*.217+2.6),heap=.10+.16*fine_+.10*bank_;
+      if(frost.x>0.) {
+        float drift=heap+(.10+.34*bank_*bank_)*frost.x,lie_=smoothstep(drift+.05,drift-.07,foot);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.92,1.01)*(1.02+.26*smoothstep(drift,-.05,foot)),lie_*frost.x);
+      } else diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.090,.036)*(.75+.7*grain_),.92*smoothstep(heap+.10,heap-.10,foot));`);
     // A petal is lit the same from both sides: light comes through it.
     if(bloom)sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n normal=normalize(vNormal);');
     sh.fragmentShader='varying float depthFade; varying vec4 grainAt; varying float foot;\n'+veil+sh.fragmentShader.replace('#include <clipping_planes_fragment>',`
