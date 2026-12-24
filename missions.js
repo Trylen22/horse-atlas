@@ -139,8 +139,12 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
     else if(!e.repeat && !nav.length && ['Enter',' ','Escape'].includes(e.key))say();
   };
   addEventListener('keydown',press,true);
-  // A tap anywhere goes on, not only one on the words. (Buttons elsewhere still do what they say.)
-  document.addEventListener('click',e=>{if(say && !talk.hidden && (talk.contains(e.target)?!e.target.closest('nav'):!e.target.closest('button,a,input,summary,aside')))say();});
+  // A tap anywhere goes on, not only one on the words. (Buttons elsewhere still do what they say.) Safari sends no click for
+  // a tap on the picture, so it goes by the finger lifting; the click that may follow must not pick an answer that has just come up.
+  let on1=null,went=0;
+  document.addEventListener('pointerdown',e=>{on1=say && !talk.hidden && (talk.contains(e.target)?!e.target.closest('nav'):!e.target.closest('button,a,input,summary,aside'))?[e.clientX,e.clientY]:null;},true);
+  document.addEventListener('pointerup',e=>{if(on1 && say && hypot(e.clientX-on1[0],e.clientY-on1[1])<14){went=e.timeStamp;say();}on1=null;},true);
+  talk.addEventListener('click',e=>{if(e.detail && e.timeStamp-went<350){e.stopPropagation();e.preventDefault();}},true);
   function speak(text) {
     const p=talk.querySelector('p');let i=0;talk.classList.remove('more');const whole=()=>talk.classList.add('more');
     return new Promise(done=>{
