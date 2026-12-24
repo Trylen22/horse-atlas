@@ -3,6 +3,7 @@
 // The best score is kept (story2.moments.bowl). When he has gone back up the lane the cans stand themselves up again.
 import * as T from 'three';
 import {ground} from './valley.js';
+import {up,laps} from './cheer.js';
 
 const {hypot,min,max,PI,sin,cos,abs,random,round,floor}=Math;
 export const LANE=[-836,-968,2.34];                        // the head can, and the way he runs at it
@@ -92,7 +93,7 @@ export function bowl({scene,horse,dog,say,sound,once,seen,talking,quests,prop,so
   function score() {
     const k=fallen(),was=seen.bowl??0,free=dog.ready && !dog.active && !dog.post && hypot(D.x-s.x,D.z-s.z)<45 && !talking() && !quests.cur && !quests.busy;
     if(k>was){seen.bowl=k;save();}
-    board(`${k}`,k===10?'STRIKE!':k>was && was?'A new best':best());if(k===10)[0,.16,.32].forEach((q,i)=>setTimeout(()=>sound('bell',.4,1+.25*i),q*1000));
+    board(`${k}`,k===10?'STRIKE!':k>was && was?'A new best':best());if(k===10 && !horse.motor){up(horse);laps(dog,horse,4);}if(k===10)[0,.16,.32].forEach((q,i)=>setTimeout(()=>sound('bell',.4,1+.25*i),q*1000));
     const lines=SAYS[k===10?10:k>6?7:k>3?4:k?1:0];if(free){said++;say('The dog',lines[said%2],null,.3);}
   }
   function update(dt) {

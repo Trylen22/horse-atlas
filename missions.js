@@ -1,6 +1,7 @@
 // What to do next, always on screen: a mission has a name, an aim and a place on the map. The first one is here in
 // full (the phone, the gap, the tracks); after it the places in the valley are pointed out one at a time.
 // Progress is story2.mission {n, step}. Nothing here decides an ending.
+import {cheer} from './cheer.js';
 import * as T from 'three';
 import {builder} from './scenery.js';
 import {actor,dispose,drive} from './herd.js';
@@ -281,8 +282,8 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
     done()[ch.id]=why?-1:+spent.toFixed(1);
     if(ch.after){saveStory();if(!why || !ch.scene)await ch.after();await pause(.3);hold=false;film.fade(0,1.1);}
     saveStory();shown='';minimap.mark(null);
-    if(!why)sound('nicker',.4);
-    card(why?`Mission ${ch.n}`:`Mission ${ch.n} complete`,ch.name,text,5.2);
+    const tell=()=>card(why?`Mission ${ch.n}`:`Mission ${ch.n} complete`,ch.name,text,5.2);
+    if(!why && !ch.after){hold=true;await cheer({film,camera,horse,dog,gait,sound},tell);hold=false;}else{if(!why)sound('nicker',.4);tell();}
     ending=false;
   }
   async function choose(text,options) {
@@ -391,5 +392,5 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
       mission();on=true;shown='';
     },
     get aim(){return target;},get far(){return target?hypot(target[0]-s.x,target[1]-s.z):0;},get cur(){return cur;},get list(){return list;},get offered(){return offered;},go(id){offered=list.find(q=>q.id===id);return open(offered);},
-    get busy(){return hold;},get on(){return on;},morning,get tracks(){return {along,length,line};}};
+    win:(text='')=>cheer({film,camera,horse,dog,gait,sound},()=>card('Mission complete','Dale’s Course',text,5.2)),get busy(){return hold;},get on(){return on;},morning,get tracks(){return {along,length,line};}};
 }
