@@ -14,6 +14,7 @@ import {HOME as CAR} from './car.js';
 import {BOW_AT} from './weather.js';
 import {ECHO} from './neigh.js';
 import {football,SPOT} from './ball.js';
+import {aeronaut} from './loft.js';
 import {yule,TREE,HINT} from './yule.js';
 import {story2} from './story.js';
 import {saveStory} from './world.js';
@@ -195,10 +196,7 @@ export function wonders({scene,dog,horse,daylight,sound,say,aside,once,busy,talk
     const basket=new T.Mesh(new T.BoxGeometry(1.2,.85,1.2),mat(0x9a7044)),rim=new T.Mesh(new T.BoxGeometry(1.32,.12,1.32),mat(0x6d4c2e));rim.position.y=.44;g.add(basket,rim);
     for(const a of [-.55,.55])for(const b of [-.55,.55]){const r=new T.Mesh(new T.CylinderGeometry(.018,.018,1.35,5),mat(0x3b3128));r.position.set(a*1.1,1.05,b*1.1);g.add(r);}
     const fire=new T.Mesh(new T.ConeGeometry(.16,.8,8),new T.MeshBasicMaterial({color:0xffb347,transparent:true,opacity:.9}));fire.position.y=1.75;g.add(fire);
-    // him: a shirt, a face, a hat, one arm up
-    const man=new T.Group(),part=(geo,c,x,y,z,sx=1,sy=1,sz=1)=>{const o=new T.Mesh(geo,mat(c));o.position.set(x,y,z);o.scale.set(sx,sy,sz);man.add(o);return o;};
-    part(ball,0x3f6b8a,0,.62,0,.24,.36,.2);part(ball,0xd9a983,0,1.1,0,.14,.17,.14);part(new T.CylinderGeometry(.13,.15,.13,12),0x54422e,0,1.26,0);part(new T.CylinderGeometry(.24,.24,.025,14),0x54422e,0,1.2,0);
-    const arm=new T.Group();arm.position.set(.05,.82,.2);const up=new T.Mesh(new T.CylinderGeometry(.05,.05,.55,7),mat(0x3f6b8a));up.position.y=.27;const hand=new T.Mesh(ball,mat(0xd9a983));hand.scale.setScalar(.065);hand.position.y=.58;arm.add(up,hand);man.add(arm);
+    const {man,arm}=aeronaut();
     man.position.y=.42;g.add(man);g.userData={fire,arm,man};scene.add(g);return g;
   }
   // From just behind him, looking up past his ears.
@@ -222,7 +220,7 @@ export function wonders({scene,dog,horse,daylight,sound,say,aside,once,busy,talk
       if(o.mode==='come' && hypot(tx-o.x,tz-o.z)<14 && o.y<ground(o.x,o.z)+15) {
         if(free){
           o.mode='talk';once('balloon');watch(o);const him=v=>v.set(o.x-(s.z-o.z)*.16,o.y+2.3,o.z+(s.x-o.x)*.16);
-          say('A man in a balloon','EXCUSE ME. IS THIS OHIO?',him,.2);say('The dog','No.',null,.6);say('A man in a balloon','What did he say?',him,.5);say('A man in a balloon','I’m asking a horse. All right. Up we go.',him,1.1);
+          say('A man in a balloon','EXCUSE ME. IS THIS OHIO?',him,.2);say('The dog','No.',null,.6);say('A man in a balloon','What did he say?',him,.5);say('A man in a balloon','I’m asking a horse. All right. I’ll land by the lake and ask there.',him,1.1);
         } else if(o.t>45)o.mode='go';
       }
       if(o.t>70)o.mode='go';
