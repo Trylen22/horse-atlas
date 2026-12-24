@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {builder,petal} from './scenery.js';
+import {builder,dressSelf,petal} from './scenery.js';
 import {local} from './effects.js';
 import {ground,solid,ring,marshTrail} from './valley.js';
 import {papers} from './papers.js';
@@ -318,7 +318,7 @@ export function clues(site,name,r,props=[]) {
       flowers.part(i%4?'sprig':'spike',x,y(x,z),z,.41,.29+r()*.34,.41,
         [0x9767f4,0xffba1e,0xfff7ea,0xff6b74][i%4],0,a);
     }
-    flowers.finish();
+    flowers.finish();for(const m of site.children)if(m.material===petal)dressSelf(m);
     part('rock',0,y(0,6.9)+.28,6.9,.67,.71,.51,0x98856d);
     solid(site,0,6.9,.93,.7,.93);
   } else if(name==='lake') {

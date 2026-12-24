@@ -178,7 +178,7 @@ const scree=fade(new T.MeshLambertMaterial(),265,346,false,false,'stone'),granit
 // Build a sprig once, then scatter it in large drifts. Four stems: open flowers with rounded, cupped petals round an
 // eye, or lupins, whose florets climb from open and pale-lipped to tight buds. `part` says what a corner belongs to
 // (0 green, 1 petal, 2 eye), since the instance's tint is for the petals only. `fine` is the one seen from close by.
-function sprig(spike,fine) {
+function sprig(spike,fine,far=false) {
   const pos=[],colors=[],normals=[],parts=[],face_=[],V=(x,y,z)=>new T.Vector3(x,y,z),n=V(),e=V(),up=V(0,1,0);
   // light: brightness at each corner. Normals lean to the sky, so a drift of flowers is lit as one soft surface.
   function tri(kind,a,b,c,light,soft=.72,on=null) {
@@ -187,26 +187,26 @@ function sprig(spike,fine) {
   }
   for(let i=0;i<4;i++) {
     const x=Math.sin(i*4)*.35,z=Math.cos(i*4)*.38,h=.65+.12*i,a0=i*1.9,out=V(Math.cos(a0),0,Math.sin(a0));
-    const foot=V(x-.05*out.x,0,z-.05*out.z),top=V(x,h,z),side=V(-out.z,0,out.x).multiplyScalar(fine?.011:.017);
+    const foot=V(x-.05*out.x,0,z-.05*out.z),top=V(x,h,z),side=V(-out.z,0,out.x).multiplyScalar(fine?.011:far?.024:.017);
     tri(0,foot.clone().sub(side),foot.clone().add(side),top,[.55,.55,1.15]);
     if(fine) {
       const s2=out.clone().multiplyScalar(.011);
       tri(0,foot.clone().sub(s2),foot.clone().add(s2),top,[.55,.55,1.15]);
     }
-    for(let k=0;k<(spike?4:2);k++) {      // long leaves that rise and fall over
+    for(let k=0;k<(far?0:spike?4:2);k++) {      // long leaves that rise and fall over
       const a=a0+1.3+k*(spike?1.6:2.9),d=V(Math.cos(a),0,Math.sin(a)),w=V(-d.z,0,d.x).multiplyScalar(.028),y=h*(spike?.10+.09*k:.12+.2*k),l=spike?.19:.15;
       const root=V(x,y,z).lerp(foot,1-y/h),bend=root.clone().addScaledVector(d,l*.6).setY(y+l*.62),tip=root.clone().addScaledVector(d,l*1.25).setY(y+l*.45);
       tri(0,root,bend.clone().sub(w),bend.clone().add(w),[.6,1,1]);
       if(fine)tri(0,bend.clone().sub(w),tip,bend.clone().add(w),[1,1.35,1]);
     }
     if(spike) {
-      const rows=fine?13:8;
+      const rows=fine?13:far?4:8;
       for(let j=0;j<rows;j++) {
-        const u=j/(rows-1),y=h-.44+.47*u,l=(fine?.105:.185)*(1-.70*u),k=fine?3:2;
+        const u=j/(rows-1),y=h-.44+.47*u,l=(fine?.105:far?.20:.185)*(1-.70*u),k=fine?3:2;
         for(let q=0;q<k;q++) {
           const a=j*1.1+q*Math.PI*2/k,d=V(Math.cos(a),0,Math.sin(a)),w=V(-d.z,0,d.x).multiplyScalar(l*.46);
-          const hold=V(x,y-.012,z),lip=V(x,y+.035*(1-u)+.012,z).addScaledVector(d,l),hood=V(x,y+.075-.02*u,z).addScaledVector(d,l*.55);
-          tri(1,hold,lip.clone().sub(w),lip.clone().add(w),fine?[.62,1.5-.7*u,1.5-.7*u]:[.8,1.3-.4*u,1.3-.4*u],.4);
+          const hold=V(x,y-(far?.05:.012),z),lip=V(x,y+(far?.055:.035*(1-u)+.012),z).addScaledVector(d,l),hood=V(x,y+.075-.02*u,z).addScaledVector(d,l*.55);
+          tri(1,hold,lip.clone().sub(w),lip.clone().add(w),fine?[.62,1.5-.7*u,1.5-.7*u]:far?[.95,1.35-.4*u,1.35-.4*u]:[.8,1.3-.4*u,1.3-.4*u],far?.9:.4);
           if(fine)tri(1,lip.clone().sub(w.multiplyScalar(.8)),hood,lip.clone().add(w),[1.0,.72,1.0],.55);
         }
       }
@@ -215,6 +215,11 @@ function sprig(spike,fine) {
     // The flower faces up and a little outward.
     const face=V(out.x*.34,1,out.z*.34).normalize(),u=V(-out.z,0,out.x),v=face.clone().cross(u);
     const at=(a,r,lift,w=0)=>top.clone().addScaledVector(u,Math.cos(a)*r-Math.sin(a)*w).addScaledVector(v,Math.sin(a)*r+Math.cos(a)*w).addScaledVector(face,lift);
+    if(far) {                              // a square is enough to cut it from
+      const c=[[1.42,0],[0,1.42],[-1.42,0],[0,-1.42]],R=.150+.022*(i%2),q=c.map(([a,b])=>top.clone().addScaledVector(u,a*R).addScaledVector(v,b*R).addScaledVector(face,.02));
+      tri(1,q[0],q[1],q[2],1,.72,[c[0],c[1],c[2]]);tri(1,q[0],q[2],q[3],1,.72,[c[0],c[2],c[3]]);
+      continue;
+    }
     // One cupped disc, cut into petals as it is drawn (undergrowth.js, `petals`). No two of the four are open alike.
     const R=.150+.022*(i%2),cup=.026+.020*((i*3)%4)/3,n=fine?9:6,rings=fine?[[.52,cup],[1,cup*(i%2?.35:1.25)]]:[[1,cup]];
     const p=(k,[r,lift])=>{const a=(k%n)*Math.PI*2/n+i;return {at:at(a,R*r,lift+(r===1?.010*((k*5+i)%3-1):0)),on:[Math.cos(a)*r,Math.sin(a)*r]};},heart={at:at(0,0,0),on:[0,0]};
@@ -232,8 +237,20 @@ function sprig(spike,fine) {
 }
 forms.sprig=sprig(false,true);forms.spike=sprig(true,true);
 // A patch well away from the eye wears the plain ones.
-forms.fern=fern(true);forms.toadstool=toadstools();
-const plain=new Map([[forms.sprig,sprig(false,false)],[forms.spike,sprig(true,false)],[forms.fern,fern(false)],[forms.toadstool,forms.toadstool]]);
+forms.fern=fern(0);forms.toadstool=toadstools();
+const dots=toadstools(false),plain=new Map([[forms.sprig,[sprig(false,false),sprig(false,false,true)]],[forms.spike,[sprig(true,false),sprig(true,false,true)]],[forms.fern,[fern(1),fern(2)]],[forms.toadstool,[dots,dots]]]);
+// Which of them a patch wears, by how far off its near edge is.
+export function dress(m,ex,ez) {
+  if(!m.boundingSphere)m.computeBoundingSphere();
+  const {center,radius}=m.boundingSphere,away=Math.hypot(ex-center.x,ez-center.z)-radius;
+  m.userData.fine??=m.geometry;m.geometry=away<5?m.userData.fine:plain.get(m.userData.fine)[away<21?0:1];
+  return away;
+}
+// The same for flowers that stand outside the cells: looked to as they are drawn, for the next time they are.
+export function dressSelf(m) {
+  const at=new T.Vector3();
+  m.onBeforeRender=(_,__,camera)=>{if(!m.boundingSphere)m.computeBoundingSphere();const c=m.boundingSphere.center;at.copy(c).applyMatrix4(m.matrixWorld);dress(m,camera.matrixWorld.elements[12]-at.x+c.x,camera.matrixWorld.elements[14]-at.z+c.z);};
+}
 
 forms.leaves=new T.PlaneGeometry().translate(0,.5,0);
 // Two static draws cover the valley. Each instance is a root, a height and a
@@ -546,10 +563,7 @@ export function scenery(scene,random) {
       if(!c.near)continue;
       c.near.visible=d<103 || Math.hypot(x-c.x0-48,z-c.z0-48)<85;
       for(const m of c.near.children)if(m.material===petal || m.material===frond) {
-        const {center,radius}=m.boundingSphere;
-        const away=Math.hypot(ex-center.x,ez-center.z)-radius;
-        m.visible=away<63;
-        m.userData.fine??=m.geometry;m.geometry=away<5?m.userData.fine:plain.get(m.userData.fine);
+        m.visible=dress(m,ex,ez)<63;
       }
     }
     // Pictures step aside for models only once every model around the eye is standing.

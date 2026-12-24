@@ -18,16 +18,22 @@ class Shape {
 
 // A shuttlecock of arching fronds, about as wide as it is high (1). Each is a blade folded along its stalk, and the
 // leaflets are cut out of it as it is drawn (`leaflets`): `uv` is how far along the frond, and how far out from the stalk
-// (-1 to 1). `fine` bends in more places; the other is for a distance.
-export function fern(fine) {
-  const m=new Shape(),uv=[],fronds=9,bends=fine?[.03,.15,.29,.44,.60,.77,.90,1]:[.05,.46,1];
+// (-1 to 1). `far`: 0 bends in more places, 1 is for a distance, 2 is
+// not folded either.
+export function fern(far) {
+  const m=new Shape(),uv=[],fronds=9,bends=!far?[.03,.15,.29,.44,.60,.77,.90,1]:[.05,.46,1];
   for(let i=0;i<fronds;i++) {
     const a=i*2.39996+.35*sin(i*5.1),d=V(cos(a),0,sin(a)),w=V(-d.z,0,d.x),inner=i%3===0,steep=inner?1.5:i%3===1?1.15:.9,reach=(inner?.46:.68)*(.88+.06*(i%4)),lean=.10*sin(i*3.7);
     const on=t=>V(d.x*reach*(t+.15*t*t),steep*t-.86*steep*t*t*(inner?.72:.9),d.z*reach*(t+.15*t*t)).addScaledVector(w,lean*t*t);
     const wide=t=>(.225*sin(PI*Math.pow(.10+.90*t,.62))+.010)*(t<.1?.3:1);
     // The leaflets are held a little above the stalk near it, and hang at their ends.
     const out=(t,s)=>{const p=on(t).addScaledVector(w,s*wide(t));p.y-=.20*wide(t)+.10*t*wide(t)/.2*(.6+.4*sin(i*2.3+s));return p;},light=t=>.36+.78*Math.pow(t,.8);
-    for(let k=0;k<bends.length-1;k++)for(const s of [-1,1]) {
+    for(let k=0;far===2 && k<bends.length-1;k++) {
+      const t=bends[k],u=bends[k+1],A=out(t,-1),B=out(t,1),C=out(u,1),D=out(u,-1);
+      m.tri([A,B,C],[light(t)+.1,light(t)+.1,light(u)+.1],.55);uv.push(t,-1,t,1,u,1);
+      m.tri([A,C,D],[light(t)+.1,light(u)+.1,light(u)+.1],.55);uv.push(t,-1,u,1,u,-1);
+    }
+    for(let k=0;far!==2 && k<bends.length-1;k++)for(const s of [-1,1]) {
       const t=bends[k],u=bends[k+1],A=on(t),B=out(t,s),C=out(u,s),D=on(u),end=light(u)+.22,far=light(t)+.22;
       m.tri([A,B,C],[light(t),far,end],.55);uv.push(t,0,t,s,u,s);
       m.tri([A,C,D],[light(t),end,light(u)],.55);uv.push(t,0,u,s,u,0);
@@ -80,18 +86,19 @@ export const petals=`
 `;
 
 // Three red caps with pale spots on cream stems, the tallest 1 high.
-export function toadstools() {
+export function toadstools(fine=true) {
   const m=new Shape(),cream=[.86,.76,.58],shade=[.50,.42,.30],red=[.62,.035,.018],deep=[.30,.014,.010],spot=[.95,.88,.76];
   for(const [x,z,h,R] of [[0,0,1,.52],[.62,.30,.62,.36],[-.30,.58,.42,.27]]) {
-    const at=(a,r,y)=>V(x+cos(a)*r,y,z+sin(a)*r),n=9,dome=t=>[R*sin(t*PI/2),h-.42*R*(1-cos(t*PI/2))*2.0];
-    for(let i=0;i<6;i++){const a=i*TAU/6,b=(i+1)*TAU/6,r=R*.24;m.tri([at(a,r*1.35,0),at(b,r*1.35,0),at(b,r,h*.9)],[shade,shade,cream],.2);m.tri([at(a,r*1.35,0),at(b,r,h*.9),at(a,r,h*.9)],[shade,cream,cream],.2);}
+    const at=(a,r,y)=>V(x+cos(a)*r,y,z+sin(a)*r),n=fine?9:5,foot=fine?6:3,dome=t=>[R*sin(t*PI/2),h-.42*R*(1-cos(t*PI/2))*2.0];
+    for(let i=0;i<foot;i++){const a=i*TAU/foot,b=(i+1)*TAU/foot,r=R*.24;m.tri([at(a,r*1.35,0),at(b,r*1.35,0),at(b,r,h*.9)],[shade,shade,cream],.2);m.tri([at(a,r*1.35,0),at(b,r,h*.9),at(a,r,h*.9)],[shade,cream,cream],.2);}
     for(let i=0;i<n;i++) {
       const a=i*TAU/n,b=(i+1)*TAU/n,[r1,y1]=dome(.5),[r2,y2]=dome(1),lip=y2-.02;
       m.tri([V(x,h,z),at(a,r1,y1),at(b,r1,y1)],[red,red,red],.35);
       m.tri([at(a,r1,y1),at(a,r2,y2),at(b,r2,y2)],[red,deep,deep],.35);m.tri([at(a,r1,y1),at(b,r2,y2),at(b,r1,y1)],[red,deep,red],.35);
+      if(!fine)continue;
       m.tri([at(a,R*.2,lip+.06),at(a,r2,lip),at(b,r2,lip)],[shade,cream,cream],.1);m.tri([at(a,R*.2,lip+.06),at(b,r2,lip),at(b,R*.2,lip+.06)],[shade,cream,shade],.1);
     }
-    for(let i=0;i<7;i++) {
+    for(let i=0;i<(fine?7:3);i++) {
       const t=i?.42+.3*(i%2):.05,a=i*2.4+x*9,[r,y]=dome(t),c=at(a,r,y+.022*R/.5),s=R*(i%2?.10:.13),e=V(-sin(a),0,cos(a)).multiplyScalar(s),f=V(cos(a)*.85,-.55*t,sin(a)*.85).multiplyScalar(s);
       const q=[c.clone().add(e),c.clone().add(f),c.clone().sub(e),c.clone().sub(f)];
       m.tri([q[0],q[1],q[2]],[spot,spot,spot],.5);m.tri([q[0],q[2],q[3]],[spot,spot,spot],.5);
