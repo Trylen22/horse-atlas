@@ -100,3 +100,7 @@
 #atlas dl {margin:14px 0;display:grid;grid-template-columns:auto 1fr;gap:8px 14px}
 #atlas dt {color:var(--soft);font-size:13px;line-height:1.6}
 #atlas dd {margin:0;color:#e6eaec}
+#atlas #supplied {display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}
+#atlas #supplied button {padding:6px 10px;font-size:13px;min-height:40px;font-weight:400;background:#22272b;text-align:left;white-space:normal}
+#atlas #supplied button[data-supply] {flex-basis:100%;font-weight:600;text-align:center;background:#1d3a35}
+#atlas #supplied button[aria-pressed=true] {background:var(--mint)}

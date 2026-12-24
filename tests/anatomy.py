@@ -13,18 +13,20 @@ with sync_playwright() as pw:
     A=p.locator('#atlas'); st=lambda:p.evaluate("document.querySelector('#atlas').atlasState()"); btn=lambda t:A.get_by_role('button',name=t,exact=True)
     p.keyboard.press('e'); p.wait_for_selector('#atlas[open] main:not([inert])',timeout=60000)
     p.wait_for_function("document.querySelector('#atlas').atlasState().shown>200",timeout=8000); p.wait_for_timeout(1400); s=st(); assert all(s['on'].values()) and s['glass']==0,s; shot('all')
-    N=s['shown']      # both sides of everything
+    V=('artery','vein','nerve'); N=s['shown']      # both sides of everything
     # peel by layer
     p.click('#layers [data-layer=muscle_sup]'); assert not st()['on']['muscle_sup'] and st()['shown']<N; shot('deep')
-    p.click('#layers [data-layer=muscle_deep]'); p.click('#layers [data-layer=tendon]'); assert st()['shown']==0; shot('bones')
-    for k in ('muscle_sup','muscle_deep','tendon'):p.click(f'#layers [data-layer={k}]')
+    p.click('#layers [data-layer=muscle_deep]'); p.click('#layers [data-layer=tendon]'); p.wait_for_timeout(200); shot('vessels')
+    for k in V:p.click(f'#layers [data-layer={k}]')
+    assert st()['shown']==0; shot('bones')
+    for k in ('muscle_sup','muscle_deep','tendon',*V):p.click(f'#layers [data-layer={k}]')
     assert st()['shown']==N
     # from the list: a deep muscle shows through the ones above it
     p.fill('#atlas input','brachialis'); btn('Brachialis').click(); p.wait_for_timeout(900); s=st(); assert s['choice']=='brachialis_l' and s['glass']>0,s
     t=p.inner_text('#facts'); assert all(x in t for x in('Origin','Insertion','Action','Nerve','Musculocutaneous')),t; shot('through')
     btn('Isolate region').click(); p.wait_for_timeout(700); shot('region'); btn('Show all').click(); p.wait_for_timeout(800); assert st()['glass']==0
     # by its nerve
-    p.fill('#atlas input','suprascapular'); assert p.locator('#regions button:visible').count()==2; p.fill('#atlas input','')
+    p.fill('#atlas input','suprascapular'); assert p.locator('#regions button:visible').count()==3; p.fill('#atlas input','')
     # a bone from the list shows through too
     p.fill('#atlas input','scapula, left'); p.locator('#regions button:visible').first.click(); p.wait_for_timeout(800); assert st()['glass']==N,st(); shot('bone'); btn('Show all').click(); p.wait_for_timeout(800)
     # click one on the body, then take it off
@@ -35,11 +37,22 @@ with sync_playwright() as pw:
     p.click('#quiz'); assert p.input_value('[data-q=subject]')=='muscle_sup'; p.wait_for_timeout(700); shot('quiz')
     p.click('[data-q=name]'); p.wait_for_timeout(800); q=p.evaluate("document.querySelector('#atlas').quizState()"); p.click(f".qopts [data-id={q['target']}]"); assert p.evaluate("document.querySelector('#atlas').quizState().score")==1; shot('quiz-name')
     p.select_option('[data-q=region]','skull'); p.wait_for_timeout(700); shot('quiz-head')
-    for sub in('muscle_sup','muscle_deep'):
+    for sub in('muscle_sup','muscle_deep','nerve'):
         p.select_option('[data-q=subject]',sub)
         for g in('thorax','skull','vertebral column','thoracic limb','pelvic limb'): p.select_option('[data-q=region]',g); assert p.locator('.qopts button').count()==4,(sub,g)
+    p.select_option('[data-q=region]','thoracic limb'); p.wait_for_timeout(700); assert st()['on']['vein'] and not st()['on']['tendon']; shot('quiz-nerves')
     p.select_option('[data-q=subject]','muscle_deep'); p.wait_for_timeout(300); assert not st()['on']['muscle_sup']
     p.select_option('[data-q=subject]','bone'); p.wait_for_timeout(300); assert st()['shown']==0; p.click('[data-q=stop]'); p.wait_for_timeout(700); assert st()['shown']==N,st()
+    # vessels and nerves: one on the surface leaves the muscles solid, a deep one shows through them
+    p.fill('#atlas input','jugular'); btn('External jugular vein').click(); p.wait_for_timeout(900); s=st(); t=p.inner_text('#facts'); assert s['glass']==0 and 'Into' in t and 'Cranial vena cava' in t and 'Origin' not in t,(s,t); shot('jugular')
+    p.fill('#atlas input','facial nerve'); btn('Facial nerve (VII)').click(); p.wait_for_timeout(900); shot('facial')
+    p.fill('#atlas input','radial nerve'); btn('Radial nerve').click(); p.wait_for_timeout(900); s=st(); assert s['glass']>0,s; shot('radial')
+    p.click('[data-supply]'); p.wait_for_timeout(900); s=st(); assert s['shown']==11,s; shot('radial-supply')      # the nerve and the ten muscles it works
+    p.locator('#supplied button').nth(1).click(); p.wait_for_timeout(500); assert st()['choice']!='radial_nerve_l'; btn('Show all').click(); p.wait_for_timeout(800)
+    p.fill('#atlas input','sciatic nerve'); btn('Sciatic nerve').click(); p.wait_for_timeout(900); shot('sciatic')
+    p.click('[data-supply]'); p.wait_for_timeout(900); shot('sciatic-supply')
+    p.fill('#atlas input','aorta'); btn('Aorta').click(); p.wait_for_timeout(900); shot('aorta'); btn('Show all').click(); p.wait_for_timeout(800)
+    p.fill('#atlas input','palmar vein'); btn('Medial and lateral palmar veins').click(); p.wait_for_timeout(900); shot('palmar'); btn('Show all').click(); p.wait_for_timeout(800)
     # the inside of a limb, from the other side with that side's limb out of the way
     p.fill('#atlas input','gracilis'); btn('Gracilis').click(); p.wait_for_timeout(900); s=st(); assert s['half'] and s['choice']=='gracilis_l',s; shot('gracilis'); p.fill('#atlas input','subscapularis'); btn('Subscapularis').click(); p.wait_for_timeout(900); shot('subscap'); assert st()['glass']>=9,st(); btn('Show all').click(); p.wait_for_timeout(700)
     p.fill('#atlas input','nuchal'); btn('Nuchal ligament, funicular part').click(); p.wait_for_timeout(900); t=p.inner_text('#facts'); assert 'Nerve' not in t and 'Midline' in t,t; shot('nuchal'); btn('Show all').click(); p.wait_for_timeout(700)

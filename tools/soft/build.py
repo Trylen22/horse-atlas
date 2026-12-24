@@ -123,11 +123,14 @@ FORE=['humerus_l','radius_ulna_l','metacarpal_3_l','phalanx_prox_fore_l','phalan
 HIND=['femur_l','tibia_l','talus_l','calcaneus_l','metatarsal_3_l','phalanx_prox_hind_l','phalanx_mid_hind_l','phalanx_dist_hind_l']+[k for k in B if k.startswith('tarsal') and k.endswith('_l')]
 LIMB={'f':Limb(FORE,FORE),'h':Limb(HIND,[k for k in HIND if k!='calcaneus_l'])}
 
+SKIN={'k':HEAD,'e':ENV}      # and 's', the outer face of the muscles once they are built
+def on(k,x,y,w,t,off=0):
+    '''('k' | 'e' | 's', x, y, w, t, off): lying on the skull, the body contour or the muscles, `off` metres off it (negative: under it)'''
+    F=SKIN[k];d=.008;n=np.array([-(at(F,x+d,y)-at(F,x-d,y))/(2*d),-(at(F,x,y+d)-at(F,x,y-d))/(2*d),-1.]);n[:2]=np.clip(n[:2],-1.5,1.5);n/=np.linalg.norm(n); return np.r_[np.array([x,y,-at(F,x,y)])+n*(off+t/2+.0006),w,t,n]
 def cord(r):
     nu,nr=r.get('n',(44,12)); pts=[]
     for p in r['path']:
-        if p[0]=='k':      # ('k', x, y, w, t, off): lying on the skull
-            x,y,w,t=p[1:5];d=.006;n=np.array([(at(HEAD,x-d,y)-at(HEAD,x+d,y))/(2*d),(at(HEAD,x,y-d)-at(HEAD,x,y+d))/(2*d),-1.]);n/=np.linalg.norm(n);q=np.array([x,y,-at(HEAD,x,y)])+n*((p[5] if len(p)>5 else 0)+t/2+.0006);pts.append(np.r_[q,w,t,n])
+        if p[0] in SKIN:pts.append(on(*p))
         elif isinstance(p[0],str):pts.append(LIMB[p[0]].at(*p[1:]))
         else:
             n=np.array(p[5:8] if len(p)>5 else [0,0,-1],float);pts.append(np.r_[p[:5],n/np.linalg.norm(n)])
@@ -135,7 +138,9 @@ def cord(r):
     rich=[]
     for i,p in enumerate(r['path'][:-1]):
         q=r['path'][i+1]
-        if p[0] in('f','h') and p[0]==q[0] and not r.get('free'):
+        if p[0] in SKIN and p[0]==q[0]:      # stay on the surface between the points given
+            m=max(1,int(np.hypot(p[1]-q[1],p[2]-q[2])/.02)); A=np.array([*p[1:],*([0]*(6-len(p)))],float);Z=np.array([*q[1:],*([0]*(6-len(q)))],float); rich+=[on(p[0],*(A+(Z-A)*j/m)) for j in range(m)]
+        elif p[0] in('f','h') and p[0]==q[0] and not r.get('free'):
             m=max(1,int(abs(p[1]-q[1])/.035)); A=np.array([*p[1:],*([0]*(5-len(p[1:])))],float);Z=np.array([*q[1:],*([0]*(5-len(q[1:])))],float)
             if abs(Z[1]-A[1])>180:Z[1]+=360*np.sign(A[1]-Z[1])
             for k in range(m):
@@ -148,9 +153,27 @@ def cord(r):
     rings=C[:,None,:3]+S[:,None]*(w[:,None]*ca[None])[...,None]+N[:,None]*(t[:,None]*sa[None])[...,None]
     lo,hi=r.get('flesh',(.04,.5)); ten=np.maximum(1-smooth(lo*.5,lo+.04,u),smooth(hi-.05,hi+.05,u)); return rings,np.repeat(ten[:,None],nr,1)
 
+def place(p):
+    '''where a path point is in space'''
+    return on(*p)[:3] if p[0] in SKIN else LIMB[p[0]].at(*p[1:])[:3] if isinstance(p[0],str) else np.array(p[:3],float)
 def main():
-    import parts; idx=[];pos=[];ten=[];off=0
-    for r in parts.PARTS:
+    import parts,vessels; idx=[];pos=[];ten=[];off=0
+    for r in parts.PARTS+vessels.PARTS:
+        if 's' not in SKIN and r['layer'] in('artery','vein','nerve'):
+            H=np.maximum(HEAD,BONE)
+            for d,q in zip(idx,pos):
+                if d['layer'] not in('muscle_sup','muscle_deep') or d.get('mid'):continue
+                R=q.reshape(d['nu'],d['nr'],3)*1e-4; f=8;R=np.concatenate([R,R[:,:1]],1)      # sampled finely enough to leave no holes in a 4 mm grid
+                from scipy.ndimage import zoom
+                R=zoom(R,(6,5,1),order=1).reshape(-1,3);i=((R[:,0]-X0)/G).astype(int);j=((R[:,1]-Y0)/G).astype(int);ok=(i>=0)&(i<len(gx))&(j>=0)&(j<len(gy));np.maximum.at(H,(i[ok],j[ok]),-R[ok,2])
+            SKIN['s']=gaussian_filter(grey_closing(H,(5,5)),1.6)
+        if 'branches' in r:
+            for k,b in enumerate(r['branches']):
+                R,t=cord({**r,'path':b,'n':(max(10,min(64,int(8+90*sum(np.linalg.norm(np.diff(np.array([place(p) for p in b]),axis=0),axis=1))))),8)});nu,nr=R.shape[:2]
+                if k==0:idx.append({'id':r['id'],'layer':r['layer'],'nu':nu,'nr':nr,'at':off,'len':1.0,**{x:r[x] for x in('mid','only') if x in r}})
+                else:idx[-1].setdefault('more',[]).append([nu,nr,off])
+                assert np.isfinite(R).all(),r['id'];pos.append(np.round(R.reshape(-1,3)*1e4).astype('<i2'));ten.append(np.zeros(nu*nr,'u1'));off+=nu*nr
+            continue
         R,t=(sheet if 'sections' in r else slab if 'slab' in r else cord)(r); assert np.isfinite(R).all(),r['id']; nu,nr=R.shape[:2]
         L=np.linalg.norm(np.diff(R.mean(1),axis=0),axis=1).sum(); idx.append(dict(id=r['id'],layer=r['layer'],nu=nu,nr=nr,at=off,len=round(float(L),3),**({'sheet':1} if 'sections' in r or 'slab' in r else {}),**({'mid':1} if r.get('mid') else {})))
         pos.append(np.round(R.reshape(-1,3)*1e4).astype('<i2'));ten.append(np.round(np.clip(t,0,1).reshape(-1)*255).astype('u1'));off+=nu*nr
