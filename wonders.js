@@ -15,6 +15,7 @@ import {BOW_AT} from './weather.js';
 import {GIFT} from './winter.js';
 import {snow} from './snow.js';
 import {ECHO} from './neigh.js';
+import {football,SPOT} from './ball.js';
 import {story2} from './story.js';
 import {saveStory} from './world.js';
 
@@ -35,6 +36,7 @@ const NOSE=[
   ['crows',MEETING,s=>s.crows,'The crows are having a meeting near here. I wasn’t invited.'],
   ['marks',MARKS,s=>s.marks,'I’m carved on a tree near here. At the camp. You can look, if you want.'],
   ['rainbow',BOW_AT,s=>!(BOW_AT.up>.45),'There’s a big stripe in the sky. I chased one once. It’s faster than me.'],
+  ['ball',SPOT,s=>s.ballKick,'My ball’s in the home field, by the goal. You can kick it. Run at it.'],
   ['echo',ECHO,s=>s.echo,'There’s somebody behind this ridge who copies you. Shout something.'],
   ['stable',[-8.1,-26.6],s=>s.mount || s.stableIn,'There’s a stall in the barn with my name on it. And six horses I didn’t approve.'],
 ];
@@ -48,7 +50,7 @@ function lettering(w,h,draw,back) {
   return new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshLambertMaterial({map,transparent:!back}));
 }
 
-export function wonders({scene,dog,horse,daylight,sound,say,aside,once,busy,talking,quests,seen,prop,solid,camera,film,filmed,seat,digging,canvas,woods,gait}) {
+export function wonders({scene,dog,horse,daylight,sound,say,aside,once,busy,talking,quests,seen,prop,solid,camera,film,filmed,seat,digging,canvas,woods,gait,behind,place}) {
   const s=horse.state,D=dog.state,far=(x,z)=>hypot(s.x-x,s.z-z),fixed=[];
   const over=(x,z,up)=>v=>v.set(x,ground(x,z)+up,z);
   // The camera rides beside him, so what he is looking at is mostly out of the picture: each of these gets a look of its own.
@@ -261,10 +263,11 @@ export function wonders({scene,dog,horse,daylight,sound,say,aside,once,busy,talk
   const big=gary({scene,canvas,horse,dog,say,once,seen,quests,camera,filmed,woods,gait,sound});
   const toll=goat({scene,horse,dog,say,talking,once,seen,camera,seat,filmed,send,prop,solid,gait,sound});
   const skittles=bowl({scene,horse,dog,say,sound,once,seen,talking,quests,prop,solid,save:saveStory,camera,filmed,gait});
+  const match=football({scene,horse,dog,say,sound,once,seen,talking,quests,prop,save:saveStory,camera,film,filmed,behind,place,gait});
   const little=gnome({scene,camera,horse,dog,say,seen,quests,woods,filmed,gait,sound,save:saveStory,talking});
   const view=vista({camera,film,filmed,horse,woods,seen,once,sound});
   function update(dt) {
-    skittles.update(dt);
+    skittles.update(dt);match.update(dt);
     if(guide && (sent-=dt)<0){if(dog.guide===guide)dog.guide=null;guide=null;}
     const free=quests.on && !quests.cur && !story2.ending && story2.mare.where!=='following' && !dog.active && !dog.post && !busy() && !talking();
     kept.calm=free && !digging()?(kept.calm??0)+dt:0;          // a few quiet seconds between one thing and the next
@@ -295,5 +298,5 @@ export function wonders({scene,dog,horse,daylight,sound,say,aside,once,busy,talk
     sniffed=id?140:6;if(!id)return false;
     once('nose-'+id);aside(text,.4);const d=far(...p);send(s.x+(p[0]-s.x)/d*4.5,s.z+(p[1]-s.z)/d*4.5,6);return true;
   }
-  return {update,talk,booth,gary:big,toll,bowl:skittles,gnome:little,view,get ship(){return ship;},get crows(){return crows;},get star(){return star;},hurry(){sniffed=0;kept.road=60;kept.night=60;}};
+  return {update,talk,booth,gary:big,toll,bowl:skittles,ball:match,gnome:little,view,get ship(){return ship;},get crows(){return crows;},get star(){return star;},hurry(){sniffed=0;kept.road=60;kept.night=60;}};
 }

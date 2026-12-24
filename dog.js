@@ -196,6 +196,7 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
   api.pace = null; api.guide = null;
   api.ride = null;                                                  // sitting in something that carries him (car.js): it places him
   api.speak = () => action('Bark');
+  api.leap = startJump;                                             // full length, the way he faces: a save (ball.js)
   api.bow = () => action('Play_Bow');                                // front end down: how he digs (bones.js)
   let head = null;                                                   // the tip of his nose, wherever his head is
   api.muzzle = v => { head ??= model.getObjectByName('jaw') ?? model.getObjectByName('head'); head.getWorldPosition(v); v.x += Math.cos(state.yaw) * 0.07; v.z -= Math.sin(state.yaw) * 0.07; return v; };
