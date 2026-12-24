@@ -200,8 +200,9 @@
   "./cheer.js": "./cheer.js?v=20261223zp",
   "./gnome.js": "./gnome.js?v=20261223zm",
   "./vista.js": "./vista.js?v=20261223zq",
+  "./forage.js": "./forage.js?v=20261223zs",
   "./goat.js": "./goat.js?v=20261223zp",
-  "./wonders.js": "./wonders.js?v=20261223zq",
+  "./wonders.js": "./wonders.js?v=20261223zs",
   "./boat.js": "./boat.js?v=20261223c",
   "./car.js": "./car.js?v=20261223d",
   "./pipe.js": "./pipe.js?v=20261223w",
@@ -236,7 +237,7 @@
   "./wreck.js": "./wreck.js?v=20261221w4",
   "./turf.js": "./turf.js?v=20261221w3",
   "./registration.js": "./registration.js?v=20261213c",
-  "./sound.js": "./sound.js?v=20261223zr",
+  "./sound.js": "./sound.js?v=20261223zs",
   "./minimap.js": "./minimap.js?v=20261223feat2",
   "./photo.js": "./photo.js?v=20261223feat2",
   "./moments.js": "./moments.js?v=20261223zr",
@@ -746,6 +747,7 @@ import { firstLight } from "./firstlight.js";
 import { opening as openingShow } from "./opening.js";
 import { missions } from "./missions.js";
 import { moments } from "./moments.js";
+import { forage } from "./forage.js";
 import { railway } from "./train.js";
 import { motorcar } from './car.js';
 import { stable } from './stable.js';
@@ -6251,7 +6253,7 @@ const hfT = (A = PLAYER.animal) => Math.max(0, A.idle.t - (A.idle.t7 || 0));
 // 11 Groom (nibbles his own flank), 12 Rest a hoof (hind hoof on its toe, a snort and a head shake), 13 Stretch and look
 // back (bow stretch, then looks round at his tail), 14 Sit (like a dog, on his hind legs), 15 Lie down (belly, hind legs
 // folded too), 16 Roll (lies down, rolls onto his back and wriggles, like a real horse in the grass)
-const H_NAMES = { 11: 'Groom', 12: 'Rest a hoof', 13: 'Stretch and look back', 14: 'Sit', 15: 'Lie down', 16: 'Roll' };
+const H_NAMES = { 11: 'Groom', 12: 'Rest a hoof', 13: 'Stretch and look back', 14: 'Sit', 15: 'Lie down', 16: 'Roll', 17: 'Graze', 18: 'Drink' };   // 17, 18: forage.js
 // hind leg folded under him (fem, tib, hcan, hpas, hhoof; offsets from standing, + swings forward), from the measured
 // joints: thigh forward-down beside the belly, hock on the ground behind, cannon along the ground pointing forward
 const HIND_FK = [14, -22, 91, 56, 60].map(d => d * D2R), HIND_SPLAY = 24 * D2R;   // + the thighs tip out so the legs lie beside the belly, not in it
@@ -6305,9 +6307,10 @@ function pmIdleStart(id, A = PLAYER.animal) {
   if (hLying(A) || pmLying(A)) return false;   // lying: get up first (pressing Lie down again)
   if (!idleOkNow(id, A)) return false;
   if (!id && A.pm.on) { id = 1 + Math.floor(Math.random() * 5); if (id === A.idle.last) id = id % 5 + 1; }   // standing ones + Lie down (6 / 7 come from lying)
+  else if (!id && window.eats && A === ANIMALS[0] && A.idle.last < 17 && eats.fare()) id = eats.fare() === 'drink' ? 18 : 17;   // something to eat or drink where he stands: that first, every other time
   else if (!id) { id = 11 + Math.floor(Math.random() * 5); if (id === A.idle.last) id = (id - 10) % 5 + 11; }   // standing ones + Lie down (Roll comes from lying)
   if (A.idle.id && A.idle.id !== id && A.idle.w > 0.05) A.idle.w = 0;   // a new pick straight over an old one: start clean
-  Object.assign(A.idle, { id, last: id, t: 0, out: false, W0: A.pm.W, tw: 0, over: false, swapped: false, lieT: 0, dur: id === 15 || id === 4 ? 1e9 : id === 12 ? 10 : id === 3 ? 7.4 : onBack(id) ? 20 : id === 4 || id === 15 ? 16 : id === 5 || id === 14 ? 12 : id === 13 ? 9 : id === 1 ? 7 : 7.5, role: Math.random() < 0.5 ? 0 : 1, side: Math.random() < 0.5 ? 1 : -1 });
+  Object.assign(A.idle, { id, last: id, t: 0, out: false, W0: A.pm.W, tw: 0, over: false, swapped: false, lieT: 0, dur: id === 15 || id === 4 ? 1e9 : id === 12 ? 10 : id === 3 ? 7.4 : onBack(id) ? 20 : id === 4 || id === 15 ? 16 : id === 5 || id === 14 ? 12 : id === 13 ? 9 : id === 17 ? 24 + Math.random() * 8 : id === 18 ? 17 : id === 1 ? 7 : 7.5, role: Math.random() < 0.5 ? 0 : 1, side: Math.random() < 0.5 ? 1 : -1 });
   pmIdleUI(A); return true;
 }
 function pmIdleUI(A) {
@@ -6338,7 +6341,7 @@ function pmIdleTick(A, dt) {
     if ((A.idle.id === 6 || A.idle.id === 7) && A.idle.out && ok && A.idle.w <= 0.6) { Object.assign(A.idle, { id: 4, w: 1, t: 0, out: false, dur: 1e9 }); A.idle.lieT = 0; pmIdleUI(A); }   // rolled back: lying again
     if (A.idle.out && A.idle.w <= 0 && !A.idle.wDirty) { A.idle.id = 0; A.idle.still = 0; A.idle.next = 8 + Math.random() * 7; pmIdleUI(A); }
   }
-  if (!A.idle.id) { A.idle.still = ok ? A.idle.still + dt : 0; if (A.idle.auto && A.idle.still > A.idle.next) pmIdleStart(0, A); }
+  if (!A.idle.id) { A.idle.still = ok ? A.idle.still + dt : 0; if (A.idle.auto && (A.idle.still > A.idle.next || A.idle.still > 3.5 && A.idle.last < 17 && !A.pm.on && A === ANIMALS[0] && window.eats?.fare())) pmIdleStart(0, A); }
   if (A.pm.on && pmLyingDown(A) && A.idle.id === 4) { A.idle.lieT = (A.idle.lieT || 0) + dt; if (A.idle.auto && A.idle.lieT > (A.idle.lieNext || (A.idle.lieNext = 10 + Math.random() * 10))) { A.idle.lieNext = 0; pmIdleStart(Math.random() < 0.5 ? 6 : 7, A); } }
   if (hLyingDown(A) && A.idle.id === 15) { A.idle.lieT = (A.idle.lieT || 0) + dt; if (A.idle.auto && A.idle.lieT > (A.idle.lieNext || (A.idle.lieNext = 10 + Math.random() * 10))) { A.idle.lieNext = 0; pmIdleStart(16, A); } }
   // lying or getting up: he stays where he is (a gait or turn pressed meanwhile waits until he's up)
@@ -6654,6 +6657,12 @@ function hIdleBody(A) {   // his body: sink (lie / roll) or sit back on his hind
     A.B.body.matrix.premultiply(_rlM); A.B.body.matrix.decompose(A.B.body.position, A.B.body.quaternion, _rlS);
     return;
   }
+  if (A.idle.id >= 17) {   // Graze, Drink: his shoulders dip, turning about his hind feet
+    const d = window.eats?.dip(idW()) ?? 0; A.B.body.updateMatrix();
+    _rlM.makeTranslation(-0.62, 1.05, 0).multiply(_rlP.makeRotationZ(-d / 1.15)).multiply(_rlPi.makeTranslation(0.62, -1.05, 0));
+    A.B.body.matrix.premultiply(_rlM); A.B.body.matrix.decompose(A.B.body.position, A.B.body.quaternion, _rlS);
+    return;
+  }
   if (A.idle.id === 12) {   // Rest a hoof: his weight moves onto the other hind first - body over a little, the resting hip drops
     const t = A.idle.t, ws = ldS(0, 0.7, t) * (1 - ldS(A.idle.dur - 0.9, A.idle.dur - 0.1, t)) * idW(), s = A.idle.side;
     A.B.body.updateMatrix();
@@ -6693,6 +6702,7 @@ function hIdleNeck(A) {
     const P = ldPose(A), rest = P.up ? 1 - ldS(0.3, 1.0, P.d) : ldS(2.6, 3.6, P.d), look = 0.3 * Math.sin(t * 0.37) * rest;
     const sn = P.sniff, hv = P.heave, sh = P.up ? P.shake : 0, bob = 0.04 * Math.sin(t * 7) * sn * (P.up ? 0 : 1);
     idNeck(A.B, look + 0.5 * sh * Math.sin(t * 18), -0.55 * sn - 0.18 * rest + 0.45 * hv + bob, -0.2 * sn - 0.05 * rest + 0.15 * hv, -0.05 * sn, 0.25 * sn + 0.12 * rest - 0.2 * hv, 0.6 * sh * Math.sin(t * 18 + 0.6));
+  } else if (A.idle.id >= 17) { window.eats?.neck(A, w, { bend: idNeck, reach: idHeadIK, mouths: idMouths });
   } else if (A.idle.id === 16) {   // Roll: lie-down / getting-up neck (as Lie down), swinging with the wriggle on his back
     const P = ldPose(A), r = idRoll(A), rest = P.up ? 1 - ldS(0.3, 1.0, P.d) : ldS(2.6, 3.6, P.d);
     const sn = P.sniff, hv = P.heave, sh = P.up ? P.shake : 0;
@@ -6709,6 +6719,7 @@ function hIdleLeg(A, L) {   // goal offsets (x forward, y up) while an idle play
     if (!L.front && L.s === s) return { x: P.gH[0], y: P.gH[1], k: 30 * D2R * P.gH[1] / 0.07, psi: 0 };
     return null;
   }
+  if (A.idle.id >= 17) return window.eats?.leg(L, w) ?? null;
   if (A.idle.id === 12 && !L.front && L.s === s) {   // the resting hind: only once the weight is off it - a small lift, then down onto the toe
     const r = ldS(0.45, 1.1, t) * (1 - ldS(A.idle.dur - 1.3, A.idle.dur - 0.5, t)) * w, lift = 0.05 * (ldArc(0.45, 1.1, t) + ldArc(A.idle.dur - 1.3, A.idle.dur - 0.5, t)) * w;
     return { x: 0.07 * r, y: 0.06 * r + lift, k: 50 * D2R * r + 30 * D2R * lift / 0.05, psi: -52 * D2R * r };   // (the hip drop lowers this leg, so the toe tips a bit further)
@@ -10730,6 +10741,7 @@ function rideBehind(on, zoom = 1.15) {
 const quests = region ? missions({ sites: activeField.posts.sites, say: (...a) => fun?.say(...a), scene, camera, canvas, film, minimap, sound: playEffect, horse: ANIMALS[0], dog, daylight, create: spare, pose: poseHerd, place: placeHorse, gait: sceneGait,
   gus: miller, wrecks: () => wrecks, rain: v => sounds.rain(v), behind: rideBehind, jump: () => manualJump(ANIMALS[0]),
   cue: (...a) => soundOn ? sounds.cue(...a) : null, load: (...a) => sounds.load(...a), headset: on => fun.call(on), splash: p => activeField.splash(p, ANIMALS[0].state.time) }) : null;
+const eats = window.eats = region ? forage({ horse: ANIMALS[0], blocked: activeField.woods.blocked, sound: playEffect, crunch, splash: p => activeField.splash(p, ANIMALS[0].state.time) }) : null;
 const fun = region ? moments({ scene, camera, canvas, film, horse: ANIMALS[0], dog, sound: playEffect, splash: p => activeField.splash(p, ANIMALS[0].state.time), daylight, quests, show, wrecks: () => wrecks, woods: activeField.woods, sites: activeField.posts.sites,
   audio: () => ({ ctx: actx, out: master, on: soundOn }), place: placeHorse, gait: sceneGait,
   quiet: () => car?.driving || rail?.riding || gusPlayer?.active || dog.active || !document.getElementById('journal').hidden || !menu.hidden || !!exchange || PLAYER.animal !== ANIMALS[0] }) : null;
@@ -10928,7 +10940,7 @@ function frame(now) { const A = PLAYER.animal;
   const filmed=REC.pos<0 && !exchange && !studying && film?.shoot(camera,rdt);   // a scene has the camera for this frame (cinema.js)
   updateLandscape(camera,grassQ.density);
   updateField(camera,hx,hz,grassQ.density,sun.castShadow,A.state.time,controls.target,exchange || studying || filmed,filmed);
-  if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on){activeField.herd?.update(A,dt,daylight.t);if(show?.busy)show.update(dt);else{oldMare?.update(ANIMALS[0],dt,daylight.t);dawnTales?.update(dt);quests?.update(dt);fun?.update(dt);car?.update(dt);}besideHer();}
+  if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on){eats?.update(dt);activeField.herd?.update(A,dt,daylight.t);if(show?.busy)show.update(dt);else{oldMare?.update(ANIMALS[0],dt,daylight.t);dawnTales?.update(dt);quests?.update(dt);fun?.update(dt);car?.update(dt);}besideHer();}
   if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on && !gusPlayer.active && !dog.following())rideLanes?.(A.state,dt);
   if (!show?.busy) book?.update(A.state,daylight.t,!exchange && !studying && REC.pos<0 && !BENCH.on);
   if(dt>0 && !exchange && !studying && REC.pos<0 && !BENCH.on){ tickBolt(A,dt); miller?.update(A,dt,daylight.t); pipEgg?.update(A,dt,daylight.t,true); }

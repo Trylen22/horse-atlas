@@ -267,6 +267,14 @@ function synthRide(actx, buf) {
         + .3 * Math.sin(w * 391) * Math.exp(-t * 38) + .12 * (Math.random() * 2 - 1) * Math.exp(-t * 90));
     }
   });
+  make('sip', .3, d => {          // water drawn in between his lips
+    let lo = 0, hi = 0;
+    for (let i = 0; i < d.length; i++) {
+      const t = i / rate, n = Math.random() * 2 - 1, k = .10 + .22 * t / .3;
+      lo += k * (n - lo); hi += .05 * (lo - hi);
+      d[i] = (lo - hi) * (.55 + .45 * Math.sin(2 * Math.PI * (24 + 40 * t) * t)) * Math.sin(Math.PI * Math.min(1, t / .3)) ** 1.4;
+    }
+  });
   make('breath', .42, d => {
     let lo = 0, lo2 = 0, hi = 0;
     for (let i = 0; i < d.length; i++) {

@@ -262,6 +262,13 @@ export function wonders({scene,dog,horse,daylight,sound,say,aside,once,busy,talk
     little.update(dt,kept.calm>1);
     if(big.update(dt,kept.calm>2.5) || toll.update(dt,kept.calm>1.5))return;
     if(view.update(dt,kept.calm>1.2))return;
+    // Lunch (forage.js): what the dog makes of it, once each.
+    const eats=window.eats,I=horse.idle;
+    if(kept.calm>1.5 && !I.out && hypot(D.x-s.x,D.z-s.z)<12) {
+      if(eats?.held && !seen.bloom && I.t>11){once('bloom');aside('You’ve got something in your teeth. Leave it. It suits you.');return;}
+      if(I.id===17 && !seen.ate && I.t>4){once('ate');aside('It’s just the ground. You’re eating the ground.');return;}
+      if(I.id===18 && !seen.sip && I.t>4){once('sip');aside('That’s duck water, that is. Good, though.');return;}
+    }
     for(const f of fixed) {
       const d=far(...f.at);f.p.g.visible=d<220;
       if(kept.calm>2.5 && d<f.near && abs(s.v)<f.slow && !seen[f.id] && hypot(D.x-s.x,D.z-s.z)<16){once(f.id);f.go();return;}
