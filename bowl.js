@@ -69,7 +69,7 @@ export function bowl({scene,horse,dog,say,sound,once,seen,talking,quests,prop,so
       const A=t.set(0,ya,0).applyQuaternion(a.q).clone(),B=up.set(0,yb,0).applyQuaternion(b.q).clone();n.copy(a.p).add(A).sub(b.p).sub(B);const d=n.length();if(d>=2*R-.02 || d<1e-4)continue;
       n.multiplyScalar(1/d);r.copy(A);const va=speedAt(a).clone();r.copy(B);const go=va.sub(speedAt(b)).dot(n),gap=(2*R-.02-d)*.5;
       a.p.addScaledVector(n,gap);b.p.addScaledVector(n,-gap);if(go>=0)continue;
-      const ia=t.crossVectors(A,n).lengthSq()/I,ib=t.crossVectors(B,n).lengthSq()/I,j=-1.45*go/(2+ia+ib);a.still=b.still=0;clank(-go);
+      const ia=t.crossVectors(A,n).lengthSq()/I,ib=t.crossVectors(B,n).lengthSq()/I,j=-1.62*go/(2+ia+ib);a.still=b.still=0;clank(-go);
       J.copy(n).multiplyScalar(j);r.copy(A);hit(a,J);J.negate();r.copy(B);hit(b,J);
     }
   }
@@ -77,7 +77,7 @@ export function bowl({scene,horse,dog,say,sound,once,seen,talking,quests,prop,so
   function body(c,x,z,yaw,vx,vz,wide) {
     if(abs(c.p.y-ground(x,z)-.4)>1.3)return;
     for(const f of wide?[2.1,1.2,.3,-.6,-1.5]:[1.05,.5,-.05,-.6]) {
-      const ex=c.p.x-(x+cos(yaw)*f),ez=c.p.z-(z-sin(yaw)*f),d=hypot(ex,ez),reach=(wide?.95:.36)+R;if(d>=reach || d<1e-4)continue;
+      const ex=c.p.x-(x+cos(yaw)*f),ez=c.p.z-(z-sin(yaw)*f),d=hypot(ex,ez),reach=(wide?.95:.42)+R;if(d>=reach || d<1e-4)continue;
       n.set(ex/d,0,ez/d);c.p.addScaledVector(n,reach-d);
       r.set(-n.x*R*.8,.12+.1*random(),-n.z*R*.8);speedAt(c);const go=(u.x-vx)*n.x+(u.z-vz)*n.z;if(go>=0)continue;
       const j=min(7.5,-1.3*go)/(1+.45);c.still=0;J.copy(n).multiplyScalar(j);J.y=j*(.18+.14*random());hit(c,J);clank(-go);return;
