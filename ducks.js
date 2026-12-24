@@ -10,7 +10,7 @@ const {hypot,atan2,min,max,cos,sin,abs,random,floor,round,exp,PI}=Math;
 const [BX,BZ]=places.boathouse,WATER=-1,START=[BX-4,BZ-16],NEST=[BX+20,BZ-23],COUNT=5,LIMIT=420;
 const wrap=a=>atan2(sin(a),cos(a));
 // Head and body in one piece, a little over life size so he can find them on the lake.
-const whole=(g,[x,y],k)=>{const h=g.head.clone().translate(x,y,0),m=mergeGeometries([g.body,h]).scale(k,k,k);h.dispose();return m;};
+const whole=(g,[x,y],k)=>{const h=g.head.clone().translate(x,y,0),m=mergeGeometries([g.body,h]).translate(0,-.022,0).scale(k,k,k);h.dispose();return m;};
 const chick=(tint,face)=>whole(duckling(face,tint),nape.chick,1.45),hen=()=>whole(shapes().hen,nape.hen,1.15);
 // Long, flat in the head, fins set right back; the top of him is just out of the water.
 const pike=()=>mergeGeometries([lump('ball',0,-.05,0,1.0,.17,.17,0x4c5f33),lump('ball',.05,-.13,0,.95,.13,.15,0xc9c89a),lump('ball',.92,-.03,0,.42,.085,.13,0x56693a),lump('box',-.62,.12,0,.3,.24,.03,0x7a4a2a,.35),lump('box',-1.08,-.02,0,.3,.36,.03,0x7a4a2a),

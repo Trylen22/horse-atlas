@@ -186,7 +186,7 @@ export function mallards(site,birds) {
     all.forEach((d,i)=>{
       swim(d,t,dt,hx,hz);
       const s=scale[d.kind],k=n[d.kind]++,small=d.kind==='chick',e=t-d.dab,dab=small?0:step(0,.55,e)*step(3.2,2.5,e),run=min(1,d.v);
-      body.position.set(d.x,-1+.012*sin(t*1.9+d.phase)+.012*run*sin(t*9+d.phase)-.055*dab,d.z);
+      body.position.set(d.x,-1-(small?.022:.040)+.012*sin(t*1.9+d.phase)+.012*run*sin(t*9+d.phase)-.055*dab,d.z);
       body.rotation.set(.035*sin(t*1.3+d.phase)+.10*dab*sin(t*7),d.yaw,.02*sin(t*2.3+d.phase)+.09*max(0,run-.6)-1.42*dab);body.scale.setScalar(s);body.updateMatrix();
       const [a,b]=nape[d.kind];
       head.position.set(a+.012*run*sin(t*8.5+d.phase),b-.012*run,0);head.rotation.set(0,d.look*(1-dab),-.16*run+.05*sin(t*.8+d.phase)-.5*dab);head.updateMatrix();head.matrix.premultiply(body.matrix);
