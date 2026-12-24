@@ -33,7 +33,9 @@ export function builder(parent,mat=paint) {
     for(const [kind,parts] of batches) {
       const mesh=new T.InstancedMesh(forms[kind],kind in shapes?kind==='stump' || kind==='log'?sawn:mat===far?scree:granite:mat,parts.length);
       parts.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c);});
-      mesh.receiveShadow=true; mesh.castShadow=shadow; mesh.layers.enable(1);
+      mesh.receiveShadow=true; mesh.castShadow=shadow;
+      // Loose stones out on the hills stay out of the water's mirror: it has no hills, so they hung in it as dark smudges.
+      if(mat!==far)mesh.layers.enable(1);
       parent.add(mesh);
     }
     batches.clear();
@@ -120,6 +122,7 @@ function fade(mat,start,end,bloom=false,bark=false,skin='') {
 const detail=fade(new T.MeshLambertMaterial(),67,99,false,true);
 
 export const petal=fade(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),36,62,true);
+export const reed=fade(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),150,195,true);      // the same for what stands along the water, seen from further off
 const far=fade(new T.MeshLambertMaterial(),265,346);
 // Stone and sawn wood (stonework.js), whatever the rest of a builder is painted with.
 const scree=fade(new T.MeshLambertMaterial(),265,346,false,false,'stone'),granite=fade(new T.MeshLambertMaterial(),900,1000,false,false,'stone'),sawn=fade(new T.MeshLambertMaterial(),900,1000,false,false,'wood');

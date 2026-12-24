@@ -38,7 +38,7 @@ function* flowers(r) {
   const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;
 }
 
-class Shape {
+export class Shape {
   constructor(){this.p=[];this.n=[];this.c=[];this.u=[];this.i=[];}
   corner(p,n,c,u){this.p.push(p.x,p.y,p.z);this.n.push(n.x,n.y,n.z);this.c.push(...c);this.u.push(...u);return this.p.length/3-1;}
   quad(a,b,c,d){this.i.push(a,b,c,a,c,d);}
@@ -49,7 +49,7 @@ class Shape {
   }
 }
 // A limb through some points, round and tapering; `u` is the way round and the way along, for the bark.
-function limb(m,points,r0,r1,sides,flare=0) {
+export function limb(m,points,r0,r1,sides,flare=0) {
   const path=new T.CatmullRomCurve3(points),steps=points.length*3,length=path.getLength(),frames=path.computeFrenetFrames(steps);
   let last;
   for(let j=0;j<=steps;j++) {
@@ -64,12 +64,12 @@ function limb(m,points,r0,r1,sides,flare=0) {
   }
 }
 
-const haze='gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*vec3(.69,.77,.84),.7*smoothstep(30.,375.,vFogDepth));';
-function bark() {
-  const m=new T.MeshLambertMaterial({color:0xa58a72,vertexColors:true});
-  m.customProgramCacheKey=()=>'crabapple bark';
+export const haze='gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*vec3(.69,.77,.84),.7*smoothstep(30.,375.,vFogDepth));';
+export function bark(color=0xa58a72,strips=1) {      // strips: how many times narrower the plates are
+  const m=new T.MeshLambertMaterial({color,vertexColors:true});
+  m.customProgramCacheKey=()=>'crabapple bark'+strips;
   m.onBeforeCompile=sh=>{
-    sh.vertexShader='varying vec2 turn;varying float sky;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n turn=uv;sky=normal.y;');
+    sh.vertexShader='varying vec2 turn;varying float sky;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n turn=uv*vec2('+strips.toFixed(1)+',1.);sky=normal.y;');
     sh.fragmentShader='varying vec2 turn;varying float sky;\n'+sh.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       float strip=floor(turn.x),edge=abs(fract(turn.x+.12*sin(turn.y*5.))-.5)*2.;
