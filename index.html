@@ -284,6 +284,21 @@ window.loadTrouble = () => {
     window.addEventListener('pointerdown', again, true); window.addEventListener('online', again);
   }
 };
+// And a file that neither comes nor fails: when nothing at all has arrived for a while, start again. What did arrive is
+// kept by the browser, so each go gets further. It waits twice as long every time, for a connection that is only slow.
+{
+  let last = Date.now(), n = 0;
+  try { n = +sessionStorage.loadStalls || 0; } catch (e) {}
+  try { new PerformanceObserver(() => { last = Date.now(); }).observe({ type: 'resource' }); } catch (e) { n = 9; }
+  const watch = setInterval(() => {
+    if (window.quests || window.horse) {   // all the code is here: from now on nothing starts it again
+      clearInterval(watch); try { sessionStorage.removeItem('loadStalls'); } catch (e) {} return;
+    }
+    if (document.hidden || Date.now() - last < 30000 * 2**n) return;
+    try { sessionStorage.loadStalls = n + 1; } catch (e) { clearInterval(watch); return; }
+    clearInterval(watch); location.reload();
+  }, 2000);
+}
 document.addEventListener('pointerdown', e => {
   if (e.timeStamp >= window.introDone) return;
   window.introTap = true; window.introAudio?.(); e.stopImmediatePropagation();
