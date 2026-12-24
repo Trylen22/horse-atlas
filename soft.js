@@ -5,7 +5,7 @@ import * as T from 'three';
 import { makeMaterial } from './canine/materials.js';
 
 export const LAYERS = {
-  bone:       { name:'Bones', color:'#d9cdb0', rank:0 },
+  bone:       { name:'Bones', one:'Bone, modelled', color:'#d9cdb0', rank:0, kind:'bone', rows:['Position','Form','Attachments'] },
   tendon:     { name:'Tendons and ligaments', one:'Tendon or ligament', short:'Tendons', color:'#e2d9c4', rank:1, kind:'tendon' },
   artery:     { name:'Arteries', one:'Artery', color:'#d8352c', rank:1, kind:'artery', tint:0xc9201b, rows:['From','Course','Supplies'] },
   vein:       { name:'Veins', one:'Vein', color:'#4f74d9', rank:1, kind:'vein', tint:0x3558b8, rows:['Into','Course','Drains'] },

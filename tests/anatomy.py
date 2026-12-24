@@ -61,6 +61,19 @@ with sync_playwright() as pw:
     p.click('#quiz'); p.select_option('[data-q=subject]','organ'); p.wait_for_timeout(700); shot('quiz-organs'); p.click('[data-q=name]'); p.wait_for_timeout(700); shot('quiz-organs-name')
     for g in p.locator('[data-q=region] option').evaluate_all('o=>o.map(x=>x.value)'): p.select_option('[data-q=region]',g); assert p.locator('.qopts button').count()==4,g
     p.click('[data-q=stop]'); p.wait_for_timeout(700); assert st()['shown']==N and st()['glass']==0,st()
+    # the small bones, the joints and the leftover muscles
+    for q,n,f,w in(('navicular','Navicular (distal sesamoid) bone, forelimb','navicular','Position'),('distal sesamoidean','Distal sesamoidean ligaments, forelimb','sesamoidean','Origin'),('hyoid app','Hyoid apparatus','hyoid','Form'),('sternum','Sternum','sternum','Form'),('cruciate','Cruciate ligaments of the stifle','cruciate','Origin'),('femoral head','Ligament of the femoral head and accessory ligament','hip','Origin'),('fibula','Fibula','fibula','Form'),('mylohyoideus','Mylohyoideus','mylohyoideus','Nerve'),('multifidus','Multifidus','multifidus','Nerve'),('obturator internus','Obturator internus','obturator','Nerve')):
+        p.fill('#atlas input',q); btn(n).click(); p.wait_for_timeout(900); t=p.inner_text('#facts'); assert n in t and w in t,(n,t); shot('j-'+f)
+        assert (st()['glass']>150)==(f in('hyoid','cruciate','hip','mylohyoideus','obturator')) or f not in('hyoid','cruciate','hip'),(n,st())
+        btn('Isolate region').click(); p.wait_for_timeout(700); f in('sesamoidean','hyoid') and shot('j-'+f+'-region'); btn('Show all').click(); p.wait_for_timeout(700)
+    # recall: the right answer scores, and only one of the four is right
+    p.click('#quiz')
+    for sub in('muscle_sup','muscle_deep','nerve','organ'):
+        p.select_option('[data-q=subject]',sub); p.click('[data-q=recall]')
+        for g in p.locator('[data-q=region] option').evaluate_all('o=>o.map(x=>x.value)'):
+            p.select_option('[data-q=region]',g); o=p.locator('.qopts button').all_inner_texts(); assert len(set(o))==4,(sub,g,o)
+        p.wait_for_timeout(500); shot('recall-'+sub); k=p.evaluate("document.querySelector('#atlas').quizState()"); p.click(f".qopts [data-id={k['target']}]"); assert 'Correct' in p.inner_text('.qresult'); print(sub,p.inner_text('.qname'),'|',p.inner_text('.qask'),o)
+    p.select_option('[data-q=subject]','bone'); assert p.locator('[data-q=recall]').count()==0 and p.locator('.qopts button').count()==4; p.click('[data-q=stop]'); p.wait_for_timeout(700); assert st()['shown']==N,st()
     # the inside of a limb, from the other side with that side's limb out of the way
     p.fill('#atlas input','gracilis'); btn('Gracilis').click(); p.wait_for_timeout(900); s=st(); assert s['half'] and s['choice']=='gracilis_l',s; shot('gracilis'); p.fill('#atlas input','subscapularis'); btn('Subscapularis').click(); p.wait_for_timeout(900); shot('subscap'); assert st()['glass']>=9,st(); btn('Show all').click(); p.wait_for_timeout(700)
     p.fill('#atlas input','nuchal'); btn('Nuchal ligament, funicular part').click(); p.wait_for_timeout(900); t=p.inner_text('#facts'); assert 'Nerve' not in t and 'Midline' in t,t; shot('nuchal'); btn('Show all').click(); p.wait_for_timeout(700)

@@ -46,7 +46,7 @@ const layout = `
   <h2>About this model</h2>
   <p>The photographed skull is split approximately at the jaw. Choosing a tooth switches to the segmented SA Anatomy head. The 177 selectable pieces include fused bones and individual teeth. Confidence describes identification in this model.</p>
   <p>There are 17 thoracic vertebrae and 17 rib pairs (usually 18 each). The withers peak at T9 instead of T4–T6. The skull, sacrum, each hip bone and each radius–ulna are fused.</p>
-  <p>Two upper incisors share one piece. Each arcade has eight cheek teeth with uncertain identities. Canines, hyoid, sternum, costal cartilages, splints, proximal sesamoids, navicular bones, separate fibulae, accessory carpals and fused first/second tarsals are absent. C2 in the carpus has a small palmar artifact.</p>
+  <p>Two upper incisors share one piece. Each arcade has eight cheek teeth with uncertain identities. Canines and fused first/second tarsals are absent. The scan also lacked the hyoid, sternum, costal cartilages, splints, proximal sesamoids, navicular bones, fibulae and accessory carpals; those shown here are modelled from Sisson's descriptions, not scanned. C2 in the carpus has a small palmar artifact.</p>
   <p>The muscles, tendons, ligaments, organs, vessels and nerves are reconstructions. Each was modeled from its textbook attachments or course on these bones and compared with the plates in Sisson; none was scanned. Vessels and nerves are drawn a little thick, and only the main branches are shown. The pelvic organs are a mare’s. Organs change size and place as they fill and move, the bowel most of all; its coils are shortened. Use them for position and relations, not for exact size. The two sides mirror each other.</p>
   <h2>Sources</h2>
   <p>Soft tissue after Septimus Sisson, <a href="https://www.gutenberg.org/ebooks/75996" target="_blank">A Text-Book of Veterinary Anatomy</a> (1910, public domain) and its plates after Ellenberger and Baum and after Schmaltz. Attachments of the shoulder girdle, rump and thigh checked against Payne and others, Journal of Anatomy, 2005: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC1571521/" target="_blank">pelvic limb</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC1571467/" target="_blank">thoracic limb</a>. Names follow current usage. The clinical notes, the modern names, the spinal levels of the nerves and some of the organ sizes are general knowledge and have not been checked by a veterinarian: compare them with your course notes.</p>
@@ -310,6 +310,7 @@ export async function createAtlas(back) {
       m.row.onclick=()=>choose(m,true);
       group.append(m.row);
     }
+    for (const m of soft.items.filter(m=>m.layer==='bone' && m.bone.region===region && m.bone.side!=='right')) group.append(softRow(m));
   }
   // One row for each pair; choosing it takes the side facing the camera.
   for (const layer of ['muscle_sup','muscle_deep','tendon','organ','artery','vein','nerve']) {
@@ -317,18 +318,19 @@ export async function createAtlas(back) {
     group.innerHTML=`<summary><i style="background:${L.color}"></i>${L.name}<small></small></summary>`;
     regions.append(group);
     const list=soft.items.filter(m=>m.layer===layer && (m.bone.side!=='right' || !soft.items.some(o=>o!==m && o.bone.soft===m.bone.soft))).sort((a,b)=>a.bone.name.localeCompare(b.bone.name));
-    for (const m of list) {
+    for (const m of list) group.append(softRow(m));
+  }
+  function softRow(m) {
       const b=m.bone, twin=soft.items.find(o=>o.bone.soft===b.soft && o!==m);
       if (twin) { twin.twin=m; m.twin=twin; }
       m.row=document.createElement('button');
       m.row.textContent=b.name;
-      m.key=[b.name,b.latin,b.nerve,b.region,L.name,b.soft,...(b.rows||[])].join(' ').toLowerCase();
+      m.key=[b.name,b.latin,b.nerve,b.region,LAYERS[m.layer].name,b.soft,...(b.rows||[])].join(' ').toLowerCase();
       m.row.onclick=()=>choose(twin && !m.bone.inner && !half && camera.position.z>orbit.target.z && direction!=='Left'?twin:m,true);
       if (twin) { twin.row=m.row; twin.key=m.key; }
-      group.append(m.row);
-    }
+      return m.row;
   }
-  $('#count').textContent=`177 bones and fragments, ${soft.items.filter(m=>m.bone.side!=='right' && !m.bone.rows).length} muscles, tendons and ligaments, ${soft.items.filter(m=>m.bone.side!=='right' && VESSEL.includes(m.layer)).length} vessels and nerves, ${soft.items.filter(m=>m.layer==='organ' && !(m.twin && m.bone.side==='right')).length} organs`;
+  $('#count').textContent=`${177+soft.items.filter(m=>m.layer==='bone').length} bones and fragments, ${soft.items.filter(m=>m.bone.side!=='right' && !m.bone.rows).length} muscles, tendons and ligaments, ${soft.items.filter(m=>m.bone.side!=='right' && VESSEL.includes(m.layer)).length} vessels and nerves, ${soft.items.filter(m=>m.layer==='organ' && !(m.twin && m.bone.side==='right')).length} organs`;
   const layers=$('#layers');
   for (const [key,L] of Object.entries(LAYERS).reverse()) {
     const b=document.createElement('button');
@@ -375,8 +377,8 @@ export async function createAtlas(back) {
     }
     soft.group.visible=mode!=='head' && !sweeping;
     for (const m of soft.items) {
-      m.visible=m===choice || mode==='supply' && supply.has(m) || on[m.layer] && !peeled.has(m) && (mode==='all' || (mode==='region' && m.bone.region===choice.bone.region));
-      glass(m,m===choice?0:mode==='supply'?.5:m.layer==='organ' && above<9 && mode==='all'?(!choice?.5:choice.layer==='organ'?.05:.09):above===.5 && mode==='all'?(m.layer.startsWith('muscle')?.018:.08):(mode==='all' ? rank(m)>above : mode==='region' && under(choice) && SLING.has(m.bone.soft))?.13:0);
+      m.visible=m===choice || mode==='supply' && supply.has(m) || on[m.layer] && !peeled.has(m) && (mode==='all' || mode==='supply' && m.layer==='bone' || (mode==='region' && m.bone.region===choice.bone.region));
+      glass(m,m===choice?0:mode==='supply'?(m.layer==='bone'?0:.5):m.layer==='organ' && above<9 && mode==='all'?(!choice?.5:choice.layer==='organ'?.05:.09):above===.5 && mode==='all'?(m.layer.startsWith('muscle')?.018:m.layer==='bone'?.2:.08):(mode==='all' ? rank(m)>above : mode==='region' && under(choice) && SLING.has(m.bone.soft))?.13:0);
       paint(m);
       m.row.setAttribute('aria-pressed',!!choice && choice.bone.soft===m.bone.soft);
     }
@@ -404,11 +406,11 @@ export async function createAtlas(back) {
     } else if (choice) {
       const b=choice.bone;
       const caveat={
-        'carpus':'No separate accessory carpal. The second carpal has a small palmar artifact.',
+        'carpus':'The accessory carpal is modelled, not scanned. The second carpal has a small palmar artifact.',
         'tarsus':'The fused first and second tarsals are absent.',
         'thoracic vertebrae':'The withers peak at T9 here, usually T4–T6.'
-      }[b.group] || ({'thoracic limb':'Splint bones, proximal sesamoids and navicular bones are absent.',
-        'pelvic limb':'No separate fibula, splint bones, proximal sesamoids or navicular bones.'})[b.region];
+      }[b.group] || ({'thoracic limb':'The splint, sesamoid and navicular bones and the accessory carpal are modelled, not scanned.',
+        'pelvic limb':'The fibula and the splint, sesamoid and navicular bones are modelled, not scanned.'})[b.region];
       facts.innerHTML=`<h2>${b.name}</h2><em>${b.latin}</em>
         <small>${title(b.region)} · ${title(b.side)} · ${b.confidence} confidence</small>
         ${b.note?`<p>${b.note}</p>`:''}${caveat?`<p>${caveat}</p>`:''}
@@ -449,10 +451,10 @@ export async function createAtlas(back) {
   }
   function choose(m,fly) {
     choice=m;
-    if (fly) { above=m.bone.skin?9:rank(m); peeled.delete(m); if (m.layer && !on[m.layer]) on[m.layer]=true; }
+    if (fly) { above=m.bone.skin?9:m.bone.deep?.5:rank(m); peeled.delete(m); if (m.layer && !on[m.layer]) on[m.layer]=true; }
     show(fly?(under(m)?'region':'all'):scope);
     // A muscle is framed with room round it, so that the bones it runs between are in the picture.
-    if (fly) frame(m.bone.inner?'Medial':m.bone.side==='right'?'Right':'Left',[m.layer?{box:m.box.clone().expandByScalar(.22*m.box.getSize(new V()).length())}:m]);
+    if (fly) frame(m.bone.inner?'Medial':m.bone.side==='right'?'Right':'Left',[m.layer?{box:m.box.clone().expandByScalar(Math.max(.22*m.box.getSize(new V()).length(),.09))}:m]);
   }
   // The story's links are all about bones: the soft tissue is taken off for that visit, and back on for the next.
   let kept=null, sweeping=false;
@@ -522,13 +524,14 @@ export async function createAtlas(back) {
   const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
   const SUBJECTS={bone:'Bones',muscle_sup:'Superficial muscles',muscle_deep:'Deep muscles and tendons',nerve:'Arteries, veins and nerves',organ:'Organs'};
   function startQuiz(mode='find',region='all',subject=quiz?.subject||'bone') {
+    if (subject==='bone' && mode==='recall') mode='name';
     const before=quiz?.before||{...on};
     above=subject==='organ'?.5:9; peeled.clear();      // organs are found through everything over them, and through each other
     on.organ=subject==='organ'; on.bone=true; on.muscle_sup=subject==='muscle_sup'; on.muscle_deep=on.tendon=subject.startsWith('muscle'); on.artery=on.vein=on.nerve=subject==='nerve';
     if (scope==='head') reset(true);
     choice=null; if (labels) $('#labels').click();
     show('all');
-    const ask=subject==='bone'?m=>!m.layer:subject==='muscle_sup'?m=>m.layer===subject && m.bone.side!=='right':subject==='organ'?m=>m.layer==='organ' && !(m.twin && m.bone.side==='right'):subject==='nerve'?m=>VESSEL.includes(m.layer) && m.bone.side!=='right':m=>(m.layer==='muscle_deep'||m.layer==='tendon') && m.bone.side!=='right';
+    const ask=subject==='bone'?m=>!m.layer || m.layer==='bone' && m.bone.side!=='right':subject==='muscle_sup'?m=>m.layer===subject && m.bone.side!=='right':subject==='organ'?m=>m.layer==='organ' && !(m.twin && m.bone.side==='right'):subject==='nerve'?m=>VESSEL.includes(m.layer) && m.bone.side!=='right':m=>(m.layer==='muscle_deep'||m.layer==='tendon') && m.bone.side!=='right';
     const has=new Set(every.filter(ask).map(m=>m.bone.region)); if (!has.has(region)) region='all';
     const pool=visible().filter(m=>ask(m) && (region==='all'||m.bone.region===region));
     quiz={mode,region,subject,before,has,pool,deck:shuffle(pool.slice()),score:0,asked:0,streak:0,target:null,answered:false,click:quizClick};
@@ -558,14 +561,14 @@ export async function createAtlas(back) {
   function head2() {
     const r=quiz.region==='all'?'All regions':title(quiz.region);
     return `<div class="qtop"><h2>Quiz</h2><button data-q="stop">Done</button></div>
-      <div class="qmodes"><button data-q="find" aria-pressed="${quiz.mode==='find'}">Find it</button><button data-q="name" aria-pressed="${quiz.mode==='name'}">Name it</button></div>
+      <div class="qmodes"><button data-q="find" aria-pressed="${quiz.mode==='find'}">Find it</button><button data-q="name" aria-pressed="${quiz.mode==='name'}">Name it</button>${quiz.subject==='bone'?'':`<button data-q="recall" aria-pressed="${quiz.mode==='recall'}">Recall</button>`}</div>
       <select aria-label="Subject" data-q="subject">${Object.entries(SUBJECTS).map(([k,v])=>`<option value="${k}"${k===quiz.subject?' selected':''}>${v}</option>`).join('')}</select>
       <select aria-label="Region" data-q="region">${REGIONS.filter(x=>x==='all'||quiz.has.has(x)).map(x=>`<option value="${x}"${x===quiz.region?' selected':''}>${x==='all'?'All regions':title(x)}</option>`).join('')}</select>
       <small class="qscore">${quiz.score} / ${quiz.asked}${quiz.streak>2?` · streak ${quiz.streak}`:''} · ${r}</small>`;
   }
   function wire() {
     box.querySelector('[data-q=stop]').onclick=stopQuiz;
-    for (const b of box.querySelectorAll('[data-q=find],[data-q=name]')) b.onclick=()=>startQuiz(b.dataset.q,quiz.region);
+    for (const b of box.querySelectorAll('[data-q=find],[data-q=name],[data-q=recall]')) b.onclick=()=>startQuiz(b.dataset.q,quiz.region);
     box.querySelector('[data-q=region]').onchange=e=>startQuiz(quiz.mode,e.target.value);
     box.querySelector('[data-q=subject]').onchange=e=>startQuiz(quiz.mode,quiz.region,e.target.value);
     const nx=box.querySelector('[data-q=next]'); if (nx) nx.onclick=nextQuestion;
@@ -577,19 +580,36 @@ export async function createAtlas(back) {
       setMark(null); ghost(false);
       box.innerHTML=head2()+`<p class="qask">Find</p><p class="qname">${t.bone.name}</p><p class="qhint">${quiz.subject==='bone'?'Click it on the skeleton.':'Click it on either side.'} Orbit and zoom as needed.</p>`;
       frame(direction||'Left',undefined);
-    } else {
+    } else if (quiz.mode==='recall') recall(t);
+    else {
       setMark(t); ghost(true,t);
       const same=quiz.pool.filter(m=>m!==t && m.bone.region===t.bone.region);
       const mirror=same.filter(m=>m.bone.group===t.bone.group && m.bone.side!==t.bone.side);
       const pickFrom=shuffle(same.filter(m=>!mirror.includes(m)));
       const opts=shuffle([t,...mirror.slice(0,1),...pickFrom].filter((m,i,a)=>a.indexOf(m)===i).slice(0,4));
       // A small region (one or two muscles) borrows its wrong answers from the rest of the horse.
-      for (const o of shuffle((quiz.pool.length>3?quiz.pool:visible()).filter(m=>!m.layer===!t.layer && (m.bone.side!=='right' || m.layer==='organ' && !m.twin)))) { if (opts.length>=4) break; if (!opts.includes(o) && !(o.layer && o.bone.soft===t.bone.soft)) opts.push(o); }
+      for (const o of shuffle((quiz.pool.length>3?quiz.pool:visible()).filter(m=>(quiz.subject==='bone')===(!m.layer||m.layer==='bone') && (m.bone.side!=='right' || m.layer==='organ' && !m.twin)))) { if (opts.length>=4) break; if (!opts.includes(o) && !(o.layer && o.bone.soft===t.bone.soft)) opts.push(o); }
       box.innerHTML=head2()+`<p class="qask">Name the lit ${quiz.subject==='bone'?'bone':'part'}</p><div class="qopts">${opts.map(o=>`<button data-id="${o.bone.id}">${o.bone.name}</button>`).join('')}</div>`;
       for (const b of box.querySelectorAll('.qopts button')) b.onclick=()=>answer(every.find(m=>m.bone.id===b.dataset.id),b);
       frame(t.bone.inner?'Medial':t.bone.side==='right'?'Right':'Left',near(t));
     }
     wire();
+  }
+  // Recall: the part is named and lit, and the question is which nerve works it or what it does. The wrong answers
+  // share no telling words with the right one, so that only one can be right.
+  const PLAIN=new Set('nerve nerves branch branches ventral dorsal from with that this them into over under part muscle muscles first last upper lower through which their other cranial caudal lateral medial'.split(' '));
+  const words=x=>new Set(x.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>3 && !PLAIN.has(w)));
+  function recall(t) {
+    const what=t.bone.nerve && Math.random()<.5?'nerve':'action', said=m=>m.bone[what];
+    const mine=words(said(t)), clash=m=>[...words(said(m))].some(w=>mine.has(w));
+    const others=[...shuffle(quiz.pool.filter(m=>m.bone.region===t.bone.region)),...shuffle(quiz.pool.slice()),...shuffle(soft.items.filter(m=>m.layer===t.layer))];
+    const opts=[t]; quiz.asks=what;
+    for (const strict of [true,false]) for (const o of others) if (opts.length<4 && o!==t && said(o) && !opts.some(p=>said(p)===said(o)) && !(strict && clash(o))) opts.push(o);
+    setMark(t); ghost(true,t);
+    const ask=what==='nerve'?'Which nerve works it?':{artery:'What does it supply?',nerve:'What does it supply?',vein:'What does it drain?'}[t.layer]||'What does it do?';
+    box.innerHTML=head2()+`<p class="qask">${ask}</p><p class="qname">${t.bone.name}</p><div class="qopts">${shuffle(opts).map(o=>`<button data-id="${o.bone.id}">${said(o)}</button>`).join('')}</div>`;
+    for (const b of box.querySelectorAll('.qopts button')) b.onclick=()=>answer(every.find(m=>m.bone.id===b.dataset.id),b);
+    frame(t.bone.inner?'Medial':t.bone.side==='right'?'Right':'Left',near(t));
   }
   // The bone with its neighbours: close enough to see it, wide enough to know where it is.
   function near(t) {
@@ -608,7 +628,7 @@ export async function createAtlas(back) {
     else {
       for (const b of box.querySelectorAll('.qopts button')) { b.disabled=true; if (b.dataset.id===t.bone.id) b.classList.add('right'); }
       if (!right && btn) btn.classList.add('wrong');
-      msg=right?'Correct.':`It's the <b>${t.bone.name}</b>.`;
+      msg=right?'Correct.':quiz.mode==='recall'?`It's <b>${t.bone[quiz.asks]}</b>.`:`It's the <b>${t.bone.name}</b>.`;
     }
     const old=box.querySelector('.qresult'); old?.remove();
     box.querySelector('.qscore').outerHTML=`<small class="qscore">${quiz.score} / ${quiz.asked}${quiz.streak>2?` · streak ${quiz.streak}`:''} · ${quiz.region==='all'?'All regions':title(quiz.region)}</small>`;
@@ -648,7 +668,7 @@ export async function createAtlas(back) {
     };
     requestAnimationFrame(step);
   }
-  dialog.atlasState=()=>({on:{...on},choice:choice?.bone.id,glass:soft.items.filter(m=>m.glass).length,half,shown:soft.items.filter(m=>m.visible && soft.group.visible).length});   // tests
+  dialog.atlasState=()=>({on:{...on},choice:choice?.bone.id,glass:soft.items.filter(m=>m.glass).length,half,shown:soft.items.filter(m=>m.visible && m.layer!=='bone' && soft.group.visible).length});   // tests
   return {
     reduced, fit,
     open(){ if (kept) { Object.assign(on,kept); kept=null; } if (quiz) stopQuiz(); dialog.showModal();resize();reset();},
