@@ -331,7 +331,9 @@ float close=1.-smoothstep(3.,11.,vFogDepth);      // single needles, lying two w
           deep=smoothstep(.0,.20,lie.y-.52-.27*crag+.30*(mix(rough_,chips*.55,crag)-.5)+.44*crag*smoothstep(1.2,1.75,chips));
           deep=max(deep,hewn.a*smoothstep(.42,.72,hewn.y)*(.62+.38*small));                 // along the ledges of the cliffs
           deep*=1.-smoothstep(.45,.95,vColor.g+.35*(small-.5));
-          deep*=1.-(.30+.58*smoothstep(.60,.34,small))*worn;
+          // A trail is trodden: packed and greyed in the middle, broken through to earth only in flecks where hooves have been.
+          float churn=.42*soft(p*4.3+3.)+.34*soft(p*9.7)+.24*soft(p*21.),tread=smoothstep(.54,.40,churn+.22*(broad_-.5));
+          deep*=1.-worn*(.24+.62*mix(.34,tread,1.-smoothstep(14.,46.,vFogDepth)));
           if(woods>.02)deep*=1.-.62*woods*smoothstep(.30,.62,.55*soft(p*.83+7.)+.45*broad_);
           deep*=smoothstep(0.,.25,frost.x*1.25-rough_*.8*(1.-frost.x));
           deep*=1.-.42*smoothstep(175.,580.,vFogDepth)*(1.-smoothstep(88.,181.,altitude))*smoothstep(.55,1.1,chips);
