@@ -152,7 +152,7 @@
   #loader > div { width: 73.2%; white-space: nowrap; letter-spacing: .08em; line-height: 1.2; overflow-wrap: break-word; }
   #loader small { display: block; white-space: normal; font-size: .8em; opacity: .6; margin-top: .5em; letter-spacing: .02em; }
 </style>
-<link rel="stylesheet" href="play.css?v=20261223zq">
+<link rel="stylesheet" href="play.css?v=20261223zr">
 <link rel="stylesheet" href="minimap.css?v=20261221c1">
 <style>
 .playing-gus :is(#examine,#jumpMove,#rear,#tK,#rideHint) { display:none !important }
@@ -181,7 +181,7 @@
   "./juniper.js": "./juniper.js?v=20261222a",
   "./firstlight.js": "./firstlight.js?v=20261222h",
   "./opening.js": "./opening.js?v=20261223zg",
-  "./missions.js": "./missions.js?v=20261223zp",
+  "./missions.js": "./missions.js?v=20261223feat3",
   "./flyers.js": "./flyers.js?v=20261222e",
   "./outposts.js": "./outposts.js?v=20261223t",
   "./cow.js": "./cow.js?v=20261223zp",
@@ -236,9 +236,10 @@
   "./wreck.js": "./wreck.js?v=20261221w4",
   "./turf.js": "./turf.js?v=20261221w3",
   "./registration.js": "./registration.js?v=20261213c",
-  "./sound.js": "./sound.js?v=20261223zq",
-  "./minimap.js": "./minimap.js?v=20261223u",
-  "./moments.js": "./moments.js?v=20261223zq",
+  "./sound.js": "./sound.js?v=20261223zr",
+  "./minimap.js": "./minimap.js?v=20261223feat2",
+  "./photo.js": "./photo.js?v=20261223feat2",
+  "./moments.js": "./moments.js?v=20261223zr",
   "./thin.js": "./thin.js?v=20261222p",
   "./dog.js": "./dog.js?v=20261223zh",
   "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js",
@@ -385,6 +386,7 @@ document.addEventListener('pointerdown', e => {
     <button id="pauseGame" aria-pressed="false" aria-keyshortcuts="P"><span>Pause</span> <kbd>P</kbd></button>
     <button id="openMap" aria-keyshortcuts="M">Map <kbd>M</kbd></button>
     <button id="vetBills">Vet bills</button>
+    <button id="takePhoto" data-when="photo">Take a photo</button>
   </section>
   <section id="moves">
     <h2>Moves <span id="speed">0 km/h</span></h2>
@@ -728,6 +730,7 @@ document.addEventListener('pointerdown', e => {
 </aside>
 
 <script type="module" onerror="loadTrouble()">
+import { photoMode } from './photo.js';   // first: it has to know everyone's timers and hear keys before they do
 import { rigImpact, crash, tumble, fallCrash } from './ragdoll.js';
 import { FALL_MIN, startFall, stepFall, contact as fallContact, nudge as fallNudge, pointSpeed, motion as fallMotion, tilt as fallTilt } from './fall.js';
 import { blocks, inTrough, trough as TROUGH, deck as courseDeck } from './course.js';
@@ -810,6 +813,7 @@ const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
    Keys follow their buttons: check canUse(button) before acting. */
 let availTick = 0; A.riderAdded = (FRESH['riderAdded'] = A => (false))(A); let availReady = false; let availEls = null;
 const AVAIL = {
+  photo: () => photo.can(),                                                          // photo.js: not in a scene, a study, a crash or the pipe
   manualQ: () => !PERF.auto,                                                         // Info > Grass / Resolution / Shadows (Auto quality off)
   herd: () => ANIMALS.some(c => c.free),                                              // M4: there is a horse to remove
   h1: () => !PLAYER.animal.free,                                                     // M4: controlling horse 1 (add-ons are his only, for now)
@@ -10008,7 +10012,7 @@ function resizeView() { const A = PLAYER.animal;
   const w = viewEl.clientWidth || innerWidth, h = viewEl.clientHeight || innerHeight;
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   frameAboveSheet();
-  drawView(A);
+  if (window.photo?.open) photo.draw(); else drawView(A);
 }
 window.addEventListener('resize', resizeView);
 if (window.ResizeObserver) new ResizeObserver(resizeView).observe(viewEl);
@@ -10748,6 +10752,20 @@ window.car = car;
 const stall = region ? stable({ scene, camera, canvas, renderer, film, horse: ANIMALS[0], dog, quests, sun: sunDir, busy: () => !!exchange || studying || !!show?.busy || !!fun?.line, place: placeHorse, gait: sceneGait,
   copy: (...args) => makeAnimal(ANIMALS[0], ...args, true), pose: poseHerd, sound: playEffect, rail: () => rail, car: () => car, gus: () => gusPlayer }) : null;
 window.stall = stall;
+// Photo mode (photo.js). While it is open frame() goes no further than here: nothing in the world is stepped.
+const photo = window.photo = photoMode({ camera, renderer, look, canvas, view: viewEl, controls, region, daylight, sun, sunDir, fade: CAMF.U.uFadeOn, draw: () => drawView(PLAYER.animal),
+  can: () => { const s = PLAYER.animal.state;
+    return Number.isFinite(window.introDone) && !studying && !exchange && !opening && !dog.open && REC.pos < 0 && !BENCH.on && !wrecks?.state && !wrecks?.active && !s.crash && !s.fall && !document.getElementById('begin') &&
+      !film.active && !film.scene && !film.black && !show?.busy && !quests?.busy && !quests?.ending && !quests?.morning.busy && !dawnTales?.busy && !fun?.pipe.open && !fun?.pipe.trip && !stall?.open && !stall?.going; },
+  body() { const A = PLAYER.animal, P = bodyLine(A).map(p => ({ at: p.clone(), r: .8 }));   // what the camera may not enter
+    if (A.state.ridden) P.push({ at: P[1].at.clone().setY(P[1].at.y + .95), r: .75 });
+    for (const C of ANIMALS) if (C === ANIMALS[0] || C.free) { C.group.updateMatrixWorld(true); for (const k in C.B) if (C.B[k]?.isObject3D) P.push({ at: C.B[k].getWorldPosition(new V3()), r: .45 }); }
+    if (dog.ready) P.push({ at: new V3(dog.state.x, (region?.height(dog.state.x, dog.state.z) ?? 0) + .4, dog.state.z), r: .6 });
+    return P; },
+  settle(target) { updateLandscape(camera, grassQ.density); updateField(camera, camFoc.x, camFoc.z, grassQ.density, sun.castShadow, PLAYER.animal.state.time, target, false); updateGrass(camFoc.x, camFoc.z); },
+  audio: () => soundOn && actx ? { ctx: actx, out: master } : null,
+  hear: dt => sounds.update(dt, soundOn, daylight.night, 0, false, region?.waterSound(camFoc.x, camFoc.z)) });
+document.getElementById('takePhoto').onclick = () => { setMenu(false); initAudio(); photo.enter(); };
 window.show = show; window.quests = quests; window.placeHorse = placeHorse;
 const playShow = then => { if (show.busy || film.scene || quests?.busy) return; setMenu(false); book.close(); introStop(); show.play({ jump: manualJump, then }); };
 document.getElementById('watchOpening').onclick = () => playShow();
@@ -10856,6 +10874,7 @@ addEventListener('keydown', e => { if (e.code !== 'KeyL' || e.repeat || e.ctrlKe
   setChase(!CHASE.on); });
 setChase(CHASE.on);
 function frame(now) { const A = PLAYER.animal;
+  if (photo.open && photo.frame(now)) { last = now; requestAnimationFrame(frame); return; }
   if (studying || dog.open || fun?.pipe.open || stall?.open) { minimap.hide(); sounds.quiet(); last = now; requestAnimationFrame(frame); return; }
   if (idleSkip(now, A)) { requestAnimationFrame(frame); return; }
   const rdt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now;

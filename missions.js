@@ -392,5 +392,5 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
       mission();on=true;shown='';
     },
     get aim(){return target;},get far(){return target?hypot(target[0]-s.x,target[1]-s.z):0;},get cur(){return cur;},get list(){return list;},get offered(){return offered;},go(id){offered=list.find(q=>q.id===id);return open(offered);},
-    win:(text='')=>cheer({film,camera,horse,dog,gait,sound},()=>card('Mission complete','Dale’s Course',text,5.2)),get busy(){return hold;},get on(){return on;},morning,get tracks(){return {along,length,line};}};
+    win:(text='')=>cheer({film,camera,horse,dog,gait,sound},()=>card('Mission complete','Dale’s Course',text,5.2)),get busy(){return hold;},get ending(){return ending;},get on(){return on;},morning,get tracks(){return {along,length,line};}};
 }

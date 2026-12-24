@@ -1,7 +1,7 @@
 // The valley map. A small north-up minimap follows the player; M (or a tap on it) opens the whole valley.
 // Ground he has not been near stays under fog, so the map fills in as he explores and shows how much is left.
 // The picture is painted once from valley.js (height, water, forest, meadow, trails), a few rows per idle slice.
-const NAMES = {
+export const NAMES = {
   farm: 'Home Farm', mill: 'Old Mill', homestead: 'Abandoned Homestead', orchard: 'Orchard Hill',
   meadow: 'Wildflower Meadow', lake: 'Juniper Lake', creek: 'Willow Creek', forest: 'Old Pine Forest',
   lookout: 'Lookout Ruins', falls: 'Cascade Falls', hidden: 'Hidden Valley', upper: 'Upper Meadow', ridge: 'Granite Ridge',
