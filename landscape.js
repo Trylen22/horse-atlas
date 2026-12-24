@@ -133,65 +133,100 @@ function atmosphere(scene, sun, noise) {
   return dome;
 }
 
-function ranges(scene,noise) {
-  // Closed, overlapping sweeps of folded terrain. The summit wanders radially
-  // too, so a shoulder can hide its neighbour and the sun can rake across it.
-  const pos=[],color=[],indices=[],n=1152,rows=34;
-  for(const [seed,R,height] of [[17,5160,1190],[3,3320,527],[8,2190,214]]) {
+function ranges(scene,noise,field) {
+  // Three closed rings of mountains, one behind another. Each has a crest that wanders in and out, and along it peaks:
+  // pyramids with a few sharp ridges coming off each summit, their flanks cut by gullies. Most rows of the mesh lie on
+  // the side that faces the valley, closest together near the crest; the far side only has to close the skyline.
+  const pos=[],color=[],along=[],indices=[],n=1152,rows=34,front=29,{abs,min,max,cos,sin,atan2}=Math;
+  const rand=k=>{const v=sin(k*127.1+311.7)*43758.5453;return v-Math.floor(v);};
+  for(const [seed,R,height,count,steep] of [[17,5160,1190,19,1.02],[3,3320,527,23,.80],[8,2190,214,25,.55]]) {
+    const crest=a=>R*(.90+.085*(noise(cos(a)*3,sin(a)*3,seed)-.5)*2+.03*(noise(cos(a)*11,sin(a)*11,seed+5)-.5)*2);
+    const peaks=Array.from({length:count},(_,k)=>{
+      const q=j=>rand(seed*31+k*7.3+j),a=(k+.7*(q(1)-.5))*tau/count,r=crest(a)+R*.05*(q(2)-.6),h=height*(.62+.62*q(3)**1.4);
+      return {a,x:r*cos(a),z:r*sin(a),h,wide:h/steep*(1.45+.4*q(4)),arms:3+Math.floor(q(5)*2.99),turn:q(6)*tau,lean:(q(7)-.5)*.9,ribs:13+Math.floor(q(8)*7)};
+    });
+    // Sharp-crested noise: the creases are ridges, and each finer octave bites hardest on what already stands up.
+    const cut=(x,z)=>{let v=0,amp=.55,keep=1;for(let o=0,f=5.2/R;o<4;o++,f*=2.07){const w=(1-abs(noise(x*f,z*f,seed+11+o)*2-1))**2*keep;v+=w*amp;amp*=.52;keep=min(1,w*1.6);}return v;};
+    const at=(c0,s0,mid,base,off)=>{
+      const r=mid+off,x=r*c0,z=r*s0,k=4.4/R;let wander=-1;
+      const wx=x+R*.045*(noise(x*k*2,z*k*2,seed+21)-.5)*2,wz=z+R*.045*(noise(x*k*2,z*k*2,seed+22)-.5)*2;
+      let h=base-abs(off)*steep*.62;
+      for(const p of peaks) {
+        const dx=wx-p.x,dz=wz-p.z,d2=dx*dx+dz*dz;if(d2>p.wide*p.wide*2.56)continue;const d=Math.sqrt(d2);
+        const t=atan2(dz,dx)+p.turn+p.lean*d/p.wide,arm=1-abs((((t*p.arms/tau)%1+1)%1)*2-1),far=d/p.wide*(1.30-.62*arm**1.5);
+        // Ribs with gullies between them, fanning down from the summit; they wander, and fork lower down.
+        if(wander<0)wander=noise(wx*k*3,wz*k*3,seed+31);
+        const w=t*p.ribs/tau+2.6*(wander-.5),tri=v=>abs(((v%1+1)%1)*2-1),held=d*n/(p.ribs*R),hold=v=>min(1,max(0,(v-4)/5)),fork=min(1,max(0,d/p.wide*2.6-.7))*hold(held/2);      // held: how many columns of the mesh a rib spans
+        const flute=(tri(w)-.5)*(1-.4*fork)+(tri(w*2+.3)-.5)*.42*fork,room=hold(held)*max(0,1-far*.8);
+        h=max(h,p.h*1.12*((far<1?(1-far)**1.42:1-far)+.125*flute*room*(off<-.045*R?1:.42)));      // softer where they would only notch the skyline
+      }
+      const c=cut(wx,wz);
+      return [x,h+height*.40*(c-.42)*min(1,.30+abs(h)/height*.9),z];
+    };
     for(let i=0;i<=n;i++) {
-      const a=i*tau/n,c=Math.cos(a),s=Math.sin(a);
-      const sample=(f,d)=>noise(c*f,s*f,seed+d);
-      const spine=.54+.25*sample(6,0);
+      const a=i%n*tau/n,c0=cos(a),s0=sin(a),mid=crest(a),base=height*(.30+.30*noise(c0*7,s0*7,seed+3));
       for(let j=0;j<=rows;j++) {
-        const u=j/rows,d=Math.abs(u-spine),bend=u*4+sample(5,u);
-        const radius=R*(.59+.56*u+.065*sample(8,u*3));
-        let h=.34+.55*sample(5,bend*.36);
-        // Octaves the mesh cannot hold (1152 columns, 34 rows) alias into shards, so the fold stops at 40
-        // and each octave's radial rate stays under two cycles a row.
-        for(let f=10;f<=40;f*=2)
-          h+=Math.pow(10/f,.86)*(.53-Math.abs(sample(f,bend*Math.min(f,20)*.05)-.48)*1.62)*.62;
-        const y=height*(h-(d*1.68)**.82*1.04-.23);
-        const idx=pos.length/3;
-        pos.push(radius*c,y,radius*s);
-        color.push(y/height,sample(145,bend*9),R/5160);
+        const off=j<front?-.36*R*(1-j/front)**1.45:.10*R*((j-front)/(rows-front))**1.2,p=at(c0,s0,mid,base,off),idx=pos.length/3;
+        pos.push(...p); color.push(p[1]/height,.5,R/5160); along.push(i/n);
         // Wound to face up, and listed from the outer edge in: see the depth below.
         if(i<n && j<rows){const q=idx+rows-1-2*j;indices.push(q,q+rows+1,q+1,q+1,q+rows+1,q+rows+2);}
       }
     }
+    // How far each spot stands out of its surroundings: ridges catch light, gullies hold shade and snow.
+    const from=pos.length/3-(n+1)*(rows+1),y=(i,j)=>pos[3*(from+((i%n+n)%n)*(rows+1)+max(0,min(rows,j)))+1];
+    // No lone teeth: a point may stand only so far above the columns either side of it.
+    const tame=[];for(let i=0;i<=n;i++)for(let j=0;j<=rows;j++)tame.push(min(y(i,j),(y(i-2,j)+y(i+2,j))/2+.035*height,(y(i-1,j)+y(i+1,j))/2+.018*height));
+    tame.forEach((v,k)=>{pos[3*(from+k)+1]=v;color[3*(from+k)]=v/height;});
+    for(let i=0;i<=n;i++)for(let j=0;j<=rows;j++)
+      color[3*(from+i*(rows+1)+j)+1]=max(0,min(1,.5+(y(i,j)-(y(i-2,j)+y(i+2,j)+y(i-4,j)+y(i+4,j))/4)/height*7.5));
   }
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
-  g.setAttribute('color',new T.Float32BufferAttribute(color,3));g.setIndex(indices);
+  g.setAttribute('color',new T.Float32BufferAttribute(color,3));g.setAttribute('along',new T.Float32BufferAttribute(along,1));g.setIndex(indices);
   g.computeVertexNormals();
-  const tint={sunHaze:{value:new T.Color()},farHaze:{value:new T.Color()},toward:{value:new T.Vector2()},alpen:{value:0}};
-  const mat=new T.MeshLambertMaterial({vertexColors:true,fog:false,flatShading:true});
+  const tint={sunHaze:{value:new T.Color()},farHaze:{value:new T.Color()},toward:{value:new T.Vector2()},alpen:{value:0},field:{value:field}};
+  const mat=new T.MeshLambertMaterial({vertexColors:true,fog:false});
   mat.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,tint);
     // Keep this distant relief behind the survey even across the diagonal
     // of the valley. Preserve depth between peaks in the last strip of sky.
     // That strip is only fine enough to tell slopes about 60 m apart, so the far side of a ridge is not drawn at
     // all (it used to flicker through the summits), and of two slopes level in it the nearer, drawn later, wins.
-    sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>',`
+    sh.vertexShader='attribute float along; varying vec2 wall; varying vec3 stood;\n'+sh.vertexShader.replace('#include <project_vertex>',`
       #include <project_vertex>
+      wall=vec2(along,position.y/5160.); stood=normal;
       gl_Position.z=gl_Position.w*(.999982+.000000002*length(position));`);
-    sh.fragmentShader='uniform vec3 sunHaze,farHaze; uniform vec2 toward; uniform float alpen;\n'+sh.fragmentShader
+    sh.fragmentShader='uniform sampler2D field; varying vec2 wall; varying vec3 stood; uniform vec3 sunHaze,farHaze; uniform vec2 toward; uniform float alpen;\n'+sh.fragmentShader
       .replace('#include <color_fragment>',`
         vec3 p=-(vec4(vViewPosition,0.)*viewMatrix).xyz;
-        float distanceBand=vColor.b;
-        vec3 slope=normalize(cross(dFdx(p),dFdy(p)));
-        float grain=fract(sin(dot(floor(p.xz*.46+p.y*.09),vec2(41.6,54.1)))*487.2);
-        float altitude=vColor.r+.17*vColor.g+.065*grain;
-        float snow=smoothstep(.78,.92,altitude+abs(slope.y)*.37-.21*(1.-distanceBand));
-        vec3 rock=mix(vec3(.041,.085,.076),vec3(.18,.175,.185),smoothstep(.19,.49,altitude));
-        diffuseColor.rgb=mix(rock,vec3(.84,.9,1.),snow)*(.7+.35*grain);
+        float distanceBand=vColor.b, near=1.-distanceBand;
+        // Ribs and gullies finer than the mesh, running down the fall of the slope; read a step to either side for their relief.
+        vec2 bend=vec2(texture2D(field,vec2(wall.x*23.,wall.y*5.)).r,texture2D(field,vec2(wall.x*29.+wall.y*3.,wall.y*7.)+.6).r)-.5;
+        vec2 q=vec2(wall.x*128.+wall.y*9.,wall.y*8.)+bend*1.5, t=vec2(wall.x*211.-wall.y*17.,wall.y*19.)+bend.yx*2.6+.31, e=vec2(.0060,0.);
+        float rib=texture2D(field,q).r, ribL=texture2D(field,q-e).r, fine=texture2D(field,t).r, fineL=texture2D(field,t-e*1.6).r;
+        float bite=(rib-ribL)*12.+(fine-fineL)*8.;
+        vec3 side=normalize(vec3(-p.z,0.,p.x)), slope=normalize(normalize(stood)-side*bite*.55+vec3(0.,(fine-.5)*.5,0.));
+        float hollow=1.-vColor.g, altitude=vColor.r;
+        // Snow lies where it can: high up, on anything not too steep, and down the gullies in tongues.
+        float lie=(altitude-.47-.16*near)*1.25+(slope.y-.66)*1.15+(hollow-.5)*.95+(rib-.5)*.42+(fine-.5)*.60;
+        float snow=smoothstep(-.035,.055,lie);
+        // Rock in beds that dip a little, over a skirt of forest that gives out raggedly.
+        float bed=texture2D(field,vec2(wall.x*5.,wall.y*46.+wall.x*21.+bend.x*1.6)).r;
+        vec3 rock=mix(vec3(.115,.112,.125),vec3(.30,.275,.265),smoothstep(.30,.70,bed*.5+rib*.5))*(.72+.56*vColor.g);
+        float wooded=smoothstep(.05,-.05,altitude-.27-.35*near+(fine-.5)*.34+(rib-.5)*.3-(slope.y-.6)*.25);
+        vec3 forest=mix(vec3(.018,.050,.040),vec3(.050,.105,.062),fine);
+        diffuseColor.rgb=mix(mix(rock,forest,wooded),vec3(.86,.91,1.)*(.86+.22*vColor.g),snow*(1.-.85*wooded));
         // The last sun is on the summits after it has left the valley: rose on the snow that faces it.
         float lastSun=alpen*smoothstep(.26,.70,vColor.r)*smoothstep(-.15,.75,dot(slope,normalize(vec3(toward.x,.12,toward.y))));
+      `).replace('#include <normal_fragment_begin>',`
+        #include <normal_fragment_begin>
+        normal=normalize(mat3(viewMatrix)*slope);
       `).replace('#include <opaque_fragment>',`
         outgoingLight=outgoingLight*mix(vec3(1.),vec3(.95,.62,.60),lastSun)+lastSun*mix(vec3(.30,.075,.045),vec3(.95,.20,.17),snow);
         #include <opaque_fragment>`).replace('#include <tonemapping_fragment>',`
         float face=.5+.5*dot(normalize(p.xz),toward);
         vec3 air=mix(farHaze,sunHaze,face*face)*vec3(.59,.72,.89);
-        float haze=(1.-.45*lastSun)*clamp(.23+.35*distanceBand+.48*(1.-smoothstep(-.05,.64,vColor.r)),0.,.96);
+        float haze=(1.-.45*lastSun)*clamp(.23+.27*distanceBand+.50*(1.-smoothstep(-.05,.64,vColor.r)),0.,.96);
         #include <tonemapping_fragment>
         gl_FragColor.rgb=mix(gl_FragColor.rgb,air,haze);`);
   };
@@ -261,7 +296,7 @@ function shafts(scene) {
 }
 export function landscape(scene,sun,noise) {
   const dome=atmosphere(scene,sun,noise);
-  const ridge=ranges(scene,noise),bars=shafts(scene);
+  const ridge=ranges(scene,noise,dome.material.uniforms.field.value),bars=shafts(scene);
 
   function update(camera) {
     dome.position.copy(camera.position);dome.material.uniforms.twinkle.value=performance.now()*.001%1000;
