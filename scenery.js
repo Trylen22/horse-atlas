@@ -110,9 +110,12 @@ function fade(mat,start,end,bloom=false,bark=false,skin='') {
     if(bark)sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec2 round_=normalize(grainAt.xy+1e-4);
-      float turn=atan(grainAt.y,grainAt.x)*4.6+1.5*soft(round_*1.9+vec2(grainAt.z*.55,grainAt.z*.31))+.35*soft(round_*6.+grainAt.z*2.3),strip=floor(turn),edge=abs(fract(turn)-.5)*2.;
-      float plate=fract(sin(strip*12.99+floor(grainAt.z*1.1+fract(strip*.618)*7.)*78.23)*43758.5);
-      diffuseColor.rgb*=grainAt.w*(1.02+.75*plate)*(1.-.62*smoothstep(.58,.98,edge))*(.80+.40*soft(vec2(turn*2.7,grainAt.z*2.1)));
+      float broad_=soft(round_*1.9+vec2(grainAt.z*.55,grainAt.z*.31)),fine_=soft(round_*6.+grainAt.z*2.3);
+      float turn=atan(grainAt.y,grainAt.x)*4.6155+1.5*broad_+.35*fine_,strip=floor(turn),edge=abs(fract(turn)-.5)*2.;
+      // A plate narrows to a ragged point above and below, where the furrows on either side of it run together.
+      float along=grainAt.z*.9+fract(strip*.618)*7.+.8*fine_,plate=fract(sin(strip*12.99+floor(along)*78.23)*43758.5);
+      float furrow=smoothstep(.55,1.02,edge+.72*smoothstep(.45,1.,abs(fract(along)-.5)*2.)),grain_=soft(vec2(turn*2.7,grainAt.z*2.1));
+      diffuseColor.rgb*=grainAt.w*(1.36+.42*plate)*mix(vec3(1.),vec3(.50,.47,.45),furrow)*(.80+.40*grain_);
       if(vColor.r>.5) {
         // Birch: pale paper, dark marks running across it, more of them toward the foot.
         float row=grainAt.z*5.2,mark=fract(sin(floor(row)*91.7+floor(turn*.75+floor(row)*.37)*17.3)*4375.5);
@@ -122,8 +125,8 @@ function fade(mat,start,end,bloom=false,bark=false,skin='') {
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035,.030,.028),.92*max(dark,smoothstep(.55,.0,foot-.35*soft(vec2(turn*2.,3.)))*.8));
       }
       // Moss climbs a dark trunk from the ground, higher on one side.
-      float climb=.55+.5*sin(turn*.217+1.)+.28*sin(turn*1.7+foot*2.1)+.22*plate;
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.135,.022)*(.65+.8*plate),.82*smoothstep(.0,.55,climb-foot*.62)*smoothstep(.3,.2,vColor.r));`);
+      float climb=.35+.5*sin(turn*.217+1.)+.75*fine_+.40*grain_;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.135,.022)*(.80+.95*grain_)*(1.-.45*furrow),.86*smoothstep(.0,.60,climb-foot*.62)*smoothstep(.3,.2,vColor.r));`);
     // A petal is lit the same from both sides: light comes through it.
     if(bloom)sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n normal=normalize(vNormal);');
     sh.fragmentShader='varying float depthFade; varying vec4 grainAt; varying float foot;\n'+veil+sh.fragmentShader.replace('#include <clipping_planes_fragment>',`
