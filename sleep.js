@@ -80,7 +80,7 @@ export function sleeping({camera,canvas,film,horse,dog,daylight,quests,fun,woods
         return {pos:at.set(s.x-v.u*b,max(y,ground(s.x-v.u*b,s.z-v.w*b))+1.15,s.z-v.w*b).clone(),look:new T.Vector3(s.x+v.u*3,y+up,s.z+v.w*3),fov:44};};
       film.play({from:pose,to:pose,secs:60}).catch(()=>{});
       lie();film.fade(0,.9);sound('breath',.3,.7);await beat(4.6);
-      const told=dream();beat(1.6).then(()=>{if(!skip)tell(told,5);});
+      beat(1.6).then(()=>{if(!skip)tell(dream(),5);});
       await run(WAKE,8.6);
       if(skip){await film.fade(1,.25);daylight.set(WAKE);}
       hush(false);seen.slept=(seen.slept??0)+1;
@@ -109,7 +109,7 @@ export function sleeping({camera,canvas,film,horse,dog,daylight,quests,fun,woods
     still=abs(s.v)<.05 && calm()?still+dt:min(0,still);
     if((look-=dt)<0) {
       look=.35;offer=null;
-      if(still>1.2 && rails.near(s.x,s.z)>3.6){const n=rail?.next?.(s.x,s.z);if(n && n.secs>40)offer={text:'Wait for the train',go:()=>platform(n)};}
+      if(still>1.2 && rails.near(s.x,s.z)>3){const n=rail?.next?.(s.x,s.z);if(n && n.secs>40)offer={text:'Wait for the train',go:()=>platform(n)};}
       if(!offer && still>2.4 && dark() && room())offer={text:'Sleep till morning',go:bed};
     }
     const on=!!offer && still>1;
