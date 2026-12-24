@@ -344,7 +344,7 @@ export function moments({scene,camera,canvas,film,horse,dog,sound,splash,dayligh
   function update(dt) {
     for(const p of [crow,privy,radar])p.g.visible=hypot(p.x-s.x,p.z-s.z)<380;
     if(radar.g.visible)speedSign(hypot(radar.x-s.x,radar.z-s.z));
-    if((film.active && !shot && !quests.cur?.shot) || film.scene){el.hidden=true;} else {if(line)el.hidden=false;words(dt);}
+    if((film.active && !shot && !quests.cur?.shot && !window.brushing?.open) || film.scene){el.hidden=true;} else {if(line)el.hidden=false;words(dt);}
     duckling(dt);water(dt);chatter(dt);strangers();messages(dt);digs.update(dt);wild.update(dt);rower.update(dt);pipe.update(dt);lowing(dt);
     dressing(dt);
   }

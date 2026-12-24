@@ -3,6 +3,7 @@
 // Atlas's skull, nerves, vessels and muscles inside his head. The model is "Realistic Labrador - Rigged & Animated" by FeralMotion (free to
 // use in projects; the asset files may not be redistributed by themselves), textures reduced for the web.
 // He is a separate character from the horse code: his own clips, speeds, steering, follow behaviour and camera.
+import { muddy, DOG as MUD } from "./coat.js";
 import { thin, dress } from './thin.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -71,7 +72,7 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
       o.castShadow = o.receiveShadow = true; o.frustumCulled = false;
       const m = o.material; m.metalness = 0;
       if (o.geometry.index) dress(o, o.geometry.index, [], thin(o.geometry, coarse(o.geometry)), group);   // his shadow from a lighter shape
-      if (m.name === 'Labrador_Mat') o.material = paintCoat(o, m.map); else m.envMapIntensity = 0.4;
+      if (m.name === 'Labrador_Mat') o.material = muddy(paintCoat(o, m.map), MUD, 1.3 / (40 * coarse(o.geometry))); else m.envMapIntensity = 0.4;
     });
     mixer = new THREE.AnimationMixer(model);
     for (const clip of gltf.animations) {
@@ -189,7 +190,7 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
     } else {
       const turn = Math.abs(wrap(p.yaw - state.yaw)) > .08;
       step(dt, turn && !down ? p.yaw : null, 0, 0);
-      if (!turn && state.v < .05 && !once && !down && current?.getClip().name === 'Idle') action('Lie_Down', 'Lie_Idle');
+      if (!turn && state.v < .05 && !once && !down && current?.getClip().name === 'Idle') p.sit ? action('Sit', 'Sit_Idle') : action('Lie_Down', 'Lie_Idle');
     }
   }
   // api.pace: a scene carries him along (opening.js). api.guide {x,z,v}: he runs ahead to a moving point (missions.js).

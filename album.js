@@ -9,8 +9,10 @@ import {story2,ALBUM as KEY} from './story.js';
 import {ground} from './valley.js';
 import {BOW_AT} from './weather.js';
 import {MEETING} from './wonders.js';
+import {yule} from './yule.js';
 
 const W=480,H=360,{hypot,cos,sin,atan2,max,min}=Math,seen=story2.moments;
+const kept0=()=>{try{return localStorage.getItem(KEY)??'';}catch{return '';}};
 const closest=(g,site)=>[...g.sites.get(site)?.stock?.all??[]].sort((a,b)=>hypot(a.x-g.s.x,a.z-g.s.z)-hypot(b.x-g.s.x,b.z-g.s.z))[0];
 
 // id, name, what is written under the picture, the hint while the frame is empty, how often it has happened, and how
@@ -39,6 +41,9 @@ export const ITEMS=[
   ['sheep','Met Linda','She thought he was a wolf. The dog was very pleased.','Go and see the sheep. One of them shouts.',()=>seen.sheep,1,null,g=>closest(g,'fold')],
   ['bones','Unveiled a statue','The dog dug it all up himself. It’s of him.','The dog has buried things all over the valley.',()=>seen.bonesShown,2.5],
   ['echo','Was answered by the hills','He called once and got four back.','Go up to Granite Ridge and make some noise.',()=>seen.echo,.4],
+  // Only in its season, or if he was there for it: nobody can be asked to find it in July.
+  ...(yule() || kept0().includes('"xmas"')?[['xmas','Christmas','He got antlers. The dog got a hat. Nobody got what they asked for.','There are parcels under the tree by the barn.',()=>seen.antlers && seen.yule,.9]]:[]),
+  ['mud','Got in the mud','It was a very good roll. The dog was standing in the wrong place.','There’s a wallow by the mill. Lie down in it.',()=>seen.mud,.9],
   ['ball','Beat the dog at soccer','The dog says the ball was flat.','There’s a ball in the home field. The dog will go in goal.',()=>seen.cup,.7],
   ['bloom','Ate a flower','He’d have another.','Let him stand in the long grass a while.',g=>g.eats?.held || seen.bloom,1.2],
   ['fell','Fell over','The dog says nobody saw.','This one will happen by itself.',g=>g.s.crash,1.1],

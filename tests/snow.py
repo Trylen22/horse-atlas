@@ -1,7 +1,7 @@
 """Snow: python3 tests/snow.py [when|button|off|fall|halt|photo|yard|small] [port=8445] [shots=folder] [webkit=launcher]
 when: by the date, the address and what was chosen before. button: on and off from the menu, kept, and shown only when it
 should be. off: turning it off puts every light, fog, coat and count back. fall: flakes instead of rain, nothing wet, prints and
-powder. halt: a scene, a mission, the storm. photo: it holds still. yard: the tree, the lights, the present. small: a phone."""
+powder. halt: a scene, a mission, the storm. photo: it holds still. yard: with Christmas (yule.js). small: a phone."""
 import sys
 from playwright.sync_api import sync_playwright
 arg=lambda k,d:next((a[len(k)+1:] for a in sys.argv if a.startswith(k+'=')),d)
@@ -15,7 +15,7 @@ LOOK="""()=>{daylight.playing=false;daylight.set(.66);const o={},S=horse.scene,p
  S.traverse(l=>{if(l.isLight&&(l.isDirectionalLight||l.isHemisphereLight)){put(l.type,[l.intensity,...l.color.toArray(),...(l.groundColor?.toArray()??[]),l.shadow?.intensity])}});
  put('env',S.environmentIntensity);put('fog',[S.fog.near,S.fog.far]);put('exposure',horse.renderer.toneMappingExposure);
  for(const k in daylight.now){const v=daylight.now[k];if(typeof v==='number'||v?.toArray)put('now.'+k,v)}
- put('drawn',weather.parts.map(m=>m.visible));put('yard',[winter.all.visible,winter.onBarn.visible]);
+ put('drawn',weather.parts.map(m=>m.visible));
  let prints=0;S.traverse(q=>{if(q.name==='hoofprints'&&q.geometry?.attributes.info)prints=q.geometry.instanceCount});put('prints',prints);return JSON.parse(JSON.stringify(o))}"""
 
 def start(b,query='',day=(2026,11,26),kept=None,size=(1180,820,1),touch=False,**more):
@@ -41,16 +41,16 @@ def when(b):
 
 def button(b):
     p=start(b);print('button');B=p.locator('#snowing');p.locator('#menuToggle').click();assert B.is_visible() and B.text_content()=='Snow: on' and B.get_attribute('aria-pressed')=='true';snap(p,'snow-menu')
-    B.click();p.wait_for_timeout(1500);assert not p.evaluate("snow.on") and B.text_content()=='Snow: off' and not p.evaluate("winter.all.visible||weather.parts[0].visible")
+    B.click();p.wait_for_timeout(1500);assert not p.evaluate("snow.on") and B.text_content()=='Snow: off' and not p.evaluate("weather.parts[0].visible")
     load(p);assert not p.evaluate("snow.on"),'the choice is kept'
-    p.locator('#menuToggle').click();B.click();p.wait_for_timeout(3500);assert p.evaluate("snow.on&&winter.all.visible&&weather.parts[0].visible"),p.evaluate(W);load(p);assert p.evaluate("snow.on");print('   off and on, and kept both ways');done(p)
+    p.locator('#menuToggle').click();B.click();p.wait_for_timeout(3500);assert p.evaluate("snow.on&&weather.parts[0].visible"),p.evaluate(W);load(p);assert p.evaluate("snow.on");print('   off and on, and kept both ways');done(p)
 
 def off(b):
-    p=start(b,'?nosnow');print('off');p.evaluate("placeHorse(-840,-1200,1)");p.wait_for_timeout(1500);was=p.evaluate(LOOK);assert not any(was['drawn']) and was['yard']==[False,False],was
-    assert p.evaluate("!winter.tree"),'nothing is built for a winter that is off';p.evaluate("snow.set(true)");p.wait_for_timeout(4500);on=p.evaluate(LOOK);assert on['exposure']<was['exposure'] and on['HemisphereLight']!=was['HemisphereLight'] and on['prints']>was['prints']
+    p=start(b,'?nosnow');print('off');p.evaluate("placeHorse(-840,-1200,1)");p.wait_for_timeout(1500);was=p.evaluate(LOOK);assert not any(was['drawn']),was
+    p.evaluate("snow.set(true)");p.wait_for_timeout(4500);on=p.evaluate(LOOK);assert on['exposure']<was['exposure'] and on['HemisphereLight']!=was['HemisphereLight'] and on['prints']>was['prints']
     p.evaluate("snow.set(false)");p.wait_for_timeout(1800);now=p.evaluate(LOOK)
     for k in was:
-        if k!='yard':assert was[k]==now[k],(k,was[k],now[k])
+        assert was[k]==now[k],(k,was[k],now[k])
     print('   on, then off: all as it was, to the bit');done(p)
 
 def fall(b):
@@ -72,17 +72,14 @@ def halt(b):
 def photo(b):
     p=start(b,size=(1180,820,2),touch=True);print('photo');p.evaluate("()=>{daylight.playing=false;daylight.set(.78);placeHorse(6,-4,1.9)}");p.wait_for_timeout(4200)
     p.locator('#menuToggle').click();p.locator('#takePhoto').click();p.wait_for_function('photo.open');p.wait_for_timeout(600)
-    HOLD="[weather.state.clock,winter.uniforms.clock.value,winter.uniforms.lit.value]";a=p.evaluate(HOLD);p.wait_for_timeout(1500);assert a==p.evaluate(HOLD) and a[2]>.5 and p.evaluate("weather.parts[0].visible"),a;snap(p,'snow-photo')
-    p.locator('#photo input').evaluate("e=>{e.value=12;e.dispatchEvent(new Event('input'))}");p.wait_for_timeout(300);assert p.evaluate("winter.uniforms.lit.value")==0,'the lights go by the hour chosen';p.locator('#photo .shut').click();p.wait_for_function('!photo.open');p.wait_for_timeout(400);assert p.evaluate("weather.state.clock")>a[0];print('   holds still, and goes on');done(p)
+    HOLD="[weather.state.clock]";a=p.evaluate(HOLD);p.wait_for_timeout(1500);assert a==p.evaluate(HOLD) and p.evaluate("weather.parts[0].visible"),a;snap(p,'snow-photo')
+    p.locator('#photo input').evaluate("e=>{e.value=12;e.dispatchEvent(new Event('input'))}");p.wait_for_timeout(300);p.locator('#photo .shut').click();p.wait_for_function('!photo.open');p.wait_for_timeout(400);assert p.evaluate("weather.state.clock")>a[0];print('   holds still, and goes on');done(p)
 
 def yard(b):
-    p=start(b);print('yard');story(p);p.evaluate("()=>{daylight.playing=false;daylight.set(.5);for(const k of ['bones','bonesTold','bonesShown','butt','lost','moon','stable'])fun.seen[k]=1;placeHorse(20,10,1.9)}");p.wait_for_timeout(1500);G="fun.seen['gift'+snow.winter]"
-    assert p.evaluate("winter.uniforms.lit.value")==0 and not p.evaluate(G)
-    p.evaluate("()=>{placeHorse(2.9,-18.9,2.35);dog.jump(4.5,-18,1)}")
-    p.wait_for_function(G,timeout=60000);p.wait_for_function("/It’s a carrot/.test(document.body.textContent)",timeout=9000);p.wait_for_timeout(800);snap(p,'snow-present');print('   the present: found, and the dog says so')
-    p.wait_for_function("!film.active&&!fun.line",timeout=20000);p.evaluate("horse.IDLE.auto=true");p.wait_for_function("winter.eaten",timeout=60000);assert not p.evaluate("winter.treat.visible");print('   left alone beside it, he eats the carrot')
-    p.evaluate("daylight.set(.79)");p.wait_for_timeout(500);assert p.evaluate("winter.uniforms.lit.value")>.9;n=p.evaluate("()=>{let n=0;horse.scene.traverse(o=>{if(o.isLight)n++});return n}")
-    p.evaluate("snow.set(false)");p.wait_for_timeout(1500);assert p.evaluate("()=>{let n=0;horse.scene.traverse(o=>{if(o.isLight)n++});return n}")==n,'none of it is a light';done(p)
+    p=start(b);print('yard');p.evaluate("()=>{daylight.playing=false;daylight.set(.5);placeHorse(4,-17,2.4)}");p.wait_for_timeout(3500)
+    s=p.evaluate("[noel.snow.visible,weather.parts[0].visible,winter.dressed]");assert s[0] is False and s[1] and s[2]>4,s;snap(p,'snow-yard')
+    p.evaluate("snow.set(false)");p.wait_for_timeout(1500);assert p.evaluate("[noel.snow.visible,weather.parts[0].visible]")==[True,False];print('   one snowfall at a time, and it lies on the tree');done(p)
+    p=start(b,day=(2026,11,23));assert p.evaluate("!noel&&snow.on");p.wait_for_timeout(1500);print('   the day before, snow and no tree');done(p)
 
 def small(b):
     p=start(b,size=(390,844,3),touch=True,reduced_motion='reduce');print('small');p.evaluate("()=>{daylight.playing=false;daylight.set(.77);placeHorse(6,0,1.9)}");p.wait_for_timeout(4000);snap(p,'snow-phone');assert p.evaluate("weather.parts[0].material.uniforms.quiet.value")<.5

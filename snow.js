@@ -3,7 +3,7 @@
 // The snow is not a layer over the world. Each surface whitens itself in the shader it already has, so nothing is drawn
 // twice: the ground and its grass in terrain.js, and here the crowns, the far ranges and whatever is built of boxes and
 // stones. All of them read `frost`. With frost.x at nought every one passes by on a single test, as they do when it is dry
-// (wetness, weather.js). What falls is in weather.js, the prints in turf.js, the lights and the tree in winter.js.
+// (wetness, weather.js). What falls is in weather.js, the prints in turf.js, their breath in winter.js. The tree and the lights are Christmas's (yule.js).
 import * as T from 'three';
 
 const {min,max,abs,hypot}=Math;
@@ -67,7 +67,8 @@ function after(mat,name,change) {
 // Built things, stones and limbs: it lies on whatever looks up, thick where that is level, with a ragged edge.
 export const dust=mat=>after(mat,'dust',sh=>{
   sh.uniforms.shed=shed;sh.uniforms.ridge=ridge;
-  sh.fragmentShader='uniform vec4 frost,shed; uniform vec3 ridge;\n'+lump+sh.fragmentShader.replace('#include <lights_lambert_fragment>',`
+  const at=sh.fragmentShader.includes('#include <lights_physical_fragment>')?'#include <lights_physical_fragment>':'#include <lights_lambert_fragment>';
+  sh.fragmentShader='uniform vec4 frost,shed; uniform vec3 ridge;\n'+lump+sh.fragmentShader.replace(at,`
     if(frost.x>0.) {
       float level=(vec4(normal,0.)*viewMatrix).y;
       vec3 spot=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
@@ -81,7 +82,20 @@ export const dust=mat=>after(mat,'dust',sh=>{
         }
       }
     }
-    #include <lights_lambert_fragment>`);
+    ${at}`);
+});
+
+// The tree by the barn: caught here and there in the boughs, more of it out at their ends, and green between.
+export const caught=(mat,x,z)=>after(mat,'caught',sh=>{
+  sh.uniforms.trunk={value:new T.Vector2(x,z)};
+  sh.fragmentShader='uniform vec4 frost; uniform vec2 trunk;\n'+lump+sh.fragmentShader.replace('#include <lights_physical_fragment>',`
+    if(frost.x>0.) {
+      vec3 spot=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;vec2 out2=spot.xz-trunk;
+      float a=atan(out2.y,out2.x),clump=.62*lump(vec2(a*4.2+spot.y*.9+9.,spot.y*3.4))+.38*lump(vec2(a*13.+spot.y,spot.y*10.));
+      float tier=1.-fract((spot.y-.30)/.46);                 // 1 at the skirt of each row of boughs, 0 where the next one covers it
+      diffuseColor.rgb=mix(diffuseColor.rgb,${white},.94*frost.x*smoothstep(.60,.72,clump+.26*tier));
+    }
+    #include <lights_physical_fragment>`);
 });
 
 // Reeds and long grass, the winter's colour, paler toward the tips of what the frost has caught.

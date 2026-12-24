@@ -114,7 +114,7 @@ export function sleeping({camera,canvas,film,horse,dog,daylight,quests,fun,woods
     }
     const on=!!offer && still>1;
     if(ask.hidden===on){ask.hidden=!on;if(on)ask.innerHTML=offer.text+' <kbd>Enter</kbd>';}
-    if(on){at.set(s.x,ground(s.x,s.z)+2.75,s.z).project(camera);const w=canvas.clientWidth,h=canvas.clientHeight;ask.style.left=min(w-110,max(110,(at.x+1)*w/2))+'px';ask.style.top=min(h-140,max(196,(1-at.y)*h/2))+'px';}
+    if(on){at.set(s.x,ground(s.x,s.z)+2.75,s.z).project(camera);const w=canvas.clientWidth,h=canvas.clientHeight;ask.style.left=min(w-110,max(110,(at.x+1)*w/2))+'px';ask.style.top=min(h-140,max(w<600?312:196,(1-at.y)*h/2))+'px';}
   }
   ask.onclick=e=>{e.stopPropagation();const o=offer;if(o && !busy)o.go();};
   addEventListener('keydown',e=>{if(e.key==='Enter' && !e.repeat && !ask.hidden && !busy && !e.target.closest?.('button,input,[contenteditable]')){e.preventDefault();e.stopImmediatePropagation();ask.click();}},true);

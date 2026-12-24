@@ -2,7 +2,7 @@
 // the church, the marks on the oak, a sign at the windpump. A pay phone that rings. A goat with a toll (goat.js). A bowling lane (bowl.js). A garden gnome (gnome.js). Four that happen once: a man in a balloon, the crows'
 // meeting, a star, and Gary (gary.js). None is a mission, and all of them wait while anything else is going on.
 import * as T from 'three';
-import {ground,places,trails} from './valley.js';
+import {ground,places,trails,WALLOW} from './valley.js';
 import {gary,CROSSING} from './gary.js';
 import {goat,TOLL} from './goat.js';
 import {bowl,LANE} from './bowl.js';
@@ -12,10 +12,9 @@ import {PIPE} from './pipe.js';
 import {ADRIFT} from './boat.js';
 import {HOME as CAR} from './car.js';
 import {BOW_AT} from './weather.js';
-import {GIFT} from './winter.js';
-import {snow} from './snow.js';
 import {ECHO} from './neigh.js';
 import {football,SPOT} from './ball.js';
+import {yule,TREE,HINT} from './yule.js';
 import {story2} from './story.js';
 import {saveStory} from './world.js';
 
@@ -37,6 +36,8 @@ const NOSE=[
   ['marks',MARKS,s=>s.marks,'I’m carved on a tree near here. At the camp. You can look, if you want.'],
   ['rainbow',BOW_AT,s=>!(BOW_AT.up>.45),'There’s a big stripe in the sky. I chased one once. It’s faster than me.'],
   ['ball',SPOT,s=>s.ballKick,'My ball’s in the home field, by the goal. You can kick it. Run at it.'],
+  ['yule',TREE,s=>!yule() || s.yule===yule(),HINT],
+  ['mud',WALLOW,s=>s.mud,'There’s mud by the mill. The good kind. Get in it, I’ll watch.'],
   ['echo',ECHO,s=>s.echo,'There’s somebody behind this ridge who copies you. Shout something.'],
   ['stable',[-8.1,-26.6],s=>s.mount || s.stableIn,'There’s a stall in the barn with my name on it. And six horses I didn’t approve.'],
 ];
@@ -101,9 +102,6 @@ export function wonders({scene,dog,horse,daylight,sound,say,aside,once,busy,talk
     },'#f3eddc');words.position.set(0,1.2,.03);g.add(words);
   },o=>solid(o,0,0,1.9,.3,1.7));
   fixed.push({at:NOTICE,p:notice,id:'notice',near:8,slow:4.5,go(){look(...NOTICE,0,4.4,1.4,1.05,8,40,.3);say('A cow','We’ve been waiting to see Walt.',over(NOTICE[0]-15,NOTICE[1]-6,.6),2);say('Another cow','Nobody’s told us anything.',over(NOTICE[0]+13,NOTICE[1]-8,.6),.5);}});
-
-  // ── a present by the tree in the yard (winter.js) ── Once each winter, and only while there is snow.
-  fixed.push({at:GIFT.at,p:GIFT,id:'gift'+snow.winter,near:4.6,slow:2.4,when:()=>snow.on,go(){look(...GIFT.at,.42,3.6,1.05,.55,7,40,.4);send(GIFT.at[0]+1.2,GIFT.at[1]+.5,7);say('The dog','That one’s yours. I didn’t open it. It’s a carrot.',null,1.3);}});
 
   // ── the pay phone on the creek road, a long way from anything ──
   let road=[1e9,0,0];for(const t of trails)for(let i=1;i<t.length;i++){const [a,b]=t[i-1],u=t[i][0]-a,w=t[i][1]-b,k=max(0,min(1,((PHONE[0]-a)*u+(PHONE[1]-b)*w)/(u*u+w*w))),d=hypot(a+u*k-PHONE[0],b+w*k-PHONE[1]);if(d<road[0])road=[d,a+u*k,b+w*k];}
