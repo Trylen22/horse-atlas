@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
-URL='http://127.0.0.1:8445/'
+URL='http://127.0.0.1:'+__import__('os').environ.get('HORSE_PORT','8445')+'/'
 OUT=Path('docs/bigworld/story')
 OUT.mkdir(exist_ok=True)
 

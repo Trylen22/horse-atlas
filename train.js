@@ -8,6 +8,7 @@ import {line,trails,places,ground,bank,walkable,nearby,solid,release} from './va
 import {hourLength} from './daynight.js';
 import {story2} from './story.js';
 import {saveStory} from './world.js';
+import {race} from './race.js';
 
 const {sin,cos,atan2,hypot,min,max,abs,sqrt,PI,floor,round,random,exp}=Math;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,wrap=a=>atan2(sin(a),cos(a)),mix=(a,b,k)=>a+(b-a)*k;
@@ -384,7 +385,7 @@ function voice(audio) {
 }
 
 // ───────── running it ─────────
-export function railway({scene,camera,canvas,horse,dog,daylight,quests,fun,film,woods,gus,tales,sound,audio,place:put,gait,seat,motor}) {
+export function railway({scene,camera,canvas,horse,dog,daylight,quests,fun,film,woods,gus,tales,sound,audio,place:put,gait,seat,motor,view}) {
   const s=horse.state,track=works(scene),seen=story2.moments,horn=voice(audio);
 
   // ── the cars ──
@@ -399,10 +400,12 @@ export function railway({scene,camera,canvas,horse,dog,daylight,quests,fun,film,
     mesh(b,c.mat??paint);mesh(w,glass);mesh(r,tail);root.add(g);
     return {...c,g,x:0,y:0,z:0,yaw:0,pitch:0,c:1,n:0};
   });
-  const [loco]=cars,tender=cars[1],flat=cars[FLAT];
+  let own;const [loco]=cars,tender=cars[1],flat=cars[FLAT];
   { // the name on the tender, the lamp, and its beam and the light it throws along the line
     const c=document.createElement('canvas');c.width=512;c.height=96;const g=c.getContext('2d');g.fillStyle='#f0d79a';g.font='bold 66px Georgia,serif';g.textAlign='center';g.fillText('VALLEY LINE',256,70,500);
-    const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;const m=new T.MeshLambertMaterial({map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
+    const t=new T.CanvasTexture(c);
+    // Once he has beaten it (race.js) it says so, underneath.
+    own=()=>{if(!seen.race)return;g.clearRect(0,0,512,96);g.font='bold 50px Georgia,serif';g.fillText('VALLEY LINE',256,46,500);g.font='italic 30px Georgia,serif';g.fillText('beaten by a horse',256,84,500);t.needsUpdate=true;};own();t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;const m=new T.MeshLambertMaterial({map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
     for(const q of [-1,1]){const o=new T.Mesh(new T.PlaneGeometry(4.2,.79),m);o.position.set(0,1.96,q*1.325);o.rotation.y=q>0?0:PI;tender.g.add(o);}
   }
   const eye=new T.Mesh(new T.CylinderGeometry(.2,.2,.06,18).rotateZ(PI/2),lamp);eye.position.set(5.1,3.14,0);loco.g.add(eye);
@@ -518,7 +521,7 @@ export function railway({scene,camera,canvas,horse,dog,daylight,quests,fun,film,
     // The next stop, and how fast it may be going here.
     let gap=1e9,next=null;for(const q of STOPS)if(q!==left){const d=go(q.p-p);if(d<gap){gap=d;next=q;}}
     if(left && abs(apart(p,left.p))>20)left=null;
-    const q=go(p-HOME)/DS;let cap=LIMIT[floor(q)]*(late>4?1.07:1),free=1e9;
+    const q=go(p-HOME)/DS;let cap=dare.cap(LIMIT[floor(q)]*(late>4?1.07:1)),free=1e9;
     if(at_) {
       waited+=dt;cap=0;
       const over=(()=>{let t=since()-at_.leaves;t=((t%LAP)+LAP)%LAP;return t>LAP/2?t-LAP:t;})(),running=daylight.t!==lastT;
@@ -691,6 +694,7 @@ export function railway({scene,camera,canvas,horse,dog,daylight,quests,fun,film,
     if(riding || moving)return;
     const d=hypot(dog.state.x-s.x,dog.state.z-s.z);if(d>14)return;
     if(!seen.trainSeen && away<75 && v>3){seen.trainSeen=1;saveStory();fun.say('The dog','I’ve decided not to chase that one.',null,.3);}
+    else if(seen.trainSeen && !seen.raced && !seen.dared && away<45 && v>6 && (dare.course(p,1)!==null || dare.course(p,-1)!==null)){seen.dared=1;saveStory();fun.say('The dog','I bet you’re faster than that. Not into it. Next to it.',null,.3);}
     else if(!seen.trainStop && scared>2.5 && away<40){seen.trainStop=1;saveStory();fun.say('The dog','It stopped. It’s scared of me.',null,.2);}
   }
 
@@ -716,6 +720,9 @@ export function railway({scene,camera,canvas,horse,dog,daylight,quests,fun,film,
   }
   let look2=0;
 
+  // ── first to the flag ──
+  const dare=race({scene,camera,film,horse,dog,fun,quests,woods,view,sound,toot:list=>horn.toot(list,away),loco:()=>loco,seen,save,busy:()=>!!(quests.busy || film.scene || story2.ending),
+    track:{at:place,apart,go,stops:STOPS,limit:q=>LIMIT[floor(go(q-HOME)/DS)],own:()=>own()}});
   function update(dt) {
     if(!(dt>0))return;
     bump-=dt;who();
@@ -732,9 +739,9 @@ export function railway({scene,camera,canvas,horse,dog,daylight,quests,fun,film,
     track.update(s.x,s.z);show(dt);
     const ex=loco.x-camera.position.x,ez=loco.z-camera.position.z,e=camera.matrixWorld.elements,far=hypot(ex,ez);
     horn.update(dt,far,far>1?(ex*e[0]+ez*e[2])/far:0,v,work,slowing);
-    button();remarks(dt);
+    button();dare.update(dt,{p,v,away,calm:!riding && !moving && !driving && !quests.cur && !quests.busy && !film.active && !film.scene && !dog.active && !story2.ending && story2.mare.where!=='following' && !(s.crash || s.fall)});if(!dare.on)remarks(dt);
   }
-  return {update,get riding(){return riding;},get near(){return riding || away<260;},get p(){return p;},get v(){return v;},get away(){return away;},get stop(){return at_?.id??null;},get asked(){return asked;},get scared(){return scared;},get moving(){return moving;},
+  return {update,race:dare,get riding(){return riding;},get near(){return riding || away<260;},get p(){return p;},get v(){return v;},get away(){return away;},get stop(){return at_?.id??null;},get asked(){return asked;},get scared(){return scared;},get moving(){return moving;},
     cars,times,stops:STOPS,crossings,track,should,landing,length:LEN,long:LONG,flat,ask,put(q,speed=0){p=go(q);v=speed;at_=STOPS.find(o=>abs(apart(o.p,p))<.3)??null;waited=0;left=null;asked=null;fresh=false;tick=3;},          // (put, and the rest here: for the tests)
     near2:(x,z)=>line.near(x,z)};
 }

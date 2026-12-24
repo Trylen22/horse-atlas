@@ -152,7 +152,7 @@
   #loader > div { width: 73.2%; white-space: nowrap; letter-spacing: .08em; line-height: 1.2; overflow-wrap: break-word; }
   #loader small { display: block; white-space: normal; font-size: .8em; opacity: .6; margin-top: .5em; letter-spacing: .02em; }
 </style>
-<link rel="stylesheet" href="play.css?v=20261223zr">
+<link rel="stylesheet" href="play.css?v=20261223zt">
 <link rel="stylesheet" href="minimap.css?v=20261221c1">
 <style>
 .playing-gus :is(#examine,#jumpMove,#rear,#tK,#rideHint) { display:none !important }
@@ -212,7 +212,8 @@
   "./papers.js": "./papers.js?v=20261222g",
   "./atlas.js": "./atlas.js?v=20261214q3",
   "./daynight.js": "./daynight.js?v=20261223gfx13",
-  "./train.js": "./train.js?v=20261223d",
+  "./train.js": "./train.js?v=20261223zt",
+  "./race.js": "./race.js?v=20261223zt",
   "./valley.js": "./valley.js?v=20261223u",
   "./effects.js": "./effects.js?v=20261213g",
   "./cascade.js": "./cascade.js?v=20261223gfx24",
@@ -10754,7 +10755,7 @@ function trainSeat(on) {
   camera.position.set(-5.6, 1.7, 5.4).multiplyScalar(Math.max(1, .8 / camera.aspect)).applyAxisAngle(YA, ANIMALS[0].state.yaw).add(controls.target);
 }
 const rail = region ? railway({ scene, camera, canvas, horse: ANIMALS[0], dog, daylight, quests, fun, film, woods: activeField.woods, gus: () => gusPlayer, tales: { mare: oldMare, dawn: dawnTales },
-  sound: playEffect, audio: () => soundOn && actx ? { ctx: actx, out: master } : null, place: placeHorse, gait: sceneGait, seat: trainSeat, motor: () => car }) : null;
+  sound: playEffect, audio: () => soundOn && actx ? { ctx: actx, out: master } : null, place: placeHorse, gait: sceneGait, view: (on, out = 0) => { CHASE.out = out; rideBehind(on, 1.35); }, seat: trainSeat, motor: () => car }) : null;
 window.rail = rail;
 const car = region ? motorcar({ scene, camera, canvas, film, horse: ANIMALS[0], dog, quests, show, say: (...a) => fun.say(...a), talking: () => !!fun.line, sound: playEffect, splash: p => activeField.splash(p, ANIMALS[0].state.time), daylight, minimap,
   sites: activeField.posts.sites, woods: activeField.woods, audio: () => soundOn && actx ? { ctx: actx, to: master } : null, secondary: poseSecondary, gait: i => setGait(i, false, true), place: placeHorse, view: rideBehind, chase: () => CHASE,
@@ -10862,6 +10863,9 @@ function chaseCam(A, dt) {
   const beat = 0.022 * CHASE.jolt * s;   // each hoof lands in the picture, a little
   CHASE.look.set(camFoc.x + fx * lead - fz * side, camFoc.y + (foot ? 1.0 : 1.36) + 0.12 * s + grade * lead, camFoc.z + fz * lead + fx * side);
   CHASE.pos.set(camFoc.x - fx * dist, camFoc.y + up - grade * dist - beat, camFoc.z - fz * dist);
+  // Racing (race.js): swung out to one side, + his right, and turned in, so that what he is racing is in the picture.
+  CHASE.swing = (CHASE.swing ?? 0) + ((CHASE.out ?? 0) - (CHASE.swing ?? 0)) * (1 - Math.exp(-1.7 * dt));
+  if (Math.abs(CHASE.swing) > 0.01) { const w = CHASE.swing; CHASE.pos.x -= fz * w * 4.2; CHASE.pos.z += fx * w * 4.2; CHASE.look.x += fz * w * 3.4; CHASE.look.z -= fx * w * 3.4; }
   if (region) { const g = region.height(CHASE.pos.x, CHASE.pos.z) + 0.7; if (CHASE.pos.y < g) CHASE.pos.y = g; }   // hills: stay over the ground
   else if (CHASE.pos.y < 0.7) CHASE.pos.y = 0.7;
   // blend with the orbit camera (on the way in and out)
