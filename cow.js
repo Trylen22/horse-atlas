@@ -1,6 +1,7 @@
 // Holstein cows. The body is grown by tools/cow/grow.mjs and kept in assets/cow.bin (her right half: mirrored here).
 // All of them share one body and one set of hairs; each has her own bones, patches and thoughts.
 // The coat is painted by position in the shader: patches, hair by hair along the way it lies, bare skin, horn and eyes.
+import {steady} from './steady.js';
 import * as T from 'three';
 import {BONES,SIDED,H,EYE} from './cow-rig.js';
 import {thin,dress} from './thin.js';
@@ -25,7 +26,7 @@ function skeleton() {
 
 // ── body ──
 let grown=null;
-export const loadCow=(url='assets/cow.bin?v=1')=>grown??=fetch(url).then(r=>{if(!r.ok)throw new Error('cow.bin '+r.status);return r.arrayBuffer();}).then(raise).catch(e=>{grown=null;throw e;});
+export const loadCow=(url='assets/cow.bin?v=1')=>grown??=steady(url).then(raise).catch(e=>{grown=null;throw e;});
 const pause=()=>new Promise(r=>setTimeout(r));
 async function raise(file) {
   const [magic,n,t]=new Uint32Array(file,0,4);if(magic!==0x31574f43)throw new Error('not a cow');

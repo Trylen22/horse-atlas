@@ -1,6 +1,7 @@
 // Free-roam Gus. The scripted mill encounter owns a separate rig in gus.js.
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { steady } from './steady.js';
 
 const speeds = [0, 1.13, 3.3, 4.7, 6.6];
 const clips = ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop'];
@@ -15,7 +16,7 @@ export function createGusPlayer({scene, region, obstacles, horse, showGait}) {
   group.name = 'Gus Varga';
   group.visible = false;
   scene.add(group);
-  api.load = () => loading ??= new GLTFLoader().loadAsync('./assets/gus-player.glb').then(({scene:model, animations}) => {
+  api.load = () => loading ??= steady('assets/gus-player.glb?v=2').then(file => new GLTFLoader().parseAsync(file, 'assets/')).then(({scene:model, animations}) => {
     mixer = new T.AnimationMixer(model);
     actions = clips.map(name => mixer.clipAction(T.AnimationClip.findByName(animations, name)));
     model.traverse(o => {

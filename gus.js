@@ -7,6 +7,7 @@
 // arms at run time, to put his hands where a horse is.
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {steady} from './steady.js';
 import {ground} from './valley.js';
 import {story,saveStory} from './world.js';
 import {story2} from './story.js';
@@ -63,7 +64,7 @@ export function gus(scene,{sound,say,spook,bolt,load:loadSound}) {
   function load() {
     loading=true;
     const loader=new GLTFLoader();
-    Promise.all(['gus-player','gus-gun-moves','shotgun'].map(f=>loader.loadAsync(`assets/${f}.glb`))).then(([man,m,g])=>{
+    Promise.all(['gus-player','gus-gun-moves','shotgun'].map(f=>steady(`assets/${f}.glb${f==='gus-player'?'?v=2':''}`).then(file=>loader.parseAsync(file,'assets/')))).then(([man,m,g])=>{
       if(!loading){for(const x of [man,m,g])dispose(x.scene);return;}
       build(man,m,g.scene);
       for(const note of Object.values(notes??{}))note.removeFromParent();

@@ -6,8 +6,9 @@
 import { thin, dress } from './thin.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { steady } from './steady.js';
 
-const FILE = 'assets/dog/labrador.glb?v=3';
+const FILE = 'assets/dog/labrador.glb?v=4';
 const SCALE = 0.6;                                   // the model stands 0.95 m at the withers; a Lab is about 0.57 m
 const NATURAL = { Walk: 0.98 * SCALE, Trot: 3.43 * SCALE, Gallop: 4.14 * SCALE };   // ground speed each loop was animated for
 const GAITS = [0, 0.8, 2.2, 3.4, 4.8], NAMES = ['Stand', 'Walk', 'Trot', 'Canter', 'Gallop'];
@@ -63,7 +64,7 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
   const act = {}, jump = { on: false, t: 0, d: 0, clip: null, track: null, last: 0 };
   const boxes = []; let boxIn = 0, band = 0;
 
-  new GLTFLoader().load(FILE, gltf => {
+  steady(FILE).then(file => new GLTFLoader().parseAsync(file, '')).then(gltf => {
     model = gltf.scene; model.scale.setScalar(SCALE); group.add(model);
     model.traverse(o => {
       if (!o.isMesh) return;
@@ -86,7 +87,7 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
     }
     play('Idle', 0); group.visible = true; api.ready = true; place();
     document.getElementById('playAs').hidden = false;
-  });
+  }).catch(e => console.error('The dog did not load:', e));
 
   const STRIDE = { Walk: 1, Trot: 1, Gallop: 1 };
   function play(name, fade = 0.25) {
