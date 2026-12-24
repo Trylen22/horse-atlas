@@ -1,8 +1,9 @@
 import * as T from 'three';
-import {SIZE,gust} from './terrain.js';
+import {SIZE,gust,table} from './terrain.js';
 import {line,yard,laneDistance,wear,solid,release,ground,noise,ramp,bank,forest,meadow,trailDistance,inPass,trails} from './valley.js';
 import {keepClear as onCourse} from './course.js';
 import {fern,toadstools} from './undergrowth.js';
+import {shapes,surface,soft} from './stonework.js';
 import {makeTrees,kindOf,barkOf,veil,NEAR} from './trees.js';
 
 // All chunks borrow these shapes. Release instance buffers on eviction, never
@@ -17,6 +18,7 @@ const forms={
   spire:(()=>{const g=new T.ConeGeometry(Math.SQRT1_2,1,4).rotateY(Math.PI/4).translate(0,.5,0).toNonIndexed();g.computeVertexNormals();return g;})(),
   cone:new T.ConeGeometry(1,1,16).translate(0,.5,0)
 };
+Object.assign(forms,shapes);
 const paint=new T.MeshLambertMaterial();
 export function builder(parent,mat=paint) {
   const dummy=new T.Object3D(), batches=new Map();
@@ -29,7 +31,7 @@ export function builder(parent,mat=paint) {
   }
   function finish(shadow=false) {
     for(const [kind,parts] of batches) {
-      const mesh=new T.InstancedMesh(forms[kind],mat,parts.length);
+      const mesh=new T.InstancedMesh(forms[kind],kind in shapes?kind==='stump' || kind==='log'?sawn:mat===far?scree:granite:mat,parts.length);
       parts.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c);});
       mesh.receiveShadow=true; mesh.castShadow=shadow; mesh.layers.enable(1);
       parent.add(mesh);
@@ -39,10 +41,10 @@ export function builder(parent,mat=paint) {
   return {part,box:(...args)=>part('box',...args),finish};
 }
 
-// Sample the actual rotated dodecahedron, including its off-centre
+// Sample the actual rotated boulder, including its off-centre
 // crown. Two overlapping tiers keep a hoof from catching empty air
 // above the sloping shoulders of a rock.
-const rockPoints=forms.rock.attributes.position, rockVertex=new T.Vector3();
+const rockPoints=forms.boulder.attributes.position, rockVertex=new T.Vector3();
 export function rockContact(owner,matrix) {
   const bounds=new T.Box3(), crown=new T.Box3(), base=matrix.elements[13];
   for(let i=0;i<rockPoints.count;i++)bounds.expandByPoint(rockVertex.fromBufferAttribute(rockPoints,i).applyMatrix4(matrix));
@@ -70,9 +72,9 @@ const occlusion=`
   }
 `;
 export const through={clock,focus,glsl:occlusion};      // for other modules' foliage: the wind's clock and the rider's place
-function fade(mat,start,end,bloom=false,bark=false) {
+function fade(mat,start,end,bloom=false,bark=false,skin='') {
   mat.alphaToCoverage=true;
-  mat.customProgramCacheKey=()=>[start,end,bloom,bark].join('/');
+  mat.customProgramCacheKey=()=>[start,end,bloom,bark,skin].join('/');
   mat.onBeforeCompile=sh=>{
     sh.uniforms.breeze=clock; sh.uniforms.focus=focus; sh.uniforms.lightAt=crown.lightAt;
     sh.vertexShader='uniform vec2 focus;'+occlusion+'uniform float breeze; uniform vec3 lightAt; varying float depthFade; varying vec4 grainAt; varying float foot;\n'+(bloom?'attribute float part;'+gust:'')+sh.vertexShader.replace('#include <project_vertex>',`
@@ -97,9 +99,10 @@ function fade(mat,start,end,bloom=false,bark=false) {
     // Bark: ragged vertical plates, and a side toward the light even in deep shade.
     if(bark)sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
-      float turn=atan(grainAt.y,grainAt.x)*4.6,strip=floor(turn),edge=abs(fract(turn)-.5)*2.;
+      vec2 round_=normalize(grainAt.xy+1e-4);
+      float turn=atan(grainAt.y,grainAt.x)*4.6+1.5*soft(round_*1.9+vec2(grainAt.z*.55,grainAt.z*.31))+.35*soft(round_*6.+grainAt.z*2.3),strip=floor(turn),edge=abs(fract(turn)-.5)*2.;
       float plate=fract(sin(strip*12.99+floor(grainAt.z*1.1+fract(strip*.618)*7.)*78.23)*43758.5);
-      diffuseColor.rgb*=grainAt.w*(1.02+.75*plate)*(1.-.5*smoothstep(.72,.98,edge));
+      diffuseColor.rgb*=grainAt.w*(1.02+.75*plate)*(1.-.62*smoothstep(.58,.98,edge))*(.80+.40*soft(vec2(turn*2.7,grainAt.z*2.1)));
       // Moss climbs a dark trunk from the ground, higher on one side.
       float climb=.55+.5*sin(turn*.217+1.)+.28*sin(turn*1.7+foot*2.1)+.22*plate;
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.135,.022)*(.65+.8*plate),.82*smoothstep(.0,.55,climb-foot*.62)*smoothstep(.3,.2,vColor.r));`);
@@ -109,6 +112,8 @@ function fade(mat,start,end,bloom=false,bark=false) {
       #include <clipping_planes_fragment>
       if(depthFade<.02)discard;`).replace('#include <opaque_fragment>','diffuseColor.a*=veil(depthFade);\n#include <opaque_fragment>').replace('#include <fog_fragment>',`
       gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*vec3(.69,.77,.84),.7*smoothstep(30.,375.,vFogDepth));`);
+    if(skin)surface(sh,skin==='wood');
+    if(bark){sh.uniforms.table=table;sh.fragmentShader=soft+sh.fragmentShader;}
   };
   return mat;
 }
@@ -116,6 +121,8 @@ const detail=fade(new T.MeshLambertMaterial(),67,99,false,true);
 
 export const petal=fade(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),36,62,true);
 const far=fade(new T.MeshLambertMaterial(),265,346);
+// Stone and sawn wood (stonework.js), whatever the rest of a builder is painted with.
+const scree=fade(new T.MeshLambertMaterial(),265,346,false,false,'stone'),granite=fade(new T.MeshLambertMaterial(),900,1000,false,false,'stone'),sawn=fade(new T.MeshLambertMaterial(),900,1000,false,false,'wood');
 
 // Build a sprig once, then scatter it in large drifts. Four stems: open flowers with rounded, cupped petals round an
 // eye, or lupins, whose florets climb from open and pale-lipped to tight buds. `part` says what a corner belongs to
@@ -283,7 +290,7 @@ export function scenery(scene,random) {
       if(laneDistance(x,z)<11)continue;
       // Its edge has to clear the path, not just its middle: a big one used to lie half across. (The two draws keep the rest of the cell as it was.)
       if(trailDistance(x,z)<2.4+1.4*s || line.near(x,z)<4.5+1.4*s){r();r();continue;}
-      const rock=stone.part('rock',x,y,z,s*1.4,s*.85,s,0x787867,r(),r()*6);
+      const rock=stone.part(s>.42?'boulder':'cobble',x,y,z,s*1.4,s*.85,s,[0x8a8779,0x7d7f7c,0x968d7b,0x84877a][k%4],r(),r()*6);
       if(s>.42 && y>-1.4)rockContact(group,rock);
     }
     if(z0>-551 && z0<-70 && Math.abs(x0)<1180 && r()<.53) {

@@ -227,7 +227,7 @@ function mill(site,r) {
     const x=r()*114-42,z=r()*74-45,d=bank(x,z-560);
     if(Math.abs(x)<4 || Math.abs(d)>2.6)continue;
     const y=ground(x,z-560),a=r()*.5+.14;
-    part('rock',x,y,z,a*1.4,a*.73,a,stone(),r(),r()*5);
+    part(a>.42?'boulder':'cobble',x,y,z,a*1.4,a*.73,a,stone(),r(),r()*5);
     if(d>0 && i%3)for(let j=0;j<10;j++) {
       const u=x+r()-.5,v=z+r()-.5,h=.6+r();
       part('pole',u,y+h/2,v,.034,h,.041,0x7c8530,r()*.34-.17);
@@ -464,16 +464,14 @@ function forest(site,r) {
   const {box,part,finish}=builder(site),y=ground(-858,-1866);
   for(let k=0;k<4;k++)for(let j=0;j<6-k;j++) {
     const x=7+j*.67+k*.335,z=-6+r()*.27;
-    part('disc',x,y+.32+k*.56,z,.32,5,.32,0x573826,0,0,PI/2);
-    part('disc',x,y+.32+k*.56,z+2.51,.277,.035,.277,0xd2a064,0,0,PI/2);
+    part('log',x,y+.32+k*.56,z-2.5,.29+.03*sin(j*5+k*3),5,.29+.03*sin(j*5+k*3),0x7a5136,0,0,PI/2);
   }
   for(let i=0;i<40;i++) {
     const x=r()*60-30,z=r()*52-26;
     if(trailDistance(x-866,z-1860)<2.5)continue;
     const y=ground(x-866,z-1860);
-    part('pole',x,y+.24,z,.47,.57,.46,chestnut);
+    part('stump',x,y-.06,z,.36,.62,.36,0x7a5136,0,i*2.4);
     solid(site,x,z,.85,.84,.56);
-    for(let j=0;j<5;j++)part('disc',x,y+.54+j*.003,z,.349-.065*j,.04,.349-.065*j,j%2?0xbc8950:0xe2b479);
   }
   for(let i=0;i<210;i++) {
     const x=r()*62-31,z=r()*64-32;
@@ -536,7 +534,7 @@ function lookout(site,r) {
     const x=r()*24-12,z=r()*21-12;
     if(Math.hypot(x,z)<6 || z>0 && Math.abs(x)<3)continue;
     const s=.16+r()**2*.86;
-    const rock=part('rock',x,ground(x-1040,z-2360),z,s,s*.86,s,stone(),r(),r());
+    const rock=part(s>.36?'boulder':'cobble',x,ground(x-1040,z-2360),z,s,s*.86,s,stone(),r(),r());
     if(s>.49)rockContact(site,rock);
   }
   finish(true);
@@ -610,7 +608,7 @@ function lake(site,r) {
     if(wear(x-96,z-1240)<2 || d>4)continue;
     if(d>-2.2) {
       const k=.08+r()*.37;
-      part('rock',x,y,z,k,k*.55,k*.91,i%2?0x82776a:0x605f52,r()*.42,r()*6);
+      part('cobble',x,y,z,k,k*.55,k*.91,i%2?0x82776a:0x605f52,r()*.42,r()*6);
       if(i%3===0)rush(b,r,x,y,z,1.1+r()*1.35);
     } else if(d>-8 && i%3 && Math.sin(x*1.1+z*.54)>.15) {
       part('disc',x,-.98,z,.19,.024,.16,0x496930);
@@ -651,7 +649,7 @@ function creek(site,r) {
     const x=cross?d:a,z=cross?a:d,u=x+site.position.x,v=z+site.position.z;
     const y=ground(u,v),k=.09+r()**3*.64;
     if(y<-1.49 || bank(u,v)>3)continue;
-    const rock=part('rock',x,y,z,k*1.27,k*.61,k,[0x63594b,0x8a806d,0x948c7d][i%3],r()*.42,r()*6);
+    const rock=part(k>.36?'boulder':'cobble',x,y,z,k*1.27,k*.61,k,[0x63594b,0x8a806d,0x948c7d][i%3],r()*.42,r()*6);
     if(k>.5)rockContact(site,rock);
     if(y>-.99 && i%5===1)rush(b,r,x,y,z,1+r()*.81);
     if(y<-1 && k>.4)for(let j=0;j<8;j++)
@@ -679,7 +677,10 @@ function hidden(site,r) {
     const a=i*2.4,d=93+r()*48,x=d*cos(a),z=d*sin(a);
     if(Math.abs(x)<14 && z>0)continue;
     const s=1+r()*2;
-    part('rock',x,ground(x+480,z-2330),z,s,2+r()*4,s,r()>.5?0x747a62:0x717457,r(),a);
+    const y=ground(x+480,z-2330),shape=[s,2+r()*4,s,r()>.5?0x747a62:0x717457,r(),a];
+    // None on the cliff itself, where they seemed to hang in the air.
+    if([[3,0],[-3,0],[0,3],[0,-3]].some(([u,v])=>Math.abs(ground(x+480+u,z-2330+v)-y)>2.6))continue;
+    part('boulder',x,y,z,...shape);
     solid(site,x,z,1.57*s,1.57*s);
   }
   // An ancient flowering crabapple (blossom.js).
@@ -730,7 +731,7 @@ function ridge(site,r) {
     const y=at(x,z);
     for(let i=0;i<5;i++){
       const a=.71-.102*i;
-      part('rock',x+.12*sin(i*4),y+.13+i*.29,z,a,.23,a*.9,
+      part('cobble',x+.12*sin(i*4),y+.13+i*.29,z,a,.23,a*.9,
         [0x685b4d,0x978876,0x726d67,0xc5ac85,0xe6cd99][i],.045,r()*6);
     }
     solid(site,x,z,1.1,1.07,1.45);

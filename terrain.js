@@ -177,7 +177,7 @@ export const gust=`
 // way down between the boughs, shifting as the crowns sway.
 // `soft` is smooth noise with one random value per unit of p: one look at a small table, where working out four hashes a
 // time took a third of the ground's cost.
-const table=(()=>{
+export const table=(()=>{
   const d=new Uint8Array(128*128);let s=77;for(let i=0;i<d.length;i++){s=(Math.imul(s,1664525)+1013904223)>>>0;d[i]=s>>>24;}
   const t=new T.DataTexture(d,128,128,T.RedFormat);t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=t.magFilter=T.LinearFilter;t.needsUpdate=true;return {value:t};
 })();
