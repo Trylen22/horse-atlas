@@ -84,14 +84,14 @@ const occlusion=`
 export const through={clock,focus,glsl:occlusion};      // for other modules' foliage: the wind's clock and the rider's place
 function fade(mat,start,end,bloom=false,bark=false,skin='') {
   mat.alphaToCoverage=true;
-  mat.customProgramCacheKey=()=>[start,end,bloom,bark,skin].join('/');
+  mat.customProgramCacheKey=()=>['fade',start<68&&!bloom,bloom,bark,skin].join('/');
   mat.onBeforeCompile=sh=>{
-    sh.uniforms.breeze=clock; sh.uniforms.focus=focus; sh.uniforms.lightAt=crown.lightAt;
-    sh.vertexShader='uniform vec2 focus;'+occlusion+'uniform float breeze; uniform vec3 lightAt; varying float depthFade; varying vec4 grainAt; varying float foot;\n'+(bloom?'attribute float part;'+gust:'')+sh.vertexShader.replace('#include <project_vertex>',`
+    sh.uniforms.breeze=clock; sh.uniforms.focus=focus; sh.uniforms.lightAt=crown.lightAt; sh.uniforms.reach={value:new T.Vector2(start,end)};
+    sh.vertexShader='uniform vec2 focus,reach;'+occlusion+'uniform float breeze; uniform vec3 lightAt; varying float depthFade; varying vec4 grainAt; varying float foot;\n'+(bloom?'attribute float part;'+gust:'')+sh.vertexShader.replace('#include <project_vertex>',`
       vec3 root=(modelMatrix*instanceMatrix[3]).xyz;
-      depthFade=1.-smoothstep(${start}.,${end}.,distance(cameraPosition.xz,root.xz));
+      depthFade=1.-smoothstep(reach.x,reach.y,distance(cameraPosition.xz,root.xz));
       if(depthFade<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
-      ${start===67?'depthFade*=clearView(root.xz,.85);':''}
+      ${start<68&&!bloom?'depthFade*=clearView(root.xz,.85);':''}
       ${bloom?`
         // Stems and leaves are green and the eye is yellow whatever the petals are; a yellow flower has a brown eye.
         if(part<.5)vColor=color*vec3(.15,.31,.06);
@@ -136,6 +136,7 @@ function fade(mat,start,end,bloom=false,bark=false,skin='') {
   return mat;
 }
 const detail=fade(new T.MeshLambertMaterial(),67,99,false,true);
+const stem=fade(new T.MeshLambertMaterial(),NEAR[0],NEAR[1]-4,false,true);      // the trees' own wood goes as their pictures come
 
 export const petal=fade(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),36,62,true);
 export const reed=fade(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),150,195,true);      // the same for what stands along the water, seen from further off
@@ -398,7 +399,7 @@ export function scenery(scene,random) {
   }
   function* thicket(cell) {
     const {trees,x0,z0}=cell,g=new T.Group();
-    const conifer=builder(g,mats.pine),broad=builder(g,mats.broad),trunk=builder(g,detail),leaves=builder(g,leaffall),patches=new Map(),tone=new T.Color();
+    const conifer=builder(g,mats.pine),broad=builder(g,mats.broad),trunk=builder(g,stem),leaves=builder(g,leaffall),patches=new Map(),tone=new T.Color();
     const r=random(371+x0*753+z0);
     for(const {x,z,y,h,c,needle,kind} of trees) {
       const turn=(x*3.7+z*1.9)%6.283,name=needle?'pine':'broad';
