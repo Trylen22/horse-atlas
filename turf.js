@@ -4,7 +4,7 @@
 // from its launch, so nothing is updated per frame but the clock.
 import * as T from 'three';
 
-const DUST=0, CLOD=1, BLADE=2, LOTS=360, PRINTS=220, KEEP=75;   // KEEP: seconds a print lasts
+const DUST=0, CLOD=1, BLADE=2, DROP=3, LOTS=360, PRINTS=220, KEEP=75;   // KEEP: seconds a print lasts
 const rnd=(a,b)=>a+(b-a)*Math.random();
 
 function hoofprint() {
@@ -20,7 +20,8 @@ function hoofprint() {
 }
 
 // region: the valley, or null on the open pasture. firm(x,z): boards, stone, water.
-export function turf(scene,region,firm) {
+// wet(): how wet a shower has left everything (weather.js).
+export function turf(scene,region,firm,wet=()=>0) {
   const quad=new T.PlaneGeometry(2,2);
   const make=(geometry,count,fields,material,name)=>{
     const g=new T.InstancedBufferGeometry();
@@ -58,7 +59,12 @@ export function turf(scene,region,firm) {
           size=info.z; a*=1.-smoothstep(land,info.y,t);
           float w=s*(9.+7.*fract(from.x*13.1)), co=cos(w), si=sin(w);
           vec2 o=position.xy*(kind>1.5?vec2(.22,1.):vec2(1.,.72));
-          vec4 e=viewMatrix*vec4(p,1.); e.xy+=mat2(co,si,-si,co)*o*size;
+          vec4 e=viewMatrix*vec4(p,1.);
+          if(kind>2.5){                               // water: drawn out along its flight, and gone where it falls
+            vec2 go=(viewMatrix*vec4(speed-vec3(0.,9.81*s,0.),0.)).xy; float fast=length(go); go=fast>.01?go/fast:vec2(0.,1.);
+            o=go*position.y*(1.+.45*fast)+vec2(go.y,-go.x)*position.x; co=1.; si=0.; a*=step(t,land);
+          }
+          e.xy+=mat2(co,si,-si,co)*o*size;
           c=vec4(shade.rgb,a); gl_Position=projectionMatrix*e; return;
         }
         vec4 e=viewMatrix*vec4(p,1.); e.xy+=position.xy*size;
@@ -69,6 +75,7 @@ export function turf(scene,region,firm) {
       void main(){
         float a=c.a; vec3 col=c.rgb;
         if(kind<.5){float f=max(0.,1.-dot(q,q)); a*=f*f; col*=1.+.18*q.y;}
+        else if(kind>2.5){float f=dot(q,q); if(f>1.)discard; a*=1.-smoothstep(.35,1.,f); col*=.82+.42*smoothstep(-.6,.7,q.y);}
         else if(kind<1.5){if(abs(q.x)+abs(q.y)*.8+.35*q.x*q.y>.98)discard; col*=.78+.34*step(0.,q.y+.4*q.x);}
         gl_FragColor=vec4(col*light,a);
         ${tail}
@@ -112,20 +119,20 @@ export function turf(scene,region,firm) {
   }
   // How bare the ground is here (0 grass .. 1 trail) and how wet.
   function ground(x,z) {
-    if(!region) return {bare:0,wet:0};
-    const t=Math.min(region.wear(x,z),region.trailDistance(x,z));
-    return {bare:region.ramp(3.4,1.5,t),wet:region.ramp(5,1,region.bank(x,z))};
+    if(!region) return {bare:0,wet:0,mire:0};
+    const t=Math.min(region.wear(x,z),region.trailDistance(x,z)),mire=region.ramp(5,1,region.bank(x,z));
+    return {bare:region.ramp(3.4,1.5,t),wet:Math.max(wet(),mire),mire};
   }
 
-  // A hoof meets the ground, or leaves it (off: it digs in and throws).
-  function hoof(p,yaw,v,{off=false,skid=0}={}) {
+  // A hoof meets the ground, or leaves it (off: it digs in and throws). under: it came down in standing water, which keeps no print.
+  function hoof(p,yaw,v,{off=false,skid=0,under=false}={}) {
     const {x,z}=p;
     if(firm(x,z)) return;
-    const {bare,wet}=ground(x,z), y=height(x,z), fx=Math.cos(yaw), fz=-Math.sin(yaw);
+    const {bare,wet,mire}=ground(x,z), y=height(x,z), fx=Math.cos(yaw), fz=-Math.sin(yaw);
     const k=region?region.ramp(2.2,10.5,v):Math.min(1,Math.max(0,(v-2.2)/8.3));
     if(!off) {
       const e=.2;
-      if(bare>.12 || wet>.2) put(prints,{from:[x,y+.022,z],info:[u.now.value,yaw,.155+.02*k,Math.min(.85,.35+.5*Math.max(bare,wet)+.2*k)],
+      if(!under && (bare>.12 || mire>.2)) put(prints,{from:[x,y+.022,z],info:[u.now.value,yaw,.155+.02*k,Math.min(.85,.35+.5*Math.max(bare,wet)+.2*k)],
         lean:[height(x-e,z)-height(x+e,z),2*e,height(x,z-e)-height(x,z+e)]});
       const puffs=Math.round((bare*(1-wet)*(.6+3.4*k)+(1-bare)*(1-wet)*1.3*k)*rnd(.7,1.3));
       for(let i=0;i<puffs;i++) bit(DUST,x+rnd(-.12,.12),y+rnd(.03,.12),z+rnd(-.12,.12),
@@ -137,7 +144,7 @@ export function turf(scene,region,firm) {
     const back=1.1+.24*v;
     for(let i=0;i<lumps;i++) {
       const up=rnd(1.4,3.4)*(.55+.55*dig), s=rnd(-.75,.75);
-      bit(CLOD,x,y+.05,z,-fx*back*rnd(.1,1)+fz*s,up,-fz*back*rnd(.1,1)-fx*s,2*up/9.81+.7,rnd(.012,.034)*(.8+.5*dig),wet>.3?mud:soil,1);
+      bit(CLOD,x,y+.05,z,-fx*back*rnd(.1,1)+fz*s,up,-fz*back*rnd(.1,1)-fx*s,2*up/9.81+.7,rnd(.012,.034)*(.8+.5*dig),mire>.3?mud:soil,1);
     }
     const torn=Math.round((1-bare)*(1-wet)*5*dig*rnd(.4,1));
     for(let i=0;i<torn;i++) {
@@ -145,6 +152,17 @@ export function turf(scene,region,firm) {
       bit(BLADE,x+rnd(-.08,.08),y+.06,z+rnd(-.08,.08),-fx*back*rnd(0,.7)+rnd(-.8,.8),up,-fz*back*rnd(0,.7)+rnd(-.8,.8),2*up/9.81+.7,rnd(.03,.06),Math.random()<.5?green:dark,1);
     }
     if(skid>.2) for(let i=0;i<2;i++) bit(DUST,x,y+.08,z,fx*v*.3+rnd(-.5,.5),rnd(.4,1),fz*v*.3+rnd(-.5,.5),rnd(.9,1.7),rnd(.45,.8),dry,.16+.22*bare);
+  }
+
+  // Into a puddle: drops thrown up and outward, and a breath of spray.
+  const drop=new T.Color(0xa9bcc4), spray=new T.Color(0xc3d0d4);
+  function puddle(p,yaw,v,deep) {
+    const {x,z}=p,y=height(x,z),fx=Math.cos(yaw),fz=-Math.sin(yaw),k=Math.min(1,.25+v/9)*deep,n=Math.round(9+25*k);
+    for(let i=0;i<n;i++) {
+      const a=rnd(0,6.283),out=rnd(.4,1.5)*(.6+1.5*k),up=rnd(.9,2.5)*(.55+.75*k);
+      bit(DROP,x+.09*Math.cos(a),y+.03,z+.09*Math.sin(a),Math.cos(a)*out+fx*v*.18,up,Math.sin(a)*out+fz*v*.18,2*up/9.81+.7,rnd(.003,.0105)*(.7+.5*k),drop,.9);
+    }
+    for(let i=0;i<1+2*k;i++)bit(DUST,x,y+.06,z,rnd(-.7,.7)+fx*v*.12,rnd(.5,1.2),rnd(-.7,.7)+fz*v*.12,rnd(.35,.6),rnd(.16,.30),spray,.26*k);
   }
 
   // A body sliding over the ground (wreck.js): v its velocity there, amount 0..1.
@@ -160,7 +178,7 @@ export function turf(scene,region,firm) {
   }
 
   return {
-    hoof,plough,light:u.light.value,
+    hoof,plough,puddle,light:u.light.value,
     // now: the day/night palette. Hidden while a recorded frame is on screen.
     update(dt,now,live) {
       u.now.value+=dt;

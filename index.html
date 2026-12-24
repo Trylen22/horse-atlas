@@ -202,7 +202,7 @@
   "./vista.js": "./vista.js?v=20261223zq",
   "./forage.js": "./forage.js?v=20261223zs",
   "./goat.js": "./goat.js?v=20261223zp",
-  "./wonders.js": "./wonders.js?v=20261223zs",
+  "./wonders.js": "./wonders.js?v=20261223wx1",
   "./boat.js": "./boat.js?v=20261223c",
   "./car.js": "./car.js?v=20261223d",
   "./pipe.js": "./pipe.js?v=20261223w",
@@ -211,13 +211,13 @@
   "./millyard.js": "./millyard.js?v=20261221w",
   "./papers.js": "./papers.js?v=20261222g",
   "./atlas.js": "./atlas.js?v=20261214q3",
-  "./daynight.js": "./daynight.js?v=20261223gfx13",
+  "./daynight.js": "./daynight.js?v=20261223wx1",
   "./train.js": "./train.js?v=20261223zt",
   "./race.js": "./race.js?v=20261223zt",
   "./valley.js": "./valley.js?v=20261223u",
   "./effects.js": "./effects.js?v=20261213g",
   "./cascade.js": "./cascade.js?v=20261223gfx24",
-  "./terrain.js": "./terrain.js?v=20261223gfx30",
+  "./terrain.js": "./terrain.js?v=20261223wx1",
   "./scenery.js": "./scenery.js?v=20261223gfx40",
   "./trees.js": "./trees.js?v=20261223gfx40",
   "./horizon.js": "./horizon.js?v=20261214r1",
@@ -231,17 +231,18 @@
   "./herons.js": "./herons.js?v=20261223gfx34",
   "./jump.js": "./jump.js?v=20261222d",
   "./lens.js": "./lens.js?v=20261223gfx1",
-  "./landscape.js": "./landscape.js?v=20261223gfx15",
+  "./landscape.js": "./landscape.js?v=20261223wx1",
   "./ragdoll.js": "./ragdoll.js?v=20261221w2",
   "./injuries.js": "./injuries.js?v=20261214g1",
   "./vetbill.js": "./vetbill.js?v=20261221w4",
   "./wreck.js": "./wreck.js?v=20261221w4",
-  "./turf.js": "./turf.js?v=20261221w3",
+  "./turf.js": "./turf.js?v=20261223wx1",
   "./registration.js": "./registration.js?v=20261213c",
-  "./sound.js": "./sound.js?v=20261223zs",
+  "./sound.js": "./sound.js?v=20261223wx1",
   "./minimap.js": "./minimap.js?v=20261223feat2",
   "./photo.js": "./photo.js?v=20261223feat2",
   "./moments.js": "./moments.js?v=20261223zr",
+  "./weather.js": "./weather.js?v=20261223wx1",
   "./thin.js": "./thin.js?v=20261222p",
   "./dog.js": "./dog.js?v=20261223zh",
   "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js",
@@ -771,6 +772,7 @@ let gusPlayer = null;
 let dog = null;   // the Lab (dog.js), made once the page's controls exist
 import { Sky } from 'three/addons/objects/Sky.js';
 import { dayNight } from './daynight.js';
+import { weather } from './weather.js';
 // Multi-horse rewrite (M1): everything that belongs to one animal lives on its object. Today there is one,
 // ANIMALS[0] = A, the horse the page opens with. Later steps pass the animal into the functions.
 const ANIMALS = [{}];
@@ -10545,10 +10547,12 @@ var wrecks = createWrecks({ scene, region, camera, controls, sound: playEffect, 
   night: () => !!daylight.night, rec: { REC, BENCH, recGo, camFoc },
   trough: inTrough, plough: (p, vx, vz, k) => hoofTurf.plough(p, vx, vz, k), light: () => hoofTurf.light });
 // Dirt, dust and prints from every hoof (turf.js). off: the hoof is leaving the ground.
-const hoofTurf = makeTurf(scene, region, (x, z) => !wrecks.soft({ x, z }));
+const hoofTurf = makeTurf(scene, region, (x, z) => !wrecks.soft({ x, z }), () => rain?.wet ?? 0);
 const calmMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function hoofGround(p, A, off) {
-  hoofTurf.hoof(p, A.state.yaw, A.state.v, { off, skid: A.state.skid });
+  const deep = off ? 0 : rain?.puddle(p.x, p.z) ?? 0;   // standing water after a shower
+  hoofTurf.hoof(p, A.state.yaw, A.state.v, { off, skid: A.state.skid, under: deep > .3 });
+  if (deep > .3) { hoofTurf.puddle(p, A.state.yaw, Math.abs(A.state.v), deep); if (A === PLAYER.animal) playEffect('water', .16 + .05 * Math.min(6, Math.abs(A.state.v)), 1.15 + .3 * Math.random()); }
   if (!off && A === PLAYER.animal && A.state.v > 4 && !calmMotion.matches) CHASE.jolt = Math.min(1, CHASE.jolt + 0.35);
 }
 // At the wreck's worst frame the X-ray shows what broke; skipping the replay cuts it short.
@@ -10765,6 +10769,13 @@ window.car = car;
 const stall = region ? stable({ scene, camera, canvas, renderer, film, horse: ANIMALS[0], dog, quests, sun: sunDir, busy: () => !!exchange || studying || !!show?.busy || !!fun?.line, place: placeHorse, gait: sceneGait,
   copy: (...args) => makeAnimal(ANIMALS[0], ...args, true), pose: poseHerd, sound: playEffect, rail: () => rail, car: () => car, gus: () => gusPlayer }) : null;
 window.stall = stall;
+// A shower now and then, and a rainbow after it (weather.js). It is called off for a mission and waits while a scene has the screen.
+// A shot over his shoulder while he rides on (film.active alone) is not a scene: rain that stopped for it would look odd.
+const rain = window.weather = region ? weather({ scene, camera, renderer, sun, hemi, sunDir, sky: updateLandscape.sky, daylight, region, grid: shade.grid, sounds, heard: () => soundOn,
+  ride: () => Math.abs(PLAYER.animal.state.v) > .5 || !!dog.active || !!gusPlayer?.active,
+  coats: () => [...ANIMALS.map(C => C.group), dog.group],
+  halted: () => quests.cur || film.black && quests.busy ? 3 : show.busy || quests.busy || quests.ending || quests.morning.busy || dawnTales.busy || document.getElementById('begin') ? 2 :
+    film.black ? 1.5 : film.scene || exchange || studying || stall.going || fun.pipe.trip || fun.wild.bowl.mode !== 'ready' || REC.pos >= 0 || BENCH.on ? 1 : 0 }) : null;
 // Photo mode (photo.js). While it is open frame() goes no further than here: nothing in the world is stepped.
 const photo = window.photo = photoMode({ camera, renderer, look, canvas, view: viewEl, controls, region, daylight, sun, sunDir, fade: CAMF.U.uFadeOn, draw: () => drawView(PLAYER.animal),
   can: () => { const s = PLAYER.animal.state;
@@ -10925,6 +10936,7 @@ function frame(now) { const A = PLAYER.animal;
   const sx = A.cart.on && A.cart.group && A.cart.group.visible && !A.long.n ? (hx + A.cart.ax) / 2 : hx, sz = A.cart.on && A.cart.group && A.cart.group.visible && !A.long.n ? (hz + A.cart.az) / 2 : hz;
   // far shadows on a long horse: widen the shadow area to cover the whole body, not just the 3.6 m around the head
   // CX = Center X, CZ = Center Z, SX = Shadow X, SZ = Shadow Z, XZ = horse head position in XZ coords world
+  rain?.update(gamePaused ? 0 : dt);
   daylight.update(gamePaused ? 0 : rdt);   // pause stops the clock too
   if (!show?.busy) minimap.update(rdt, gusPlayer.active ? gusPlayer.state : dog.active ? dog.state : A.state);
   sounds.update(rdt, soundOn && !gamePaused, daylight.night, Math.abs(A.state.v), !A.state.gait && Math.abs(A.state.v) < 0.1, region?.waterSound(hx,hz));

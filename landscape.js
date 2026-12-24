@@ -39,7 +39,7 @@ function atmosphere(scene, sun, noise) {
     cloudGlow:{value:new T.Color(0)},warm:{value:new T.Color(1,1,1)},
     ember:{value:new T.Color(0)},rose:{value:new T.Color(0)},toward:{value:new T.Vector2(1,0)},
     sunFlat:{value:new T.Vector2()},clear:{value:1},glare:{value:new T.Color(0)},
-    stars:{value:0},twinkle:{value:0},moonDir:{value:new T.Vector3(0,-1,0)},moon:{value:new T.Color(0)}
+    stars:{value:0},twinkle:{value:0},pall:{value:new T.Vector2()},pallSun:{value:new T.Color(0)},pallFar:{value:new T.Color(0)},moonDir:{value:new T.Vector3(0,-1,0)},moon:{value:new T.Color(0)}
   });
   uniforms.sunPosition.value.copy(sun);
   const dome=new T.Mesh(new T.SphereGeometry(3500,48,24),new T.ShaderMaterial({
@@ -48,7 +48,7 @@ function atmosphere(scene, sun, noise) {
     fragmentShader:base.fragmentShader.replace('void main() {',`
     uniform sampler2D field; uniform vec2 drift; uniform float daylight, stars, twinkle;
     uniform vec3 nightZenith, nightHorizon, cloudLit, cloudShade, cloudGlow, warm, moonDir, moon, ember, rose;
-    uniform vec2 toward, sunFlat; uniform float clear; uniform vec3 glare;
+    uniform vec2 toward, sunFlat, pall; uniform float clear; uniform vec3 glare, pallSun, pallFar;
     float cell(vec3 p){p=fract(p*.3183099+.1)*17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
     vec3 nightSky(vec3 d){
       vec3 light=vec3(0.); float m=dot(d,moonDir), up=smoothstep(.0,.16,d.y);
@@ -110,7 +110,17 @@ function atmosphere(scene, sun, noise) {
       float wisp=texture2D(field,vec2(at.x*.55+at.y*.2,at.y*1.9)+drift+.37).r;
       sky=mix(sky,cloudLit*mix(1.,.55+.6*f,low)*(1.+.9*gone*pow(moonward,12.)),(.20+.22*low)*(1.-.35*gone)*smoothstep(.50,.78,wisp)*smoothstep(.08,.35,y));
       float c=body*smoothstep(.03,.17,y);
-      return mix(sky,cloud,(.94-.10*gone)*c);
+      sky=mix(sky,cloud,(.94-.10*gone)*c);
+      // A shower coming over (weather.js): grey cloud that grows together from its thickest parts. pall: how far it has
+      // got toward the sun and away from it, so it can clear on one side first.
+      if(pall.x+pall.y>0.) {
+        vec2 low2=.62*at+1.7*drift+.13; float shut=mix(pall.y,pall.x,smoothstep(.25,.85,f));
+        float m=texture2D(field,low2).r,k=texture2D(field,low2*2.9+.4).r,heap=m+.30*(k-.5);
+        float shutter=smoothstep(.80-.72*shut,.92-.52*shut,heap)*min(1.,5.*shut);
+        vec3 tone=mix(pallFar,pallSun,f*f),belly=tone*mix(1.16,.52,smoothstep(.36,.66,heap))*mix(1.,.84,smoothstep(.10,.55,y));
+        sky=mix(sky,mix(belly,tone,exp(-9.*y)),shutter);
+      }
+      return sky;
     }
     void main() {`).replace(hook,'gl_FragColor = vec4( dayNight( retColor, direction, cosTheta ), 1.0 );')
   }));

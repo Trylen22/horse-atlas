@@ -309,6 +309,7 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
 
     now.lamps = ramp(2,-4.5,el);
     if (view) view.classList.toggle('night', el < -.5);
+    state.air?.(now);   // a shower over it all (weather.js)
     for (const hook of hooks) hook(now);
   }
   // Called now and whenever the time of day changes. Keep it cheap: it can run every frame.
@@ -359,6 +360,7 @@ export function dayNight({ scene, renderer, sun, hemi, sunDir, fog, sky }) {
   }
 
   let drawn = -1, sheltered = 0;
+  state.stir = () => { drawn = -1; };   // work the palette out again at the next update, though the clock may stand still
   state.update = dt => {
     if (state.playing && performance.now() > hold) state.t = (state.t+dt*state.speed*(state.rate??1)/(24*hourLength(state.t)))%1;
     // Eyes take a second or two to adjust under trees and out in the open again.

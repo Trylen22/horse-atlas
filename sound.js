@@ -8,7 +8,7 @@ const HOOVES = ['hoof_a','hoof_b','hoof_c'];
 export function createSounds() {
   let actx = null, out = null;
   const buf = {}, loops = {};
-  let lastHoof = '', idleIn = 14, owlIn = 25, musicOn = true, hushed = false, raining = 0;
+  let lastHoof = '', idleIn = 14, owlIn = 25, musicOn = true, hushed = false, raining = 0, shower = 0;
 
   function init(context, master) {
     if (actx) return;
@@ -72,6 +72,19 @@ export function createSounds() {
     const boom=buf.thunder=actx.createBuffer(1,actx.sampleRate*4.6,actx.sampleRate),th=boom.getChannelData(0);
     for(let i=0,a=0,b=0;i<th.length;i++){const t=i/actx.sampleRate,n=Math.random()-.5;a+=.5*(n-a);b+=.012*(n-b);
       th[i]=.9*a*Math.exp(-t*13)+b*7.5*Math.min(1,t*14)*Math.exp(-t*.95)*(.65+.35*Math.sin(t*7.3)*Math.sin(t*2.9+1));}
+    // A shower (weather.js): softer than the storm, mostly leaves and grass, with single drops close by. And thunder a long way
+    // off: no crack, one roll swelling and going round the hills.
+    const soft=buf.shower=actx.createBuffer(1,actx.sampleRate*7,actx.sampleRate),so=soft.getChannelData(0);
+    for(let i=0,a=0,b=0,c=0,p=0,q=0,w=0;i<so.length;i++) {
+      const n=Math.random()-.5;a+=.22*(n-a);b+=.22*(a-b);c+=.02*(b-c);
+      if(Math.random()<.0011){p=.05+.16*Math.random()**2;w=.10+.16*Math.random();q=0;}
+      p*=.988;q+=w;so[i]=.62*(b-c)*(.86+.14*Math.sin(i/actx.sampleRate*1.7952))+p*Math.sin(q)*.5;
+    }
+    const roll=buf.roll=actx.createBuffer(1,actx.sampleRate*9,actx.sampleRate),ro=roll.getChannelData(0);
+    for(let i=0,a=0,b=0;i<ro.length;i++) {
+      const t=i/actx.sampleRate;a+=.016*(Math.random()-.5-a);b+=.05*(a-b);
+      ro[i]=b*11*Math.min(1,t/1.3)**2*Math.min(1,(9-t)/3)*(.30+.55*Math.exp(-((t-1.9)**2)/.9)+.42*Math.exp(-((t-3.7)**2)/.6)+.30*Math.exp(-((t-5.4)**2)/1.4));
+    }
     for (const name of FILES) {
       fetch(`assets/sound/${name}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
         .then(data => actx.decodeAudioData(data)).then(b => { buf[name] = b; })
@@ -163,7 +176,8 @@ export function createSounds() {
     const k = on ? 1 : 0;
     level('water',k*water*.63);
     if(raining || loops.rain)level('rain',k*raining*.8);
-    level('amb_day', k * 1.5 * (1 - night));
+    if(shower || loops.shower)level('shower',k*shower*.62);
+    level('amb_day', k * 1.5 * (1 - night) * (1 - .8*shower));   // the birds sit it out
     // Night is left quiet (wind, the owl and the score): the generated cricket bed was a shrill metallic hum.
     level('music', k * (musicOn && !hushed ? 0.45 : 0));
     level('wind', k * 0.8 * Math.min(1, Math.max(0, (speed - 3) / 9)) ** 1.5);
@@ -186,7 +200,7 @@ export function createSounds() {
       .then(b => { buf[name] = b; }).catch(e => { delete buf[name]; console.warn('sound', name, e); });
   }
 
-  return { rain: v => { raining = v; }, init, play, cue, hoof, breathe, update, load, music: on => { musicOn = on; }, hush: on => { hushed = on; }, quiet: () => update(0, false, 0, 0, false) };
+  return { rain: v => { raining = v; }, shower: v => { shower = v; }, init, play, cue, hoof, breathe, update, load, music: on => { musicOn = on; }, hush: on => { hushed = on; }, quiet: () => update(0, false, 0, 0, false) };
 }
 
 // Gus's door and shotgun, synthesized (no recorded takes): a muzzle crack over a low thump, then the valley
