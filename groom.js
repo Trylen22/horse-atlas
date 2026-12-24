@@ -59,7 +59,7 @@ export function dusty(m) {
 }
 
 const CELL=.04,LETTERS='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-const NEW=.42;                                             // what he has on him the first time
+const NEW=.32,RIDDEN=.62;                                  // what he has on him the first time; the most that riding puts there (a roll can do more)
 const YARD=[-9,-24],NEAR=26,BARN=[-14.3,-3.7,-35.7,-24.4,5];
 const LONG=.115,WIDE=.068;                                 // half the brush, in metres
 const WITHERS=[.34,1.52],POLL=[1.12,1.95],FLANK=[-.36,1.08];
@@ -149,7 +149,7 @@ export function grooming({scene,camera,canvas,film,horse,dog,fun,quests,rail,sou
     if(I.id===16 && I.w>.9){if(!rolled){rolled=true;R.d=min(1,R.d+.3);R.k*=.3;}}else rolled=false;
     if(s.swim>.4){R.d=max(min(R.d,.06),R.d-.035*dt);R.k=max(0,R.k-.006*dt);}
     else if(rain>.1)R.d=max(min(R.d,.12),R.d-.0045*rain*dt);
-    else if(go>0)R.d=min(1,R.d+go*(1/9000+dirt*min(1,v/11)/2600)*(1-.8*wetness.damp.value));
+    else if(go>0 && R.d<RIDDEN)R.d=min(RIDDEN,R.d+go*(1/9000+dirt*min(1,v/11)/2600)*(1-.8*wetness.damp.value));
     if(go>0)R.k=max(0,R.k-go/5200);
     const m=COAT.uMud.value;if(mud!==null && m>mud)R.k=min(R.k,1-m);mud=m;      // the wallow (mud.js): no shine under that
     show();
