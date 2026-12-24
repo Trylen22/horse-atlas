@@ -11,6 +11,7 @@ import {vista} from './vista.js';
 import {PIPE} from './pipe.js';
 import {ADRIFT} from './boat.js';
 import {HOME as CAR} from './car.js';
+import {BOW_AT} from './weather.js';
 import {story2} from './story.js';
 import {saveStory} from './world.js';
 
@@ -30,6 +31,7 @@ const NOSE=[
   ['boat',ADRIFT,s=>s.boat,'Something’s floating on the lake. It’s a boat, or a very calm cow.'],
   ['crows',MEETING,s=>s.crows,'The crows are having a meeting near here. I wasn’t invited.'],
   ['marks',MARKS,s=>s.marks,'I’m carved on a tree near here. At the camp. You can look, if you want.'],
+  ['rainbow',BOW_AT,s=>!(BOW_AT.up>.45),'There’s a big stripe in the sky. I chased one once. It’s faster than me.'],
   ['stable',[-8.1,-26.6],s=>s.mount || s.stableIn,'There’s a stall in the barn with my name on it. And six horses I didn’t approve.'],
 ];
 
@@ -280,6 +282,7 @@ export function wonders({scene,dog,horse,daylight,sound,say,aside,once,busy,talk
   let sniffed=40;
   function talk(dt,{stand,walk}) {
     if(!(story2.mission?.n>1))return false;                  // not over the first ringing phone: one thing to do at a time
+    if(BOW_AT.up>.45 && !seen['nose-rainbow'])sniffed=min(sniffed,0);   // that won't wait
     if((sniffed-=dt)>0 || (stand<5 && walk<4) || !(kept.calm>4))return false;
     const [id,p,,text]=NOSE.filter(([id,p,found])=>!seen['nose-'+id] && !found(seen) && far(...p)>70 && far(...p)<430).sort((a,b)=>far(...a[1])-far(...b[1]))[0]??[];
     sniffed=id?140:6;if(!id)return false;

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {wear,ground,bank,forest,meadow,noise,ramp,trailDistance,gorge} from './valley.js';
+import {wetness,rings,puddles} from './weather.js';
 
 // Fixed 96 m cells, power-of-two sample spacing. Keep a single, indexed 16 m
 // survey behind them. Only its replaced cells need holes, never a second terrain
@@ -192,7 +193,7 @@ export function surfaceShader(mat,shade) {
   const build=mat.onBeforeCompile;
   mat.onBeforeCompile=sh=>{
     build.call(mat,sh);
-    sh.uniforms.breeze=breeze;sh.uniforms.table=table;
+    sh.uniforms.breeze=breeze;sh.uniforms.table=table;Object.assign(sh.uniforms,wetness);
     sh.uniforms.shade={value:shade.texture};
     sh.uniforms.shadeOn=shade.enabled;
     sh.uniforms.shadeDepth=shade.strength;
@@ -200,7 +201,7 @@ export function surfaceShader(mat,shade) {
     sh.uniforms.localGrid={value:shade.grid.texture};
     sh.uniforms.rider={value:shade.grid.center};
     sh.uniforms.gridOrigin={value:shade.grid.origin};
-    sh.vertexShader=`varying vec2 fieldXZ; varying float woods;
+    sh.vertexShader=`varying vec2 fieldXZ; varying float woods,upward;
       #ifdef USE_MAP
         attribute vec4 levels; attribute float wooded;
         uniform vec2 rider;
@@ -209,7 +210,7 @@ export function surfaceShader(mat,shade) {
       uniform float breeze; ${gust}${floorOf}
     `+sh.vertexShader.replace('#include <project_vertex>',`
       #ifdef USE_INSTANCING
-        fieldXZ=ipos.xz;
+        fieldXZ=ipos.xz; upward=position.y;
         vec2 q=fieldXZ-gridOrigin;
         ivec2 cell=ivec2(floor(q));
         vec2 f=fract(q);
@@ -231,7 +232,7 @@ export function surfaceShader(mat,shade) {
         transformed.y+=(s.r-ipos.y)/instanceMatrix[1].y;
         vColor.rgb*=1.-s.a*.57;
       #else
-        fieldXZ=position.xz; woods=wooded;
+        fieldXZ=position.xz; woods=wooded; upward=0.;
         // Blend before the CPU swaps topology. At the outside edge the
         // elevations are already exactly those of the static 16 m survey.
         float range=distance(fieldXZ,rider);
@@ -241,7 +242,7 @@ export function surfaceShader(mat,shade) {
         transformed.y=mix(transformed.y,levels.w,smoothstep(280.,376.,range));
       #endif
       #include <project_vertex>`);
-    sh.fragmentShader='uniform float breeze;'+gust+floorOf+`varying vec2 fieldXZ; varying float woods; uniform sampler2D shade; uniform bool shadeOn; uniform float shadeDepth,rake;
+    sh.fragmentShader='uniform float breeze;'+gust+floorOf+rings+puddles+`varying vec2 fieldXZ; varying float woods,upward; uniform sampler2D shade; uniform bool shadeOn; uniform float shadeDepth,rake;
       float grain(vec2 p) {
         vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);
       }
@@ -297,8 +298,16 @@ float close=1.-smoothstep(3.,11.,vFogDepth);      // single needles, lying two w
         vec3 earth=vec3(.355,.213,.096)*grit;
         diffuseColor.rgb=mix(diffuseColor.rgb,earth*.62,vColor.g*.89);
         diffuseColor.rgb=mix(diffuseColor.rgb,earth,wear*.94);
+        // After rain (weather.js): earth goes dark, grass a little, and water stands in the worn, level places.
+        float puddle=0.;
+        if(damp>0.) {
+          if(vColor.r>.56 && vFogDepth<260.)puddle=puddleAt(p,vColor.r,lie.y);
+          diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.86,.90,.80),vec3(.47,.44,.44),max(wear,vColor.g)),damp*(1.-.8*snow));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.050,.038,.024),.80*puddle);
+        }
       #else
         #include <color_fragment>
+        if(damp>0.)diffuseColor.rgb*=mix(vec3(1.),vec3(.88,.93,.82),damp);
       #endif
       vec2 fieldUV=fieldXZ/vec2(128.,96.)+.5;
       if(shadeOn && max(abs(fieldUV.x-.5),abs(fieldUV.y-.5))<.5)
@@ -314,6 +323,16 @@ float close=1.-smoothstep(3.,11.,vFogDepth);      // single needles, lying two w
           skim*=1.-.8*crag;
         #endif
         reflectedLight.directDiffuse+=directLight.color*BRDF_Lambert(diffuseColor.rgb)*skim*(.17+.6*into*into*into);
+        // Drops on the blades after a shower: now one and now another catches the sun as he goes by. A bead somewhere up the blade.
+        #ifndef USE_MAP
+          if(damp>0.) {
+            float far=length(vViewPosition);
+            if(far<15.) {
+              float h=grain(floor(fieldXZ*64.+.5)),bead=.42+.44*fract(h*17.);
+              reflectedLight.directDiffuse+=directLight.color*(smoothstep(1.6,4.,far)*(1.-smoothstep(6.,15.,far))*damp*(1.-.85*rainfall)*(1.-smoothstep(.02,.045+.004*far,abs(upward-bead)))*smoothstep(.93,1.,sin(h*740.+dot(cameraPosition.xz,vec2(2.1,1.7))+breeze*(.6+h)))*.75);
+            }
+          }
+        #endif
         // In the shade of the wood, the sun that gets through.
         if(woods>.02) {
           float spots=mix(dapple(fieldXZ),.30,smoothstep(26.,70.,vFogDepth));
@@ -323,9 +342,27 @@ float close=1.-smoothstep(3.,11.,vFogDepth);      // single needles, lying two w
       #endif`);
     // Extend aerial perspective on high ground so the actual relief reads through the haze.
     if(mat.map) sh.fragmentShader=sh.fragmentShader.replace('#include <fog_fragment>',`
-      float veil=1.-exp(-.00127*max(0.,vFogDepth-30.));
+      float veil=1.-exp(-.00127*(1.+1.5*rainfall)*max(0.,vFogDepth-30.));
       vec3 haze=fogColor*mix(vec3(.82,.90,.97),vec3(.56,.72,.89),mountain);
-      gl_FragColor.rgb=mix(gl_FragColor.rgb,haze,veil*(1.-.3*mountain)*.88);`);
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,haze,veil*(1.-.3*mountain)*.88);`).replace('#include <opaque_fragment>',`
+      if(damp>0. && max(wear,vColor.g)+puddle>.01 && vFogDepth<260.) {
+        // Wet earth takes the sky at a low angle, and a puddle holds it: what the open water does (water, below), on a small scale.
+        vec3 look=(vec4(-vViewPosition,0.)*viewMatrix).xyz; float away=length(look); look/=away;
+        vec2 dent=puddle>.01?rainRings(p)*(1.-smoothstep(9.,26.,away)):vec2(0.);
+        float lap=.012*(1.-smoothstep(3.,11.,away)),wide=soft(p*6.3)-.5,fine=soft(p.yx*23.)-.5;
+        vec3 face=normalize(vec3(.16*dent.x+lap*sin(p.x*9.+breeze*2.1),1.,.16*dent.y+lap*sin(p.y*11.-breeze*1.7))),rough=normalize(lie+vec3(.22*wide+.16*fine,0.,.22*fine-.16*wide));
+        float graze=1.-max(0.,dot(-look,mix(rough,face,puddle))),shine=.03+.97*graze*graze*graze*graze*graze;
+        vec3 up=reflect(look,face); up.y=abs(up.y); float facing=.5+.5*dot(up.xz,airToward)/max(.001,length(up.xz));
+        vec3 over=mix(mix(airFar,airSun,facing*facing),airHigh,1.-exp(-3.4*up.y))*mix(.42,1.,smoothstep(.03,.20,up.y));   // hills and trees stand in the lowest of it
+        outgoingLight=mix(outgoingLight,over,puddle*min(.80,.09+1.1*shine));
+        outgoingLight+=over*(damp*(1.-puddle)*max(wear,.8*vColor.g)*(.05+.16*shine)*(.8+1.1*wide+.7*fine)*(1.-.8*smoothstep(10.,60.,away)));
+        outgoingLight+=airHigh*puddle*max(0.,dent.x+dent.y)*.10;
+        #if NUM_DIR_LIGHTS > 0
+          float glance=max(0.,dot(normalize((viewMatrix*vec4(mix(rough,face,puddle),0.)).xyz),normalize(directLight.direction+geometryViewDir)));
+          outgoingLight+=directLight.color*(puddle*pow(glance,700.)*1.6+damp*wear*(1.-puddle)*pow(glance,60.)*.10);
+        #endif
+      }
+      #include <opaque_fragment>`);
   };
 }
 
@@ -393,14 +430,14 @@ export function water(scene,grid) {
     return renderer.info.render.calls;
   }
   mat.onBeforeCompile=sh=>{
-    Object.assign(sh.uniforms,{swimmer,travel,rake,toward,skySun,skyFar,skyHigh,localGrid:{value:grid.texture},gridOrigin:{value:grid.origin},gridCenter:{value:grid.center},waterTime:clock,skyLight:sky,mirrorMatrix:{value:matrix},
+    Object.assign(sh.uniforms,wetness,{swimmer,travel,rake,toward,skySun,skyFar,skyHigh,localGrid:{value:grid.texture},gridOrigin:{value:grid.origin},gridCenter:{value:grid.center},waterTime:clock,skyLight:sky,mirrorMatrix:{value:matrix},
       reflectedView:{value:reflection.texture},bankStrength:strength});
     sh.vertexShader='varying vec3 waterAt; varying vec4 projected; uniform mat4 mirrorMatrix;\n'+
       sh.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         waterAt=(modelMatrix*vec4(position,1.)).xyz;
         projected=mirrorMatrix*modelMatrix*vec4(position,1.);`);
-    sh.fragmentShader=`varying vec3 waterAt; varying vec4 projected;
+    sh.fragmentShader=rings+`varying vec3 waterAt; varying vec4 projected;
       uniform sampler2D localGrid; uniform vec2 gridOrigin,gridCenter;
       uniform sampler2D reflectedView; uniform vec4 swimmer; uniform vec2 travel;
       uniform float waterTime,bankStrength; uniform vec3 skyLight,skySun,skyFar,skyHigh; uniform vec2 toward; uniform float rake;
@@ -429,6 +466,8 @@ export function water(scene,grid) {
         c=ripple(p*vec2(6.1,9.7)+vec2(-.9,.7)*t);
       float calm=1./(1.+far*.022),r=a+.5*c-.75;
       vec3 wavelet=normalize(vec3(((a-.5)*.20+(c-.5)*.10)*calm,1.,((b-.5)*.22+(c-.5)*.10)*calm));
+      vec2 dent=vec2(0.);
+      if(rainfall>0. && far<44.){dent=rainRings(p)*(1.-smoothstep(16.,44.,far));wavelet=normalize(wavelet+vec3(.17*dent.x,0.,.17*dent.y));}
       float fresnel=.03+.97*pow(1.-max(0.,dot(-look,wavelet)),5.);
       // The sky the wavelet faces: glowing low toward the sun, cooler away from it, deep overhead.
       // Far off, the faces of the chop that show are the ones tipped this way, and they hold a higher, bluer sky.
@@ -444,6 +483,7 @@ export function water(scene,grid) {
       vec3 body=mix(lit*vec3(.30,.27,.17),lit*vec3(.055,.21,.185),1.-exp(-3.6*depth));
       body=mix(body,lit*vec3(.012,.085,.125),1.-exp(-.9*depth));
       outgoingLight=mix(body,reflected,fresnel*mix(1.,.62+.38*calm,1.-.75*low));
+      outgoingLight+=skyHigh*max(0.,dent.x+dent.y)*.14;
       // A thin line of foam laps in and out along the bank.
       float lap=.075+.05*sin(t*.9+4.*ripple(p*.35))+.07*(c-.5);
       outgoingLight+=lit*.34*(1.-smoothstep(lap*.55,lap,depth))*smoothstep(-.1,.35,c-.2);
