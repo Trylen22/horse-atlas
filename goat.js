@@ -66,7 +66,7 @@ function build() {
 export function goat({scene,horse,dog,say,talking,once,seen,camera,seat,filmed,send,prop,solid,gait,sound}) {
   const s=horse.state,D=dog.state,[X,Z,YAW]=TOLL,side=[sin(YAW),cos(YAW)],far=()=>hypot(s.x-X,s.z-Z);
   const RX=X+side[0]*3.7,RZ=Z+side[1]*3.7,HIGH=.78;
-  const rock=prop([RX,RZ],b=>{b.part('rock',0,.26,0,1.15,.62,.95,0x77786f,.0,.5);b.part('rock',.75,.08,.5,.5,.32,.45,0x6a6c64,0,1.7);b.box(0,.6,0,1.05,.3,.8,0x84857b,0);},o=>solid(o,0,0,1.7,1.5,.8));
+  const rock=prop([RX,RZ],b=>{b.part('boulder',0,.2,0,1.25,.66,1.05,0x8b8c83,0,.5);b.part('boulder',.85,.06,.55,.5,.34,.45,0x7c7e76,0,1.7);},o=>solid(o,0,0,1.7,1.5,.8));
   let g=null,t=0,hop=-1,up=false,away=true,chew=0,turn=0,busy=0;
   function stand(){g.position.set(up?RX:X,up?ground(RX,RZ)+HIGH:ground(X,Z),up?RZ:Z);}
   function update(dt,free) {

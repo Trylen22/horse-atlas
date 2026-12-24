@@ -41,6 +41,9 @@ export function createSounds() {
       chime[i]=Math.min(1,t*600)*Math.exp(-6*t)*(.55*Math.sin(a)+.26*Math.sin(2.65*a)+.11*Math.sin(4.1*a));
     }
     synthMill(actx, buf);
+    // An empty milk can: a thin tin ring, out of tune with itself, and the knock that started it.
+    const can=buf.can=actx.createBuffer(1,actx.sampleRate*.7,actx.sampleRate),cn=can.getChannelData(0);
+    for(let i=0;i<cn.length;i++){const q=i/actx.sampleRate;let v=0;for(const [f,g,d] of [[318,.5,9],[611,.42,11],[947,.34,14],[1492,.24,19],[2263,.16,27],[3391,.1,40]])v+=g*Math.sin(2*Math.PI*f*q+f)*Math.exp(-d*q);cn[i]=.55*v+(Math.random()*2-1)*.35*Math.exp(-q*160);}
     // The farm phone: two bells a third apart under a fast clapper, two rings to a call. And the receiver coming up.
     const ringer=buf.phone=actx.createBuffer(1,actx.sampleRate*2.4,actx.sampleRate),ph1=ringer.getChannelData(0);
     for(let i=0;i<ph1.length;i++) {

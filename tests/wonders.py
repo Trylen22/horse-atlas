@@ -1,9 +1,9 @@
-"""Things to come across (wonders.js): python3 tests/wonders.py [port=8445] [first|second|phone|gary|goat] [webkit=launcher] [shots=folder]
-first: the stone, the marks, the notice, the phone and the goat. second: Gary, the crows, the balloon and the star."""
+"""Things to come across (wonders.js): python3 tests/wonders.py [port=8445] [first|second|phone|gary|goat|bowl] [webkit=launcher] [shots=folder]
+first: the stone, the marks, the notice, the phone, the goat and the bowling. second: Gary, the crows, the balloon and the star."""
 import sys
 from playwright.sync_api import sync_playwright
 opt=dict(a.split('=',1) for a in sys.argv[1:] if '=' in a);port=opt.get('port','8445');shots=opt.get('shots')
-first,second=not {'second','phone','gary','goat'}&set(sys.argv),not {'first','phone','gary','goat'}&set(sys.argv)
+first,second=not {'second','phone','gary','goat','bowl'}&set(sys.argv),not {'first','phone','gary','goat','bowl'}&set(sys.argv)
 with sync_playwright() as pw:
     b=pw.webkit.launch(executable_path=opt['webkit']) if 'webkit' in opt else pw.chromium.launch(channel='chrome',args=['--use-angle=gl','--enable-gpu','--mute-audio']);p=b.new_page(viewport=dict(width=1180,height=820));err=[];p.on('pageerror',lambda x:err.append((getattr(x,'stack',None) or str(x))[:700]));p.set_default_timeout(40000)
     p.goto(opt.get('url',f'http://127.0.0.1:{port}/'));p.wait_for_function("window.quests&&window.fun&&Number.isFinite(window.introDone)&&dog.ready")
@@ -24,6 +24,17 @@ with sync_playwright() as pw:
         for n,lines in ((1,5),(2,2)):
             p.evaluate("()=>{const [x,z]=WW.PHONE;placeHorse(x-3,z-22,-1.2);dog.jump(x-5,z-21,-1.2)}");p.wait_for_timeout(1500);p.evaluate("()=>{const [x,z]=WW.PHONE,m=fun.wild.booth.g.rotation.y;placeHorse(x+Math.sin(m)*3.6,z+Math.cos(m)*3.6,m+1.2);dog.jump(x+Math.sin(m)*5,z+Math.cos(m)*5,m)}")
             p.wait_for_function("n=>fun.seen['phone'+n]",arg=n,timeout=15000);p.wait_for_timeout(3000);shot(f'phone{n}');heard('phone',lines);p.evaluate("placeHorse(300,-700,0)");p.wait_for_timeout(1500)
+    if first or 'bowl' in sys.argv:
+        # down the middle at a gallop, then a walk round the outside; the cans get up again in between
+        for n,gait,off,least,most in ((1,4,.15,6,10),(2,1,3.4,0,0)):
+            p.evaluate("([g,off])=>{const L=fun.wild.bowl,[x,z]=L.at(g>2?-24:-5,off);placeHorse(x,z,2.34);const [a,b]=L.at(-6,-4);dog.jump(a,b,2.34);window.go=setInterval(()=>{if(fun.wild.bowl.mode==='ready')("+key+")(g)},60)}",[gait,off])
+            if gait>2:
+                p.wait_for_function("fun.wild.bowl.mode==='rolling'",timeout=15000);
+                for i in range(4):shot(f'bowl{i}');p.wait_for_timeout(150)
+                p.wait_for_function("fun.wild.bowl.mode==='scored'",timeout=9000);p.wait_for_timeout(500);k=p.evaluate("fun.wild.bowl.fallen()");print('cans over:',k);assert least<=k<=most and p.evaluate("fun.seen.bowl")==k
+                shot('bowl-score');p.evaluate("clearInterval(go)");p.evaluate("("+key+")(0)");heard('bowl',1);p.wait_for_function("fun.wild.bowl.mode==='ready'",timeout=20000);assert p.evaluate("fun.wild.bowl.fallen()")==0
+            else:p.wait_for_timeout(5000);p.evaluate("clearInterval(go)");p.evaluate("("+key+")(0)");assert p.evaluate("fun.wild.bowl.mode")=='ready'
+            shot(f'bowl-after{n}')
     if first or 'goat' in sys.argv:
         # she stands across the road, charges each way once, and is on her rock from then on
         for n,x,lines in ((1,-13,7),(2,13,4)):
