@@ -109,7 +109,7 @@ export function falls(site,r) {
       solid(site,u,z,5.5,3.4);
       for(let i=0;i<9;i++) {
         const s=.08+r()**3*.66;
-        props.part('rock',x+side*(3+r()),y+.06,z+r()*2,s,s*.83,s*1.6,0x445451,0,r()*6);
+        props.part(s>.36?'boulder':'cobble',x+side*(3+r()),y+.06,z+r()*2,s,s*.83,s*1.6,0x5f6c68,0,r()*6);
       }
     }
   }
