@@ -2,7 +2,7 @@
 // the church, the marks on the oak, a sign at the windpump. A pay phone that rings. A goat with a toll (goat.js). A bowling lane (bowl.js). A garden gnome (gnome.js). Four that happen once: a man in a balloon, the crows'
 // meeting, a star, and Gary (gary.js). None is a mission, and all of them wait while anything else is going on.
 import * as T from 'three';
-import {ground,places,trails} from './valley.js';
+import {ground,places,trails,WALLOW} from './valley.js';
 import {gary,CROSSING} from './gary.js';
 import {goat,TOLL} from './goat.js';
 import {bowl,LANE} from './bowl.js';
@@ -35,6 +35,7 @@ const NOSE=[
   ['marks',MARKS,s=>s.marks,'I’m carved on a tree near here. At the camp. You can look, if you want.'],
   ['rainbow',BOW_AT,s=>!(BOW_AT.up>.45),'There’s a big stripe in the sky. I chased one once. It’s faster than me.'],
   ['ball',SPOT,s=>s.ballKick,'My ball’s in the home field, by the goal. You can kick it. Run at it.'],
+  ['mud',WALLOW,s=>s.mud,'There’s mud by the mill. The good kind. Get in it, I’ll watch.'],
   ['echo',ECHO,s=>s.echo,'There’s somebody behind this ridge who copies you. Shout something.'],
   ['stable',[-8.1,-26.6],s=>s.mount || s.stableIn,'There’s a stall in the barn with my name on it. And six horses I didn’t approve.'],
 ];

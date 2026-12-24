@@ -2,6 +2,7 @@
 // he already does (gallop, jump, swim, fall, drive) works without knowing which horse it is.
 import * as T from 'three';
 import {thin,dress} from './thin.js';
+import {muddy,COAT} from './coat.js';
 import {Horse,Hair,coats,noise,joints,order,buildBody} from './fireship.js';
 
 // Which of our bones carries each of theirs, and where their joint sits on ours at rest.
@@ -64,7 +65,7 @@ export function calm(material,mirror) {
 
 // a: one of our animals. sun: unit vector to the sun, kept up to date by the day.
 export async function guest(a,{sun,scene,fine=true}) {
-  const it=new Horse(await body(fine),speckle()),g=a.group,rest=a.REST;calm(it.material,.3);
+  const it=new Horse(await body(fine),speckle()),g=a.group,rest=a.REST;calm(it.material,.3);muddy(it.material,COAT);
   const v=new T.Vector3(),w=new T.Vector3(),q=new T.Quaternion(),one=new T.Vector3(1,1,1);
   const ours=(name,x)=>{                               // where their joint belongs on our horse
     const [bone,p]=along[name];
@@ -116,7 +117,7 @@ export async function guest(a,{sun,scene,fine=true}) {
     stand.matrix.copy(g.matrixWorld);face.matrix.multiplyMatrices(inv,a.B.head.matrixWorld);stand.updateMatrixWorld(true);
   };
   place();
-  const hair=new Hair({mesh:it.mesh,skeleton:{bones:near,boneInverses:inverses},group:{updateMatrixWorld(){}}},sun);calmHair(hair.mesh.material);
+  const hair=new Hair({mesh:it.mesh,skeleton:{bones:near,boneInverses:inverses},group:{updateMatrixWorld(){}}},sun);calmHair(hair.mesh.material);muddy(hair.mesh.material,COAT,1,true);
   const some=strands(hair);let part=0;
   stand.add(it.mesh,hair.mesh,face);
   const full=it.mesh.geometry.index,levels=[[5,thin(it.mesh.geometry,.014)],[12,thin(it.mesh.geometry,.028)]];

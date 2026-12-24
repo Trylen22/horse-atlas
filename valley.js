@@ -258,8 +258,10 @@ for(const path of trails) for(let i=1;i<path.length;i++) {
     }
 }
 export const ring={radius:8};
+export const WALLOW=[-26,-542];                       // the mud by the mill (mud.js): no grass in it
 export const marshTrail=x=>-1026.9+.36*(x+96);
 export function wear(x,z) {
+  if(abs(x-WALLOW[0])<13 && abs(z-WALLOW[1])<13)return min(12,laneDistance(x,z)*1.35,max(0,Math.hypot(x-WALLOW[0],z-WALLOW[1])-2.7)*1.35);
   if(abs(x+870)<13 && abs(z+1240)<13)
     return abs(Math.hypot(x+870,z+1240)-ring.radius)*1.72;
   if(x>=-110 && x<=-99)return abs(z-marshTrail(x))*1.6;

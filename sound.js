@@ -281,6 +281,23 @@ function synthRide(actx, buf) {
         + .3 * Math.sin(w * 391) * Math.exp(-t * 38) + .12 * (Math.random() * 2 - 1) * Math.exp(-t * 90));
     }
   });
+  make('squelch', .42, d => {      // something heavy put down in mud, and the mud letting go of it
+    let lo = 0, a = 0, b = 0;
+    for (let i = 0; i < d.length; i++) {
+      const t = i / rate, n = Math.random() * 2 - 1, f = 190 + 620 * Math.max(0, t - .14) ** .8 + 60 * Math.sin(t * 61), k = 2 * Math.PI * f / rate;
+      lo += .25 * (n - lo); b += k * (lo * .5 - a - .28 * b); a += k * b;                 // noise through a throat that opens
+      const pop = .55 + .45 * Math.sign(Math.sin(2 * Math.PI * (17 + 34 * t) * t)) * Math.min(1, t * 9);
+      d[i] = a * pop * Math.min(1, t * 160) * Math.exp(-Math.max(0, t - .2) * 13) + .5 * Math.sin(2 * Math.PI * 74 * t) * Math.exp(-t * 26);
+    }
+  });
+  make('shake', 1.0, d => {        // a horse shaking himself: loose hide and mane, thirteen to the second
+    let lo = 0, hi = 0;
+    for (let i = 0; i < d.length; i++) {
+      const t = i / rate, n = Math.random() * 2 - 1, beat = Math.abs(Math.sin(Math.PI * 8.3 * t));
+      lo += .3 * (n - lo); hi += .02 * (lo - hi);
+      d[i] = (lo - hi) * beat ** 3 * Math.sin(Math.PI * Math.min(1, t)) ** .6;
+    }
+  });
   make('sip', .3, d => {          // water drawn in between his lips
     let lo = 0, hi = 0;
     for (let i = 0; i < d.length; i++) {
