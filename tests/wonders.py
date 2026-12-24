@@ -27,7 +27,7 @@ with sync_playwright() as pw:
     if first or 'nose' in sys.argv:
         # strolling two hundred metres off, he smells each thing once and trots a few steps toward it
         for id,x,z in (('phone',500,-900),('goat',-520,-2390)):
-            p.evaluate("([x,z,id])=>{for(const k in fun.seen)if(k.startsWith('nose-'))delete fun.seen[k];for(const k of ['phone1','toll1','mount'])delete fun.seen[k];fun.seen.balloon=1;placeHorse(x,z,0);dog.jump(x-2,z+1.5,0);horse.setGait(0,true,true)}",[x,z,id])
+            p.evaluate("([x,z,id])=>{for(const k in fun.seen)if(k.startsWith('nose-'))delete fun.seen[k];for(const k of ['phone1','toll1','toll2','mount'])delete fun.seen[k];fun.seen.balloon=1;placeHorse(x,z,0);dog.jump(x-2,z+1.5,0);horse.setGait(0,true,true)}",[x,z,id])
             p.wait_for_timeout(5200);p.evaluate("fun.wild.hurry()");p.wait_for_function("id=>fun.seen['nose-'+id]",arg=id,timeout=30000);p.wait_for_timeout(2600);shot(f'nose-{id}');heard('nose',1);p.wait_for_function("!film.active")
     if first or 'bowl' in sys.argv:
         # down the middle at a gallop, then a walk round the outside; the cans get up again in between
