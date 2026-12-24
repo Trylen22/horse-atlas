@@ -741,7 +741,20 @@ export function railway({scene,camera,canvas,horse,dog,daylight,quests,fun,film,
     horn.update(dt,far,far>1?(ex*e[0]+ez*e[2])/far:0,v,work,slowing);
     button();dare.update(dt,{p,v,away,calm:!riding && !moving && !driving && !quests.cur && !quests.busy && !film.active && !film.scene && !dog.active && !story2.ending && story2.mare.where!=='following' && !(s.crash || s.fall)});if(!dare.on)remarks(dt);
   }
-  return {update,race:dare,get riding(){return riding;},get near(){return riding || away<260;},get p(){return p;},get v(){return v;},get away(){return away;},get stop(){return at_?.id??null;},get asked(){return asked;},get scared(){return scared;},get moving(){return moving;},
+  // For sleep.js: the station he is standing at, and when to be there for the next train: how many real seconds off, that
+  // hour as a fraction of the day, and a point up the line it comes from. And the train put back where the clock has it.
+  function next(x,z) {
+    if(riding || moving || v<.1 && away<70)return null;
+    for(const o of STOPS) {
+      place(o.p-20,point);if(hypot(point.x-x,point.z-z)>34)continue;
+      const lead=o.wait+26,secs=(((o.leaves-lead-since())%LAP)+LAP)%LAP;
+      if(away<260 && v>.1 || secs>LAP-lead-6)return null;                                   // it is here, or as good as
+      const t=hour(real(daylight.t)+secs)/24;place(o.p-90,point);return {id:o.id,secs,t,from:[point.x,point.z]};
+    }
+    return null;
+  }
+  const resync=()=>{fresh=true;tick=0;};
+  return {update,next,resync,race:dare,get riding(){return riding;},get near(){return riding || away<260;},get p(){return p;},get v(){return v;},get away(){return away;},get stop(){return at_?.id??null;},get asked(){return asked;},get scared(){return scared;},get moving(){return moving;},
     cars,times,stops:STOPS,crossings,track,should,landing,length:LEN,long:LONG,flat,ask,put(q,speed=0){p=go(q);v=speed;at_=STOPS.find(o=>abs(apart(o.p,p))<.3)??null;waited=0;left=null;asked=null;fresh=false;tick=3;},          // (put, and the rest here: for the tests)
     near2:(x,z)=>line.near(x,z)};
 }

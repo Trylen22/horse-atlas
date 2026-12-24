@@ -152,7 +152,7 @@
   #loader > div { width: 73.2%; white-space: nowrap; letter-spacing: .08em; line-height: 1.2; overflow-wrap: break-word; }
   #loader small { display: block; white-space: normal; font-size: .8em; opacity: .6; margin-top: .5em; letter-spacing: .02em; }
 </style>
-<link rel="stylesheet" href="play.css?v=20261223zt">
+<link rel="stylesheet" href="play.css?v=20261223zu">
 <link rel="stylesheet" href="minimap.css?v=20261221c1">
 <style>
 .playing-gus :is(#examine,#jumpMove,#rear,#tK,#rideHint) { display:none !important }
@@ -179,7 +179,7 @@
   "./cinema.js": "./cinema.js?v=20261221s",
   "./cards.js": "./cards.js?v=20261222g",
   "./juniper.js": "./juniper.js?v=20261222a",
-  "./firstlight.js": "./firstlight.js?v=20261222h",
+  "./firstlight.js": "./firstlight.js?v=20261223zu",
   "./opening.js": "./opening.js?v=20261223zg",
   "./missions.js": "./missions.js?v=20261223feat3",
   "./flyers.js": "./flyers.js?v=20261222e",
@@ -201,6 +201,7 @@
   "./gnome.js": "./gnome.js?v=20261223zm",
   "./vista.js": "./vista.js?v=20261223zq",
   "./forage.js": "./forage.js?v=20261223zs",
+  "./sleep.js": "./sleep.js?v=20261223zu",
   "./goat.js": "./goat.js?v=20261223zp",
   "./wonders.js": "./wonders.js?v=20261223zs",
   "./boat.js": "./boat.js?v=20261223c",
@@ -212,7 +213,7 @@
   "./papers.js": "./papers.js?v=20261222g",
   "./atlas.js": "./atlas.js?v=20261214q3",
   "./daynight.js": "./daynight.js?v=20261223gfx13",
-  "./train.js": "./train.js?v=20261223zt",
+  "./train.js": "./train.js?v=20261223zu",
   "./race.js": "./race.js?v=20261223zt",
   "./valley.js": "./valley.js?v=20261223u",
   "./effects.js": "./effects.js?v=20261213g",
@@ -749,6 +750,7 @@ import { opening as openingShow } from "./opening.js";
 import { missions } from "./missions.js";
 import { moments } from "./moments.js";
 import { forage } from "./forage.js";
+import { sleeping } from "./sleep.js";
 import { railway } from "./train.js";
 import { motorcar } from './car.js';
 import { stable } from './stable.js';
@@ -10760,6 +10762,8 @@ window.rail = rail;
 const car = region ? motorcar({ scene, camera, canvas, film, horse: ANIMALS[0], dog, quests, show, say: (...a) => fun.say(...a), talking: () => !!fun.line, sound: playEffect, splash: p => activeField.splash(p, ANIMALS[0].state.time), daylight, minimap,
   sites: activeField.posts.sites, woods: activeField.woods, audio: () => soundOn && actx ? { ctx: actx, to: master } : null, secondary: poseSecondary, gait: i => setGait(i, false, true), place: placeHorse, view: rideBehind, chase: () => CHASE,
   turnedOff: () => !document.getElementById('journal').hidden || !menu.hidden || !!exchange, blockedFor: () => gusPlayer?.active || rail?.riding || PLAYER.animal !== ANIMALS[0] || opening || studying, reversing: () => !!BACK.key && performance.now() >= BACK.at }) : null;
+const bed = window.bed = region ? sleeping({ camera, canvas, film, horse: ANIMALS[0], dog, daylight, quests, fun, woods: activeField.woods, rail, tales: dawnTales, sound: playEffect, hush: on => sounds.hush(on), gait: sceneGait, place: placeHorse,
+  quiet: () => car?.driving || rail?.riding || gusPlayer?.active || dog.active || show?.busy || stall?.open || fun.pipe.open || fun.pipe.trip || !document.getElementById('journal').hidden || !menu.hidden || !!exchange || PLAYER.animal !== ANIMALS[0] || document.body.classList.contains('photo') }) : null;
 window.car = car;
 // The stable (stable.js): who he is today. The Fireship horse wears our horse's bones, so nothing else has to know.
 const stall = region ? stable({ scene, camera, canvas, renderer, film, horse: ANIMALS[0], dog, quests, sun: sunDir, busy: () => !!exchange || studying || !!show?.busy || !!fun?.line, place: placeHorse, gait: sceneGait,
@@ -10898,7 +10902,7 @@ function frame(now) { const A = PLAYER.animal;
   prev.copy(camFoc);
   const previousYaw = A.state.yaw;
   activeField.fence?.(A.state,dt);
-  if (dt > 0 && !show?.busy && !exchange && REC.pos < 0 && !BENCH.on) rail?.update(dt);   // before him: on the flatcar it moves him
+  if (dt > 0 && !show?.busy && !exchange && REC.pos < 0 && !BENCH.on) rail?.update(dt); bed?.update(dt);   // before him: on the flatcar it moves him
   if (dt > 0) { introTick(A, dt); benchTick(A, dt); updateAnimal(A, dt); for (const C of ANIMALS) if ((C === ANIMALS[0] || C.free) && C !== A) updateAnimal(C, dt); herdHairLod(); dog.update(dt); gusPlayer.update(dt); }
   // the world follows whoever you steer (the horse, or the rider on foot): camera, light, ground, grass, hills
   if (REC.pos < 0) {   // Crossing: on a recorded frame the camera is locked on him in recFrame instead

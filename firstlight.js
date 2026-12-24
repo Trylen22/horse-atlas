@@ -294,7 +294,7 @@ export function firstLight({scene,field,mare,film,daylight,sound,hush,place,gait
     if((tick-=dt)<0){tick=.4;remains();
       button.hidden=!offered();
       // The dog waits at the gap from dusk, goes with her once she is home, and stays by her in the hollow.
-      if(!busy) {
+      if(!busy && !window.bed?.holding) {                              // (sleep.js has him lying down)
         const h=evening(t),w=story2.mare.where;
         const byGap=hypot(s.x-3,s.z+36)<150;
         dog.post=w==='barn'?{x:-8.1,z:-31.6,yaw:0}
