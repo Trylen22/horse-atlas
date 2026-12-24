@@ -136,7 +136,7 @@ function fade(mat,start,end,bloom=false,bark=false,skin='') {
     if(skin==='fern' || skin==='flower') {
       sh.vertexShader='varying vec2 blade;\n'+sh.vertexShader.replace('#include <project_vertex>','blade=uv;\n#include <project_vertex>');
       sh.fragmentShader='varying vec2 blade;\n'+(skin==='fern'?leaflets:petals)+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-        ${skin==='fern'?'diffuseColor.a*=leaflets(blade,diffuseColor.rgb);':'if(blade.x>4.)diffuseColor.a*=petals(blade-8.,diffuseColor.rgb);'}
+        ${skin==='fern'?'diffuseColor.a*=leaflets(blade,diffuseColor.rgb);':'if(blade.y>18.)diffuseColor.a*=floret(blade-vec2(8.,24.),diffuseColor.rgb);else if(blade.x>4.)diffuseColor.a*=petals(blade-8.,diffuseColor.rgb);'}
         if(diffuseColor.a<.06)discard;`);
     }
     else if(skin)surface(sh,skin==='wood');
@@ -183,7 +183,7 @@ function sprig(spike,fine,far=false) {
   // light: brightness at each corner. Normals lean to the sky, so a drift of flowers is lit as one soft surface.
   function tri(kind,a,b,c,light,soft=.72,on=null) {
     n.subVectors(b,a).cross(e.subVectors(c,a)).normalize();if(n.y<0)n.negate();n.lerp(up,soft).normalize();
-    [a,b,c].forEach((p,i)=>{pos.push(p.x,p.y,p.z);normals.push(n.x,n.y,n.z);parts.push(kind);const l=light[i]??light;colors.push(l,l,l);face_.push(...(on?[on[i][0]+8,on[i][1]+8]:[0,0]));});
+    [a,b,c].forEach((p,i)=>{pos.push(p.x,p.y,p.z);normals.push(n.x,n.y,n.z);parts.push(kind);const l=light[i]??light;colors.push(l,l,l);face_.push(...(on?[on[i][0]+8,on[i][1]+(on[i][2]??8)]:[0,0]));});
   }
   for(let i=0;i<4;i++) {
     const x=Math.sin(i*4)*.35,z=Math.cos(i*4)*.38,h=.65+.12*i,a0=i*1.9,out=V(Math.cos(a0),0,Math.sin(a0));
@@ -204,10 +204,10 @@ function sprig(spike,fine,far=false) {
       for(let j=0;j<rows;j++) {
         const u=j/(rows-1),y=h-.44+.47*u,l=(fine?.105:far?.20:.185)*(1-.70*u),k=fine?3:2;
         for(let q=0;q<k;q++) {
-          const a=j*1.1+q*Math.PI*2/k,d=V(Math.cos(a),0,Math.sin(a)),w=V(-d.z,0,d.x).multiplyScalar(l*.46);
-          const hold=V(x,y-(far?.05:.012),z),lip=V(x,y+(far?.055:.035*(1-u)+.012),z).addScaledVector(d,l),hood=V(x,y+.075-.02*u,z).addScaledVector(d,l*.55);
-          tri(1,hold,lip.clone().sub(w),lip.clone().add(w),fine?[.62,1.5-.7*u,1.5-.7*u]:far?[.95,1.35-.4*u,1.35-.4*u]:[.8,1.3-.4*u,1.3-.4*u],far?.9:.4);
-          if(fine)tri(1,lip.clone().sub(w.multiplyScalar(.8)),hood,lip.clone().add(w),[1.0,.72,1.0],.55);
+          const a=j*1.1+q*Math.PI*2/k,d=V(Math.cos(a),0,Math.sin(a)),w=V(-d.z,0,d.x).multiplyScalar(l*(fine?.62:.46));
+          const hold=V(x,y-(far?.05:.012),z),lip=V(x,y+(far?.055:.035*(1-u)+.012),z).addScaledVector(d,l),hood=V(x,y+.098-.03*u,z).addScaledVector(d,l*.62);
+          tri(1,hold,lip.clone().sub(w),lip.clone().add(w),fine?[.62,1.5-.7*u,1.5-.7*u]:far?[.95,1.35-.4*u,1.35-.4*u]:[.8,1.3-.4*u,1.3-.4*u],far?.9:fine?.62:.4,fine?[[0,0,24],[-1,1,24],[1,1,24]]:null);
+          if(fine)tri(1,lip.clone().sub(w),hood,lip.clone().add(w),[1.5-.7*u,1.3-.4*u,1.5-.7*u],.7,[[-1,1,24],[0,2,24],[1,1,24]]);
         }
       }
       continue;

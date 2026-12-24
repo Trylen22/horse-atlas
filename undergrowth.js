@@ -61,6 +61,16 @@ export const leaflets=`
 // A flower's head on a disc of radius 1: a ring of petals over another set between them, round an eye. What flower it is
 // goes by its colour: white is a daisy, yellow has a dozen pointed rays, red is a poppy, the rest are notched and broad.
 export const petals=`
+  // One floret of a lupin, on a kite from its stalk (0,0) to its top (0,2), 1 wide each way at the middle: two round
+  // wings below, a folded banner standing behind them with a pale blaze, darker toward the stalk.
+  float floret(vec2 p,inout vec3 c) {
+    float x=abs(p.x),blur=max(length(fwidth(p))*.8,1e-4);
+    float wing=1.-length((vec2(x,p.y)-vec2(.27,.80))/vec2(.33,.52)),banner=1.-length((vec2(x,p.y)-vec2(.14,1.30))/vec2(.44,.50));
+    float a=clamp(wing/(blur*2.4)+.5,0.,1.),b=clamp(banner/(blur*2.2)+.5,0.,1.);
+    vec3 tint=c; vec3 back=mix(tint*.86,mix(tint,vec3(1.,.93,.88),.62),smoothstep(.26,.05,length(vec2(x,(p.y-1.32)*.6))))*(1.+.16*sin(x*26.));
+    vec3 front=tint*mix(.62,1.22,smoothstep(.25,1.25,p.y))*(1.-.30*smoothstep(.10,.0,x));
+    c=mix(back,front,a); return max(a,b);
+  }
   float petals(vec2 p,inout vec3 c) {
     float r=length(p),blur=max(length(fwidth(p))*.75,1e-4),far=smoothstep(.10,.38,blur);
     bool white=min(c.r,c.g)>.62,yellow=!white && c.g>.35 && c.b<.06,red=!white && c.g<.2 && c.b<.06;
