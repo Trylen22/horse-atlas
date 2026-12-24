@@ -190,7 +190,7 @@ export function createDog({ scene, camera, controls, canvas, region, obstacles, 
     } else {
       const turn = Math.abs(wrap(p.yaw - state.yaw)) > .08;
       step(dt, turn && !down ? p.yaw : null, 0, 0);
-      if (!turn && state.v < .05 && !once && !down && current?.getClip().name === 'Idle') action('Lie_Down', 'Lie_Idle');
+      if (!turn && state.v < .05 && !once && !down && current?.getClip().name === 'Idle') p.sit ? action('Sit', 'Sit_Idle') : action('Lie_Down', 'Lie_Idle');
     }
   }
   // api.pace: a scene carries him along (opening.js). api.guide {x,z,v}: he runs ahead to a moving point (missions.js).

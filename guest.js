@@ -4,6 +4,7 @@ import * as T from 'three';
 import {thin,dress} from './thin.js';
 import {muddy,COAT} from './coat.js';
 import {Horse,Hair,coats,noise,joints,order,buildBody} from './fireship.js';
+import {dusty} from './groom.js';
 
 // Which of our bones carries each of theirs, and where their joint sits on ours at rest.
 const along={body:['body',[-.1,1.25]],pelvis:['hips',[-.49,1.335]],chest:['chest',[.27,1.29]],
@@ -65,7 +66,7 @@ export function calm(material,mirror) {
 
 // a: one of our animals. sun: unit vector to the sun, kept up to date by the day.
 export async function guest(a,{sun,scene,fine=true}) {
-  const it=new Horse(await body(fine),speckle()),g=a.group,rest=a.REST;calm(it.material,.3);muddy(it.material,COAT);
+  const it=new Horse(await body(fine),speckle()),g=a.group,rest=a.REST;calm(it.material,.3);dusty(it.material);muddy(it.material,COAT);
   const v=new T.Vector3(),w=new T.Vector3(),q=new T.Quaternion(),one=new T.Vector3(1,1,1);
   const ours=(name,x)=>{                               // where their joint belongs on our horse
     const [bone,p]=along[name];
@@ -123,7 +124,7 @@ export async function guest(a,{sun,scene,fine=true}) {
   const full=it.mesh.geometry.index,levels=[[5,thin(it.mesh.geometry,.014)],[12,thin(it.mesh.geometry,.028)]];
   dress(it.mesh,full,levels,levels[1][1],g);
   const hidden=[];
-  let on=false,blink=2,slow=0;
+  let on=false,blink=2,slow=0,drowsy=0;
   const size=new T.Vector2();
   function cover() {
     if(hidden.length)return;                           // twice would save 'hidden' as his real state, and lose him
@@ -158,8 +159,8 @@ export async function guest(a,{sun,scene,fine=true}) {
     hair.u.uPixel.value=Math.tan(camera.fov*Math.PI/360)*2/size.y;
     const u=it.uniforms;u.uTime.value+=dt;u.uBreath.value=(.5+.5*Math.sin(u.uTime.value*1.6))*.007;
     blink-=dt;if(blink<-.26)blink=1.6+Math.random()*4.5;
-    it.setBlink(blink<0?Math.sin(Math.min(1,-blink/.26)*Math.PI):0);
+    it.setBlink(Math.max(drowsy,blink<0?Math.sin(Math.min(1,-blink/.26)*Math.PI):0));
     hair.update(Math.min(dt,.05),speed);
   }
-  return {show,hide,update,bare,hair,it,skeleton,get on(){return on;}};
+  return {show,hide,update,bare,hair,it,skeleton,coarse:levels[1][1],doze(k){drowsy=k;},get on(){return on;}};
 }

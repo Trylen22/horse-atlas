@@ -153,11 +153,13 @@ export function wallow({canvas,camera,film,scene,horse,dog,fun,quests,sites,soun
     if(DOG.uMud.value>0 && !busy){DOG.uDry.value=min(1,DOG.uDry.value+dt/90);DOG.uMud.value=max(0,DOG.uMud.value-dt*(height(D.x,D.z)<-1.15?.5:.75/150));if(!DOG.uMud.value)DOG.uDry.value=0;}else if(busy && I.id===16 && I.t<12)DOG.uDry.value=0;
     COAT.uMud.value=mud;COAT.uDry.value=dry;COAT.uWash.value=wash;
   }
+  // The brush takes it off too (groom.js): k, how much of him is done.
+  function brushed(k){if(mud>0){mud=min(mud,1-k);if(mud<=0)clean(false);}}
   function clean(swum) {
     mud=0;wash=-1;dry=0;seen.muddy=0;saveStory();
     if(swum && !seen.washed && !fun.line && !quests.cur && !quests.busy){seen.washed=1;saveStory();fun.say('The dog','Oh, it’s you.',null,.8);}
   }
   ask.onclick=ev=>{ev.stopPropagation();if(!busy)roll();};
   addEventListener('keydown',ev=>{if(ev.key==='Enter' && !ev.repeat && !ask.hidden && !busy && !ev.target.closest?.('button,input,[contenteditable]')){ev.preventDefault();ev.stopImmediatePropagation();ask.click();}},true);
-  return {update,roll,hit,get busy(){return busy;},get shake(){return busy?3.4:1;},pit,get mud(){return mud;},get wash(){return wash;},set(m,d=0){mud=m;dry=d;wash=-1;}};
+  return {update,roll,hit,brushed,get busy(){return busy;},get shake(){return busy?3.4:1;},pit,get mud(){return mud;},get wash(){return wash;},set(m,d=0){mud=m;dry=d;wash=-1;}};
 }

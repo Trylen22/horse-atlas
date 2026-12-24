@@ -171,15 +171,15 @@
   "./journal.js": "./journal.js?v=20261223zv",
   "./clues.js": "./clues.js?v=20261223gfx24",
   "./barn.js": "./barn.js?v=20261221s",
-  "./stable.js": "./stable.js?v=20261224a",
-  "./guest.js": "./guest.js?v=20261223zy",
+  "./stable.js": "./stable.js?v=20261224gr4",
+  "./guest.js": "./guest.js?v=20261224gr4",
   "./fireship.js": "./fireship.js?v=20261223zl",
   "./hang.js": "./hang.js?v=20261223zl",
   "./fireship-body.js": "./fireship-body.js?v=20261223w",
   "./cinema.js": "./cinema.js?v=20261221s",
   "./cards.js": "./cards.js?v=20261222g",
   "./juniper.js": "./juniper.js?v=20261222a",
-  "./firstlight.js": "./firstlight.js?v=20261224a",
+  "./firstlight.js": "./firstlight.js?v=20261224gr4",
   "./opening.js": "./opening.js?v=20261223zg",
   "./missions.js": "./missions.js?v=20261223zw",
   "./flyers.js": "./flyers.js?v=20261222e",
@@ -207,8 +207,9 @@
   "./ball.js": "./ball.js?v=20261223zx",
   "./yule.js": "./yule.js?v=20261224a",
   "./loft.js": "./loft.js?v=20261224b",
-  "./mud.js": "./mud.js?v=20261223zy",
+  "./mud.js": "./mud.js?v=20261224gr4",
   "./coat.js": "./coat.js?v=20261223zy",
+  "./groom.js": "./groom.js?v=20261224gr4",
   "./goat.js": "./goat.js?v=20261223zp",
   "./wonders.js": "./wonders.js?v=20261224b",
   "./boat.js": "./boat.js?v=20261223c",
@@ -249,10 +250,10 @@
   "./sound.js": "./sound.js?v=20261224a",
   "./minimap.js": "./minimap.js?v=20261223feat2",
   "./photo.js": "./photo.js?v=20261223feat2",
-  "./moments.js": "./moments.js?v=20261223zx",
+  "./moments.js": "./moments.js?v=20261224gr4",
   "./weather.js": "./weather.js?v=20261223wx1",
   "./thin.js": "./thin.js?v=20261222p",
-  "./dog.js": "./dog.js?v=20261223zy",
+  "./dog.js": "./dog.js?v=20261224gr4",
   "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js",
   "./canine/study.js": "./canine/study.js?v=20261213d",
   "./canine/skeleton.js": "./canine/skeleton.js?v=20261213a",
@@ -768,6 +769,7 @@ import { wallow } from "./mud.js";
 import { christmas } from "./yule.js";
 import { loft } from "./loft.js";
 import { muddy, COAT } from "./coat.js";
+import { dusty, grooming } from "./groom.js";
 import { railway } from "./train.js";
 import { motorcar } from './car.js';
 import { stable } from './stable.js';
@@ -1746,7 +1748,7 @@ function makeCoatMaterial(opt = {}) {
         reflectedLight.indirectDiffuse *= sky * 1.3; reflectedLight.indirectSpecular *= sky * sky; reflectedLight.directDiffuse *= mix(1.0, sky, 0.5); reflectedLight.directSpecular *= sky;
       }`);
   };
-  return m;
+  return dusty(m);   // what he is wearing of the farm, and the shine under it (groom.js)
 }
 function makeHairMaterial(A, amount, clumpOff = A.clump.off) {   // clumpOff: whose lock offsets drive it (the rider's tail has its own)
   const u = { uTime: { value: 0 }, uWind: { value: 0 }, uAmt: { value: amount }, uClump: { value: clumpOff }, uWindV: { value: A.clump.wind }, uStrand: { value: 1 }, uGust: { value: 1 },
@@ -2456,6 +2458,7 @@ function poseSecondary(A, dt) {
     const back = Math.min(1.2, sstep(4.5, 10, A.state.v) * 0.75 + r * 0.5 + 0.9 * (A.state.annoy || 0)) * (1 - ff);   // pinned back when annoyed (pricked for an apple)
     bone.rotation.set(s * (0.1 * back - 0.12 * fl), ly * 0.35 + s * (0.55 * fl + 1.0 * back), back * 0.65 + 0.12 * fl);
   }
+  window.brushing?.pose(A);   // being brushed (groom.js)
   // breathing
   const br = Math.sin(t * TAU * (0.24 + 0.9 * w)) * (0.011 + 0.012 * w);
   A.B.ribs.scale.set(1, 1 + br * 0.5, 1 + br);
@@ -4553,11 +4556,11 @@ function makeDuplicate(A, D, opt = {}) {
     if (m === A.mesh || m.userData.mane || opt.all) {
       let g = m.geometry;
       if (opt.all && m !== A.mesh) {   // M4: its own geometry object over the shared hair data, so it can draw fewer strands far away
-        g = new THREE.BufferGeometry(); for (const k in m.geometry.attributes) g.setAttribute(k, m.geometry.attributes[k]); g.setIndex(m.geometry.index);
+        g = new THREE.BufferGeometry(); for (const k in m.geometry.attributes) if (k !== 'aGroom') g.setAttribute(k, m.geometry.attributes[k]); g.setIndex(m.geometry.index);
         g.boundingSphere = m.geometry.boundingSphere; g.boundingBox = m.geometry.boundingBox; (D.own ||= []).push(g);
       }
       if (m === A.mesh) {   // its own geometry object: bodyMesh's attributes are swapped for the long body (cut / clip), the clone always keeps the whole horse
-        g = new THREE.BufferGeometry(); for (const k in m.geometry.attributes) g.setAttribute(k, m.geometry.attributes[k]); g.setIndex(m.geometry.index);
+        g = new THREE.BufferGeometry(); for (const k in m.geometry.attributes) if (k !== 'aGroom') g.setAttribute(k, m.geometry.attributes[k]); g.setIndex(m.geometry.index);
         g.boundingSphere = m.geometry.boundingSphere; g.boundingBox = m.geometry.boundingBox; (D.own ||= []).push(g);
         if (SKIN.whole) { for (const k of ['position', 'normal', 'color', 'skinIndex', 'skinWeight', 'aCore']) g.setAttribute(k, SKIN.whole[k]); g.setIndex(SKIN.whole.index); }
         if (opt.bodyGeo) opt.bodyGeo(g);
@@ -10769,7 +10772,7 @@ const quests = region ? missions({ sites: activeField.posts.sites, say: (...a) =
 const eats = window.eats = region ? forage({ horse: ANIMALS[0], blocked: activeField.woods.blocked, sound: playEffect, crunch, splash: p => activeField.splash(p, ANIMALS[0].state.time) }) : null;
 const fun = region ? moments({ behind: (on, zoom, out = 0) => { CHASE.out = out; rideBehind(on, zoom); }, scene, camera, canvas, film, horse: ANIMALS[0], dog, sound: playEffect, splash: p => activeField.splash(p, ANIMALS[0].state.time), daylight, quests, show, wrecks: () => wrecks, woods: activeField.woods, sites: activeField.posts.sites,
   audio: () => ({ ctx: actx, out: master, on: soundOn }), place: placeHorse, gait: sceneGait,
-  quiet: () => car?.driving || rail?.riding || window.loft?.riding || gusPlayer?.active || dog.active || !document.getElementById('journal').hidden || !menu.hidden || !!exchange || PLAYER.animal !== ANIMALS[0] }) : null;
+  quiet: () => car?.driving || rail?.riding || window.loft?.riding || gusPlayer?.active || dog.active || brushing?.open || !document.getElementById('journal').hidden || !menu.hidden || !!exchange || PLAYER.animal !== ANIMALS[0] }) : null;
 window.fun = fun;
 // The Valley Line (train.js). On the flatcar the camera swings out to one side of him, and can be dragged about.
 let trainView = null;
@@ -10796,15 +10799,19 @@ const noel = window.noel = region ? christmas({ canvas, camera, film, scene, hor
 // Up in the balloon (loft.js): he stands in the basket, and it carries him.
 const aloft = window.loft = region ? loft({ scene, camera, canvas, film, horse: ANIMALS[0], dog, quests, fun, show, sites: activeField.posts.sites, woods: activeField.woods, daylight, audio: () => soundOn && actx ? { ctx: actx, to: master } : null, sound: (...a) => { initAudio(); playEffect(...a); },
   secondary: poseSecondary, gait: sceneGait, place: placeHorse, view: rideBehind, chase: () => CHASE,
-  quiet: () => car?.driving || rail?.riding || gusPlayer?.active || dog.active || stall?.open || stall?.going || fun.pipe.open || fun.pipe.trip || bed?.busy || mire?.busy || noel?.busy || !document.getElementById('journal').hidden || !menu.hidden || !!exchange || opening || studying || PLAYER.animal !== ANIMALS[0] || document.body.classList.contains('photo') }) : null;
+  quiet: () => car?.driving || rail?.riding || gusPlayer?.active || dog.active || stall?.open || stall?.going || fun.pipe.open || fun.pipe.trip || bed?.busy || mire?.busy || window.brushing?.open || noel?.busy || !document.getElementById('journal').hidden || !menu.hidden || !!exchange || opening || studying || PLAYER.animal !== ANIMALS[0] || document.body.classList.contains('photo') }) : null;
 // The stable (stable.js): who he is today. The Fireship horse wears our horse's bones, so nothing else has to know.
 const stall = region ? stable({ scene, camera, canvas, renderer, film, horse: ANIMALS[0], dog, quests, sun: sunDir, busy: () => !!exchange || studying || !!show?.busy || !!fun?.line, place: placeHorse, gait: sceneGait,
-  copy: (...args) => makeAnimal(ANIMALS[0], ...args, true), pose: poseHerd, sound: playEffect, rail: () => rail, car: () => car, gus: () => gusPlayer }) : null;
+  copy: (...args) => brushing.same(makeAnimal(ANIMALS[0], ...args, true)), pose: poseHerd, sound: playEffect, rail: () => rail, car: () => car, gus: () => gusPlayer }) : null;
 window.stall = stall;
 // His voice (neigh.js): a key, a button, and whoever is in earshot.
 const voice = window.voice = region ? neigh({ canvas, camera, scene, horse: ANIMALS[0], dog, fun, quests, sites: activeField.posts.sites, rail, herd: () => activeField.herd, daylight, sound: (...a) => { initAudio(); playEffect(...a); },
   busy: () => film.scene || film.black || show?.busy || quests.busy || quests.ending || quests.morning.busy || dawnTales?.busy || stall?.open || stall?.going || fun.pipe.open || fun.pipe.trip || gusPlayer?.active || dog.active || PLAYER.animal !== ANIMALS[0] || PLAYER.animal.pm.on,
   playing: () => !gusPlayer?.active && !dog.active && PLAYER.animal === ANIMALS[0] && !studying && !exchange && !document.getElementById('begin') }) : null;
+// Brushing him in the yard (groom.js).
+const brushing = window.brushing = region ? grooming({ scene, camera, canvas, film, horse: ANIMALS[0], dog, fun, quests, rail, daylight, sound: playEffect, wake: initAudio, audio: () => soundOn && actx ? { ctx: actx, out: master } : null, stall: () => stall,
+  quiet: () => window.loft?.riding || !Number.isFinite(window.introDone) || show?.busy || dawnTales?.busy || dawnTales?.vigil || bed?.holding || fun.pipe.open || fun.pipe.trip || photo?.open || !document.getElementById('journal').hidden || !menu.hidden || !!document.getElementById('begin') || gamePaused || document.getElementById('race')?.hidden === false,
+  off: () => PLAYER.animal !== ANIMALS[0] || PLAYER.animal.pm.on || PLAYER.animal.long.n > 0 || PLAYER.animal.xray || PLAYER.animal.state.ridden || PLAYER.animal.cart.on || dog.active || gusPlayer?.active || car?.driving || rail?.riding || stall?.open || stall?.going || studying || !!exchange || !!wrecks?.state || !!wrecks?.active || REC.pos >= 0 || BENCH.on }) : null;
 // The album (album.js): a picture of each odd thing the first time it happens, for the journal's third page.
 const snaps = window.album = region ? album({ canvas, camera, daylight, sound: playEffect, game: { s: ANIMALS[0].state, rail, car, bed, fun, eats, sites: activeField.posts.sites }, woods: activeField.woods, draw: () => drawView(PLAYER.animal), talking: () => !!fun.line, filming: () => film.active, open: id => book.photo(id),
   quiet: () => film.scene || film.black || show?.busy || quests.busy || quests.ending || stall?.open || stall?.going || studying || !!exchange || !document.getElementById('journal').hidden || !menu.hidden || !!document.getElementById('begin') }) : null;
@@ -10814,12 +10821,12 @@ const rain = window.weather = region ? weather({ scene, camera, renderer, sun, h
   ride: () => Math.abs(PLAYER.animal.state.v) > .5 || !!dog.active || !!gusPlayer?.active,
   coats: () => [...ANIMALS.map(C => C.group), dog.group],
   halted: () => quests.cur || film.black && quests.busy ? 3 : show.busy || quests.busy || quests.ending || quests.morning.busy || dawnTales.busy || document.getElementById('begin') ? 2 :
-    film.black ? 1.5 : film.scene || exchange || studying || stall.going || fun.pipe.trip || fun.wild.bowl.mode !== 'ready' || REC.pos >= 0 || BENCH.on ? 1 : 0 }) : null;
+    film.black ? 1.5 : film.scene || exchange || studying || stall.going || fun.pipe.trip || fun.wild.bowl.mode !== 'ready' || brushing.open || REC.pos >= 0 || BENCH.on ? 1 : 0 }) : null;
 // Photo mode (photo.js). While it is open frame() goes no further than here: nothing in the world is stepped.
 const photo = window.photo = photoMode({ camera, renderer, look, canvas, view: viewEl, controls, region, daylight, sun, sunDir, fade: CAMF.U.uFadeOn, draw: () => drawView(PLAYER.animal),
   can: () => { const s = PLAYER.animal.state;
     return Number.isFinite(window.introDone) && !studying && !exchange && !opening && !dog.open && REC.pos < 0 && !BENCH.on && !wrecks?.state && !wrecks?.active && !s.crash && !s.fall && !document.getElementById('begin') &&
-      !film.active && !film.scene && !film.black && !show?.busy && !quests?.busy && !quests?.ending && !quests?.morning.busy && !dawnTales?.busy && !fun?.pipe.open && !fun?.pipe.trip && !stall?.open && !stall?.going; },
+      !film.active && !film.scene && !film.black && !show?.busy && !quests?.busy && !quests?.ending && !quests?.morning.busy && !dawnTales?.busy && !fun?.pipe.open && !fun?.pipe.trip && !stall?.open && !stall?.going && !brushing?.open; },
   body() { const A = PLAYER.animal, P = bodyLine(A).map(p => ({ at: p.clone(), r: .8 }));   // what the camera may not enter
     if (A.state.ridden) P.push({ at: P[1].at.clone().setY(P[1].at.y + .95), r: .75 });
     for (const C of ANIMALS) if (C === ANIMALS[0] || C.free) { C.group.updateMatrixWorld(true); for (const k in C.B) if (C.B[k]?.isObject3D) P.push({ at: C.B[k].getWorldPosition(new V3()), r: .45 }); }
@@ -10993,6 +11000,7 @@ function frame(now) { const A = PLAYER.animal;
   sun.target.position.set(cx, 0.9 + (aloft?.riding ? A.group.position.y : region?.height(cx,cz) ?? 0), cz); sun.position.copy(sun.target.position).addScaledVector(sunDir, 40 + half);
   if(region) ground.update(hx,hz);
   else ground.position.set(Math.round(hx / GROUND_TILE) * GROUND_TILE, 0, Math.round(hz / GROUND_TILE) * GROUND_TILE);
+  if (dt > 0) brushing?.update(dt);
   const filmed=REC.pos<0 && !exchange && !studying && film?.shoot(camera,rdt);   // a scene has the camera for this frame (cinema.js)
   updateLandscape(camera,grassQ.density);
   updateField(camera,hx,hz,grassQ.density,sun.castShadow,A.state.time,controls.target,exchange || studying || filmed,filmed);
