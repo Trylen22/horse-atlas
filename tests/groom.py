@@ -89,6 +89,7 @@ with sync_playwright() as pw:
     # a race; and what a roll puts on him, rain and a swim take off
     button();ev("document.getElementById('race').hidden=false");g.wait_for_function("!brushing.offered",timeout=4000);ev("document.getElementById('race').hidden=true");button()
     d0=st()['d'];ev("()=>{const I=horse.IDLE;window.wasId=[I.id,I.w];I.id=16;I.w=1}");g.wait_for_timeout(120);ev("()=>{const I=horse.IDLE;[I.id,I.w]=wasId}");d1=st()['d'];assert d1>min(.99,d0+.2),(d0,d1)
+    ev("window.snow?.set?.(false,false)&&0");g.wait_for_timeout(200)                 # (while there is snow it does not rain)
     ev("weather.at(60)");g.wait_for_timeout(5000);d2=st()['d'];ev("weather.stop()");ev("placeHorse(-96,-1240,0)");g.wait_for_function("S.swim>.9",timeout=15000);d2=st()['d'];g.wait_for_timeout(3000);d3=st()['d']
     print('dust: before',round(d0,3),'rolled',round(d1,3),'5 s of rain',round(d2,3),'3 s of swimming',round(d3,3),flush=True);assert d2<d1-.004 and d3<d2-.05,(d1,d2,d3)
     ev(f"go(-14,-8,{yaw})");button();ev("brushing.enter()");inside()
