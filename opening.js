@@ -19,7 +19,7 @@ export function opening({film,ground,region,scene,horse,dog,daylight,create,pose
   stage.innerHTML='<canvas id="showLines"></canvas><div id="showCast"></div><h2 id="showTitle" hidden><span>Horse</span><span>Atlas</span></h2><div id="showFlash"></div>';
   film.host.append(stage);
   const lines=stage.querySelector('canvas'),ink=lines.getContext('2d'),cast=stage.querySelector('#showCast'),title=stage.querySelector('#showTitle'),flash=stage.querySelector('#showFlash');
-  const faces=CAST.map(([id])=>{const i=new Image();i.src=`portraits/${id}.webp`;return i;});
+  const faces=CAST.map(([id])=>{const i=new Image();i.fetchPriority='low';i.src=`portraits/${id}.webp`;return i;});
 
   let busy=false,skipped=false,band=[],streak=null,clock=0,t0=0,step=null,cuts=[];
   const at=async bar=>{                                    // wait for a bar line of the music

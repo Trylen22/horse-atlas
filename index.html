@@ -178,7 +178,7 @@
   "./cards.js": "./cards.js?v=20261222g",
   "./juniper.js": "./juniper.js?v=20261222a",
   "./firstlight.js": "./firstlight.js?v=20261222h",
-  "./opening.js": "./opening.js?v=20261221v",
+  "./opening.js": "./opening.js?v=20261223zg",
   "./missions.js": "./missions.js?v=20261223b",
   "./flyers.js": "./flyers.js?v=20261222e",
   "./outposts.js": "./outposts.js?v=20261223t",
@@ -245,6 +245,19 @@
   "./parkour.js": "./parkour.js?v=20261214k2",
   "./fall.js": "./fall.js?v=20261214k3"
 } }
+</script>
+<script>
+// Ask for every file of the game now, together. Left to itself the browser finds each one only by reading the one before
+// it, a chain a dozen long with three.js at the far end: 40 s on slow wifi. The list is the import map above, less what
+// is only fetched when somebody opens it.
+{
+  const map = JSON.parse(document.querySelector('script[type=importmap]').textContent).imports, jsm = map['three/addons/'];
+  const later = /^(three\/addons\/|three-mesh-bvh|\.\/(flat|atlas|registration|specimen|xray)\.js|\.\/canine\/)/;
+  const ask = (href, first) => { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; if (first) l.fetchPriority = 'high'; document.head.append(l); };
+  ask(map.three, true);
+  for (const f of ['controls/OrbitControls', 'objects/Sky', 'loaders/GLTFLoader', 'utils/BufferGeometryUtils', 'geometries/RoundedBoxGeometry']) ask(jsm + f + '.js');
+  for (const k in map) if (k !== 'three' && !later.test(k)) ask(map[k]);
+}
 </script>
 </head>
 <body>
