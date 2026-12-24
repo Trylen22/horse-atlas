@@ -3,15 +3,32 @@
 // meeting, a star, and Gary (gary.js). None is a mission, and all of them wait while anything else is going on.
 import * as T from 'three';
 import {ground,places,trails} from './valley.js';
-import {gary} from './gary.js';
-import {goat} from './goat.js';
-import {bowl} from './bowl.js';
+import {gary,CROSSING} from './gary.js';
+import {goat,TOLL} from './goat.js';
+import {bowl,LANE} from './bowl.js';
+import {PIPE} from './pipe.js';
+import {ADRIFT} from './boat.js';
+import {HOME as CAR} from './car.js';
 import {story2} from './story.js';
 import {saveStory} from './world.js';
 
 const {hypot,min,max,PI,sin,cos,abs,random,round}=Math;
 const at=(name,x,z)=>[places[name][0]+x,places[name][1]+z];
 export const STONE=at('church',13.3,1),MARKS=at('camp',0,.0),NOTICE=at('pump',7.5,12.2),MEETING=[606,-333],PHONE=[632,-993];
+
+// What the dog's nose makes of whatever is near and not found yet: where it is, and is it found.
+const NOSE=[
+  ['phone',PHONE,s=>s.phone1,'Can you hear ringing? It’s out in the fields, on the road to the creek.'],
+  ['gary',CROSSING,s=>s.gary,'Somebody big lives in these trees. He’s shy. Stay on the road and act normal.'],
+  ['goat',TOLL,s=>s.toll1,'I smell goat. She’s up on the high road. Watch your shoes.'],
+  ['bowl',LANE,s=>s.bowl,'There’s a lane with milk cans, on the way up to the high meadow. You run at them. It’s allowed.'],
+  ['car',CAR,s=>s.carSaw,'There’s something big under a sheet, near the sheep. I peed on it, so it’s important.'],
+  ['pipe',PIPE,s=>s.pipeSeen,'There’s a green pipe behind Orchard Hill. It smells like somewhere else.'],
+  ['boat',ADRIFT,s=>s.boat,'Something’s floating on the lake. It’s a boat, or a very calm cow.'],
+  ['crows',MEETING,s=>s.crows,'The crows are having a meeting near here. I wasn’t invited.'],
+  ['marks',MARKS,s=>s.marks,'I’m carved on a tree near here. At the camp. You can look, if you want.'],
+  ['stable',[-8.1,-26.6],s=>s.mount || s.stableIn,'There’s a stall in the barn with my name on it. And six horses I didn’t approve.'],
+];
 
 // Words on something: painted or cut, on a plane of w by h metres.
 function lettering(w,h,draw,back) {
@@ -244,5 +261,14 @@ export function wonders({scene,dog,horse,daylight,sound,say,aside,once,busy,talk
     }
     phone(dt,free);council(dt,free);sail(dt,free);shooting(dt,free);
   }
-  return {update,booth,gary:big,toll,bowl:skittles,get ship(){return ship;},get crows(){return crows;},get star(){return star;},hurry(){kept.road=60;kept.night=60;}};
+  // Strolling, or stopped for a while, with something not far off that he has not found: the dog says so and shows the way.
+  // Once for each, and never two close together.
+  let sniffed=40;
+  function talk(dt,{stand,walk}) {
+    if((sniffed-=dt)>0 || (stand<5 && walk<4) || !(kept.calm>4))return false;
+    const [id,p,,text]=NOSE.filter(([id,p,found])=>!seen['nose-'+id] && !found(seen) && far(...p)>70 && far(...p)<430).sort((a,b)=>far(...a[1])-far(...b[1]))[0]??[];
+    sniffed=id?140:6;if(!id)return false;
+    once('nose-'+id);aside(text,.4);const d=far(...p);send(s.x+(p[0]-s.x)/d*4.5,s.z+(p[1]-s.z)/d*4.5,6);return true;
+  }
+  return {update,talk,booth,gary:big,toll,bowl:skittles,get ship(){return ship;},get crows(){return crows;},get star(){return star;},hurry(){sniffed=0;kept.road=60;kept.night=60;}};
 }

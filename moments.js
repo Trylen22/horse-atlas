@@ -302,7 +302,7 @@ export function moments({scene,camera,canvas,film,horse,dog,sound,splash,dayligh
     // somebody else's horse (stable.js), and then his own again
     const as=seen.mount||'own';
     if((T0.walk>1.5 || T0.stand>1.5) && RODE[as] && (as!=='own' || Object.keys(seen).some(k=>k.startsWith('rode-'))) && once('rode-'+as))return aside(RODE[as],.3);
-    if(with_ && digs.talk(T0))return;
+    if(with_ && (digs.talk(T0) || wild.talk(dt,T0)))return;
     const h=daylight.t*24;
     if(T0.stand>6 && (h>21 || h<4) && !seen.moon){once('moon');return aside('The moon’s back. I told you barking works.',.4);}
   }

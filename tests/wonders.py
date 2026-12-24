@@ -1,11 +1,11 @@
-"""Things to come across (wonders.js): python3 tests/wonders.py [port=8445] [first|second|phone|gary|goat|bowl] [webkit=launcher] [shots=folder]
+"""Things to come across (wonders.js): python3 tests/wonders.py [port=8445] [first|second|phone|gary|goat|bowl|nose] [webkit=launcher] [shots=folder] [size=820x1180]
 first: the stone, the marks, the notice, the phone, the goat and the bowling. second: Gary, the crows, the balloon and the star."""
 import sys
 from playwright.sync_api import sync_playwright
 opt=dict(a.split('=',1) for a in sys.argv[1:] if '=' in a);port=opt.get('port','8445');shots=opt.get('shots')
-first,second=not {'second','phone','gary','goat','bowl'}&set(sys.argv),not {'first','phone','gary','goat','bowl'}&set(sys.argv)
+first,second=not {'second','phone','gary','goat','bowl','nose'}&set(sys.argv),not {'first','phone','gary','goat','bowl','nose'}&set(sys.argv)
 with sync_playwright() as pw:
-    b=pw.webkit.launch(executable_path=opt['webkit']) if 'webkit' in opt else pw.chromium.launch(channel='chrome',args=['--use-angle=gl','--enable-gpu','--mute-audio']);p=b.new_page(viewport=dict(width=1180,height=820));err=[];p.on('pageerror',lambda x:err.append((getattr(x,'stack',None) or str(x))[:700]));p.set_default_timeout(40000)
+    b=pw.webkit.launch(executable_path=opt['webkit']) if 'webkit' in opt else pw.chromium.launch(channel='chrome',args=['--use-angle=gl','--enable-gpu','--mute-audio']);W,H=map(int,opt.get('size','1180x820').split('x'));p=b.new_page(viewport=dict(width=W,height=H));err=[];p.on('pageerror',lambda x:err.append((getattr(x,'stack',None) or str(x))[:700]));p.set_default_timeout(40000)
     p.goto(opt.get('url',f'http://127.0.0.1:{port}/'));p.wait_for_function("window.quests&&window.fun&&Number.isFinite(window.introDone)&&dog.ready")
     def shot(n):shots and p.screenshot(path=f'{shots}/w-{n}.jpg',type='jpeg',quality=85)
     p.evaluate("""()=>Promise.all([import('./story.js'),import('./wonders.js')]).then(([m,w])=>{window.st=m.story2;window.WW=w;st.opened=true;window.S=horse.PLAYER.animal.state;st.mission={n:2,step:'leads',done:{gus:40,flyers:75}};quests.start();window.said=[];
@@ -24,6 +24,11 @@ with sync_playwright() as pw:
         for n,lines in ((1,5),(2,2)):
             p.evaluate("()=>{const [x,z]=WW.PHONE;placeHorse(x-3,z-22,-1.2);dog.jump(x-5,z-21,-1.2)}");p.wait_for_timeout(1500);p.evaluate("()=>{const [x,z]=WW.PHONE,m=fun.wild.booth.g.rotation.y;placeHorse(x+Math.sin(m)*3.6,z+Math.cos(m)*3.6,m+1.2);dog.jump(x+Math.sin(m)*5,z+Math.cos(m)*5,m)}")
             p.wait_for_function("n=>fun.seen['phone'+n]",arg=n,timeout=15000);p.wait_for_timeout(3000);shot(f'phone{n}');heard('phone',lines);p.evaluate("placeHorse(300,-700,0)");p.wait_for_timeout(1500)
+    if first or 'nose' in sys.argv:
+        # strolling two hundred metres off, he smells each thing once and trots a few steps toward it
+        for id,x,z in (('phone',500,-900),('goat',-520,-2390)):
+            p.evaluate("([x,z,id])=>{for(const k in fun.seen)if(k.startsWith('nose-'))delete fun.seen[k];for(const k of ['phone1','toll1','mount'])delete fun.seen[k];fun.seen.balloon=1;placeHorse(x,z,0);dog.jump(x-2,z+1.5,0);horse.setGait(0,true,true)}",[x,z,id])
+            p.wait_for_timeout(5200);p.evaluate("fun.wild.hurry()");p.wait_for_function("id=>fun.seen['nose-'+id]",arg=id,timeout=30000);p.wait_for_timeout(2600);shot(f'nose-{id}');heard('nose',1);p.wait_for_function("!film.active")
     if first or 'bowl' in sys.argv:
         # down the middle at a gallop, then a walk round the outside; the cans get up again in between
         for n,gait,off,least,most in ((1,4,.15,6,10),(2,1,3.4,0,0)):
@@ -41,6 +46,7 @@ with sync_playwright() as pw:
             p.evaluate("()=>{for(const k of ['toll1','toll2'])if(+k.at(-1)>=%d)delete fun.seen[k];placeHorse(-668+(%d),-2387.6-(%d)*.277,%s);dog.jump(-668+(%d)*1.2,-2386.5-(%d)*.33,0);window.go=setInterval(()=>{fun.seen.toll%d?clearInterval(go):(%s)(1)},60)}"%(n,x,x,'.27' if x<0 else '.27+Math.PI',x,x,n,key))
             p.wait_for_function("n=>fun.seen['toll'+n]",arg=n,timeout=20000);p.evaluate("clearInterval(go)");assert not p.evaluate("fun.wild.toll.up");p.wait_for_timeout(2600);shot(f'goat{n}');p.wait_for_timeout(5000);shot(f'goat{n}b')
             heard('goat',lines);p.wait_for_timeout(650);shot(f'goat{n}h');p.wait_for_function("fun.wild.toll.up",timeout=9000);p.wait_for_timeout(700);shot(f'goat{n}c');p.evaluate("placeHorse(-400,-2380,0)");p.wait_for_timeout(1500)
+    p.evaluate("delete fun.seen.balloon")
     if second or 'gary' in sys.argv:
         p.evaluate("()=>{delete fun.seen.gary;placeHorse(-560,-1730,-.57);dog.jump(-563,-1732,-.57);window.go=setInterval(()=>{("+key+")(1)},60)}")
         p.wait_for_function("fun.wild.gary.out",timeout=20000);p.evaluate("clearInterval(go)")

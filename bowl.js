@@ -85,7 +85,7 @@ export function bowl({scene,horse,dog,say,sound,once,seen,talking,quests,prop,so
   }
   // From behind the pins, looking back up the lane: him coming through them, and then the board.
   function watch() {
-    const wide=max(1,1.1/camera.aspect),[ex,ez]=at(8.8*wide,4.1),y=ground(X,Z),pos=new T.Vector3(ex,ground(ex,ez)+1.25,ez),[ax,az]=at(1,-.7),[cx,cz]=at(2.4,-2.6);
+    const wide=max(1,.72/camera.aspect),[ex,ez]=at(camera.aspect<1?7.6*wide:8.8,camera.aspect<1?2.9:4.1),y=ground(X,Z),pos=new T.Vector3(ex,ground(ex,ez)+1.25,ez),[ax,az]=at(1,-.7),[cx,cz]=at(2.4,-2.6);
     filmed({from:{pos,look:new T.Vector3(ax,y+.8,az),fov:52},to:{pos,look:new T.Vector3(cx,y+1.15,cz),fov:44},secs:6.4,easeIn:.12,easeOut:.6});pull=true;
   }
   const fallen=()=>list.filter(c=>up.set(0,1,0).applyQuaternion(c.q).y<.75 || hypot(c.p.x-c.home.x,c.p.z-c.home.z)>.7).length;

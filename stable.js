@@ -266,7 +266,7 @@ export function stable({scene,camera,canvas,renderer,film,horse,dog,quests,sun,b
     at=to;write();sound('hoof_a',.3,.9);
   }
   async function leave(pick=null) {
-    if(!open || going)return;going=true;const r=pick===null?null:ROSTER[pick];
+    if(!open || going)return;going=true;story2.moments.stableIn=1;const r=pick===null?null:ROSTER[pick];
     if(r) {
       ui.className='chosen';
       const p=room.pool.find(p=>p.stall===pick);if(p){p.move.nuzzle=1;p.move.swish=1;}
