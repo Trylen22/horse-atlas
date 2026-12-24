@@ -32,6 +32,7 @@ const layout = `
     <div id="quizbox" hidden aria-live="polite"></div>
     <div id="facts" hidden></div>
     <div id="catalog">
+      <div id="animal" role="group" aria-label="Animal"><button data-animal="horse">Horse</button><button data-animal="cow">Cow</button></div>
       <h1>Horse Atlas</h1>
       <small id="count"></small>
       <div id="layers" role="group" aria-label="Layers"></div>
@@ -58,8 +59,23 @@ const layout = `
   <form method="dialog"><button>Close</button></form>
 </dialog>`;
 
+// What the cow changes in the layout: her own sources, and no CT.
+const COW_ABOUT=`
+  <h2>About this model</h2>
+  <p>This is the head of the cow. The rest of her is still being made.</p>
+  <p>The skull and jaw are scans of one animal, a bull collected in 1983. The lower incisors were missing from the specimen, so only their sockets are here. The two halves of the lower jaw are separate bones, joined at the front by fibrous tissue, and can be chosen one at a time. The scan holds only the outside of the skull, so the Medial view shows it as a hollow shell with no nasal bones or partitions inside.</p>
+  <p>The muscles, vessels, nerves and glands are reconstructions. Each was modelled from its textbook attachments or course on this skull and compared with the plates in Sisson; none was scanned. Vessels and nerves are drawn a little thick, and only the main branches are shown.</p>
+  <p>Names follow modern veterinary usage. Attachments follow Sisson. Nerve supplies and clinical notes are general teaching added here and have not been checked by a vet. Use this to learn with, not to diagnose or treat.</p>
+  <h2>Sources</h2>
+  <p>Soft tissue after Septimus Sisson, <a href="https://www.gutenberg.org/ebooks/75996" target="_blank">A Text-Book of Veterinary Anatomy</a> (1910, public domain) and its plates after Ellenberger and Baum.</p>
+  <p>Skull and jaw: <a href="https://doi.org/10.48370/OFD/CR4JZV" target="_blank">Bos taurus 146091</a>, Zoological collection of the Mammal Research Institute, Polish Academy of Sciences, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank">CC BY 4.0</a>. Aligned, simplified, cut into pieces and moved to a closed bite.</p>
+  <form method="dialog"><button>Close</button></form>`;
+
 // Project the same triangles used for picking into each regional index illustration.
 function silhouette(meshes, region) {
+  // The horse stands on the bottom edge; the cow is fitted to the picture.
+  let at=[90,60,115,60];
+  if (meshes.length<50) { const box=new T.Box3(); meshes.forEach(m=>box.union(m.box)); const w=box.max.x-box.min.x,h=box.max.y-box.min.y,s=Math.min(170/w,112/h); at=[90+s*(box.min.x+box.max.x)/2,s,60+s*(box.min.y+box.max.y)/2,s]; }
   const c = document.createElement('canvas');
   c.width = 180; c.height = 120;
   const ctx = c.getContext('2d');
@@ -73,7 +89,7 @@ function silhouette(meshes, region) {
       for (let i=0; i<(g.index?.count ?? p.count); i+=3) {
         for (let k=0;k<3;k++) {
           const point=tri[k].fromBufferAttribute(p,g.index ? g.index.getX(i+k) : i+k).applyMatrix4(m.matrixWorld);
-          point.set(90-60*point.x,115-60*point.y,0);
+          point.set(at[0]-at[1]*point.x,at[2]-at[3]*point.y,0);
         }
         const [a,b,c]=tri;
         // Keep one winding so the front and back faces don't cancel in the fill.
@@ -89,22 +105,36 @@ function silhouette(meshes, region) {
   return c.toDataURL();
 }
 
-export async function createAtlas(back) {
-  const loader = new GLTFLoader();
-  const [{bones}, {scene:skeleton}, photo, buffer, jaw, soft] = await Promise.all([
+// The cow's bones carry their shading in the vertex colours: how deep in a hollow each point lies.
+function hollows(g) {
+  const c=g.attributes.color; if (!c) return null;
+  const ao=new Uint8Array(c.count); for (let i=0;i<c.count;i++) ao[i]=255*c.getX(i);
+  g.deleteAttribute('color'); return ao;
+}
+
+export async function createAtlas(back, kind='horse', change) {
+  const loader = new GLTFLoader(), cow = kind==='cow', stamp=new URL(import.meta.url).search;
+  const [{bones}, {scene:skeleton}, photo, buffer, jaw, soft] = await Promise.all(cow ? [
+    fetch('data/cow-bones.json'+stamp).then(r=>r.json()), loader.loadAsync('assets/cow-bones.glb'+stamp), null, null, null, loadSoft('cow-')
+  ] : [
     fetch('data/bones.json').then(r=>r.json()), loader.loadAsync('assets/skeleton-bones.glb'),
     loader.loadAsync('assets/skull-photo.glb'), fetch('assets/occlusion.bin').then(r=>r.arrayBuffer()),
     fetch('assets/jaw.bin').then(r=>r.arrayBuffer()), loadSoft()
   ]);
   const dialog = document.createElement('dialog');
   dialog.id = 'atlas';
-  dialog.setAttribute('aria-label','Horse Atlas');
+  dialog.setAttribute('aria-label',cow?'Cow Atlas':'Horse Atlas');
   dialog.innerHTML = layout;
+  if (cow) {
+    dialog.querySelector('h1').textContent='Cow Atlas'; dialog.querySelector('canvas').setAttribute('aria-label','Cow anatomy');
+    dialog.querySelector('#detail').remove(); dialog.querySelector('dialog').innerHTML=COW_ABOUT;
+  }
   const $ = selector => dialog.querySelector(selector);
   const canvas = $('canvas'), stage = $('article'), tip = $('output'), facts = $('#facts');
   const renderer = new T.WebGLRenderer({canvas, antialias:false});
   // Supersample instead of MSAA. ANGLE GL dropped geometry on the first hover with MSAA.
   renderer.setPixelRatio(Math.min(Math.max(1.4, devicePixelRatio), 1.75));
+  renderer.localClippingEnabled = cow;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(34,1,.001,50);
   const orbit = new OrbitControls(camera,canvas);
@@ -116,8 +146,8 @@ export async function createAtlas(back) {
   scene.environment=pmrem.fromScene(env,.06).texture;
   scene.environmentIntensity=.36;
   env.dispose(); pmrem.dispose();
-  const scan=photo.scene.getObjectByName('skull_photo');
-  const parts=splitHead(scan,bones,new Uint8Array(jaw)), grain=grainMap(), plane={value:-5};
+  const scan=photo?.scene.getObjectByName('skull_photo');
+  const parts=photo && splitHead(scan,bones,new Uint8Array(jaw)), grain=grainMap(), plane={value:-5};
   let offset=0;
   function paint(m) {
     m.material=m.base;
@@ -133,15 +163,17 @@ export async function createAtlas(back) {
     const m = skeleton.getObjectByName(bone.id);
     m.bone = bone;
     const count=m.geometry.attributes.position.count;
-    const ao=new Uint8Array(buffer,offset,count);
+    const ao=buffer ? new Uint8Array(buffer,offset,count) : hollows(m.geometry);
     offset+=count;
     m.artist={geometry:m.geometry,material:boneMaterial(m,ao,grain,null,plane)};
-    if(i<2) {
+    if(parts && i<2) {
       m.geometry=parts[i];
       m.photo={geometry:m.geometry,material:boneMaterial(m,null,grain,scan.material.map,plane)};
       bone.note='Photographed skull and mandible, separated approximately along the bite. Select a tooth to see the labeled dental model.';
     }
     m.base=m.material=(m.photo||m.artist).material;
+    if (cow && bone.group==='horn') m.base.color.set(0x77624c); else if (cow && bone.group.startsWith('cheek')) m.base.color.set(0xe6dfcd);
+    if (cow && /horn|teeth/.test(bone.group)) m.base.userData.porous.value=0;
     m.box = new T.Box3().setFromObject(m);
     return m;
   });
@@ -235,7 +267,7 @@ export async function createAtlas(back) {
     if (scope==='head') return;
     const r=canvas.getBoundingClientRect();
     ray.setFromCamera(new T.Vector2((e.clientX-r.left)*2/r.width-1,1-(e.clientY-r.top)*2/r.height),camera);
-    return ray.intersectObjects(visible(),false)[0]?.object;
+    return ray.intersectObjects(visible(),false).find(h=>!(cow && half && h.point.z>0 && /^(skull|frontal_sinus)$/.test(h.object.bone.soft||h.object.bone.id)))?.object;
   }
   let press;
   canvas.addEventListener('pointerdown',e=>{press=e.isPrimary && e.button===0 ? e : null;});
@@ -330,7 +362,7 @@ export async function createAtlas(back) {
       if (twin) { twin.row=m.row; twin.key=m.key; }
       return m.row;
   }
-  $('#count').textContent=`${177+soft.items.filter(m=>m.layer==='bone').length} bones and fragments, ${soft.items.filter(m=>m.bone.side!=='right' && !m.bone.rows).length} muscles, tendons and ligaments, ${soft.items.filter(m=>m.bone.side!=='right' && VESSEL.includes(m.layer)).length} vessels and nerves, ${soft.items.filter(m=>m.layer==='organ' && !(m.twin && m.bone.side==='right')).length} organs`;
+  $('#count').textContent=`${bones.length+soft.items.filter(m=>m.layer==='bone').length} ${cow?'pieces of bone, horn and tooth':'bones and fragments'}, ${soft.items.filter(m=>m.bone.side!=='right' && !m.bone.rows).length} muscles, tendons and ligaments, ${soft.items.filter(m=>m.bone.side!=='right' && VESSEL.includes(m.layer)).length} vessels and nerves, ${soft.items.filter(m=>m.layer==='organ' && !(m.twin && m.bone.side==='right')).length} organs`;
   const layers=$('#layers');
   for (const [key,L] of Object.entries(LAYERS).reverse()) {
     const b=document.createElement('button');
@@ -371,7 +403,7 @@ export async function createAtlas(back) {
       // An organ is looked at through the ribs, the limbs or the skull. The backbone stays, to place it by.
       glass(m,m!==choice && above===.5 && mode==='all' && m.bone.region!=='vertebral column'?.2:0);
       m.visible=m===choice || on.bone && (mode==='all' || mode==='supply' || (mode==='region' && m.bone.region===choice.bone.region));
-      if(!dental && m.bone.region==='skull' && !m.photo) m.visible=false;
+      if(!cow && !dental && m.bone.region==='skull' && !m.photo) m.visible=false;
       paint(m);
       m.row.setAttribute('aria-pressed',m===choice);
     }
@@ -386,7 +418,7 @@ export async function createAtlas(back) {
     if (half) halve();
     for (const b of layers.children) b.setAttribute('aria-pressed',on[b.dataset.layer]);
     $('#catalog').hidden=$('#labels').hidden=mode==='head';
-    $('#detail').textContent=mode==='head'?'Skeleton':'Skull detail';
+    if ($('#detail')) $('#detail').textContent=mode==='head'?'Skeleton':'Skull detail';
     facts.hidden=!choice && mode!=='head';
     $('aside').scrollTop=0;
     if (choice?.layer) {
@@ -440,6 +472,8 @@ export async function createAtlas(back) {
   // What is on the right goes when the left is looked at from inside.
   const inHalf=m=>!half || m.bone.side!=='right' || m===choice;
   function halve() {
+    // Her skull is one piece, so it is cut down the middle instead.
+    if (cow) { meshes.find(m=>m.bone.id==='skull').base.userData.halved.value=half?0:9; for (const m of soft.items) if (m.bone.soft==='frontal_sinus') { m.base.clippingPlanes=half?[new T.Plane(new T.Vector3(0,0,-1),0)]:null; m.base.needsUpdate=true; } }
     for (const m of every) if (half ? m.bone.side==='right' && m!==choice : true) {
       if (half) { m.cut=m.visible; m.visible=false; } else if (m.cut!==undefined) { m.visible=m.cut; m.cut=undefined; }
     }
@@ -493,7 +527,7 @@ export async function createAtlas(back) {
     show('all');
     frame('Left',undefined,instant);
   }
-  $('#detail').onclick=async()=>{
+  if (!cow) $('#detail').onclick=async()=>{
     if (scope==='head') return reset();
     const button=$('#detail');
     button.disabled=true;
@@ -642,6 +676,14 @@ export async function createAtlas(back) {
   dialog.addEventListener('keydown',e=>{ if (quiz?.answered && (e.key==='Enter'||e.key===' ') && !e.target.closest('select')) { e.preventDefault(); nextQuestion(); } });
   $('#about').onclick=()=>$('dialog').showModal();
   $('#return').onclick=back;
+  for (const b of dialog.querySelectorAll('#animal button')) {
+    b.setAttribute('aria-pressed',b.dataset.animal===kind);
+    b.onclick=async()=>{
+      if (b.dataset.animal===kind || b.disabled) return;
+      const name=b.textContent; b.disabled=true; b.textContent='Loading…';
+      try { await change(b.dataset.animal); } catch (error) { console.error(error); b.textContent=`${name}: retry`; b.disabled=false; }
+    };
+  }
   dialog.oncancel=e=>{e.preventDefault();if ($('main').inert) $('#skip').click(); else back();};
   document.body.append(dialog);
   const scanCamera=new T.PerspectiveCamera(34,1,.01,50);
@@ -670,7 +712,8 @@ export async function createAtlas(back) {
   }
   dialog.atlasState=()=>({on:{...on},choice:choice?.bone.id,glass:soft.items.filter(m=>m.glass).length,half,shown:soft.items.filter(m=>m.visible && m.layer!=='bone' && soft.group.visible).length});   // tests
   return {
-    reduced, fit,
+    kind, fit, reduced:()=>cow || reduced(),      // the scan through the coat is the horse's; the cow fades in
+    dispose(){ renderer.dispose(); renderer.forceContextLoss(); dialog.remove(); },
     open(){ if (kept) { Object.assign(on,kept); kept=null; } if (quiz) stopQuiz(); dialog.showModal();resize();reset();},
     transition(skip,A,quick,enter){
       $('main').inert=true;

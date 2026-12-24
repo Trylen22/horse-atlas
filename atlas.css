@@ -104,3 +104,6 @@
 #atlas #supplied button {padding:6px 10px;font-size:13px;min-height:40px;font-weight:400;background:#22272b;text-align:left;white-space:normal}
 #atlas #supplied button[data-supply] {flex-basis:100%;font-weight:600;text-align:center;background:#1d3a35}
 #atlas #supplied button[aria-pressed=true] {background:var(--mint)}
+#atlas #animal {display:flex;gap:4px;margin:0 0 14px;padding:4px;border-radius:999px;background:#1a1e21}
+#atlas #animal button {flex:1;min-height:40px;border-radius:999px;background:none;color:#c7ced2;font-size:14px;font-weight:600}
+#atlas #animal button[aria-pressed=true] {background:#87decc;color:#0d1a17}

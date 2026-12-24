@@ -56,9 +56,9 @@ function shape(part, xyz, tendon, side) {
   return { g, anchor };
 }
 
-export async function loadSoft() {
+export async function loadSoft(prefix='') {      // '' for the horse, 'cow-' for the cow
   const v=new URL(import.meta.url).search;      // the data belongs to this version of the code: never a cached older one
-  const [set,facts,buffer]=await Promise.all([fetch('data/soft.json'+v).then(r=>r.json()),fetch('data/soft-facts.json'+v).then(r=>r.json()),fetch('assets/soft.bin'+v).then(r=>r.arrayBuffer())]);
+  const [set,facts,buffer]=await Promise.all([fetch(`data/${prefix}soft.json`+v).then(r=>r.json()),fetch(`data/${prefix}soft-facts.json`+v).then(r=>r.json()),fetch(`assets/${prefix}soft.bin`+v).then(r=>r.arrayBuffer())]);
   const xyz=new Int16Array(buffer,0,set.count*3), tendon=new Uint8Array(buffer,set.count*6), group=new T.Group(), items=[];
   for (const part of set.parts) for (const side of part.mid?['midline']:part.only?[part.only]:['left','right']) {
     const f=facts[part.id], layer=LAYERS[part.layer], {g,anchor}=shape(part,xyz,tendon,side);

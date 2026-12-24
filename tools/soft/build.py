@@ -156,15 +156,17 @@ def cord(r):
 def place(p):
     '''where a path point is in space'''
     return on(*p)[:3] if p[0] in SKIN else LIMB[p[0]].at(*p[1:])[:3] if isinstance(p[0],str) else np.array(p[:3],float)
-def main():
-    import parts,vessels,organs,joints; idx=[];pos=[];ten=[];off=0
-    for r in parts.PARTS+joints.PARTS+vessels.PARTS+['organs']:
-        if r=='organs':break
+def main(made=None,name='soft'):
+    '''made: (parts, organs and bones) of another animal; cow.py gives hers'''
+    if made is None:
+        import parts,vessels,organs,joints; made=(parts.PARTS+joints.PARTS+vessels.PARTS,lambda:organs.parts()+joints.bones())
+    flesh,solid=made; idx=[];pos=[];ten=[];off=0
+    for r in flesh:
         if 's' not in SKIN and r['layer'] in('artery','vein','nerve'):
             H=np.maximum(HEAD,BONE)
-            made=np.concatenate(pos)
+            laid=np.concatenate(pos)
             for d in idx:
-                q=made[d['at']:d['at']+d['nu']*d['nr']]
+                q=laid[d['at']:d['at']+d['nu']*d['nr']]
                 if d['layer'] not in('muscle_sup','muscle_deep') or d.get('mid'):continue
                 R=q.reshape(d['nu'],d['nr'],3)*1e-4; f=8;R=np.concatenate([R,R[:,:1]],1)      # sampled finely enough to leave no holes in a 4 mm grid
                 from scipy.ndimage import zoom
@@ -180,14 +182,14 @@ def main():
         R,t=(sheet if 'sections' in r else slab if 'slab' in r else cord)(r); assert np.isfinite(R).all(),r['id']; nu,nr=R.shape[:2]
         L=np.linalg.norm(np.diff(R.mean(1),axis=0),axis=1).sum(); idx.append(dict(id=r['id'],layer=r['layer'],nu=nu,nr=nr,at=off,len=round(float(L),3),**({'sheet':1} if 'sections' in r or 'slab' in r else {}),**({'mid':1} if r.get('mid') else {})))
         pos.append(np.round(R.reshape(-1,3)*1e4).astype('<i2'));ten.append(np.round(np.clip(t,0,1).reshape(-1)*255).astype('u1'));off+=nu*nr
-    for r in organs.parts()+joints.bones():
+    for r in solid() if callable(solid) else solid:
         for k,R in enumerate(r['rings']):
             assert np.isfinite(R).all() and R.shape[1]%2==0,r['id']; R=R*[1,1,-1] if r.get('only')=='right' else R; nu,nr=R.shape[:2]      # stored as if on the left: soft.js mirrors it back
             if k==0:idx.append({'id':r['id'],'layer':r['layer'],'nu':nu,'nr':nr,'at':off,'len':1.0,**{x:r[x] for x in('mid','only','sheet') if r.get(x)}})
             else:idx[-1].setdefault('more',[]).append([nu,nr,off])
             pos.append(np.round(R.reshape(-1,3)*1e4).astype('<i2'));ten.append(np.zeros(nu*nr,'u1'));off+=nu*nr
-    p=np.concatenate(pos);(SITE/'assets/soft.bin').write_bytes(p.tobytes()+np.concatenate(ten).tobytes())
-    (SITE/'data/soft.json').write_text(json.dumps(dict(count=off,scale=1e-4,parts=idx),separators=(',',':'))); print(len(idx),'parts',off,'points',round((off*7)/1024),'kB')
+    p=np.concatenate(pos);(SITE/f'assets/{name}.bin').write_bytes(p.tobytes()+np.concatenate(ten).tobytes())
+    (SITE/f'data/{name}.json').write_text(json.dumps(dict(count=off,scale=1e-4,parts=idx),separators=(',',':'))); print(len(idx),'parts',off,'points',round((off*7)/1024),'kB')
     return idx,p
 if __name__=='__main__':
     import sys;sys.modules['build']=sys.modules['__main__'];main()

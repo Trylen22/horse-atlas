@@ -13,7 +13,7 @@
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 
-<link rel="stylesheet" href="atlas.css?v=20261224m">
+<link rel="stylesheet" href="atlas.css?v=20261224u">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%90%8E%3C/text%3E%3C/svg%3E">
 <style>
   :root { color-scheme: dark; }
@@ -219,8 +219,8 @@
   "./gusscene.js": "./gusscene.js?v=20261222c",
   "./millyard.js": "./millyard.js?v=20261221w",
   "./papers.js": "./papers.js?v=20261222g",
-  "./atlas.js": "./atlas.js?v=20261224s",
-  "./soft.js": "./soft.js?v=20261224s",
+  "./atlas.js": "./atlas.js?v=20261224u",
+  "./soft.js": "./soft.js?v=20261224u",
   "./daynight.js": "./daynight.js?v=20261223wx1",
   "./train.js": "./train.js?v=20261223zw",
   "./race.js": "./race.js?v=20261223zt",
@@ -268,7 +268,7 @@
   "./canine/models.js": "./canine/models.js?v=20261213a",
   "./canine/materials.js": "./canine/materials.js?v=20261213a",
   "./canine/tissue.js": "./canine/tissue.js?v=20261213a",
-  "./specimen.js": "./specimen.js?v=20261213c",
+  "./specimen.js": "./specimen.js?v=20261224u",
   "./world.js": "./world.js?v=20261224sn1",
   "./xray.js": "./xray.js?v=20261214d",
   "./course.js": "./course.js?v=20261214k3",
@@ -10635,7 +10635,8 @@ async function openAtlas(focus) {
   const label = examine.innerHTML;
   examine.textContent = 'Loading bones…';
   try {
-    atlas ??= await (await import('./atlas.js')).createAtlas(() => swapAtlas(false));
+    if (atlas && atlas.kind !== 'horse') { atlas.dispose(); atlas = null; }
+    atlas ??= await (await import('./atlas.js')).createAtlas(() => swapAtlas(false), 'horse', changeAnimal);
     while (PLAYER.animal.state.flight || PLAYER.animal.state.crash || PLAYER.animal.state.fall) await new Promise(requestAnimationFrame);
     swapAtlas(true,focus);
   } catch (error) {
@@ -10645,6 +10646,13 @@ async function openAtlas(focus) {
   } finally { opening = false; }
   examine.innerHTML = label;
 };
+// The horse's atlas and the cow's: one is in memory at a time.
+async function changeAnimal(kind) {
+  const next = await (await import('./atlas.js')).createAtlas(() => swapAtlas(false), kind, changeAnimal);
+  if (!studying || exchange) { next.dispose(); return; }
+  atlas.close(); atlas.dispose(); atlas = next;
+  atlas.open(); atlas.ready();
+}
 let savedOrbit, savedAim;
 function swapAtlas(enter,focus) {
   if (exchange) return;
