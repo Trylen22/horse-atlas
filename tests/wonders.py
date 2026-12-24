@@ -56,7 +56,7 @@ with sync_playwright() as pw:
         for i in range(4):shot(f'gnome-on{i}');p.wait_for_timeout(1500)
         heard('gnome',2);p.wait_for_function("!film.active");shot('gnome-ride');p.evaluate("horse.setGait(3,false,true)");p.wait_for_timeout(1200);p.keyboard.press('Space');p.wait_for_function("GN.where==='air'",timeout=6000);p.wait_for_timeout(350);shot('gnome-air');p.wait_for_function("fun.seen.gnome===5",timeout=30000)
         p.evaluate("horse.setGait(0,true,true)");p.evaluate("()=>{placeHorse(-9.4,-17.2,0);dog.jump(-11,-18.4,0)}");p.wait_for_function("GN.where==='yard'");p.wait_for_timeout(1500);shot("gnome-home");print('gnome at home, in the picture at',p.evaluate("GN.view.map(v=>+v.toFixed(2))"));
-        if W<H:p.evaluate("()=>{placeHorse(-13.4,-15,0);dog.jump(-15,-16,0)}")   # a narrow screen has to stand further along to see him
+        if W<H:p.evaluate("()=>{placeHorse(-6,-17,0);dog.jump(-8,-17.6,0)}")   # a narrow screen has to stand further along to see him
         p.wait_for_function("fun.seen.gnomeHome",timeout=12000);p.wait_for_timeout(900);shot("gnome-home2")
     p.evaluate("delete fun.seen.balloon")
     if second or 'gary' in sys.argv:
