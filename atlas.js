@@ -63,7 +63,7 @@ const layout = `
 const COW_ABOUT=`
   <h2>About this model</h2>
   <p>This is the head of the cow. The rest of her is still being made.</p>
-  <p>The skull and jaw are scans of one animal, a bull collected in 1983. The lower incisors were missing from the specimen, so only their sockets are here. The two halves of the lower jaw are separate bones, joined at the front by fibrous tissue, and can be chosen one at a time. The scan holds only the outside of the skull, so the Medial view shows it as a hollow shell with no nasal bones or partitions inside.</p>
+  <p>The skull and jaw are scans of one animal, a bull collected in 1983. The lower incisors were missing from the specimen; those shown are modelled. The two halves of the lower jaw are separate bones, joined at the front by fibrous tissue, and can be chosen one at a time. The scan holds only the outside of the skull, so in the Medial view the bone is a hollow shell, and the nose, palate, throat and sinuses inside it are modelled and simplified.</p>
   <p>The muscles, vessels, nerves and glands are reconstructions. Each was modelled from its textbook attachments or course on this skull and compared with the plates in Sisson; none was scanned. Vessels and nerves are drawn a little thick, and only the main branches are shown.</p>
   <p>Names follow modern veterinary usage. Attachments follow Sisson. Nerve supplies and clinical notes are general teaching added here and have not been checked by a vet. Use this to learn with, not to diagnose or treat.</p>
   <h2>Sources</h2>
@@ -410,7 +410,7 @@ export async function createAtlas(back, kind='horse', change) {
     soft.group.visible=mode!=='head' && !sweeping;
     for (const m of soft.items) {
       m.visible=m===choice || mode==='supply' && supply.has(m) || on[m.layer] && !peeled.has(m) && (mode==='all' || mode==='supply' && m.layer==='bone' || (mode==='region' && m.bone.region===choice.bone.region));
-      glass(m,m===choice?0:mode==='supply'?(m.layer==='bone'?0:.5):m.layer==='organ' && above<9 && mode==='all'?(!choice?.5:choice.layer==='organ'?.05:.09):above===.5 && mode==='all'?(m.layer.startsWith('muscle')?.018:m.layer==='bone'?.2:.08):(mode==='all' ? rank(m)>above : mode==='region' && under(choice) && SLING.has(m.bone.soft))?.13:0);
+      glass(m,m===choice?0:m.bone.outer && choice && mode==='all' && m.box.max.x>choice.box.min.x && m.box.min.x<choice.box.max.x?.13:mode==='supply'?(m.layer==='bone'?0:.5):m.layer==='organ' && above<9 && mode==='all'?(!choice?.5:choice.layer==='organ'?.05:.09):above===.5 && mode==='all'?(m.layer.startsWith('muscle')?.018:m.layer==='bone'?.2:.08):(mode==='all' ? rank(m)>above : mode==='region' && under(choice) && SLING.has(m.bone.soft))?.13:0);
       paint(m);
       m.row.setAttribute('aria-pressed',!!choice && choice.bone.soft===m.bone.soft);
     }
@@ -470,11 +470,11 @@ export async function createAtlas(back, kind='horse', change) {
   const SLING=new Set(['serratus_ventralis_cervicis','serratus_ventralis_thoracis','rhomboideus','latissimus_dorsi','pectoralis_ascendens','subclavius','cleidomastoideus','omotransversarius','trapezius_cervicis','trapezius_thoracis']);
   const under=m=>!!m?.bone.inner && m.bone.region==='thoracic limb';
   // What is on the right goes when the left is looked at from inside.
-  const inHalf=m=>!half || m.bone.side!=='right' || m===choice;
+  const across=m=>(m.bone.side==='right' || m.bone.soft==='nasal_septum') && m!==choice, inHalf=m=>!half || !across(m);
   function halve() {
     // Her skull is one piece, so it is cut down the middle instead.
     if (cow) { meshes.find(m=>m.bone.id==='skull').base.userData.halved.value=half?0:9; for (const m of soft.items) if (m.bone.soft==='frontal_sinus') { m.base.clippingPlanes=half?[new T.Plane(new T.Vector3(0,0,-1),0)]:null; m.base.needsUpdate=true; } }
-    for (const m of every) if (half ? m.bone.side==='right' && m!==choice : true) {
+    for (const m of every) if (half ? across(m) : true) {
       if (half) { m.cut=m.visible; m.visible=false; } else if (m.cut!==undefined) { m.visible=m.cut; m.cut=undefined; }
     }
   }
@@ -633,16 +633,19 @@ export async function createAtlas(back, kind='horse', change) {
   // share no telling words with the right one, so that only one can be right.
   const PLAIN=new Set('nerve nerves branch branches ventral dorsal from with that this them into over under part muscle muscles first last upper lower through which their other cranial caudal lateral medial'.split(' '));
   const words=x=>new Set(x.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>3 && !PLAIN.has(w)));
+  // The muscles of a head share two or three nerves, so its wrong answers come from the rest of the cranial nerves.
+  const CRANIAL=['Facial nerve (VII)','Mandibular nerve (V)','Hypoglossal nerve (XII)','Oculomotor nerve (III)','Glossopharyngeal nerve (IX)','Vagus nerve (X)','Accessory nerve (XI)','Infraorbital nerve (V)'].map((nerve,i)=>({bone:{id:'cranial-'+i,nerve,name:nerve,side:''}}));
   function recall(t) {
     const what=t.bone.nerve && Math.random()<.5?'nerve':'action', said=m=>m.bone[what];
     const mine=words(said(t)), clash=m=>[...words(said(m))].some(w=>mine.has(w));
     const others=[...shuffle(quiz.pool.filter(m=>m.bone.region===t.bone.region)),...shuffle(quiz.pool.slice()),...shuffle(soft.items.filter(m=>m.layer===t.layer))];
     const opts=[t]; quiz.asks=what;
-    for (const strict of [true,false]) for (const o of others) if (opts.length<4 && o!==t && said(o) && !opts.some(p=>said(p)===said(o)) && !(strict && clash(o))) opts.push(o);
+    const heads=cow && what==='nerve' && t.bone.region==='skull';
+    for (const strict of heads?[true]:[true,false]) for (const o of heads?shuffle(CRANIAL.slice()):others) if (opts.length<4 && o!==t && said(o) && !opts.some(p=>said(p)===said(o)) && !(strict && clash(o))) opts.push(o);
     setMark(t); ghost(true,t);
     const ask=what==='nerve'?'Which nerve works it?':{artery:'What does it supply?',nerve:'What does it supply?',vein:'What does it drain?'}[t.layer]||'What does it do?';
     box.innerHTML=head2()+`<p class="qask">${ask}</p><p class="qname">${t.bone.name}</p><div class="qopts">${shuffle(opts).map(o=>`<button data-id="${o.bone.id}">${said(o)}</button>`).join('')}</div>`;
-    for (const b of box.querySelectorAll('.qopts button')) b.onclick=()=>answer(every.find(m=>m.bone.id===b.dataset.id),b);
+    for (const b of box.querySelectorAll('.qopts button')) b.onclick=()=>answer(opts.find(m=>m.bone.id===b.dataset.id),b);
     frame(t.bone.inner?'Medial':t.bone.side==='right'?'Right':'Left',near(t));
   }
   // The bone with its neighbours: close enough to see it, wide enough to know where it is.

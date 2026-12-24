@@ -31,6 +31,11 @@ with sync_playwright() as pw:
         p.select_option('[data-q=subject]',sub)
         for q in('find','name') if sub=='bone' else ('find','name','recall'):
             p.click(f'[data-q={q}]'); p.wait_for_timeout(350); k=p.evaluate("document.querySelector('#atlas').quizState()")
+            for _ in range(25 if q=='recall' and not wk else 0):      # many draws: always four answers, never two that name the same nerve
+                t=p.locator('.qopts button').all_inner_texts(); assert len(set(t))==4,(sub,t)
+                if 'Which nerve' in p.inner_text('.qask') or 'WHICH NERVE' in p.inner_text('.qask'): assert sum('acial' in x for x in t)<2 and sum('andibular' in x for x in t)<2,t
+                k=p.evaluate("document.querySelector('#atlas').quizState()"); wrong=next(b for b in p.locator('.qopts button').all() if b.get_attribute('data-id')!=k['target']); wrong.click(); assert "It's" in p.inner_text('.qresult'); p.click('[data-q=next]') if p.locator('[data-q=next]').count() else p.locator('#quizbox').get_by_role('button',name='Next',exact=True).click(); p.wait_for_timeout(60)
+            k=p.evaluate("document.querySelector('#atlas').quizState()")
             if q!='find': assert len(set(p.locator('.qopts button').all_inner_texts()))==4,(sub,q); p.click(f".qopts [data-id={k['target']}]"); assert 'Correct' in p.inner_text('.qresult'); shot(f'quiz-{sub}-{q}')
     p.click('[data-q=stop]'); p.wait_for_timeout(700); assert st()['shown']==N
     p.click('#atlas #about'); assert 'Polish Academy' in p.inner_text('#atlas dialog'); shot('about'); p.locator('#atlas dialog button').click()

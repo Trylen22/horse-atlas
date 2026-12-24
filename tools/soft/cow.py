@@ -73,6 +73,29 @@ VESSELS=[
 def gland(id,*path,off=0,n=30):return dict(id=id,layer='organ',rings=[skin([list(p) for p in path],0,0,n,off)])
 def node(id,p,w,h,d,**kw):      # a lymph node: a bean, long way fore and aft
     x,y,z=p; return dict(id=id,layer='organ',rings=[tube([[x-w/2,y,z,h*.6,d*.6],[x,y,z,h,d],[x+w/2,y,z,h*.6,d*.6]],nr=12,nu=12)],**kw)
+U=dict(n0=(0,1,0))      # with this a tube's points are [x, y, z, width, height]
+def incisor(x,z,lean,w):      # a spade on a round root, leaning forward and out
+    o=np.array([math.cos(lean),0,-math.sin(lean)]); d=o*.62+np.array([0,.78,0]); d/=np.linalg.norm(d); n=np.cross(d,np.cross(o,[0,1,0])); p=np.array([x,1.324,z])
+    return tube([[*(p-d*.018),.005,.005],[*(p-d*.006),.007,.007],[*(p+d*.002),w*.72,.008],[*(p+d*.010),w*1.02,.0065],[*(p+d*.016),w,.004],[*(p+d*.019),w*.86,.0025]],nr=14,nu=16,n0=tuple(n),cap=(1,.5),ease=2)
+def ear(g=1):      # a leaf of cartilage, rolled into a tube at its base
+    A=np.array; axis=b.spline(A([[1.022,1.462,-.080],[1.020,1.470,-.115],[1.010,1.474,-.165],[.998,1.470,-.220],[.988,1.460,-.272]]),30); u=np.linspace(0,1,30)
+    half=np.interp(u,[0,.12,.3,.55,.8,.94,1],[.040,.050,.064,.062,.044,.022,.006]); bend=np.radians(np.interp(u,[0,.15,.35,.6,1],[165,140,95,68,45])); back=np.interp(u,[0,.3,1],[0,.012,.008]); T=np.gradient(axis,axis=0); T/=np.linalg.norm(T,axis=1)[:,None]; rows=[]
+    for i in range(30):
+        o=A([.86,-.22,-.45]); o-=T[i]*(o@T[i]); o/=np.linalg.norm(o); v=np.cross(T[i],o); f=np.linspace(-1,1,17)*bend[i]; R=half[i]/bend[i]; r=[]
+        for off in(0,-.0035): r.append(axis[i]+((R-(R+off)*np.cos(f))[:,None]*o+((R+off)*np.sin(f))[:,None]*v)-o*back[i])
+        rows.append(np.concatenate([r[0],r[1][::-1]]))
+    return np.array(rows)
+def plate(top,floor,w):      # the septum: a sheet in the midline between two lines
+    a=b.spline(np.array(top,float),40); c=b.spline(np.array(floor,float),40); rows=[]
+    for p,q in zip(a,c):
+        f=np.linspace(0,1,8); m=np.outer(1-f,p)+np.outer(f,q); rows.append(np.concatenate([np.c_[m,0*f-w/2],np.c_[m,0*f+w/2][::-1]]))
+    return np.array(rows)
+def scroll(path,turns):      # a shelf of bone hung from the side wall and rolled up: path [x, y, z, height, reach]
+    P=b.spline(np.array(path,float),34); rows=[]; e=np.sqrt(np.clip(1-np.abs(np.linspace(-1,1,34))**6,.02,1))
+    for k,(x,y,z,h,w) in enumerate(P):
+        a=np.linspace(0,turns*2*np.pi,30); r=np.linspace(1,.42,30); mid=np.c_[y+h/2*r*np.cos(a+.6)*e[k],z+w/2*r*np.sin(a+.6)*e[k]]; n=np.gradient(mid,axis=0); n/=np.linalg.norm(n,axis=1)[:,None]+1e-9; n=np.c_[-n[:,1],n[:,0]]*.0011
+        r=np.concatenate([mid+n,(mid-n)[::-1]]); rows.append(np.c_[np.full(len(r),x),r])
+    return np.array(rows)
 def solid():
     O='organ'
     sinus=[]
@@ -90,6 +113,21 @@ def solid():
      part('larynx',tube([[1.075,1.338,0,.030,.036],[1.045,1.330,0,.050,.062],[1.010,1.316,0,.054,.064],[.975,1.302,0,.050,.050]],nr=16,nu=18,cap=(.5,0))),
      part('brain',*[tube([[1.012,1.484,g*.019,.036,.040],[1.040,1.496,g*.023,.046,.058],[1.075,1.496,g*.022,.044,.056],[1.112,1.482,g*.014,.028,.032]],nr=14,nu=18,n0=(0,1,0),shape=lambda u,a:1+.035*np.sin(u[:,None]*34+4*np.sin(a*3)[None])) for g in(1,-1)],tube([[.996,1.476,0,.034,.026],[1.010,1.482,0,.044,.036],[1.026,1.480,0,.038,.030]],nr=14,nu=12,n0=(0,1,0)),tube([[1.050,1.468,0,.030,.020],[1.010,1.464,0,.024,.018],[.975,1.456,0,.017,.014]],nr=12,nu=14,n0=(0,1,0))),
      part('frontal_sinus',*sinus),
+     *[dict(id=f'incisor_{i+1}',layer='bone',rings=[incisor(*q)]) for i,q in enumerate([(1.4205,-.0085,.10,.0165),(1.4155,-.0225,.42,.0160),(1.4060,-.0325,.85,.0150),(1.3945,-.0375,1.15,.0135)])],
+     dict(id='auricle',layer=O,rings=[ear()]),
+     part('nasal_septum',plate([[1.178,1.492],[1.23,1.484],[1.30,1.460],[1.37,1.435],[1.432,1.405]],[[1.215,1.428],[1.26,1.400],[1.32,1.383],[1.38,1.371],[1.436,1.368]],.005)),
+     dict(id='dorsal_concha',layer=O,rings=[scroll([[1.178,1.476,-.018,.026,.026],[1.22,1.468,-.017,.030,.026],[1.28,1.451,-.014,.026,.020],[1.34,1.432,-.011,.020,.014],[1.385,1.419,-.009,.012,.009]],1.15)]),
+     dict(id='ventral_concha',layer=O,rings=[scroll([[1.200,1.428,-.025,.034,.034],[1.24,1.424,-.025,.046,.038],[1.29,1.413,-.022,.042,.032],[1.34,1.401,-.017,.032,.022],[1.385,1.391,-.014,.018,.014],[1.412,1.386,-.013,.009,.008]],1.35)]),
+     dict(id='ethmoid_conchae',layer=O,rings=[tube([[1.132+.004*i,1.488-.0115*i,-.009-.004*(i%2),.013,.0105],[1.155+.004*i,1.485-.0115*i,-.013-.004*(i%2),.016,.0110],[1.180+.003*i,1.478-.0110*i,-.013,.010,.0075]],nr=10,nu=12,**U) for i in range(5)]),
+     dict(id='maxillary_sinus',layer=O,rings=[tube([[1.165,1.418,-.076,.036,.024],[1.195,1.413,-.066,.030,.044],[1.225,1.408,-.062,.024,.044],[1.262,1.402,-.058,.018,.030]],nr=16,nu=18,**U)]),
+     dict(id='palatine_sinus',layer=O,rings=[tube([[1.178,1.379,-.021,.026,.018],[1.215,1.379,-.022,.032,.022],[1.255,1.382,-.020,.028,.018],[1.292,1.384,-.016,.018,.010]],nr=14,nu=18,**U)]),
+     part('hard_palate',tube([[1.176,1.360,0,.060,.007],[1.23,1.357,0,.068,.008],[1.29,1.361,0,.062,.008],[1.34,1.366,0,.050,.008],[1.40,1.355,0,.046,.008]],nr=16,nu=90,ease=2,shape=lambda u,a:1+np.where(np.sin(a)[None]<0,1,0)*.34*np.clip(np.sin(u[:,None]*2*np.pi*17),0,1)*(u[:,None]>.33),**U)),
+     part('soft_palate',tube([[1.174,1.364,0,.060,.010],[1.140,1.374,0,.058,.013],[1.105,1.371,0,.052,.012],[1.076,1.358,0,.040,.008]],nr=14,nu=22,**U)),
+     part('nasopharynx',tube([[1.176,1.406,0,.036,.036],[1.140,1.404,0,.044,.042],[1.100,1.399,0,.046,.042],[1.062,1.384,0,.046,.036],[1.036,1.371,0,.042,.022]],nr=16,nu=22,**U)),
+     part('oesophagus',tube([[1.040,1.369,0,.042,.018],[1.005,1.356,0,.040,.018],[.965,1.341,0,.036,.018],[.935,1.329,0,.036,.018]],nr=14,nu=18,cap=(1,.4),**U)),
+     dict(id='palatine_tonsil',layer=O,rings=[tube([[1.092,1.358,-.034,.013,.016],[1.108,1.360,-.036,.017,.021],[1.124,1.363,-.036,.012,.015]],nr=12,nu=14,**U)]),
+     part('epiglottis',tube([[1.062,1.336,0,.024,.006],[1.074,1.350,0,.036,.006],[1.080,1.366,0,.030,.005],[1.079,1.376,0,.016,.004]],nr=14,nu=14,n0=(1,0,0))),
+     dict(id='nostril',layer=O,rings=[tube([[1.449,1.402,-.029,.012,.010],[1.462,1.390,-.036,.020,.015],[1.466,1.377,-.040,.012,.009]],nr=12,nu=12,n0=(1,0,0))]),
      part('muzzle',tube([[1.385,1.408,0,.058,.020],[1.412,1.398,0,.078,.046],[1.440,1.384,0,.094,.060],[1.464,1.370,0,.096,.054],[1.478,1.361,0,.076,.034]],nr=24,nu=20,n0=(0,1,0),power=.8,cap=(.4,1))),
      part('dental_pad',tube([[1.392,1.352,-.040,.014,.007],[1.422,1.346,-.032,.022,.011],[1.434,1.344,0,.024,.012],[1.422,1.346,.032,.022,.011],[1.392,1.352,.040,.014,.007]],nr=12,nu=26,n0=(0,1,0))),
      dict(id='eye',layer=O,rings=[tube([[1.172,1.476,-.056,.040,.040],[1.180,1.476,-.094,.040,.040]],nr=18,nu=16,n0=(0,1,0))]),
