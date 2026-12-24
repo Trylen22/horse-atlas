@@ -2,7 +2,7 @@ import * as T from 'three';
 import {SIZE,gust,table} from './terrain.js';
 import {line,yard,laneDistance,wear,solid,release,ground,noise,ramp,bank,forest,meadow,trailDistance,inPass,trails} from './valley.js';
 import {keepClear as onCourse} from './course.js';
-import {fern,toadstools} from './undergrowth.js';
+import {fern,leaflets,toadstools} from './undergrowth.js';
 import {shapes,surface,soft} from './stonework.js';
 import {makeTrees,kindOf,barkOf,veil,NEAR} from './trees.js';
 
@@ -38,7 +38,7 @@ export function builder(parent,mat=paint) {
   }
   function finish(shadow=false) {
     for(const [kind,parts] of batches) {
-      const mesh=new T.InstancedMesh(forms[kind],kind==='apple'?fruit:kind==='fallen'?leaffall:kind in shapes?kind==='stump' || kind==='log'?sawn:mat===far?scree:granite:mat,parts.length);
+      const mesh=new T.InstancedMesh(forms[kind],kind==='apple'?fruit:kind==='fallen'?leaffall:kind==='fern'?frond:kind in shapes?kind==='stump' || kind==='log'?sawn:mat===far?scree:granite:mat,parts.length);
       if(kind==='fallen')mesh.frustumCulled=false;
       parts.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c);});
       mesh.receiveShadow=true; mesh.castShadow=shadow;
@@ -130,7 +130,12 @@ function fade(mat,start,end,bloom=false,bark=false,skin='') {
       #include <clipping_planes_fragment>
       if(depthFade<.02)discard;`).replace('#include <opaque_fragment>','diffuseColor.a*=veil(depthFade);\n#include <opaque_fragment>').replace('#include <fog_fragment>',`
       gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*vec3(.69,.77,.84),.7*smoothstep(30.,375.,vFogDepth));`);
-    if(skin)surface(sh,skin==='wood');
+    if(skin==='fern') {
+      sh.vertexShader='varying vec2 blade;\n'+sh.vertexShader.replace('#include <project_vertex>','blade=uv;\n#include <project_vertex>');
+      sh.fragmentShader='varying vec2 blade;\n'+leaflets+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+        diffuseColor.a*=leaflets(blade,diffuseColor.rgb);if(diffuseColor.a<.06)discard;`);
+    }
+    else if(skin)surface(sh,skin==='wood');
     if(bark){sh.uniforms.table=table;sh.fragmentShader=soft+sh.fragmentShader;}
   };
   return mat;
@@ -139,6 +144,7 @@ const detail=fade(new T.MeshLambertMaterial(),67,99,false,true);
 const stem=fade(new T.MeshLambertMaterial(),NEAR[0],NEAR[1]-4,false,true);      // the trees' own wood goes as their pictures come
 
 export const petal=fade(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),36,62,true);
+const frond=fade(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),36,62,true,false,'fern');
 export const reed=fade(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),150,195,true);      // the same for what stands along the water, seen from further off
 const far=fade(new T.MeshLambertMaterial(),265,346);
 const fruit=fade(new T.MeshPhongMaterial({vertexColors:true,specular:0x3a3a34,shininess:46}),67,99);
@@ -457,7 +463,7 @@ export function scenery(scene,random) {
     }
     for(const b of [trunk,...patches.values(),conifer,broad,leaves])b.finish();
     for(const mesh of g.children) {
-      if(mesh.material===petal) {
+      if(mesh.material===petal || mesh.material===frond) {
         mesh.layers.disable(1);
         mesh.computeBoundingSphere();
         continue;
@@ -536,7 +542,7 @@ export function scenery(scene,random) {
       c.group.visible=d<350;
       if(!c.near)continue;
       c.near.visible=d<103 || Math.hypot(x-c.x0-48,z-c.z0-48)<85;
-      for(const m of c.near.children)if(m.material===petal) {
+      for(const m of c.near.children)if(m.material===petal || m.material===frond) {
         const {center,radius}=m.boundingSphere;
         const away=Math.hypot(ex-center.x,ez-center.z)-radius;
         m.visible=away<63;

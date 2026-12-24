@@ -16,31 +16,41 @@ class Shape {
   }
 }
 
-// A shuttlecock of arching fronds, about as wide as it is high (1). `fine` has every leaflet; the other is for a distance.
+// A shuttlecock of arching fronds, about as wide as it is high (1). Each is a blade folded along its stalk, and the
+// leaflets are cut out of it as it is drawn (`leaflets`): `uv` is how far along the frond, and how far out from the stalk
+// (-1 to 1). `fine` bends in more places; the other is for a distance.
 export function fern(fine) {
-  const m=new Shape(),fronds=9;
+  const m=new Shape(),uv=[],fronds=9,bends=fine?[.03,.15,.29,.44,.60,.77,.90,1]:[.05,.46,1];
   for(let i=0;i<fronds;i++) {
-    const a=i*2.39996,d=V(cos(a),0,sin(a)),w=V(-d.z,0,d.x),steep=i%3===0?1.5:i%3===1?1.15:.9,reach=(i%3===0?.46:.68)*(.9+.05*(i%4));
-    const on=t=>V(d.x*reach*(t+.15*t*t),steep*t-.86*steep*t*t*(i%3===0?.72:.9),d.z*reach*(t+.15*t*t)),wide=t=>.21*sin(PI*Math.pow(.10+.90*t,.62))+.012;
-    if(!fine) {
-      for(const s of [-1,1]) {
-        const mid=on(.42).addScaledVector(w,s*.17);mid.y-=.03;
-        m.tri([on(.05),mid,on(.62)],[.42,.85,.9]);m.tri([mid,on(1),on(.62)],[.85,1.15,.9]);
-      }
-      continue;
+    const a=i*2.39996+.35*sin(i*5.1),d=V(cos(a),0,sin(a)),w=V(-d.z,0,d.x),inner=i%3===0,steep=inner?1.5:i%3===1?1.15:.9,reach=(inner?.46:.68)*(.88+.06*(i%4)),lean=.10*sin(i*3.7);
+    const on=t=>V(d.x*reach*(t+.15*t*t),steep*t-.86*steep*t*t*(inner?.72:.9),d.z*reach*(t+.15*t*t)).addScaledVector(w,lean*t*t);
+    const wide=t=>(.225*sin(PI*Math.pow(.10+.90*t,.62))+.010)*(t<.1?.3:1);
+    // The leaflets are held a little above the stalk near it, and hang at their ends.
+    const out=(t,s)=>{const p=on(t).addScaledVector(w,s*wide(t));p.y-=.20*wide(t)+.10*t*wide(t)/.2*(.6+.4*sin(i*2.3+s));return p;},light=t=>.36+.78*Math.pow(t,.8);
+    for(let k=0;k<bends.length-1;k++)for(const s of [-1,1]) {
+      const t=bends[k],u=bends[k+1],A=on(t),B=out(t,s),C=out(u,s),D=on(u),end=light(u)+.22,far=light(t)+.22;
+      m.tri([A,B,C],[light(t),far,end],.55);uv.push(t,0,t,s,u,s);
+      m.tri([A,C,D],[light(t),end,light(u)],.55);uv.push(t,0,u,s,u,0);
     }
-    for(let k=0;k<4;k++){const s=w.clone().multiplyScalar(.010*(1-k*.2));m.tri([on(k/4).sub(s),on(k/4).add(s),on((k+1)/4)],[.45,.45,.6]);}
-    for(let k=0;k<11;k++) {
-      const t=.13+.082*k,l=wide(t);
-      for(const s of [-1,1]) {
-        const tip=on(Math.min(1,t+.06)).addScaledVector(w,s*l);tip.y-=.05*l/.2+.01*(k%2);
-        m.tri([on(t-.032),on(t+.040),tip],[.50+.35*t,.62+.40*t,1.0+.28*t]);
-      }
-    }
-    m.tri([on(.96).addScaledVector(w,-.012),on(.96).addScaledVector(w,.012),on(1.05)],[1.1,1.1,1.3]);
   }
-  return m.geometry();
+  const g=m.geometry();g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));return g;
 }
+// Which part of the blade is leaf. Leaflets slant toward the tip, narrow to a point and are lobed; the two sides do not
+// meet the stalk at the same places. Too far off to be told apart, they turn into an even thin cover.
+export const leaflets=`
+  float leaflets(vec2 at,inout vec3 c) {
+    float v=abs(at.y),row=at.x*17.+(at.y>0.?.5:0.)-v*(1.5+.9*at.x),blur=max(fwidth(at.x)*17.+fwidth(v)*2.,1e-4);
+    float across=fract(row)-.5,half_=.47*(1.-pow(v,2.4)),tooth=1.-abs(sin((v*8.-abs(across)*1.6)*3.1416));
+    half_*=1.-.42*tooth*tooth*smoothstep(.35,.10,blur);
+    float leaf=clamp((half_-abs(across))/blur+.5,0.,1.);
+    leaf=mix(leaf,2.*half_,smoothstep(.45,1.1,blur))*smoothstep(.075,.12,at.x);
+    float stalk=clamp((.055+.05*(1.-at.x)-v)/max(fwidth(v),1e-4)+.5,0.,1.);
+    float rib=smoothstep(.10,.02,abs(across))*smoothstep(.40,.10,blur);
+    c*=.93+.34*across+.16*rib+.12*sin(floor(row)*2.4);          // each leaflet is tilted: one edge to the light
+    c=mix(c,c*vec3(1.15,.86,.55),stalk*.7);
+    return max(leaf,stalk);
+  }
+`;
 
 // Three red caps with pale spots on cream stems, the tallest 1 high.
 export function toadstools() {
