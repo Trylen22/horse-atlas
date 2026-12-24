@@ -139,12 +139,13 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
     else if(!e.repeat && !nav.length && ['Enter',' ','Escape'].includes(e.key))say();
   };
   addEventListener('keydown',press,true);
-  talk.addEventListener('click',e=>{if(!e.target.closest('nav'))say?.();});
+  // A tap anywhere goes on, not only one on the words. (Buttons elsewhere still do what they say.)
+  document.addEventListener('click',e=>{if(say && !talk.hidden && (talk.contains(e.target)?!e.target.closest('nav'):!e.target.closest('button,a,input,summary,aside')))say();});
   function speak(text) {
-    const p=talk.querySelector('p');let i=0;
+    const p=talk.querySelector('p');let i=0;talk.classList.remove('more');const whole=()=>talk.classList.add('more');
     return new Promise(done=>{
-      const t=setInterval(()=>{i+=1;p.textContent=text.slice(0,i);if(i>=text.length)clearInterval(t);},24);
-      say=()=>{if(i<text.length){i=text.length;p.textContent=text;clearInterval(t);return;}say=()=>{};done();};
+      const t=setInterval(()=>{i+=1;p.textContent=text.slice(0,i);if(i>=text.length){clearInterval(t);whole();}},24);
+      say=()=>{if(i<text.length){i=text.length;p.textContent=text;clearInterval(t);whole();return;}say=()=>{};done();};
     });
   }
   async function converse(id,name,linesOf,first='',chose=null) {
@@ -154,7 +155,7 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
     for(const l of linesOf) {
       if(typeof l==='string'){await speak(l);continue;}
       const answer=await new Promise(done=>{
-        say=()=>{};talk.classList.add('asking');
+        say=()=>{};talk.classList.remove('more');talk.classList.add('asking');
         nav.replaceChildren(...l.ask.map(([q,a],i)=>{const b=document.createElement('button');b.innerHTML=`<kbd>${i+1}</kbd> `;b.append(q);b.onclick=()=>{chose?.(i);done(a);};return b;}));
         nav.firstChild.focus({preventScroll:true});
       });
@@ -321,10 +322,15 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
   function offer() {
     const near=offered && hypot(offered.at[0]-s.x,offered.at[1]-s.z)<offered.at[2] && cold() && !reading() && !dog.active;
     if(act.hidden===!!near){act.hidden=!near;if(near)sound('phone',.22);}
-    if(near){at.set(s.x,ground(s.x,s.z)+2.75,s.z).project(camera);act.style.left=(at.x+1)*canvas.clientWidth/2+'px';let top=max(196,(1-at.y)*canvas.clientHeight/2);   // clear of the name of the place
-      const g=document.getElementById('goal').getBoundingClientRect(),b=act.getBoundingClientRect(),o=canvas.getBoundingClientRect(),up=b.top-o.top-(parseFloat(act.style.top)||0);   // and, on a phone, of the box that says what to do
-      if(g.width && b.left<g.right+6 && top+up<g.bottom-o.top+8)top=g.bottom-o.top+8-up;act.style.top=top+'px';}
+    if(near)over();
   }
+  // The button goes over his head: he is always in the picture, whatever he has walked up to is not.
+  function over() {
+    at.set(s.x,ground(s.x,s.z)+2.75,s.z).project(camera);act.style.left=(at.x+1)*canvas.clientWidth/2+'px';let top=max(196,(1-at.y)*canvas.clientHeight/2);   // clear of the name of the place
+      const g=document.getElementById('goal').getBoundingClientRect(),b=act.getBoundingClientRect(),o=canvas.getBoundingClientRect(),up=b.top-o.top-(parseFloat(act.style.top)||0);   // and, on a phone, of the box that says what to do
+      if(g.width && b.left<g.right+6 && top+up<g.bottom-o.top+8)top=g.bottom-o.top+8-up;act.style.top=top+'px';
+  }
+  let came=false;
   function update(dt) {
     lead?.(dt);
     if(!on || hold)return;
@@ -337,7 +343,8 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
         post.rotation.z=ring>2.2?.012*sin(ring*90):0;
         const near=d<5.4 && s.v<4 && !s.crash && !s.flight;
         act.hidden=!near;
-        if(near){at.set(PHONE[0],post.position.y+2.35,PHONE[1]).project(camera);act.style.left=(at.x+1)*canvas.clientWidth/2+'px';act.style.top=(1-at.y)*canvas.clientHeight/2+'px';}
+        if(d>12)came=false;else if(near && d<4 && !came){came=true;if(s.gait)gait(0);}      // he knows what a ringing phone is: he pulls up beside it
+        if(near)over();
       } else if(step==='gap') {
         aim(N1,'Ride to the gap in the north fence and look at the broken rail.',[...GAP,4.5,2]);
         if(has('rail-sawn') && !film.active) {

@@ -51,7 +51,8 @@ export function stable({scene,camera,canvas,renderer,film,horse,dog,quests,sun,b
     && !s.flight && !s.crash && !s.swim && !rail?.()?.riding && !car?.()?.driving && !gus?.()?.active && Math.hypot(p.x-DOOR[0],p.z-DOOR[1]-1)<6.4 && abs(p.v)<4;};
   const spot=new T.Vector3();
   function button() {
-    const near=can();if(act.hidden===near)act.hidden=!near;if(!near)return;
+    const near=can() && story2.mission?.n!==1;        // not on the way to the first phone call
+    if(act.hidden===near)act.hidden=!near;if(!near)return;
     body(!touch);                                        // the horses are built while he stands there
     spot.set(DOOR[0],3.5,DOOR[1]).project(camera);
     const w=canvas.clientWidth,h=canvas.clientHeight,o=canvas.getBoundingClientRect(),q=document.getElementById('goal')?.getBoundingClientRect(),half=act.offsetWidth/2+10;

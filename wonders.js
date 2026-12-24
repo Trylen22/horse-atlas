@@ -269,6 +269,7 @@ export function wonders({scene,dog,horse,daylight,sound,say,aside,once,busy,talk
   // Once for each, and never two close together.
   let sniffed=40;
   function talk(dt,{stand,walk}) {
+    if(!(story2.mission?.n>1))return false;                  // not over the first ringing phone: one thing to do at a time
     if((sniffed-=dt)>0 || (stand<5 && walk<4) || !(kept.calm>4))return false;
     const [id,p,,text]=NOSE.filter(([id,p,found])=>!seen['nose-'+id] && !found(seen) && far(...p)>70 && far(...p)<430).sort((a,b)=>far(...a[1])-far(...b[1]))[0]??[];
     sniffed=id?140:6;if(!id)return false;

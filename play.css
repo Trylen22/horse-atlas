@@ -533,6 +533,9 @@ body:has(#begin) #view :is(#bar,#playHeader,.steerF,#minimap,#rideHint,#goal,#pi
 #view:has(#playMenu:not([hidden])) #goal { opacity:0 }
 @media (max-width:640px) { #clock { top:66px; left:auto; right:12px; transform:none } #goal { top:164px; padding:8px 10px } #goal p { font-size:13px } }
 @media (hover:none) { #act kbd, #talk > div > kbd, #talk nav kbd { display:none } }
+@media (hover:none) { #talk.more:not(.asking) > div::after { content:''; position:absolute; right:20px; bottom:16px; border:8px solid transparent; border-top-color:#ffcf6b; border-bottom:0; animation:more 1s ease-in-out infinite alternate } }
+@keyframes more { to { transform:translateY(5px) } }
+@media (prefers-reduced-motion:reduce) { #talk.more > div::after { animation:none } }
 @media (prefers-reduced-motion:reduce) { .face::before,.face > div,.face b,#showTitle,#goal.fresh,#banner,#nameplate { animation:none } }
 
 /* A passing remark (moments.js): it follows whoever said it, and needs no answer. */
