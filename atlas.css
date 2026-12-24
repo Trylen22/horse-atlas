@@ -89,3 +89,14 @@
 #atlas #quizbox .qresult p {margin:0}
 #atlas #quizbox .qresult small {opacity:.65}
 #atlas #quizbox .qresult button {align-self:flex-start;margin-top:6px;padding:8px 16px}
+
+/* Layers of soft tissue */
+#atlas #layers {display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0}
+#atlas #layers button {display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 12px;font-size:13px;font-weight:500;background:#22272b;color:#c7ced2;border:1px solid transparent}
+#atlas #layers button[aria-pressed=true] {background:#1d3a35;color:#eafbf7;border-color:#4f8f83}
+#atlas #layers button[aria-pressed=false] i {opacity:.3}
+#atlas :is(#layers,summary) i {flex:none;width:11px;height:11px;border-radius:50%}
+#atlas summary i {margin:0 24px}
+#atlas dl {margin:14px 0;display:grid;grid-template-columns:auto 1fr;gap:8px 14px}
+#atlas dt {color:var(--soft);font-size:13px;line-height:1.6}
+#atlas dd {margin:0;color:#e6eaec}

@@ -51,7 +51,8 @@
 #vetBill .ink { position: relative; margin: 14px 6px 2px 4px; color: var(--pen); transform: rotate(-1.6deg);
   font: 25px/1.08 Caveat, 'Segoe Print', 'Bradley Hand', 'Marker Felt', 'Comic Sans MS', cursive }
 #vetBill .sig { display: block; text-align: right; margin-top: 4px; font-size: 22px }
-#vetBill .act { display: flex; align-items: center; gap: 10px; margin: 0; width: min(540px, 100%);
+/* play.css has an .act of its own (the round button over the horse): undo it here */
+#vetBill .act { position: static; transform: none; padding: 0; background: none; border-radius: 0; box-shadow: none; display: flex; align-items: center; gap: 10px; margin: 0; width: min(540px, 100%);
   color: var(--soft, #adb4bc); font: 13px/1.3 system-ui, sans-serif }
 #vetBill .act span { margin-right: auto }
 #vetBill .act button { min-height: 44px; background: var(--pill, #191c1e); color: #fff; padding-inline: 20px }
