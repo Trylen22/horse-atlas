@@ -1,10 +1,10 @@
 // The valley's trees. Six shapes (three conifers, then round oak, maple, birch), each modelled once at
 // height 1: a trunk with limbs, and a crown of small leaf cards whose normals follow the crown, so the whole
 // tree takes the light as one soft mass. Near trees are instances of the models. Far ones are pictures of the
-// same models, taken once at the start, so nothing changes shape as you ride up to it.
+// same models from eight sides, taken once at the start: they turn as you pass and match the model you ride up to.
 import * as T from 'three';
 
-export const KINDS=3, WIDE={pine:.62,broad:1.02};      // pictures per sheet; picture width over tree height
+const KINDS=3, SIDES=8, TALL=384, WIDE={pine:.62,broad:1.10};      // a sheet has a row for each kind and a column for each side; picture width over tree height
 export const NEAR=[66,88];                             // metres: models fade out, pictures fade in
 const {PI,sin,cos,sqrt,abs,max,min}=Math, TAU=2*PI;
 
@@ -161,7 +161,7 @@ export function makeTrees(random,uniforms,clearView) {
     broadleaf(r,{centre:[0,.62,0],cards:46,size:.058,trunk:.6,thick:.0165,hang:.35,blobs:[[.01,.9,0,.09],...ring(r,3,.085,.78,.11,.6),...ring(r,4,.14,.63,.115,.7),...ring(r,4,.15,.47,.1,.8)]})];
   const maps={pine:bough(random(77)),broad:tuft(random(78))};
 
-  const light=`uniform float rake;uniform vec3 lightAt,lit,dim;varying vec3 crownLight;
+  const light=`uniform float rake;uniform vec3 lightAt,lit,dim;
     vec3 leafLight(vec3 n,vec3 away){
       float s=smoothstep(-.5,.9,dot(n,lightAt)),through=max(0.,dot(away,lightAt)); through*=through*through;
       return mix(mix(vec3(.56,.69,.77),vec3(1.42,1.34,1.04),s),mix(dim,lit,s),rake)*(1.+through*vec3(.85,.80,.25));
@@ -176,7 +176,7 @@ export function makeTrees(random,uniforms,clearView) {
     mat.customProgramCacheKey=()=>'tree model';
     mat.onBeforeCompile=sh=>{
       Object.assign(sh.uniforms,shared);
-      sh.vertexShader='uniform vec2 focus;uniform float clock;attribute float shade;varying float alphaLOD,tone,seen;'+light+clearView+sh.vertexShader.replace('#include <project_vertex>',`
+      sh.vertexShader='uniform vec2 focus;uniform float clock;attribute float shade;varying float alphaLOD,tone,seen;varying vec3 crownLight;'+light+clearView+sh.vertexShader.replace('#include <project_vertex>',`
         vec3 root=instanceMatrix[3].xyz; float h=length(instanceMatrix[1].xyz);
         alphaLOD=(1.-smoothstep(${NEAR[0]}.,${NEAR[1]}.,distance(cameraPosition.xz,root.xz)));
         if(alphaLOD<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
@@ -198,32 +198,41 @@ export function makeTrees(random,uniforms,clearView) {
     };
     return mat;
   }
-  // The picture holds shade in red and leaf-or-wood in green, so each tree keeps its own leaf colour.
+  // The picture holds shade in red, the crown's normal in green (up) and blue (across); wood has no green. So each tree
+  // keeps its own leaf colour, and takes the light just as its model does.
   function picture(name) {
     const wide=WIDE[name],needle=name==='pine';
     const mat=new T.MeshBasicMaterial({map:new T.Texture(),alphaTest:.36,side:T.DoubleSide,vertexColors:true,alphaToCoverage:true});
     mat.customProgramCacheKey=()=>'tree picture '+name;
-    const bark=[0,1,2].map(k=>new T.Color(barkOf(needle,k)).multiplyScalar(1.5));
+    const bark=[0,1,2].map(k=>new T.Color(barkOf(needle,k)).multiplyScalar(!needle && k===2?1.5:1.22));
     mat.onBeforeCompile=sh=>{
       Object.assign(sh.uniforms,shared,{bark:{value:bark}});
-      sh.vertexShader='uniform vec2 focus;uniform float near;uniform vec3 bark[3];attribute vec4 tree;attribute float kind;varying float alphaLOD;varying vec3 wood;'+light+clearView+sh.vertexShader.replace('#include <project_vertex>',`
+      sh.vertexShader='uniform float near;uniform vec3 bark[3];attribute vec4 tree;attribute float kind;varying float alphaLOD;varying vec2 other;varying vec3 wood,across,toward;\n'+sh.vertexShader.replace('#include <project_vertex>',`
         vec3 root=tree.xyz; float h=tree.w,range=distance(cameraPosition.xz,root.xz);
         // The exact other half of the model's dither, once the models around the rider are built.
         alphaLOD=mix(1.,smoothstep(${NEAR[0]}.,${NEAR[1]}.,range),near);
         if(alphaLOD<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
-        vMapUv=vec2((kind+.5+(fract(root.x*7.3)<.5?1.:-1.)*position.x)/${KINDS}.,position.y);
+        toward=normalize(vec3(cameraPosition.x-root.x,0.,cameraPosition.z-root.z));
+        // Which side of the tree faces us (its turn is the model's, in scenery.js), melting into the next between two.
+        float side=mod((root.x*3.7+root.z*1.9-atan(toward.x,toward.z))*${(SIDES/TAU).toFixed(6)},${SIDES}.),first=floor(side);
+        vec2 at=vec2(position.x+.5,position.y);
+        vMapUv=vec2((first+at.x)/${SIDES}.,(kind+at.y)/${KINDS}.);
+        other=vec2((mod(first+1.,${SIDES}.)-first)/${SIDES}.,smoothstep(.3,.7,side-first));
         // Sink the foot into the coarse survey without moving the crown.
         float skirt=smoothstep(120.,380.,range)*(1.-position.y)*2.4;
         vec4 mvPosition=modelViewMatrix*vec4(root+vec3(0.,position.y*h*1.03-skirt,0.),1.);
         mvPosition.x+=position.x*h*${wide.toFixed(3)};
         gl_Position=projectionMatrix*mvPosition;
-        vec3 view=normalize(vec3(cameraPosition.x-root.x,0.,cameraPosition.z-root.z));
-        vec3 side=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
-        crownLight=leafLight(normalize(side*position.x*2.+vec3(0.,(position.y-.45)*1.3,0.)+view*.35),-view);
+        across=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
         wood=bark[int(kind)];`);
-      sh.fragmentShader='varying float alphaLOD;varying vec3 crownLight,wood;\n'+sh.fragmentShader.replace('#include <map_fragment>',`
-        vec4 pic=texture2D(map,vMapUv); diffuseColor.a*=pic.a;`).replace('#include <color_fragment>',`
-        diffuseColor.rgb*=pic.r*crownLight*mix(wood,vColor.rgb*${depth('pic.r')},smoothstep(.25,.75,pic.g));`).replace('#include <alphatest_fragment>',`
+      sh.fragmentShader='varying float alphaLOD;varying vec2 other;varying vec3 wood,across,toward;\n'+light+sh.fragmentShader.replace('#include <map_fragment>',`
+        vec4 pic=texture2D(map,vMapUv);
+        if(other.y>.004)pic=mix(pic,texture2D(map,vMapUv+vec2(other.x,0.)),other.y);
+        diffuseColor.a*=pic.a;`).replace('#include <color_fragment>',`
+        float leaf=smoothstep(.12,.36,pic.g),tone=pic.r*${needle?'1.26':'mix(1.3,1.38,leaf)'};
+        vec2 n=vec2(pic.b*2.-1.,(pic.g-.7)*3.4*leaf);
+        vec3 lamp=leafLight(across*n.x+vec3(0.,n.y,0.)+toward*sqrt(max(.02,1.-dot(n,n))),-toward);
+        diffuseColor.rgb*=tone*lamp*mix(wood,vColor.rgb*${depth('tone')},leaf);`).replace('#include <alphatest_fragment>',`
         if(1.-alphaLOD>=${dither})discard;
         #include <alphatest_fragment>`).replace('#include <fog_fragment>',air);
     };
@@ -235,19 +244,36 @@ export function makeTrees(random,uniforms,clearView) {
   function photograph(renderer) {
     if(taken)return; taken=true;
     const old={target:renderer.getRenderTarget(),clear:renderer.getClearColor(new T.Color()),alpha:renderer.getClearAlpha(),auto:renderer.autoClear,shadow:renderer.shadowMap.autoUpdate};
-    renderer.shadowMap.autoUpdate=false; renderer.autoClear=true; renderer.setClearColor(new T.Color(.5,1,0),0);
-    const shot=(map,leaf)=>new T.ShaderMaterial({uniforms:{map:{value:map}},side:T.DoubleSide,
-      vertexShader:`attribute float shade; varying vec2 q; varying float s; void main(){q=uv; s=${leaf?'shade':'.55+.35*normal.x'}; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader:leaf?`uniform sampler2D map; varying vec2 q; varying float s; void main(){vec4 c=texture2D(map,q); if(c.a<.46)discard; gl_FragColor=vec4(min(1.,c.r*s),1.,0.,1.);}`
-        :`varying float s; void main(){gl_FragColor=vec4(s,0.,0.,1.);}`});
+    renderer.shadowMap.autoUpdate=false; renderer.autoClear=true; renderer.setClearColor(new T.Color(.45,.7,.5),0);
+    const shot=(map,leaf)=>new T.ShaderMaterial({uniforms:{map:{value:map},birch:{value:0}},side:T.DoubleSide,
+      vertexShader:`attribute float shade; varying vec2 q; varying float s; varying vec3 n,at; void main(){q=uv; s=shade; at=position; n=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader:leaf?`uniform sampler2D map; varying vec2 q; varying float s; varying vec3 n; void main(){vec4 c=texture2D(map,q); if(c.a<.46)discard; gl_FragColor=vec4(min(1.,c.g*s/1.3),.7+n.y/3.4,.5+.5*n.x,1.);}`
+        :`uniform float birch; varying vec3 n,at; void main(){
+          float row=at.y*46.,k=fract(sin(floor(row)*91.7)*437.5),mark=birch*step(.45,k)*smoothstep(.75,.45,abs(n.x-(k-.7)*3.))*step(abs(fract(row)-.5),.28);
+          gl_FragColor=vec4(.56*(1.-.85*mark),0.,.5+.5*n.x,1.);}`});
+    // Each view is taken on one small smooth-edged plate and copied into its place, so no large multisampled buffer is kept.
+    const eye=new T.OrthographicCamera(-1,1,1,-1,-1,1),print=new T.ShaderMaterial({uniforms:{map:{value:null}},depthTest:false,depthWrite:false,blending:T.NoBlending,
+      vertexShader:'varying vec2 q; void main(){q=uv; gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'uniform sampler2D map; varying vec2 q; void main(){gl_FragColor=texture2D(map,q);}'});
+    const paper=new T.Mesh(new T.PlaneGeometry(2,2),print);paper.frustumCulled=false;
     for(const [name,set] of [['pine',pines],['broad',broads]]) {
-      const wide=WIDE[name],tall=768,rt=new T.WebGLRenderTarget(Math.round(tall*wide)*KINDS,tall,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,anisotropy:4,samples:4});
-      const scene=new T.Scene(),cam=new T.OrthographicCamera(-wide/2,wide*(KINDS-.5),1.03,0,-5,5);
-      const leafy=shot(maps[name],true),woody=shot(maps[name],false);
-      set.forEach((m,k)=>{for(const [g,mat] of [[m.wood,woody],[m.leaf,leafy]]){const o=new T.Mesh(g,mat);o.position.x=k*wide;scene.add(o);}});
-      renderer.setRenderTarget(rt); renderer.render(scene,cam);
-      mats[name==='pine'?'farPine':'farBroad'].map=rt.texture; leafy.dispose(); woody.dispose();
+      const wide=WIDE[name],across=Math.round(TALL*wide);
+      const plate=new T.WebGLRenderTarget(across,TALL,{samples:4}),sheet=new T.WebGLRenderTarget(across*SIDES,TALL*KINDS,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,anisotropy:4,depthBuffer:false});
+      const cam=new T.OrthographicCamera(-wide/2,wide/2,1.03,0,-5,5),leafy=shot(maps[name],true),woody=shot(maps[name],false);
+      print.uniforms.map.value=plate.texture;
+      set.forEach((m,k)=>{
+        const tree=new T.Group();tree.add(new T.Mesh(m.wood,woody),new T.Mesh(m.leaf,leafy));woody.uniforms.birch.value=name==='broad'&&k===2?1:0;
+        for(let i=0;i<SIDES;i++) {
+          tree.rotation.y=i*TAU/SIDES;
+          renderer.autoClear=true;renderer.setRenderTarget(plate);renderer.render(tree,cam);
+          sheet.texture.generateMipmaps=k===KINDS-1&&i===SIDES-1;
+          sheet.viewport.set(i*across,k*TALL,across,TALL);
+          renderer.autoClear=false;renderer.setRenderTarget(sheet);renderer.render(paper,eye);
+        }
+      });
+      sheet.viewport.set(0,0,across*SIDES,TALL*KINDS);
+      mats[name==='pine'?'farPine':'farBroad'].map=sheet.texture; leafy.dispose(); woody.dispose(); plate.dispose();
     }
+    print.dispose(); paper.geometry.dispose();
     renderer.setRenderTarget(old.target); renderer.setClearColor(old.clear,old.alpha); renderer.autoClear=old.auto; renderer.shadowMap.autoUpdate=old.shadow;
   }
   return {pines,broads,mats,photograph,near:shared.near};
