@@ -2,7 +2,7 @@
 // hoofbeats on grass, and the horse's voice. Files are in assets/sound/ (made by tools/make_sounds.py and
 // tools/trim_sounds.py). Until a file has loaded, play() and hoof() return false and the page's synthesized
 // sound is used instead.
-const FILES = ['amb_day','wind','whinny','nicker','snort','grunt','hoof_a','hoof_b','hoof_c','land','owl','music','shotgun','gunbreak','door','crack','thud_a','thud_b','moo_a','moo_b','moo_c'];
+const FILES = ['amb_day','wind','whinny','nicker','snort','grunt','hoof_a','hoof_b','hoof_c','land','owl','music','shotgun','gunbreak','door','crack','thud_a','thud_b','moo_a','moo_b','moo_c','baa_a','baa_b','baa_c','goat_a','goat_b'];
 const HOOVES = ['hoof_a','hoof_b','hoof_c'];
 
 export function createSounds() {
