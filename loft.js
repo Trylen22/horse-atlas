@@ -291,7 +291,7 @@ export function loft({scene,camera,canvas,film,horse,dog,quests,fun,show,sites,w
       b.roll+=(b.rate*.16-b.roll)*(1-exp(-dt*1.2));b.pitch*=exp(-dt*2);const sway=air?1:.35;
       it.g.position.set(b.x,b.y,b.z);it.g.rotation.set(b.roll+.012*sway*sin(t*.83),b.yaw,b.pitch+.012*sway*sin(t*.67+1),'YXZ');it.g.updateMatrixWorld(true);
       it.flame.visible=b.burn>.05;it.flame.scale.set(.8+.25*b.burn,b.burn*(.85+.2*sin(t*41)),.8+.25*b.burn);
-      for(const m of it.skin)m.emissiveIntensity=daylight.night*(.16+.5*b.burn*(.9+.1*sin(t*33)));
+      for(const m of it.skin)m.emissiveIntensity=.13*(1-daylight.night)+daylight.night*(.16+.5*b.burn*(.9+.1*sin(t*33)));
       const wave=!air && d<45,look=wave?atan2(-(s.z-b.z),s.x-b.x)-b.yaw:.9*sin(t*.31);it.man.rotation.y+=wrap(look-it.man.rotation.y)*(1-exp(-dt*3));it.arm.rotation.z=wave?-.2+.4*sin(t*6):air && b.fire?.25:-.9+.1*sin(t);
     }
     shadow();burner(b.burn);
