@@ -272,7 +272,7 @@ function treeLine(scene,pine,oak,survey) {
     g.setAttribute('color',new T.InstancedBufferAttribute(new Float32Array(colors[i]),3));
     g.setAttribute('kind',new T.InstancedBufferAttribute(new Float32Array(kinds[i]),1));
     g.instanceCount=stands[i].length/4;
-    const mesh=new T.Mesh(g,mat);
+    const mesh=new T.Mesh(g,mat);mesh.layers.enable(2);
     mesh.frustumCulled=false;
     mesh.renderOrder=2;
     scene.add(mesh);

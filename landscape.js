@@ -248,7 +248,7 @@ function ranges(scene,noise,field) {
     for(const i of index)radius2=Math.max(radius2,p.fromBufferAttribute(g.attributes.position,i).distanceToSquared(ball.center));
     ball.radius=Math.sqrt(radius2);
     const sweep=new T.Mesh(sector,mat);
-    sweep.renderOrder=90;
+    sweep.renderOrder=90;sweep.layers.enable(2);          // 2: what the lake mirrors from far off (terrain.js vista)
     mesh.add(sweep);
   }
   scene.add(mesh);

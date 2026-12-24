@@ -106,7 +106,7 @@ export function survey() {
 
 export function terrain(scene,material) {
   const n=240, far=geometry(-1920,-3072,16,n,false).next().value;
-  const atlas=new T.Mesh(far,material);
+  const atlas=new T.Mesh(far,material);atlas.layers.enable(2);
   scene.add(atlas);
   const live=new Map();
   const index=far.index, original=index.array.slice();
@@ -380,9 +380,29 @@ export function water(scene,grid) {
   const strength={value:0},rake={value:0},toward={value:new T.Vector2(1,0)};
   const skySun={value:new T.Color()},skyFar={value:new T.Color()},skyHigh={value:new T.Color()},black=new T.Color(0),kept=new T.Color();
   const mat=new T.MeshLambertMaterial({color:0x24595c});
+  // And a third, of what stands beyond the lake: the far woods, the hills and the mountains. So far off, it hardly
+  // changes as he moves, so it is drawn one frame in three, a little wider than the view, and looked up by the place on
+  // the water it was seen through.
+  const vista=new T.WebGLRenderTarget(768,384,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}),beyond=new T.PerspectiveCamera(),through=new T.Matrix4(),clear={value:0};
+  const warmed=new WeakSet();let beat=0,vistaReady=0;
+  function across(renderer,camera,d) {
+    clear.value=vistaReady===2 && camera.position.y>-1?ramp(210,120,d):0;
+    if(d>330 || camera.position.y<=-1)return;
+    if(!vistaReady) {                                        // its programs first, in the background, on the way there
+      if(busy)return;
+      let next;scene.traverseVisible(o=>{if(!next && o.isMesh && o.layers.mask&4 && !warmed.has(o.material))next=o;});
+      if(!next){vistaReady=2;return;}
+      warmed.add(next.material);busy=true;beyond.layers.set(2);const old=renderer.getRenderTarget(),done=()=>{busy=false;};
+      renderer.setRenderTarget(vista);try{renderer.compileAsync(next,beyond,scene).then(done,done);}catch(e){done();}
+      renderer.setRenderTarget(old);return;
+    }
+    if(!clear.value || beat++%3)return;
+    beyond.copy(camera,false);beyond.layers.set(2);beyond.near=30;beyond.far=8000;beyond.fov=Math.min(100,camera.fov*1.22);
+    paint(renderer,camera,beyond,vista,through);
+  }
   function mirror(renderer,camera,x,z) {
     const d=bank(x,z);
-    strength.value=ramp(59,22,d);
+    strength.value=ramp(59,22,d);across(renderer,camera,d);
     if(camera.position.y<=-1){strength.value=0;return 0;}
     if(!strength.value){if(d<190)rehearse(renderer,camera);return 0;}
     return draw(renderer,camera);
@@ -410,19 +430,22 @@ export function water(scene,grid) {
   function draw(renderer,camera) {
     reflected.copy(camera,false); reflected.layers.set(1);
     reflected.far=110;
-    reflected.updateProjectionMatrix();
-    reflected.position.y=-2-camera.position.y;
+    return paint(renderer,camera,reflected,reflection,matrix);
+  }
+  function paint(renderer,camera,eye,target,matrix) {
+    eye.updateProjectionMatrix();
+    eye.position.y=-2-camera.position.y;
     camera.getWorldDirection(aim); aim.y*=-1;
-    reflected.lookAt(aim.add(reflected.position));
-    reflected.updateMatrixWorld();
-    matrix.multiplyMatrices(reflected.projectionMatrix,reflected.matrixWorldInverse);
+    eye.lookAt(aim.add(eye.position));
+    eye.updateMatrixWorld();
+    matrix.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse);
     const old=renderer.getRenderTarget(), background=scene.background,shadow=renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate=false;
     // Empty where there is only sky: the water works that part out for itself, ripple by ripple.
     const alpha=renderer.getClearAlpha();renderer.getClearColor(kept);
     scene.background=null;renderer.setClearColor(black,0);
-    renderer.setRenderTarget(reflection);
-    renderer.render(scene,reflected);
+    renderer.setRenderTarget(target);
+    renderer.render(scene,eye);
     renderer.setClearColor(kept,alpha);
     renderer.setRenderTarget(old);
     renderer.shadowMap.autoUpdate=shadow;
@@ -431,13 +454,13 @@ export function water(scene,grid) {
   }
   mat.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,wetness,{swimmer,travel,rake,toward,skySun,skyFar,skyHigh,localGrid:{value:grid.texture},gridOrigin:{value:grid.origin},gridCenter:{value:grid.center},waterTime:clock,skyLight:sky,mirrorMatrix:{value:matrix},
-      reflectedView:{value:reflection.texture},bankStrength:strength});
-    sh.vertexShader='varying vec3 waterAt; varying vec4 projected; uniform mat4 mirrorMatrix;\n'+
+      reflectedView:{value:reflection.texture},bankStrength:strength,vista:{value:vista.texture},vistaMatrix:{value:through},vistaStrength:clear});
+    sh.vertexShader='varying vec3 waterAt; varying vec4 projected,beyond; uniform mat4 mirrorMatrix,vistaMatrix;\n'+
       sh.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         waterAt=(modelMatrix*vec4(position,1.)).xyz;
-        projected=mirrorMatrix*modelMatrix*vec4(position,1.);`);
-    sh.fragmentShader=rings+`varying vec3 waterAt; varying vec4 projected;
+        projected=mirrorMatrix*modelMatrix*vec4(position,1.);beyond=vistaMatrix*modelMatrix*vec4(position,1.);`);
+    sh.fragmentShader=rings+`varying vec3 waterAt; varying vec4 projected,beyond; uniform sampler2D vista; uniform float vistaStrength;
       uniform sampler2D localGrid; uniform vec2 gridOrigin,gridCenter;
       uniform sampler2D reflectedView; uniform vec4 swimmer; uniform vec2 travel;
       uniform float waterTime,bankStrength; uniform vec3 skyLight,skySun,skyFar,skyHigh; uniform vec2 toward; uniform float rake;
@@ -474,6 +497,13 @@ export function water(scene,grid) {
       vec3 up=reflect(look,wavelet); float low=min(1.,1.6*rake); up.y=abs(up.y)+mix(.46,.045,low)*(1.-calm);
       float facing=.5+.5*dot(up.xz,toward)/max(.001,length(up.xz));
       vec3 reflected=mix(mix(skyFar,skySun,facing*facing),skyHigh,1.-exp(-3.4*up.y));
+      // The far shore and the mountains, drawn out down the water: the farther off, the more each pixel holds of the chop,
+      // whose faces show anything from the shoreline up.
+      if(vistaStrength>0. && waterAt.y>-2.) {
+        vec2 q=.5+.5*beyond.xy/beyond.w+vec2(.012,.05)*(r+.10)*(.35+.65*calm); float drawn=.055*(1.-calm),blur=4.4*(1.-calm);
+        vec4 there=.42*texture2D(vista,q,blur)+.33*texture2D(vista,q+vec2(0.,drawn),blur)+.25*texture2D(vista,q+vec2(0.,2.2*drawn),blur+.5);
+        reflected=mix(reflected,reflected*(1.-there.a)+there.rgb*vec3(.80,.91,.95),vistaStrength*mix(.86,.42,low));   // a low sun keeps the lake alight
+      }
       vec2 uv=.5+.5*projected.xy/projected.w;
       vec4 bankView=texture2D(reflectedView,uv+vec2(.010,.05)*(r+.12)*(.35+.65*calm))*bankStrength*(1.-smoothstep(46.,125.,far));
       reflected=reflected*(1.-bankView.a)+bankView.rgb*vec3(.80,.93,.97);
