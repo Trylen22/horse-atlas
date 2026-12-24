@@ -34,6 +34,11 @@ SFX = {
     "moo_a":     ("one dairy cow mooing once, a long low natural moo that rises a little and falls away, outdoors in a pasture, close, nothing else", 2.8),
     "moo_b":     ("one adult cow lowing once, short soft deep moo with a breathy end, outdoors, close, nothing else", 2.0),
     "moo_c":     ("one cow calling loudly once across a field, full open moo, natural field recording, nothing else", 3.0),
+    "baa_a":     ("one adult ewe bleating once, a single throaty baaa with a natural wavering tremble, outdoors in a pasture, close, nothing else", 1.6),
+    "baa_b":     ("one sheep giving one short low muffled bleat, calm, outdoors, close, nothing else", 1.2),
+    "baa_c":     ("one sheep calling loudly once across a field, long wavering baaa, natural field recording, nothing else", 2.0),
+    "goat_a":    ("one adult goat bleating once, a single nasal meh-eh-eh with a fast tremble, outdoors, close, nothing else", 1.4),
+    "goat_b":    ("one grumpy old goat giving one short flat bleat, close, dry, nothing else", 1.0),
     "door":      ("an old heavy wooden mill door creaking open slowly on iron hinges, close, nothing else", 2.0),
 }
 

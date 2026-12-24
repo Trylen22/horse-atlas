@@ -1,29 +1,33 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Cow</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Farm animals</title>
 <style>
 :root{--ink:#f4efe3;--glass:rgba(30,34,28,.66)}*{box-sizing:border-box;margin:0}
 html,body{height:100%;overflow:hidden;background:#b9c6c4;color:var(--ink);font:500 14px/1.2 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 nav{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:4px;padding:6px;border-radius:14px;background:var(--glass);max-width:calc(100vw - 16px);flex-wrap:wrap;justify-content:center}
-nav div{display:flex}nav div+div{border-left:1px solid rgba(244,239,227,.18);padding-left:4px}
+nav div{display:flex}nav [hidden]{display:none}nav div+div{border-left:1px solid rgba(244,239,227,.18);padding-left:4px}
 button{font:inherit;color:inherit;background:none;border:0;height:42px;min-width:42px;padding:0 14px;border-radius:10px;cursor:pointer}button:hover{background:rgba(244,239,227,.12)}
 button[aria-pressed=true]{background:var(--ink);color:#23271f}button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 #load{position:fixed;inset:0;display:grid;place-items:center;color:#2c332a;font-size:16px;pointer-events:none}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","cow":"../../cow.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","cow":"../../cow.js","ewe":"../../ewe.js","nanny":"../../nanny.js"}}</script>
 </head><body>
-<canvas aria-label="A Holstein cow in a field"></canvas><p id="load" role="status">Fetching the cow…</p>
-<nav aria-label="Cow controls" hidden>
-  <div id="go"><button data-go="stand" aria-pressed="true">Stand</button><button data-go="walk" aria-pressed="false">Walk</button><button data-go="trot" aria-pressed="false">Trot</button><button data-go="graze" aria-pressed="false">Graze</button></div>
-  <div><button id="moo">Moo</button><button id="tail">Swish</button></div>
-  <div><button id="next">Another cow</button></div>
+<canvas aria-label="A farm animal in a field"></canvas><p id="load" role="status">Fetching her…</p>
+<nav aria-label="Controls" hidden>
+  <div id="go"><button data-go="stand" aria-pressed="true">Stand</button><button data-go="walk" aria-pressed="false">Walk</button><button data-go="trot" aria-pressed="false">Trot</button><button data-go="run" aria-pressed="false">Run</button><button data-go="graze" aria-pressed="false">Graze</button></div>
+  <div><button id="moo">Moo</button><button id="tail">Swish</button><button id="jump">Jump</button></div>
+  <div id="who"></div><div><button id="next">Another cow</button></div>
 </nav>
 <script type="module">
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {Sky} from 'three/addons/objects/Sky.js';
-import {Cow,loadCow,looks} from 'cow';
-const DATA=window.COW_DATA??{bin:'../../assets/cow.bin',moos:['../../assets/sound/moo_a.mp3','../../assets/sound/moo_b.mp3','../../assets/sound/moo_c.mp3']};
+// Who can be in the field. page.py packs some of them, with their files, into one page.
+const at=n=>'../../assets/'+n,KINDS={
+  cow:{from:()=>import('cow').then(m=>[m.Cow,m.loadCow,m.looks]),bin:at('cow.bin'),says:'Moo',voice:['a','b','c'].map(q=>at(`sound/moo_${q}.mp3`)),another:'Another cow',ring:5.5,pace:{walk:.85,trot:1.9},view:1},
+  sheep:{from:()=>import('ewe').then(m=>[m.Ewe,m.loadEwe,m.looks]),bin:at('ewe.bin'),says:'Baa',voice:['a','b','c'].map(q=>at(`sound/baa_${q}.mp3`)),another:'Another sheep',ring:4.5,pace:{walk:.62,trot:1.8,run:4.6},view:.56},
+  goat:{from:()=>import('nanny').then(m=>[m.Goat,m.loadGoat,m.looks]),bin:at('goat.bin'),says:'Bleat',voice:['a','b'].map(q=>at(`sound/goat_${q}.mp3`)),ring:4.5,pace:{walk:.72,trot:1.9,run:4.8},view:.66}};
+const PACK=window.FARM_DATA??{};for(const k in PACK)Object.assign(KINDS[k],PACK[k]);
 const q=new URLSearchParams(location.search),test=q.has('test'),canvas=document.querySelector('canvas');
 // The same light as the game: sun, sky, exposure.
 const renderer=new T.WebGLRenderer({canvas,antialias:false,preserveDrawingBuffer:test});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.56;
@@ -39,35 +43,48 @@ const film=new T.WebGLRenderTarget(4,4,{samples:4,type:T.HalfFloatType}),print=n
 function draw(){renderer.setRenderTarget(film);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(print,flat);}
 // a field
 const rnd=(s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;})(3);
+const small=(q.get('kind')??Object.keys(PACK)[0]??'cow')!=='cow';
 {const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d');g.fillStyle='#6f8a42';g.fillRect(0,0,512,512);for(let i=0;i<9000;i++){g.fillStyle=`hsla(${72+rnd()*30},${30+rnd()*22}%,${26+rnd()*22}%,.35)`;g.fillRect(rnd()*512,rnd()*512,1+rnd()*3,2+rnd()*6);}
 const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(90,90);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;const m=new T.Mesh(new T.CircleGeometry(260,48),new T.MeshStandardMaterial({map:t,roughness:1}));m.rotation.x=-Math.PI/2;m.receiveShadow=true;scene.add(m);
 const blade=new T.BufferGeometry();blade.setAttribute('position',new T.Float32BufferAttribute([-.5,0,0,.5,0,0,.32,.55,.12,-.30,.55,.12,.05,1,.38],3));blade.setAttribute('normal',new T.Float32BufferAttribute(Array(5).fill([0,1,.1]).flat(),3));blade.setIndex([0,1,2,0,2,3,3,2,4]);
 const N=q.has('bare')?0:46000,grass=new T.InstancedMesh(blade,new T.MeshStandardMaterial({roughness:.85,side:T.DoubleSide}),N||1),M=new T.Matrix4(),Q=new T.Quaternion(),Y=new T.Vector3(0,1,0),k=new T.Color();grass.count=N;
-for(let i=0;i<N;i++){const a=rnd()*6.283,d=17*Math.sqrt(rnd()),h=.035+.085*rnd()*rnd();grass.setMatrixAt(i,M.compose(new T.Vector3(d*Math.cos(a),0,d*Math.sin(a)-5.5),Q.setFromAxisAngle(Y,rnd()*6.283),new T.Vector3(.011+.012*rnd(),h,h)));grass.setColorAt(i,k.setHSL(.20+.07*rnd(),.36+.2*rnd(),.24+.17*rnd()));}
+for(let i=0;i<N;i++){const a=rnd()*6.283,d=17*Math.sqrt(rnd()),h=(.035+.085*rnd()*rnd())*(small?.72:1);grass.setMatrixAt(i,M.compose(new T.Vector3(d*Math.cos(a),0,d*Math.sin(a)-5.5),Q.setFromAxisAngle(Y,rnd()*6.283),new T.Vector3(.011+.012*rnd(),h,h)));grass.setColorAt(i,k.setHSL(.20+.07*rnd(),.36+.2*rnd(),.24+.17*rnd()));}
 grass.receiveShadow=true;grass.frustumCulled=false;scene.add(grass);
 const wood=new T.MeshStandardMaterial({color:0x8d7355,roughness:.9}),post=new T.CylinderGeometry(.075,.085,1.35,9),rail=new T.BoxGeometry(3.02,.12,.045);
 for(let s=0;s<4;s++)for(let i=0;i<14;i++){const g=new T.Group(),p=new T.Mesh(post,wood);p.position.set(0,.67,0);g.add(p);for(const y of [.42,.78,1.14]){const r=new T.Mesh(rail,wood);r.position.set(1.5,y+.01*(rnd()-.5),.06);g.add(r);}const o=new T.Group();o.rotation.y=s*Math.PI/2;g.position.set(-21+i*3,0,-21);o.add(g);o.position.z=-5.5;scene.add(o);}
 }
 // the cow: a mind for her (in the game stock.js has it), walking a wide ring
-let cow,which=+(q.get('cow')??0),kit;const mind={x:0,z:0,yaw:0,v:0,s:1,down:0,nod:2.3},want={go:q.get('go')??(test?'stand':'walk')},R=5.5;
-function another(i){cow?.dispose();cow=new Cow(scene,kit,looks(i));window.cow=cow;}
-kit=await loadCow(DATA.bin);another(which);
-const pace={stand:0,walk:.85,trot:1.9,graze:0},press=n=>{want.go=n;document.querySelectorAll('[data-go]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.go===n));};
+let cow,which=+(q.get('cow')??0),kit,KIND,Body,looks;const mind={x:0,z:0,yaw:0,v:0,s:1,down:0,nod:2.3},want={go:q.get('go')??(test?'stand':'walk')};let R=5.5,voices=[],air=-1;
+function another(i){cow?.dispose();cow=new Body(scene,kit,looks(i));window.cow=cow;}
+async function become(name) {
+  const K=KINDS[name],[B,load,look]=await K.from(),k=await load(K.bin),old=KIND?.view??1;
+  KIND=K;kit=k;Body=B;looks=look;R=K.ring;mind.z=-R+R*Math.cos(mind.yaw);mind.x=R*Math.sin(mind.yaw);mind.v=0;another(which=+(q.get('cow')??0));
+  voices=K.voice.map(u=>{const a=new Audio(u);a.preload='auto';return a;});
+  document.getElementById('moo').textContent=K.says;document.getElementById('next').parentNode.hidden=!K.another;document.getElementById('next').textContent=K.another;
+  document.querySelector('[data-go=run]').hidden=document.getElementById('jump').hidden=!K.pace.run;document.getElementById('tail').hidden=name!=='cow';if(want.go==='run' && !K.pace.run)press('trot');
+  document.querySelectorAll('[data-who]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.who===name));
+  controls.minDistance=1.1*K.view;controls.maxDistance=22*K.view;camera.position.sub(controls.target).multiplyScalar(K.view/old).add(controls.target);
+}
+const press=n=>{want.go=n;document.querySelectorAll('[data-go]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.go===n));};
+{const names=Object.keys(PACK).length?Object.keys(PACK):[q.get('kind')??'cow'];if(names.length>1)for(const n of names){const b=document.createElement('button');b.dataset.who=n;b.textContent=n[0].toUpperCase()+n.slice(1);b.onclick=()=>become(n);document.getElementById('who').append(b);}else document.getElementById('who').hidden=true;
+ await become(q.get('kind')??names[0]);}
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>press(b.dataset.go));press(want.go);
 document.getElementById('next').onclick=()=>another(++which);document.getElementById('tail').onclick=()=>{cow.swish=1;cow.side=1;cow.beats=2;};
-const voices=DATA.moos.map(u=>{const a=new Audio(u);a.preload='auto';return a;});let turnOf=0;
+let turnOf=0;document.getElementById('jump').onclick=()=>{if(air<0)air=0;};
 document.getElementById('moo').onclick=()=>{const a=voices[turnOf++%voices.length];voices.forEach(v=>v.pause());a.currentTime=0;a.play().catch(()=>{});cow.moo?.(a.duration||2.4);if(want.go==='graze')press('stand');};
 function think(dt) {
-  mind.v+=(pace[want.go]-mind.v)*(1-Math.exp(-2.2*dt));if(mind.v<.02 && !pace[want.go])mind.v=0;
+  if(air>=0){air+=dt;const k=air/.62;mind.air=k<1?.62*4*k*(1-k):0;mind.tilt=k<1?.30*Math.cos(k*Math.PI):0;if(k>=1)air=-1;}
+  mind.v+=((KIND.pace[want.go]??0)-mind.v)*(1-Math.exp(-2.2*dt));if(mind.v<.02 && !KIND.pace[want.go])mind.v=0;
   mind.down+=((want.go==='graze'?1:0)-mind.down)*(1-Math.exp(-2.4*dt));
   mind.x+=Math.cos(mind.yaw)*mind.v*dt;mind.z-=Math.sin(mind.yaw)*mind.v*dt;
   if(mind.v>.02){const off=Math.hypot(mind.x,mind.z+R)-R,to=Math.atan2(mind.x,mind.z+R)+Math.max(-.5,Math.min(.5,off*.5));let t=to-mind.yaw;t=Math.atan2(Math.sin(t),Math.cos(t));mind.yaw+=t*(1-Math.exp(-2.2*dt));}
 }
 const was=new T.Vector3(0,.95,0),now=new T.Vector3();controls.target.copy(was);
 const view={side:[.1,1.2,6.2],front:[5,1.35,2.6],back:[-5,1.6,2.8],head:[2.6,1.5,1.5]}[q.get('view')??'side'];camera.position.set(3.6,1.55,5.1);if(q.has('view'))camera.position.set(...view);
+for(const v of [was,controls.target,camera.position])v.multiplyScalar(KIND.view);
 function tick(dt,look=true) {
   think(dt);const far=controls.object.position;cow.pose(mind,dt,want.go==='stand'&&look?far.x:1e4,far.z);
-  now.set(mind.x+.12*Math.cos(mind.yaw),.92,mind.z-.12*Math.sin(mind.yaw));camera.position.add(now).sub(was);controls.target.add(now).sub(was);was.copy(now);
+  now.set(mind.x+.12*Math.cos(mind.yaw),.92*KIND.view,mind.z-.12*Math.sin(mind.yaw));camera.position.add(now).sub(was);controls.target.add(now).sub(was);was.copy(now);
   sun.position.copy(now).addScaledVector(sunDir,26);sun.target.position.copy(now);controls.update();draw();
 }
 function size(){renderer.setSize(innerWidth,innerHeight,false);film.setSize(canvas.width,canvas.height);camera.aspect=innerWidth/innerHeight;camera.fov=camera.aspect<1?Math.min(62,34/camera.aspect):34;camera.updateProjectionMatrix();}

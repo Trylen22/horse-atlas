@@ -329,14 +329,16 @@ export function moments({scene,camera,canvas,film,horse,dog,sound,splash,dayligh
   }
   if(seen.hat){hat.visible=false;kept.hat=true;wear('hat',strawHat,true);worn.hat.y=0;worn.hat.landed=true;}
 
-  // One of the cows at the windpump lows now and then while he is about.
-  let lowIn=1;
+  // One of the cows at the windpump lows now and then while he is about, and the sheep at the fold answer each other.
+  const herds=[{at:'pump',calls:[['moo_a',1.75],['moo_b',1.3],['moo_c',1.85]],wait:1,rest:[13,24]},{at:'fold',calls:[['baa_a',1.05],['baa_b',.97],['baa_c',1.95]],wait:1,rest:[6,13]}];
   function lowing(dt) {
-    if((lowIn-=dt)>0)return;
-    lowIn=1.5;const herd=sites.get('pump')?.stock;if(!herd || film.active)return;
-    const about=herd.all.map((a,i)=>[hypot(a.x-s.x,a.z-s.z),i]).filter(q=>q[0]<95);if(!about.length)return;
-    const [d,i]=about[Math.random()*about.length|0],[name,secs]=[['moo_a',1.75],['moo_b',1.3],['moo_c',1.85]][Math.random()*3|0],rate=.92+.15*Math.random();
-    herd.low(i,secs/rate);sound(name,.7*(1-d/100)**1.5,rate);lowIn=13+24*Math.random();
+    for(const h of herds) {
+      if((h.wait-=dt)>0)continue;
+      h.wait=1.5;const herd=sites.get(h.at)?.stock;if(!herd || film.active)continue;
+      const about=herd.all.map((a,i)=>[hypot(a.x-s.x,a.z-s.z),i]).filter(q=>q[0]<95);if(!about.length)continue;
+      const [d,i]=about[Math.random()*about.length|0],[name,secs]=h.calls[Math.random()*3|0],rate=.92+.15*Math.random();
+      herd.low(i,secs/rate);sound(name,.7*(1-d/100)**1.5,rate);h.wait=h.rest[0]+h.rest[1]*Math.random();
+    }
   }
 
   function update(dt) {
