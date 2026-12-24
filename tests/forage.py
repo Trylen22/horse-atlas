@@ -1,5 +1,5 @@
 """Left alone he eats (forage.js): grass, a flower, water.
-  python3 tests/forage.py [grass|water] [port=8445] [url=] [webkit=launcher] [shots=folder] [coat=0]"""
+  python3 tests/forage.py [grass|water] [port=8445] [url=] [webkit=launcher] [shots=folder] [coat=palomino]"""
 import sys
 from playwright.sync_api import sync_playwright
 opt=dict(a.split('=',1) for a in sys.argv[1:] if '=' in a);O=opt.get('shots');todo=[a for a in sys.argv[1:] if '=' not in a] or ['grass','water']
@@ -13,7 +13,7 @@ with sync_playwright() as p:
       window.spot=kind=>{const [cx,cz]=kind==='water'?[0,-560]:VA.places.meadow;for(let r=12;r<120;r+=2)for(let a=0;a<6.28;a+=.2)for(let y=0;y<6.28;y+=.5){const o={x:cx+r*Math.cos(a),z:cz+r*Math.sin(a),yaw:y};
         if(eats.fare(o)!==(kind==='water'?'drink':'graze')||VA.wet(o.x,o.z)||horse.activeField.woods.blocked(o.x,o.z))continue;if(kind==='grass'&&eats.flower(o.x+1.42*Math.cos(y),o.z-1.42*Math.sin(y))===null)continue;return [o.x,o.z,o.yaw]}};
       window.lips=()=>{const v=I.mB.position.clone();I.mB.getWorldPosition(v);return v.y-Math.max(-1,VA.ground(v.x,v.z))}}""")
-    if 'coat' in opt:g.evaluate("k=>stall.pick?.(k)",opt['coat']);g.wait_for_timeout(2500)
+    if 'coat' in opt:g.evaluate("k=>stall.wear(k)",opt['coat']);g.wait_for_function("stall.suit?.on",timeout=30000)
     # on the bare trail there is nothing to eat
     assert g.evaluate("(()=>{const t=VA.trails[1],[a,b]=t[0],[c,d]=t[1];return eats.fare({x:(a+c)/2,z:(b+d)/2,yaw:Math.atan2(b-d,c-a)})})()") is None
     for k in todo:
@@ -25,6 +25,7 @@ with sync_playwright() as p:
             if O:g.screenshot(path=f'{O}/forage-flower.png')
         elif O:g.screenshot(path=f'{O}/forage-water.png')
         g.wait_for_function("k=>k==='water'?fun.seen.sip:fun.seen.ate&&fun.seen.bloom",arg=k,timeout=20000)
+        if k=='water':assert not g.evaluate('!!eats.held'),'the flower should be gone'
         g.keyboard.press('w');g.wait_for_function("!I.id&&S.v>.6",timeout=4000)      # asked to walk, he leaves it
         g.keyboard.press('s');g.wait_for_function("S.v<.1",timeout=6000)
     print(g.evaluate("said"));assert not bad,bad;print('forage ok')

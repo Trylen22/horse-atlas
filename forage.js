@@ -63,6 +63,7 @@ export function forage({horse,blocked=()=>false,sound,crunch,splash}) {
     horse.idle.mB.add(g);g.position.set(-.05,.0,.015);g.rotation.set(-.35,.3,0);held=g;left=26;
   }
   function update(dt) {
+    if(held && I.id===DRINK)left=min(left,.3);               // swallowed before he drinks
     if(held && ((left-=dt)<0 || s.swim || s.crash)){held.removeFromParent();held.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});held=null;if(left<0)crunch(.25,.5);}
     if(!(I.id===GRAZE || I.id===DRINK) || I.w<.6)return;
     const t=I.t,low=down(t)>.85;
