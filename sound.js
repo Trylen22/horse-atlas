@@ -298,6 +298,26 @@ function synthRide(actx, buf) {
       d[i] = (lo - hi) * beat ** 3 * Math.sin(Math.PI * Math.min(1, t)) ** .6;
     }
   });
+  make('bells', .55, d => {        // a few small sleigh bells, shaken once
+    const tones = [2790, 3410, 4120, 4870, 5630, 6890].map(f => [f, Math.random() * .05, 9 + Math.random() * 9]);
+    for (let i = 0; i < d.length; i++) {
+      const t = i / rate;
+      for (const [f, at, k] of tones) for (const again of [0, .07]) { const u = t - at - again; if (u > 0) d[i] += Math.sin(2 * Math.PI * f * u) * Math.exp(-u * k * 1.5) * Math.min(1, u * 900) * (again ? .45 : 1); }
+    }
+  });
+  make('chime', 1.6, d => {        // a musical box's middle C
+    for (let i = 0; i < d.length; i++) {
+      const t = i / rate, w = 2 * Math.PI * 523.25 * t;
+      d[i] = Math.min(1, t * 700) * (Math.sin(w) * Math.exp(-t * 3.4) + .42 * Math.sin(w * 2.01) * Math.exp(-t * 6) + .22 * Math.sin(w * 5.43) * Math.exp(-t * 15));
+    }
+  });
+  make('tear', .4, d => {          // wrapping paper
+    let lo = 0;
+    for (let i = 0; i < d.length; i++) {
+      const t = i / rate, n = Math.random() * 2 - 1; lo += .35 * (n - lo);
+      d[i] = (n - lo) * (.35 + .65 * (Math.sin(2 * Math.PI * (38 + 60 * t) * t) > .1 ? 1 : 0)) * Math.sin(Math.PI * Math.min(1, t / .4)) ** .5;
+    }
+  });
   make('sip', .3, d => {          // water drawn in between his lips
     let lo = 0, hi = 0;
     for (let i = 0; i < d.length; i++) {

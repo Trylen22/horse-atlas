@@ -48,7 +48,7 @@ export function stable({scene,camera,canvas,renderer,film,horse,dog,quests,sun,b
   const act=document.createElement('button');act.id='stableIn';act.hidden=true;act.innerHTML='Open the stable <kbd>Enter</kbd>';film.host.append(act);
   const who=()=>dog.active?dog.state:s;
   const can=()=>{const p=who();return !open && !going && !quests.cur && !quests.busy && !story2.ending && story2.mare.where!=='following' && story2.mare.where!=='barn' && !busy() && !film.active
-    && !s.flight && !s.crash && !s.swim && !rail?.()?.riding && !car?.()?.driving && !gus?.()?.active && Math.hypot(p.x-DOOR[0],p.z-DOOR[1]-1)<6.4 && abs(p.v)<4;};
+    && document.getElementById('parcels')?.hidden!==false && !s.flight && !s.crash && !s.swim && !rail?.()?.riding && !car?.()?.driving && !gus?.()?.active && Math.hypot(p.x-DOOR[0],p.z-DOOR[1]-1)<6.4 && abs(p.v)<4;};
   const spot=new T.Vector3();
   function button() {
     const near=can() && story2.mission?.n!==1;        // not on the way to the first phone call

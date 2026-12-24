@@ -14,6 +14,7 @@ import {HOME as CAR} from './car.js';
 import {BOW_AT} from './weather.js';
 import {ECHO} from './neigh.js';
 import {football,SPOT} from './ball.js';
+import {yule,TREE,HINT} from './yule.js';
 import {story2} from './story.js';
 import {saveStory} from './world.js';
 
@@ -35,6 +36,7 @@ const NOSE=[
   ['marks',MARKS,s=>s.marks,'I’m carved on a tree near here. At the camp. You can look, if you want.'],
   ['rainbow',BOW_AT,s=>!(BOW_AT.up>.45),'There’s a big stripe in the sky. I chased one once. It’s faster than me.'],
   ['ball',SPOT,s=>s.ballKick,'My ball’s in the home field, by the goal. You can kick it. Run at it.'],
+  ['yule',TREE,s=>!yule() || s.yule===yule(),HINT],
   ['mud',WALLOW,s=>s.mud,'There’s mud by the mill. The good kind. Get in it, I’ll watch.'],
   ['echo',ECHO,s=>s.echo,'There’s somebody behind this ridge who copies you. Shout something.'],
   ['stable',[-8.1,-26.6],s=>s.mount || s.stableIn,'There’s a stall in the barn with my name on it. And six horses I didn’t approve.'],
