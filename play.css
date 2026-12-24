@@ -641,3 +641,10 @@ canvas.footage { filter:blur(1.5px) sepia(.38) saturate(.72) contrast(1.16) brig
 #view:is(.scene,.closeup) #snap { opacity:0; pointer-events:none }
 @media (max-width:700px) { #snap { width:128px; top:68px } .print { font-size:13px } }
 @media (prefers-reduced-motion:reduce) { #snap { transition:opacity .3s; transform:rotate(3deg) } #snap.on img, .prints .new img { animation:none } #paperBody .prints button { transition:none } }
+/* His voice (neigh.js). */
+#neigh { position:absolute; z-index:3; right:var(--edge); bottom:calc(var(--bottom) + 62px); width:50px; height:50px; padding:0; display:grid; place-items:center; border-radius:32px; border:1px solid #c4d3da26; background:var(--hud); color:var(--paper); touch-action:manipulation }
+#neigh[hidden] { display:none }
+#neigh:active { color:var(--ink); background:var(--lamp) }
+#view:has(#mountF:not([hidden])) #neigh, #view:has(#joy:not([hidden])) #neigh { bottom:calc(var(--bottom) + 124px) }
+#view:is(.scene,.closeup) #neigh, body:has(#begin) #neigh { opacity:0; pointer-events:none }
+@media (max-width:760px) { #neigh { width:48px; height:48px } }

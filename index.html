@@ -152,7 +152,7 @@
   #loader > div { width: 73.2%; white-space: nowrap; letter-spacing: .08em; line-height: 1.2; overflow-wrap: break-word; }
   #loader small { display: block; white-space: normal; font-size: .8em; opacity: .6; margin-top: .5em; letter-spacing: .02em; }
 </style>
-<link rel="stylesheet" href="play.css?v=20261224sn2">
+<link rel="stylesheet" href="play.css?v=20261224sg2">
 <link rel="stylesheet" href="minimap.css?v=20261221c1">
 <style>
 .playing-gus :is(#examine,#jumpMove,#rear,#tK,#rideHint) { display:none !important }
@@ -181,7 +181,7 @@
   "./juniper.js": "./juniper.js?v=20261222a",
   "./firstlight.js": "./firstlight.js?v=20261223zu",
   "./opening.js": "./opening.js?v=20261223zg",
-  "./missions.js": "./missions.js?v=20261223feat3",
+  "./missions.js": "./missions.js?v=20261223zw",
   "./flyers.js": "./flyers.js?v=20261222e",
   "./outposts.js": "./outposts.js?v=20261223t",
   "./cow.js": "./cow.js?v=20261223zp",
@@ -202,9 +202,10 @@
   "./vista.js": "./vista.js?v=20261223zq",
   "./forage.js": "./forage.js?v=20261223zs",
   "./sleep.js": "./sleep.js?v=20261223zv",
-  "./album.js": "./album.js?v=20261223zv",
+  "./album.js": "./album.js?v=20261223zw",
+  "./neigh.js": "./neigh.js?v=20261223zw",
   "./goat.js": "./goat.js?v=20261223zp",
-  "./wonders.js": "./wonders.js?v=20261224sn1",
+  "./wonders.js": "./wonders.js?v=20261224sg2",
   "./boat.js": "./boat.js?v=20261223c",
   "./car.js": "./car.js?v=20261223d",
   "./pipe.js": "./pipe.js?v=20261223w",
@@ -214,7 +215,7 @@
   "./papers.js": "./papers.js?v=20261222g",
   "./atlas.js": "./atlas.js?v=20261214q3",
   "./daynight.js": "./daynight.js?v=20261223wx1",
-  "./train.js": "./train.js?v=20261223zu",
+  "./train.js": "./train.js?v=20261223zw",
   "./race.js": "./race.js?v=20261223zt",
   "./valley.js": "./valley.js?v=20261223u",
   "./effects.js": "./effects.js?v=20261213g",
@@ -375,6 +376,7 @@ document.addEventListener('pointerdown', e => {
     <span class="forKeys" data-do="go"><kbd>W</kbd> <kbd>S</kbd> faster, slower</span>
     <span class="forKeys" data-do="turn"><kbd>A</kbd> <kbd>D</kbd> turn</span>
     <span class="forKeys" data-do="jump"><kbd>Space</kbd> jump</span>
+    <span class="forKeys" data-do="neigh"><kbd>N</kbd> neigh</span>
     <span class="forTouch" data-do="go">Tap Walk to set off</span>
     <span class="forTouch" data-do="turn">Hold an arrow to turn</span>
   </p>
@@ -417,6 +419,7 @@ document.addEventListener('pointerdown', e => {
       <dt><kbd>1</kbd> to <kbd>5</kbd></dt><dd>stand, walk, trot, canter, gallop</dd>
       <dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>turn (or the left and right arrows)</dd>
       <dt><kbd>Space</kbd></dt><dd>jump; at a trot or faster he takes a hurdle by himself</dd>
+      <dt><kbd>N</kbd></dt><dd>neigh, and see who answers</dd>
       <dt>drag</dt><dd>look around; scroll to move closer or back</dd>
       <dt>click him</dt><dd>he rears</dd>
       <dt>click the dog</dt><dd>play as the dog; click the horse to go back. <kbd>B</kbd> bark, <kbd>G</kbd> bow, <kbd>T</kbd> shake</dd>
@@ -436,6 +439,7 @@ document.addEventListener('pointerdown', e => {
       <dt>Arrows</dt><dd>hold to turn</dd>
       <dt>Hurdles</dt><dd>he takes them by himself at a trot or faster; Jump is under Moves</dd>
       <dt>Drag, pinch</dt><dd>look around, move closer or back</dd>
+      <dt>Horse’s head</dt><dd>he neighs; see who answers</dd>
       <dt>Tap him</dt><dd>he rears</dd>
       <dt>Tap the dog</dt><dd>play as the dog; tap the horse to go back</dd>
       <dt>Tap the map</dt><dd>opens the whole valley</dd>
@@ -757,6 +761,7 @@ import { moments } from "./moments.js";
 import { forage } from "./forage.js";
 import { sleeping } from "./sleep.js";
 import { album } from "./album.js";
+import { neigh } from "./neigh.js";
 import { railway } from "./train.js";
 import { motorcar } from './car.js';
 import { stable } from './stable.js';
@@ -2454,6 +2459,7 @@ function poseSecondary(A, dt) {
     A.B.neck2.rotation.z*=1-w; A.B.neck3.rotation.z*=1-w;
     A.B.head.rotation.z=lerp(A.B.head.rotation.z,.27,w);
   }
+  window.voice?.pose(A);   // calling (neigh.js)
   // ears: track the cursor, pin back at speed, flick now and then
   for (let i = 0; i < 2; i++) {
     const s = i ? -1 : 1, bone = i ? A.B.earL : A.B.earR;
@@ -9813,7 +9819,7 @@ document.addEventListener('pointerdown', e => { if (gamePaused && e.target.close
       if (el.hidden || INTRO.gait >= 0) return;
       if (s.gait > 0 && s.v > .3) { mark('go'); rode += .25; }
       if (s.steer) mark('turn');
-      if (s.flight) mark('jump');
+      if (s.flight) mark('jump'); if (window.voice?.resting) mark('neigh');
       if (!end && (did.go && did.turn || rode > 12)) end = performance.now() + 2500;
       if (!end || performance.now() < end) return;
       clearInterval(timer); el.classList.add('bye'); setTimeout(() => el.remove(), 700);
@@ -9996,6 +10002,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyE' && e.shiftKey) { turnBy(-1); return; }
   if (e.code === 'KeyR') { turnBy(2); return; }
   if (e.code === 'KeyT') { spook(); return; }
+  if (e.code === 'KeyN') { window.voice?.call(); return; }
   if (e.code === 'KeyH') { const hs = herdHorses(); if (hs.length > 1) setControl(hs[(hs.indexOf(PLAYER.animal) + 1) % hs.length]); return; }
   if (e.code === 'KeyW' || e.code === 'ArrowUp') setGait(PLAYER.animal.state.gait + 1, true);
   else if (e.code === 'KeyS' || e.code === 'ArrowDown') { backUp(e.code, PLAYER.animal.state.gait ? 450 : 0); setGait(PLAYER.animal.state.gait - 1, true); }
@@ -10797,8 +10804,12 @@ window.car = car;
 const stall = region ? stable({ scene, camera, canvas, renderer, film, horse: ANIMALS[0], dog, quests, sun: sunDir, busy: () => !!exchange || studying || !!show?.busy || !!fun?.line, place: placeHorse, gait: sceneGait,
   copy: (...args) => makeAnimal(ANIMALS[0], ...args, true), pose: poseHerd, sound: playEffect, rail: () => rail, car: () => car, gus: () => gusPlayer }) : null;
 window.stall = stall;
+// His voice (neigh.js): a key, a button, and whoever is in earshot.
+const voice = window.voice = region ? neigh({ canvas, camera, scene, horse: ANIMALS[0], dog, fun, quests, sites: activeField.posts.sites, rail, herd: () => activeField.herd, daylight, sound: (...a) => { initAudio(); playEffect(...a); },
+  busy: () => film.scene || film.black || show?.busy || quests.busy || quests.ending || quests.morning.busy || dawnTales?.busy || stall?.open || stall?.going || fun.pipe.open || fun.pipe.trip || gusPlayer?.active || dog.active || PLAYER.animal !== ANIMALS[0] || PLAYER.animal.pm.on,
+  playing: () => !gusPlayer?.active && !dog.active && PLAYER.animal === ANIMALS[0] && !studying && !exchange && !document.getElementById('begin') }) : null;
 // The album (album.js): a picture of each odd thing the first time it happens, for the journal's third page.
-const snaps = window.album = region ? album({ canvas, camera, daylight, sound: playEffect, game: { s: ANIMALS[0].state, rail, car, bed, fun, sites: activeField.posts.sites }, woods: activeField.woods, draw: () => drawView(PLAYER.animal), talking: () => !!fun.line, filming: () => film.active, open: id => book.photo(id),
+const snaps = window.album = region ? album({ canvas, camera, daylight, sound: playEffect, game: { s: ANIMALS[0].state, rail, car, bed, fun, eats, sites: activeField.posts.sites }, woods: activeField.woods, draw: () => drawView(PLAYER.animal), talking: () => !!fun.line, filming: () => film.active, open: id => book.photo(id),
   quiet: () => film.scene || film.black || show?.busy || quests.busy || quests.ending || stall?.open || stall?.going || studying || !!exchange || !document.getElementById('journal').hidden || !menu.hidden || !!document.getElementById('begin') }) : null;
 // A shower now and then, and a rainbow after it (weather.js). It is called off for a mission and waits while a scene has the screen.
 // A shot over his shoulder while he rides on (film.active alone) is not a scene: rain that stopped for it would look odd.
@@ -10948,7 +10959,7 @@ function frame(now) { const A = PLAYER.animal;
   prev.copy(camFoc);
   const previousYaw = A.state.yaw;
   activeField.fence?.(A.state,dt);
-  if (dt > 0 && !show?.busy && !exchange && REC.pos < 0 && !BENCH.on) rail?.update(dt); bed?.update(dt);   // before him: on the flatcar it moves him
+  if (dt > 0 && !show?.busy && !exchange && REC.pos < 0 && !BENCH.on) rail?.update(dt); bed?.update(dt); if (dt > 0) voice?.update(dt);   // before him: on the flatcar it moves him
   if (dt > 0) { introTick(A, dt); benchTick(A, dt); updateAnimal(A, dt); for (const C of ANIMALS) if ((C === ANIMALS[0] || C.free) && C !== A) updateAnimal(C, dt); herdHairLod(); dog.update(dt); gusPlayer.update(dt); }
   // the world follows whoever you steer (the horse, or the rider on foot): camera, light, ground, grass, hills
   if (REC.pos < 0) {   // Crossing: on a recorded frame the camera is locked on him in recFrame instead

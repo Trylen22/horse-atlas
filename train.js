@@ -754,7 +754,8 @@ export function railway({scene,camera,canvas,horse,dog,daylight,quests,fun,film,
     return null;
   }
   const resync=()=>{fresh=true;tick=0;};
-  return {update,next,resync,race:dare,get riding(){return riding;},get near(){return riding || away<260;},get p(){return p;},get v(){return v;},get away(){return away;},get stop(){return at_?.id??null;},get asked(){return asked;},get scared(){return scared;},get moving(){return moving;},
+  const hail=()=>horn.toot([[.34,.16],[.34,.16],[.95,0]],away);                               // back to a horse who called (neigh.js)
+  return {update,next,resync,hail,get where(){return loco.g.position;},race:dare,get riding(){return riding;},get near(){return riding || away<260;},get p(){return p;},get v(){return v;},get away(){return away;},get stop(){return at_?.id??null;},get asked(){return asked;},get scared(){return scared;},get moving(){return moving;},
     cars,times,stops:STOPS,crossings,track,should,landing,length:LEN,long:LONG,flat,ask,put(q,speed=0){p=go(q);v=speed;at_=STOPS.find(o=>abs(apart(o.p,p))<.3)??null;waited=0;left=null;asked=null;fresh=false;tick=3;},          // (put, and the rest here: for the tests)
     near2:(x,z)=>line.near(x,z)};
 }
