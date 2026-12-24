@@ -12,6 +12,7 @@ import {PIPE} from './pipe.js';
 import {ADRIFT} from './boat.js';
 import {HOME as CAR} from './car.js';
 import {BOW_AT} from './weather.js';
+import {ECHO} from './neigh.js';
 import {story2} from './story.js';
 import {saveStory} from './world.js';
 
@@ -32,6 +33,7 @@ const NOSE=[
   ['crows',MEETING,s=>s.crows,'The crows are having a meeting near here. I wasn’t invited.'],
   ['marks',MARKS,s=>s.marks,'I’m carved on a tree near here. At the camp. You can look, if you want.'],
   ['rainbow',BOW_AT,s=>!(BOW_AT.up>.45),'There’s a big stripe in the sky. I chased one once. It’s faster than me.'],
+  ['echo',ECHO,s=>s.echo,'There’s somebody behind this ridge who copies you. Shout something.'],
   ['stable',[-8.1,-26.6],s=>s.mount || s.stableIn,'There’s a stall in the barn with my name on it. And six horses I didn’t approve.'],
 ];
 

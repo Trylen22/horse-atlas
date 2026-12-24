@@ -37,8 +37,9 @@ export const ITEMS=[
   ['privy','Found it occupied','Still occupied.','Somebody has been in the outhouse a long time.',()=>seen.privy,.8,null,g=>g.fun.props.privy],
   ['cows','Met the cows','They know something, and they aren’t telling him.','There are cows by the windpump.',()=>seen.cows,1,null,g=>closest(g,'pump')],
   ['sheep','Met Linda','She thought he was a wolf. The dog was very pleased.','Go and see the sheep. One of them shouts.',()=>seen.sheep,1,null,g=>closest(g,'fold')],
-  ['bones','Opened a museum','The dog dug it all up himself.','The dog has buried things all over the valley.',()=>seen.bonesShown,2.5],
-  ['bloom','Ate a flower','He’d have another.','Let him stand in the long grass a while.',()=>seen.bloom,.3],
+  ['bones','Unveiled a statue','The dog dug it all up himself. It’s of him.','The dog has buried things all over the valley.',()=>seen.bonesShown,2.5],
+  ['echo','Was answered by the hills','He called once and got four back.','Go up to Granite Ridge and make some noise.',()=>seen.echo,.4],
+  ['bloom','Ate a flower','He’d have another.','Let him stand in the long grass a while.',g=>g.eats?.held || seen.bloom,1.2],
   ['fell','Fell over','The dog says nobody saw.','This one will happen by itself.',g=>g.s.crash,1.1],
 ].map(([id,name,line,hint,count,wait,at,with_])=>({id,name,line,hint,count,wait,at,with_}));
 
@@ -75,12 +76,12 @@ export const page=id=>{const o=ITEMS.find(o=>o.id===id);return {title:o.name,nod
 export function album({canvas,camera,game,daylight,sound,quiet,talking,filming,woods,draw,open}) {
   const due=[],show=[],card=document.createElement('button');
   card.id='snap';card.type='button';card.hidden=true;canvas.after(card);
-  let tick=0,up=0,asked=null;
+  let tick=0,up=0,asked=null;const times=o=>{const c=o.count(game);return typeof c==='number'?c:c?1:0;};       // a count, or whether it is so
   card.onclick=()=>{const id=asked;put();open(id);};
   const put=()=>{up=0;card.classList.remove('on');setTimeout(()=>{if(!up)card.hidden=true;},500);};
   // What this save had already done before there was an album, or while the picture could not be taken.
   let n=Math.max(0,...Object.values(kept).map(k=>k.n??0));
-  for(const o of ITEMS){let c=0;try{c=+(o.count(game)||0);}catch{}o.was=c;if(c && !kept[o.id]){kept[o.id]={n:0};}}
+  for(const o of ITEMS){let c=0;try{c=times(o);}catch{}o.was=c;if(c && !kept[o.id]){kept[o.id]={n:0};}}
   const facing=p=>{const e=camera.matrixWorld.elements,x=p.x-camera.position.x,z=p.z-camera.position.z;return (x*-e[8]+z*-e[10])/(hypot(x,z)*hypot(e[8],e[10])||1)>.9;};
   // Framed for him: from behind his shoulder, on whichever side is clear, with the other one beyond him.
   const eye=new T.Vector3(),turn=new T.Quaternion(),look=new T.Vector3();
@@ -116,7 +117,7 @@ export function album({canvas,camera,game,daylight,sound,quiet,talking,filming,w
       tick=.2;
       for(const o of ITEMS) {
         if(kept[o.id]?.src)continue;
-        const c=+(o.count(game)||0);
+        const c=times(o);
         if(c>o.was && !due.some(d=>d.o===o))due.push({o,t:o.wait});
         o.was=c;
       }

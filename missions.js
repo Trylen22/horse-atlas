@@ -124,7 +124,8 @@ export function missions({scene,camera,canvas,film,minimap,sound,horse,dog,dayli
     if(back){x=w-x;y=h;}
     const X=min(w-40,max(40,x)),Y=min(h-190,max(150,y));
     pin.classList.toggle('edge',X!==x || back);
-    pin.style.transform=`translate(${X}px,${Y}px)`;
+    // (clear of his voice's button, over the right arrow)
+    pin.style.transform=`translate(${X}px,${X>w-90 && Y>h-250?h-250:Y}px)`;
     pin.lastChild.textContent=d<1000?`${round(d/5)*5} m`:`${(d/1000).toFixed(1)} km`;
   }
 
