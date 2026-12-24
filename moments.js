@@ -280,7 +280,7 @@ export function moments({scene,camera,canvas,film,horse,dog,sound,splash,dayligh
   const pipe=drain({scene,camera,canvas,film,dog,horse,sound,say,busy:()=>busy(),talking,quests,seen,audio,place,gait});
 
   // ── things to come across (wonders.js) ──
-  const wild=wonders({scene,dog,horse,daylight,sound,say,aside,once,busy:()=>busy(),talking,quests,seen,prop,solid,camera,filmed,seat:digs.seat,digging:()=>digs.close,canvas,woods,gait});
+  const wild=wonders({scene,dog,horse,daylight,sound,say,aside,once,busy:()=>busy(),talking,quests,seen,prop,solid,camera,film,filmed,seat:digs.seat,digging:()=>digs.close,canvas,woods,gait});
 
   // ── Walt's boat, out on the lake (boat.js) ──
   const rower=boat({scene,dog,horse,say,once,busy:()=>busy(),talking,quests,seen,camera,filmed,splash,sound});

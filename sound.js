@@ -44,6 +44,9 @@ export function createSounds() {
     // An empty milk can: a thin tin ring, out of tune with itself, and the knock that started it.
     const can=buf.can=actx.createBuffer(1,actx.sampleRate*.7,actx.sampleRate),cn=can.getChannelData(0);
     for(let i=0;i<cn.length;i++){const q=i/actx.sampleRate;let v=0;for(const [f,g,d] of [[318,.5,9],[611,.42,11],[947,.34,14],[1492,.24,19],[2263,.16,27],[3391,.1,40]])v+=g*Math.sin(2*Math.PI*f*q+f)*Math.exp(-d*q);cn[i]=.55*v+(Math.random()*2-1)*.35*Math.exp(-q*160);}
+    // Somewhere new: four soft notes going up, each left to ring.
+    const found=buf.found=actx.createBuffer(1,actx.sampleRate*3.4,actx.sampleRate),fd=found.getChannelData(0);
+    [[293.66,0],[440,.16],[587.33,.32],[739.99,.5]].forEach(([f,at],k)=>{for(let i=Math.floor(at*actx.sampleRate);i<fd.length;i++){const q=i/actx.sampleRate-at,e=Math.min(1,q*60)*Math.exp(-(1.5+.25*k)*q);fd[i]+=.2*e*(Math.sin(2*Math.PI*f*q)+.35*Math.sin(4*Math.PI*f*q)*Math.exp(-3*q)+.12*Math.sin(6.01*Math.PI*f*q)*Math.exp(-6*q));}});
     // The farm phone: two bells a third apart under a fast clapper, two rings to a call. And the receiver coming up.
     const ringer=buf.phone=actx.createBuffer(1,actx.sampleRate*2.4,actx.sampleRate),ph1=ringer.getChannelData(0);
     for(let i=0;i<ph1.length;i++) {

@@ -7,6 +7,7 @@ import {gary,CROSSING} from './gary.js';
 import {goat,TOLL} from './goat.js';
 import {bowl,LANE} from './bowl.js';
 import {gnome,GNOME} from './gnome.js';
+import {vista} from './vista.js';
 import {PIPE} from './pipe.js';
 import {ADRIFT} from './boat.js';
 import {HOME as CAR} from './car.js';
@@ -41,7 +42,7 @@ function lettering(w,h,draw,back) {
   return new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshLambertMaterial({map,transparent:!back}));
 }
 
-export function wonders({scene,dog,horse,daylight,sound,say,aside,once,busy,talking,quests,seen,prop,solid,camera,filmed,seat,digging,canvas,woods,gait}) {
+export function wonders({scene,dog,horse,daylight,sound,say,aside,once,busy,talking,quests,seen,prop,solid,camera,film,filmed,seat,digging,canvas,woods,gait}) {
   const s=horse.state,D=dog.state,far=(x,z)=>hypot(s.x-x,s.z-z),fixed=[];
   const over=(x,z,up)=>v=>v.set(x,ground(x,z)+up,z);
   // The camera rides beside him, so what he is looking at is mostly out of the picture: each of these gets a look of its own.
@@ -252,6 +253,7 @@ export function wonders({scene,dog,horse,daylight,sound,say,aside,once,busy,talk
   const toll=goat({scene,horse,dog,say,talking,once,seen,camera,seat,filmed,send,prop,solid,gait,sound});
   const skittles=bowl({scene,horse,dog,say,sound,once,seen,talking,quests,prop,solid,save:saveStory,camera,filmed,gait});
   const little=gnome({scene,camera,horse,dog,say,seen,quests,woods,filmed,gait,sound,save:saveStory,talking});
+  const view=vista({camera,film,filmed,horse,woods,seen,once,sound});
   function update(dt) {
     skittles.update(dt);
     if(guide && (sent-=dt)<0){if(dog.guide===guide)dog.guide=null;guide=null;}
@@ -259,6 +261,7 @@ export function wonders({scene,dog,horse,daylight,sound,say,aside,once,busy,talk
     kept.calm=free && !digging()?(kept.calm??0)+dt:0;          // a few quiet seconds between one thing and the next
     little.update(dt,kept.calm>1);
     if(big.update(dt,kept.calm>2.5) || toll.update(dt,kept.calm>1.5))return;
+    if(view.update(dt,kept.calm>1.2))return;
     for(const f of fixed) {
       const d=far(...f.at);f.p.g.visible=d<220;
       if(kept.calm>2.5 && d<f.near && abs(s.v)<f.slow && !seen[f.id] && hypot(D.x-s.x,D.z-s.z)<16){once(f.id);f.go();return;}
@@ -275,5 +278,5 @@ export function wonders({scene,dog,horse,daylight,sound,say,aside,once,busy,talk
     sniffed=id?140:6;if(!id)return false;
     once('nose-'+id);aside(text,.4);const d=far(...p);send(s.x+(p[0]-s.x)/d*4.5,s.z+(p[1]-s.z)/d*4.5,6);return true;
   }
-  return {update,talk,booth,gary:big,toll,bowl:skittles,gnome:little,get ship(){return ship;},get crows(){return crows;},get star(){return star;},hurry(){sniffed=0;kept.road=60;kept.night=60;}};
+  return {update,talk,booth,gary:big,toll,bowl:skittles,gnome:little,view,get ship(){return ship;},get crows(){return crows;},get star(){return star;},hurry(){sniffed=0;kept.road=60;kept.night=60;}};
 }
