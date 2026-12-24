@@ -12,12 +12,13 @@ with sync_playwright() as pw:
     p.goto(url); p.wait_for_function('Number.isFinite(window.introDone)',timeout=90000)
     A=p.locator('#atlas'); st=lambda:p.evaluate("document.querySelector('#atlas').atlasState()"); btn=lambda t:A.get_by_role('button',name=t,exact=True)
     p.keyboard.press('e'); p.wait_for_selector('#atlas[open] main:not([inert])',timeout=60000)
-    p.wait_for_function("document.querySelector('#atlas').atlasState().shown===102",timeout=8000); p.wait_for_timeout(1400); s=st(); assert all(s['on'].values()) and s['glass']==0,s; shot('all')
+    p.wait_for_function("document.querySelector('#atlas').atlasState().shown>200",timeout=8000); p.wait_for_timeout(1400); s=st(); assert all(s['on'].values()) and s['glass']==0,s; shot('all')
+    N=s['shown']      # both sides of everything
     # peel by layer
-    p.click('#layers [data-layer=muscle_sup]'); assert not st()['on']['muscle_sup'] and st()['shown']<102; shot('deep')
+    p.click('#layers [data-layer=muscle_sup]'); assert not st()['on']['muscle_sup'] and st()['shown']<N; shot('deep')
     p.click('#layers [data-layer=muscle_deep]'); p.click('#layers [data-layer=tendon]'); assert st()['shown']==0; shot('bones')
     for k in ('muscle_sup','muscle_deep','tendon'):p.click(f'#layers [data-layer={k}]')
-    assert st()['shown']==102
+    assert st()['shown']==N
     # from the list: a deep muscle shows through the ones above it
     p.fill('#atlas input','brachialis'); btn('Brachialis').click(); p.wait_for_timeout(900); s=st(); assert s['choice']=='brachialis_l' and s['glass']>0,s
     t=p.inner_text('#facts'); assert all(x in t for x in('Origin','Insertion','Action','Nerve','Musculocutaneous')),t; shot('through')
@@ -25,16 +26,25 @@ with sync_playwright() as pw:
     # by its nerve
     p.fill('#atlas input','suprascapular'); assert p.locator('#regions button:visible').count()==2; p.fill('#atlas input','')
     # a bone from the list shows through too
-    p.fill('#atlas input','scapula, left'); p.locator('#regions button:visible').first.click(); p.wait_for_timeout(800); assert st()['glass']==102,st(); shot('bone'); btn('Show all').click(); p.wait_for_timeout(800)
+    p.fill('#atlas input','scapula, left'); p.locator('#regions button:visible').first.click(); p.wait_for_timeout(800); assert st()['glass']==N,st(); shot('bone'); btn('Show all').click(); p.wait_for_timeout(800)
     # click one on the body, then take it off
     r=p.locator('#atlas article').bounding_box(); x,y=r['x']+r['width']*.5,r['y']+r['height']*.42; p.mouse.click(x,y); c=st()['choice']; print('clicked',c); assert c and c.endswith('_l')
-    btn('Hide').click(); assert st()['shown']==100; p.mouse.click(x,y); c2=st()['choice']; print('under it',c2); assert c2!=c; btn('Show all').click(); p.wait_for_timeout(800)
+    btn('Hide').click(); assert st()['shown']==N-2; p.mouse.click(x,y); c2=st()['choice']; print('under it',c2); assert c2!=c; btn('Show all').click(); p.wait_for_timeout(800)
     p.click('#labels'); p.wait_for_timeout(200); n=p.locator('.tag').count(); print('labels',n); assert n>5; shot('labels'); p.click('#labels')
     # quiz on muscles
     p.click('#quiz'); assert p.input_value('[data-q=subject]')=='muscle_sup'; p.wait_for_timeout(700); shot('quiz')
     p.click('[data-q=name]'); p.wait_for_timeout(800); q=p.evaluate("document.querySelector('#atlas').quizState()"); p.click(f".qopts [data-id={q['target']}]"); assert p.evaluate("document.querySelector('#atlas').quizState().score")==1; shot('quiz-name')
+    p.select_option('[data-q=region]','skull'); p.wait_for_timeout(700); shot('quiz-head')
+    for sub in('muscle_sup','muscle_deep'):
+        p.select_option('[data-q=subject]',sub)
+        for g in('thorax','skull','vertebral column','thoracic limb','pelvic limb'): p.select_option('[data-q=region]',g); assert p.locator('.qopts button').count()==4,(sub,g)
     p.select_option('[data-q=subject]','muscle_deep'); p.wait_for_timeout(300); assert not st()['on']['muscle_sup']
-    p.select_option('[data-q=subject]','bone'); p.wait_for_timeout(300); assert st()['shown']==0; p.click('[data-q=stop]'); p.wait_for_timeout(700); assert st()['shown']==102,st()
+    p.select_option('[data-q=subject]','bone'); p.wait_for_timeout(300); assert st()['shown']==0; p.click('[data-q=stop]'); p.wait_for_timeout(700); assert st()['shown']==N,st()
+    # the inside of a limb, from the other side with that side's limb out of the way
+    p.fill('#atlas input','gracilis'); btn('Gracilis').click(); p.wait_for_timeout(900); s=st(); assert s['half'] and s['choice']=='gracilis_l',s; shot('gracilis'); p.fill('#atlas input','subscapularis'); btn('Subscapularis').click(); p.wait_for_timeout(900); shot('subscap'); assert st()['glass']>=9,st(); btn('Show all').click(); p.wait_for_timeout(700)
+    p.fill('#atlas input','nuchal'); btn('Nuchal ligament, funicular part').click(); p.wait_for_timeout(900); t=p.inner_text('#facts'); assert 'Nerve' not in t and 'Midline' in t,t; shot('nuchal'); btn('Show all').click(); p.wait_for_timeout(700)
+    p.fill('#atlas input','masseter'); btn('Masseter').click(); p.wait_for_timeout(900); shot('head'); btn('Show all').click(); p.wait_for_timeout(700)
+    btn('Medial').click(); p.wait_for_timeout(900); s=st(); assert s['half'] and s['shown']<N,s; shot('medial'); btn('Left').click(); p.wait_for_timeout(800); assert not st()['half'] and st()['shown']==N,(st(),N)
     for v in('Cranial','Caudal','Dorsal'):
         btn(v).click(); p.wait_for_timeout(800); shot(v.lower())
     if not wk:

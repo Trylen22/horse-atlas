@@ -51,7 +51,7 @@ function shape(part, xyz, tendon, side) {
 export async function loadSoft() {
   const [set,facts,buffer]=await Promise.all([fetch('data/soft.json').then(r=>r.json()),fetch('data/soft-facts.json').then(r=>r.json()),fetch('assets/soft.bin').then(r=>r.arrayBuffer())]);
   const xyz=new Int16Array(buffer,0,set.count*3), tendon=new Uint8Array(buffer,set.count*6), group=new T.Group(), items=[];
-  for (const part of set.parts) for (const side of ['left','right']) {
+  for (const part of set.parts) for (const side of part.mid?['midline']:['left','right']) {
     const f=facts[part.id], layer=LAYERS[part.layer], {g,anchor}=shape(part,xyz,tendon,side);
     const material=makeMaterial(layer.kind,{},g); material.vertexColors=layer.kind==='muscle'; material.polygonOffset=true; material.polygonOffsetFactor=-layer.rank*.6; material.polygonOffsetUnits=-layer.rank;
     const m=new T.Mesh(g,material); m.name=`${part.id}_${side[0]}`;

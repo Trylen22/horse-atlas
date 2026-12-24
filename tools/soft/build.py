@@ -8,6 +8,7 @@ but positions and how tendinous each point is, and the triangles follow from the
 
   sheet   a broad muscle, drawn as sections from origin to insertion in the lateral view (x, y). It is laid on the body
           contour (ENVELOPE), pushed `depth` metres in, `thick` metres deep at its belly, and never through a bone.
+  slab    a broad muscle that does not lie on the body contour (inside of the thigh, under the scapula): sections in x, y, z.
   cord    a limb muscle, tendon, vessel or nerve: a path with a width and a thickness at each point. A point is either
           [x, y, z, w, t] in space or ('f'|'h', y, angle, w, t, off): on the fore or hind limb at height y, at an angle
           round the bone there (0 in front, 90 outside, 180 behind, 270 inside), lying on the bone, or `off` metres off it.
@@ -18,7 +19,7 @@ import json,sys
 from pathlib import Path
 import numpy as np, trimesh
 from scipy.interpolate import RBFInterpolator, PchipInterpolator
-from scipy.ndimage import gaussian_filter, maximum_filter
+from scipy.ndimage import gaussian_filter, grey_closing, maximum_filter
 HERE=Path(__file__).resolve().parent; SITE=HERE.parents[1]; sys.path.insert(0,str(HERE))
 rng=np.random.default_rng(4)
 
@@ -27,6 +28,17 @@ def bones():
     for n in sc.graph.nodes_geometry:
         T,g=sc.graph[n]; m=sc.geometry[g].copy(); m.apply_transform(T); out[n]=m
     return out
+def photo():
+    '''the photographed skull and jaw where specimen.js puts them: those are the ones on screen'''
+    sc=trimesh.load(SITE/'assets/skull-photo.glb',process=False); g=next(iter(sc.geometry.values())); v=np.array(g.vertices);f=np.array(g.faces)
+    b={x['id']:x for x in json.loads((SITE/'data/bones.json').read_text())['bones']}; A=lambda *a:np.array(a,float)
+    rear=A(b['c1_atlas']['bbox'][1][0]-.006,b['c1_atlas']['centroid'][1]);axis=A(*b['incisor_upper_i1']['centroid'][:2])-rear;sr=A(-.278,.092)
+    base=A(.287,-.148)-sr;sock=A(-.057,.085)-sr;orb=A(b['skull']['centroid'][0],b['skull']['centroid'][1]+.033)-rear
+    dot=base@axis+sock@orb;cr=base[0]*axis[1]-base[1]*axis[0]+sock[0]*orb[1]-sock[1]*orb[0];k=np.hypot(dot,cr)/(base@base+sock@sock);a=np.arctan2(cr,dot)
+    half=max(b['skull']['bbox'][1][2],b['mandible']['bbox'][1][2]);zs=half/v[:,2].max();p=(v[:,:2]-sr)*k
+    v=np.c_[p[:,0]*np.cos(a)-p[:,1]*np.sin(a)+rear[0],p[:,0]*np.sin(a)+p[:,1]*np.cos(a)+rear[1],v[:,2]*zs]
+    bits=np.unpackbits(np.frombuffer((SITE/'assets/jaw.bin').read_bytes(),'u1'),bitorder='little')[:len(f)].astype(bool)
+    return trimesh.Trimesh(v,f[~bits],process=False),trimesh.Trimesh(v,f[bits],process=False)
 B=bones(); left=lambda k:not(k.endswith('_r') or '_r_' in k)
 def points(m,per=2.2e5):
     n=max(200,int(m.area*per)); a=m.area_faces; f=rng.choice(len(a),n,p=a/a.sum()); t=m.triangles[f]; r=np.sqrt(rng.random((n,1))); q=rng.random((n,1))
@@ -43,18 +55,19 @@ P=[];W=[];OUT=[]
 for x0,y0,x1,y1,w,m in SLICES:
     for s in np.linspace(0,1,13):
         k=(s/m-1) if s<m else (s-m)/(1-m); P.append((x0+(x1-x0)*s,y0+(y1-y0)*s)); W.append(w*max(0,1-abs(k)**2.5)**.5)
-P=np.array(P);W=np.array(W); G=.004; X0,X1,Y0,Y1=-1.32,1.12,.62,1.9
+P=np.array(P);W=np.array(W); G=.004; X0,X1,Y0,Y1=-1.32,1.52,.62,1.9
 gx=np.arange(X0,X1,G);gy=np.arange(Y0,Y1,G);GX,GY=np.meshgrid(gx,gy,indexing='ij')
 ENV=np.maximum(0,RBFInterpolator(P,W,neighbors=40,kernel='linear',smoothing=1e-4)(np.c_[GX.ravel(),GY.ravel()]).reshape(GX.shape)); ENV=gaussian_filter(ENV,3)
 def field(names):
     H=np.zeros_like(ENV)
     for k in names:
-        q=points(B[k]); i=((q[:,0]-X0)/G).astype(int);j=((q[:,1]-Y0)/G).astype(int);ok=(i>=0)&(i<len(gx))&(j>=0)&(j<len(gy))&(q[:,2]<0); np.maximum.at(H,(i[ok],j[ok]),-q[ok,2])
+        q=points(k if isinstance(k,trimesh.Trimesh) else B[k]); i=((q[:,0]-X0)/G).astype(int);j=((q[:,1]-Y0)/G).astype(int);ok=(i>=0)&(i<len(gx))&(j>=0)&(j<len(gy))&(q[:,2]<0); np.maximum.at(H,(i[ok],j[ok]),-q[ok,2])
     return H
 BONE=field([k for k in B if left(k) and k not in('skull','mandible') and 'cheek' not in k and 'incis' not in k])
 BONE=gaussian_filter(maximum_filter(BONE,5),1.6)
 RIBS=gaussian_filter(maximum_filter(field([k for k in B if k.startswith('rib_l')]),19),5)      # the chest wall, as if the spaces between were filled
 ENV=np.maximum(ENV,gaussian_filter(np.where(BONE>.02,BONE+.006,0),2.2)*(BONE>.02))
+HEAD=gaussian_filter(grey_closing(maximum_filter(field(photo()),3),(31,31)),2)      # the skull and jaw on screen, the cheek between them filled
 def at(F,x,y):
     a=np.clip((np.asarray(x)-X0)/G,0,len(gx)-1.001);b=np.clip((np.asarray(y)-Y0)/G,0,len(gy)-1.001);i=a.astype(int);j=b.astype(int);u=a-i;v=b-j
     return F[i,j]*(1-u)*(1-v)+F[i+1,j]*u*(1-v)+F[i,j+1]*(1-u)*v+F[i+1,j+1]*u*v
@@ -71,6 +84,9 @@ def sheet(r):
     nu,nv=r.get('n',(26,13)); S=np.array([spline(s,nv) for s in r['sections']]); Q=np.array([spline(S[:,j],nu) for j in range(nv)]).transpose(1,0,2)      # nu, nv, 2
     u=np.linspace(0,1,nu)[:,None];v=np.linspace(0,1,nv)[None,:]; x,y=Q[...,0],Q[...,1]
     a,b=r.get('ends',(.12,.12)); belly=smooth(0,a+.16,u)*smooth(0,b+.16,1-u); edge=np.clip(1-np.abs(2*v-1)**r.get('square',3.),0,1)**.5
+    if r.get('on')=='head':      # outward from the skull, `over` metres off it
+        base=at(HEAD,x,y)+.0008+r.get('over',0); T=.0012+(r['thick']-.0012)*belly*(.15+.85*edge); F=gaussian_filter(base,.8,mode='nearest'); ten=np.maximum(1-smooth(a*.45,a+.03,u),1-smooth(b*.45,b+.03,1-u))*np.ones_like(v)
+        return np.concatenate([np.stack([x,y,-F-T],-1),np.stack([x,y,-F],-1)[:,::-1]],1),np.concatenate([ten,ten[:,::-1]],1)
     env=at(ENV,x,y)-r.get('depth',0); T=.0018+(r['thick']-.0018)*belly*(.12+.88*edge)
     out=env-r.get('relief',.012)*(1-belly**.5*edge)+r.get('swell',0)*belly*edge
     inner=out-T; floor=at(BONE if not r.get('on')=='ribs' else np.maximum(RIBS,BONE),x,y)+.0015; floor=np.where(floor<.02,-1,floor)
@@ -79,6 +95,14 @@ def sheet(r):
     for F in(out,inner):F[:]=.5*F+.5*gaussian_filter(F,.8,mode='nearest')
     ten=np.clip(np.maximum(1-smooth(a*.45,a+.03,u),1-smooth(b*.45,b+.03,1-u)),0,1)*np.ones_like(v)
     rings=np.concatenate([np.stack([x,y,-out],-1),np.stack([x,y,-inner],-1)[:,::-1]],1); return rings,np.concatenate([ten,ten[:,::-1]],1)
+
+def slab(r):
+    '''a broad muscle anywhere: sections of [x, y, z] down its middle, `thick` metres through at the belly'''
+    nu,nv=r.get('n',(24,11)); S=np.array([spline(s,nv) for s in r['slab']]); C=np.array([spline(S[:,j],nu) for j in range(nv)]).transpose(1,0,2)
+    u=np.linspace(0,1,nu)[:,None];v=np.linspace(0,1,nv)[None,:];a,b=r.get('ends',(.08,.10)); belly=smooth(0,a+.16,u)*smooth(0,b+.16,1-u); edge=np.clip(1-np.abs(2*v-1)**r.get('square',3.),0,1)**.5
+    N=np.cross(np.gradient(C,axis=0),np.gradient(C,axis=1));N/=np.linalg.norm(N,axis=2)[...,None]; N*=np.where(N[...,2:]>0,-1,1) if r.get('face',1) else 1
+    T=(.0016+(r['thick']-.0016)*belly*(.12+.88*edge))[...,None]/2; ten=np.maximum(1-smooth(a*.45,a+.03,u),1-smooth(b*.45,b+.03,1-u))*np.ones_like(v)
+    return np.concatenate([C+N*T,(C-N*T)[:,::-1]],1),np.concatenate([ten,ten[:,::-1]],1)
 
 # ── the limbs: how far the bone reaches in each direction at each height ─────────────────────────────────────────────────
 class Limb:
@@ -102,14 +126,16 @@ LIMB={'f':Limb(FORE,FORE),'h':Limb(HIND,[k for k in HIND if k!='calcaneus_l'])}
 def cord(r):
     nu,nr=r.get('n',(44,12)); pts=[]
     for p in r['path']:
-        if isinstance(p[0],str):pts.append(LIMB[p[0]].at(*p[1:]))
+        if p[0]=='k':      # ('k', x, y, w, t, off): lying on the skull
+            x,y,w,t=p[1:5];d=.006;n=np.array([(at(HEAD,x-d,y)-at(HEAD,x+d,y))/(2*d),(at(HEAD,x,y-d)-at(HEAD,x,y+d))/(2*d),-1.]);n/=np.linalg.norm(n);q=np.array([x,y,-at(HEAD,x,y)])+n*((p[5] if len(p)>5 else 0)+t/2+.0006);pts.append(np.r_[q,w,t,n])
+        elif isinstance(p[0],str):pts.append(LIMB[p[0]].at(*p[1:]))
         else:
             n=np.array(p[5:8] if len(p)>5 else [0,0,-1],float);pts.append(np.r_[p[:5],n/np.linalg.norm(n)])
     # in between, limb points are asked for again at every step, so that the cord follows the bone and not the chord
     rich=[]
     for i,p in enumerate(r['path'][:-1]):
         q=r['path'][i+1]
-        if isinstance(p[0],str) and isinstance(q[0],str) and p[0]==q[0] and not r.get('free'):
+        if p[0] in('f','h') and p[0]==q[0] and not r.get('free'):
             m=max(1,int(abs(p[1]-q[1])/.035)); A=np.array([*p[1:],*([0]*(5-len(p[1:])))],float);Z=np.array([*q[1:],*([0]*(5-len(q[1:])))],float)
             if abs(Z[1]-A[1])>180:Z[1]+=360*np.sign(A[1]-Z[1])
             for k in range(m):
@@ -125,8 +151,8 @@ def cord(r):
 def main():
     import parts; idx=[];pos=[];ten=[];off=0
     for r in parts.PARTS:
-        R,t=(sheet if 'sections' in r else cord)(r); assert np.isfinite(R).all(),r['id']; nu,nr=R.shape[:2]
-        L=np.linalg.norm(np.diff(R.mean(1),axis=0),axis=1).sum(); idx.append(dict(id=r['id'],layer=r['layer'],nu=nu,nr=nr,at=off,len=round(float(L),3),**({'sheet':1} if 'sections' in r else {}),**({'mid':1} if r.get('mid') else {})))
+        R,t=(sheet if 'sections' in r else slab if 'slab' in r else cord)(r); assert np.isfinite(R).all(),r['id']; nu,nr=R.shape[:2]
+        L=np.linalg.norm(np.diff(R.mean(1),axis=0),axis=1).sum(); idx.append(dict(id=r['id'],layer=r['layer'],nu=nu,nr=nr,at=off,len=round(float(L),3),**({'sheet':1} if 'sections' in r or 'slab' in r else {}),**({'mid':1} if r.get('mid') else {})))
         pos.append(np.round(R.reshape(-1,3)*1e4).astype('<i2'));ten.append(np.round(np.clip(t,0,1).reshape(-1)*255).astype('u1'));off+=nu*nr
     p=np.concatenate(pos);(SITE/'assets/soft.bin').write_bytes(p.tobytes()+np.concatenate(ten).tobytes())
     (SITE/'data/soft.json').write_text(json.dumps(dict(count=off,scale=1e-4,parts=idx),separators=(',',':'))); print(len(idx),'parts',off,'points',round((off*7)/1024),'kB')
