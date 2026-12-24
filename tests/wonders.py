@@ -1,9 +1,9 @@
-"""Things to come across (wonders.js): python3 tests/wonders.py [port=8445] [first|second|phone|gary|goat|bowl|nose] [webkit=launcher] [shots=folder] [size=820x1180]
+"""Things to come across (wonders.js): python3 tests/wonders.py [port=8445] [first|second|phone|gary|goat|bowl|nose|gnome] [webkit=launcher] [shots=folder] [size=820x1180]
 first: the stone, the marks, the notice, the phone, the goat and the bowling. second: Gary, the crows, the balloon and the star."""
 import sys
 from playwright.sync_api import sync_playwright
 opt=dict(a.split('=',1) for a in sys.argv[1:] if '=' in a);port=opt.get('port','8445');shots=opt.get('shots')
-first,second=not {'second','phone','gary','goat','bowl','nose'}&set(sys.argv),not {'first','phone','gary','goat','bowl','nose'}&set(sys.argv)
+first,second=not {'second','phone','gary','goat','bowl','nose','gnome'}&set(sys.argv),not {'first','phone','gary','goat','bowl','nose','gnome'}&set(sys.argv)
 with sync_playwright() as pw:
     b=pw.webkit.launch(executable_path=opt['webkit']) if 'webkit' in opt else pw.chromium.launch(channel='chrome',args=['--use-angle=gl','--enable-gpu','--mute-audio']);W,H=map(int,opt.get('size','1180x820').split('x'));p=b.new_page(viewport=dict(width=W,height=H));err=[];p.on('pageerror',lambda x:err.append((getattr(x,'stack',None) or str(x))[:700]));p.set_default_timeout(40000)
     p.goto(opt.get('url',f'http://127.0.0.1:{port}/'));p.wait_for_function("window.quests&&window.fun&&Number.isFinite(window.introDone)&&dog.ready")
@@ -46,6 +46,18 @@ with sync_playwright() as pw:
             p.evaluate("()=>{for(const k of ['toll1','toll2'])if(+k.at(-1)>=%d)delete fun.seen[k];placeHorse(-668+(%d),-2387.6-(%d)*.277,%s);dog.jump(-668+(%d)*1.2,-2386.5-(%d)*.33,0);window.go=setInterval(()=>{fun.seen.toll%d?clearInterval(go):(%s)(1)},60)}"%(n,x,x,'.27' if x<0 else '.27+Math.PI',x,x,n,key))
             p.wait_for_function("n=>fun.seen['toll'+n]",arg=n,timeout=20000);p.evaluate("clearInterval(go)");assert not p.evaluate("fun.wild.toll.up");p.wait_for_timeout(2600);shot(f'goat{n}');p.wait_for_timeout(5000);shot(f'goat{n}b')
             heard('goat',lines);p.wait_for_timeout(650);shot(f'goat{n}h');p.wait_for_function("fun.wild.toll.up",timeout=9000);p.wait_for_timeout(700);shot(f'goat{n}c');p.evaluate("placeHorse(-400,-2380,0)");p.wait_for_timeout(1500)
+    if first or 'gnome' in sys.argv:
+        # ride up to him, ride on, and he is there again; the third time he gets on; a jump gets him off; then he lives at the farm
+        p.evaluate("()=>{fun.seen.balloon=1;delete fun.seen.gnome;window.GN=fun.wild.gnome;import('./valley.js').then(m=>{const t=m.trails[3];window.near=(x,z,back,q=1)=>{let b=[1e9];for(let i=1;i<t.length;i++){const [ax,az]=t[i-1],u=t[i][0]-ax,w=t[i][1]-az,L=Math.hypot(u,w);for(let k=0;k<L;k++){const d=Math.hypot(ax+u*k/L-x,az+w*k/L-z);if(d<b[0])b=[d,ax+u*k/L,az+w*k/L,Math.atan2(-w*q,u*q)]}}const [,X,Z,a]=b,c=Math.cos(a),n=Math.sin(a);placeHorse(X-c*back,Z+n*back,Math.atan2(-(z-(Z+n*back)),x-(X-c*back)));dog.jump(X-c*(back+3),Z+n*(back+3),a)};near(-815,-1536,45)})}")
+        for n in (1,2):
+            p.wait_for_function("GN.where==='road'",timeout=20000);far=p.evaluate("Math.hypot(GN.at[0]-S.x,GN.at[1]-S.z)");p.evaluate("()=>{near(GN.at[0],GN.at[1],12);horse.setGait(2,false,true)}");p.wait_for_function("n=>fun.seen.gnome>=n",arg=n,timeout=12000);shot(f'gnome{n}');print('gnome',n,'was %.0f m off'%far)
+            p.wait_for_function("GN.where===''",timeout=15000)
+        p.wait_for_function("GN.where==='road'",timeout=20000);p.evaluate("()=>{near(GN.at[0],GN.at[1],14);horse.setGait(2,false,true)}");p.wait_for_function("film.active",timeout=12000);p.wait_for_timeout(1700);shot('gnome3');p.wait_for_function("GN.where==='back'",timeout=9000)
+        for i in range(4):shot(f'gnome-on{i}');p.wait_for_timeout(1500)
+        heard('gnome',2);p.wait_for_function("!film.active");shot('gnome-ride');p.evaluate("horse.setGait(3,false,true)");p.wait_for_timeout(1200);p.keyboard.press('Space');p.wait_for_function("GN.where==='air'",timeout=6000);p.wait_for_timeout(350);shot('gnome-air');p.wait_for_function("fun.seen.gnome===5",timeout=30000)
+        p.evaluate("horse.setGait(0,true,true)");p.evaluate("()=>{placeHorse(-9.4,-17.2,0);dog.jump(-11,-18.4,0)}");p.wait_for_function("GN.where==='yard'");p.wait_for_timeout(1500);shot("gnome-home");print('gnome at home, in the picture at',p.evaluate("GN.view.map(v=>+v.toFixed(2))"));
+        if W<H:p.evaluate("()=>{placeHorse(-13.4,-15,0);dog.jump(-15,-16,0)}")   # a narrow screen has to stand further along to see him
+        p.wait_for_function("fun.seen.gnomeHome",timeout=12000);p.wait_for_timeout(900);shot("gnome-home2")
     p.evaluate("delete fun.seen.balloon")
     if second or 'gary' in sys.argv:
         p.evaluate("()=>{delete fun.seen.gary;placeHorse(-560,-1730,-.57);dog.jump(-563,-1732,-.57);window.go=setInterval(()=>{("+key+")(1)},60)}")

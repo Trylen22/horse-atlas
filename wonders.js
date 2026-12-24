@@ -1,11 +1,12 @@
 // Things to come across. Three that stay where they are and say something about the people who lived here: the stone at
-// the church, the marks on the oak, a sign at the windpump. A pay phone that rings. A goat with a toll (goat.js). A bowling lane (bowl.js). Four that happen once: a man in a balloon, the crows'
+// the church, the marks on the oak, a sign at the windpump. A pay phone that rings. A goat with a toll (goat.js). A bowling lane (bowl.js). A garden gnome (gnome.js). Four that happen once: a man in a balloon, the crows'
 // meeting, a star, and Gary (gary.js). None is a mission, and all of them wait while anything else is going on.
 import * as T from 'three';
 import {ground,places,trails} from './valley.js';
 import {gary,CROSSING} from './gary.js';
 import {goat,TOLL} from './goat.js';
 import {bowl,LANE} from './bowl.js';
+import {gnome,GNOME} from './gnome.js';
 import {PIPE} from './pipe.js';
 import {ADRIFT} from './boat.js';
 import {HOME as CAR} from './car.js';
@@ -21,6 +22,7 @@ const NOSE=[
   ['phone',PHONE,s=>s.phone1,'Can you hear ringing? It’s out in the fields, on the road to the creek.'],
   ['gary',CROSSING,s=>s.gary,'Somebody big lives in these trees. He’s shy. Stay on the road and act normal.'],
   ['goat',TOLL,s=>s.toll1,'I smell goat. She’s up on the high road. Watch your shoes.'],
+  ['gnome',GNOME,s=>s.gnome,'There’s a little man by the road in the pines. Don’t turn your back on him.'],
   ['bowl',LANE,s=>s.bowl,'There’s a lane with milk cans, on the way up to the high meadow. You run at them. It’s allowed.'],
   ['car',CAR,s=>s.carSaw,'There’s something big under a sheet, near the sheep. I peed on it, so it’s important.'],
   ['pipe',PIPE,s=>s.pipeSeen,'There’s a green pipe behind Orchard Hill. It smells like somewhere else.'],
@@ -249,11 +251,13 @@ export function wonders({scene,dog,horse,daylight,sound,say,aside,once,busy,talk
   const big=gary({scene,canvas,horse,dog,say,once,seen,quests,camera,filmed,woods,gait,sound});
   const toll=goat({scene,horse,dog,say,talking,once,seen,camera,seat,filmed,send,prop,solid,gait,sound});
   const skittles=bowl({scene,horse,dog,say,sound,once,seen,talking,quests,prop,solid,save:saveStory,camera,filmed,gait});
+  const little=gnome({scene,camera,horse,dog,say,seen,quests,woods,filmed,gait,sound,save:saveStory,talking});
   function update(dt) {
     skittles.update(dt);
     if(guide && (sent-=dt)<0){if(dog.guide===guide)dog.guide=null;guide=null;}
     const free=quests.on && !quests.cur && !story2.ending && story2.mare.where!=='following' && !dog.active && !dog.post && !busy() && !talking();
     kept.calm=free && !digging()?(kept.calm??0)+dt:0;          // a few quiet seconds between one thing and the next
+    little.update(dt,kept.calm>1);
     if(big.update(dt,kept.calm>2.5) || toll.update(dt,kept.calm>1.5))return;
     for(const f of fixed) {
       const d=far(...f.at);f.p.g.visible=d<220;
@@ -270,5 +274,5 @@ export function wonders({scene,dog,horse,daylight,sound,say,aside,once,busy,talk
     sniffed=id?140:6;if(!id)return false;
     once('nose-'+id);aside(text,.4);const d=far(...p);send(s.x+(p[0]-s.x)/d*4.5,s.z+(p[1]-s.z)/d*4.5,6);return true;
   }
-  return {update,talk,booth,gary:big,toll,bowl:skittles,get ship(){return ship;},get crows(){return crows;},get star(){return star;},hurry(){sniffed=0;kept.road=60;kept.night=60;}};
+  return {update,talk,booth,gary:big,toll,bowl:skittles,gnome:little,get ship(){return ship;},get crows(){return crows;},get star(){return star;},hurry(){sniffed=0;kept.road=60;kept.night=60;}};
 }
