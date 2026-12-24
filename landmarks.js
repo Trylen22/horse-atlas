@@ -1,5 +1,6 @@
 import {FRONT,COVER} from './millyard.js';
 import {herons} from './herons.js';
+import {mallards} from './waterfowl.js';
 import {clues,loosePage,prop,cutFace} from './clues.js';
 import {motes} from './effects.js';
 import {falls} from './cascade.js';
@@ -232,22 +233,14 @@ function mill(site,r) {
     part(a>.42?'boulder':'cobble',x,y,z,a*1.4,a*.73,a,stone(),r(),r()*5);
     if(d>0 && i%3){for(let j=0;j<40;j++)r();const h=1+a*1.6;shore.plant('cattail',x,y-.05,z,h*1.1,h,[0xffffff,0xe6f0c8,0xf4e2b4][i%3]);}
   }
-  const ducks=new T.Group();site.add(ducks);
-  const birds=builder(ducks);
-  for(const [x,z] of [[6,1],[8,2],[10,1],[7,-1],[33,13]]) {
-    birds.part('sphere',x,-.91,z,.39,.145,.2,0x9e8061);
-    birds.part('sphere',x,-.81,z,.25,.1,.16,0x655443);
-    birds.part('sphere',x-.28,-.7,z,.148,.155,.147,0x155542);
-    birds.box(x-.47,-.724,z,.19,.043,.125,0xf6ac2c);
-    for(const s of [-1,1])birds.part('sphere',x-.343,-.667,z+s*.126,.021,.021,.021,iron);
-  }
-  birds.finish();finish(true);lit.finish();shore.finish();
+  const ducks=mallards(site,[['drake',6,1],['hen',8,2],['drake',10,1],['hen',7,-1],['chick',7.4,-1],['chick',7.8,-1],['chick',8.2,-1],['chick',8.6,-1],['drake',33,13]]);
+  finish(true);lit.finish();shore.finish();
   const splash=builder(site);
   for(let i=0;i<130;i++)splash.part('sphere',-15.85+r()*3,-.98+r()*.093,-6.15+2.3*r(),.11,.055,.066,0xcee4d7);
   splash.finish();
-  return (t,now)=>{
+  return (t,now,x,z)=>{
     wheel.rotation.z=-t*.28;
-    ducks.position.set(1.8*sin(t*.18),.029*sin(3*t),.5*cos(.28*t));
+    ducks(t,x,z);
     lampMaterial.emissiveIntensity=now.lamps*2.7;
   };
 }
@@ -604,17 +597,8 @@ function lake(site,r) {
     }
   }
   const fish=herons(site);
-  const flock=new T.Group();site.add(flock);
-  const ducks=builder(flock);
-  for(const [x,z] of [[-6,204],[-4.2,202],[-6.5,201],[5,197],[6,198]]) {
-    ducks.part('sphere',x,-.92,z,.367,.153,.21,0x997455);
-    ducks.part('sphere',x+.07,-.823,z,.295,.115,.188,0x635c52);
-    ducks.part('disc',x-.23,-.778,z,.108,.109,.108,cream);
-    ducks.part('sphere',x-.25,-.636,z,.158,.171,.154,0x175447);
-    ducks.box(x-.45,-.659,z,.18,.048,.131,0xffb43c);
-    for(const s of [-1,1])ducks.part('sphere',x-.31,-.602,z+s*.134,.027,.027,.027,iron);
-  }
-  ducks.finish();b.finish(true);shore.finish();
+  const flock=mallards(site,[['drake',-6,204],['hen',-4.2,202],['chick',-4.6,202],['chick',-5,202],['chick',-5.4,202],['chick',-5.8,202],['chick',-6.2,202],['drake',-7.5,201],['drake',5.5,197],['hen',7,199]]);
+  b.finish(true);shore.finish();
   const seeds=[];
   for(let i=0;i<430;i++) {
     const a=i*2.4,d=.66+r()*.28;
@@ -624,7 +608,7 @@ function lake(site,r) {
   return (t,now,x,z)=>{
     fish(t,x,z);
     fog(t,.32*ramp(.204,.258,now.t)*ramp(.342,.272,now.t),now.horizonSun);
-    flock.position.set(.93*sin(t*.18),.021*sin(t*3),.69*cos(t*.27));
+    flock(t,x,z);
     boat.position.y=.033*sin(t*1.67);boat.rotation.z=.032*cos(t*1.23);
   };
 }
