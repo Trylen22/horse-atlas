@@ -28,6 +28,7 @@ export const ITEMS=[
   ['star','Saw a star fall','It belongs to the dog. He saw it first.','Stay out late, and keep the dog close.',()=>seen.star,1.9],
   ['rainbow','Found a rainbow','He walked at it for some time. It kept its distance.','Wait for the rain to stop, early or late in the day.',()=>BOW_AT.up>.6,0,()=>({x:BOW_AT[0],z:BOW_AT[1]})],
   ['balloon','Met a man in a balloon','It wasn’t Ohio.','Somebody is lost, a long way up.',()=>seen.balloon,2.5],
+  ['aloft','Went up in a balloon','Still not Ohio.','The man in the balloon has landed by the lake.',()=>seen.aloft,11],
   ['gary','Saw Gary','He didn’t see Gary.','Somebody big lives in the old pines. Stay on the road.',()=>seen.gary,3.4],
   ['gnome','Turned his back on the gnome','He has a passenger now.','There’s a little man by the road in the pines.',()=>seen.gnome>=4,1.5],
   ['goat','Paid the goat','It isn’t her road. Nobody has told her.','The high road by Granite Ridge isn’t free.',()=>seen.toll1,3],
