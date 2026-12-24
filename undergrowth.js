@@ -52,6 +52,33 @@ export const leaflets=`
   }
 `;
 
+// A flower's head on a disc of radius 1: a ring of petals over another set between them, round an eye. What flower it is
+// goes by its colour: white is a daisy, yellow has a dozen pointed rays, red is a poppy, the rest are notched and broad.
+export const petals=`
+  float petals(vec2 p,inout vec3 c) {
+    float r=length(p),blur=max(length(fwidth(p))*.75,1e-4),far=smoothstep(.10,.38,blur);
+    bool white=min(c.r,c.g)>.62,yellow=!white && c.g>.35 && c.b<.06,red=!white && c.g<.2 && c.b<.06;
+    float n=white?14.:yellow?12.:red?5.:8.,turn=(atan(p.y,p.x)/6.28318+.5)*n,broad=(white?1.16:yellow?1.42:red?1.34:1.24)*2.05/n,heart=red?.17:white?.25:.20;
+    vec3 tint=c; float cover=0.;
+    for(int k=1;k>=0;k--) {                                    // the ones behind, then the ones in front
+      float f=turn+.5*float(k),i=mod(floor(f),n),h=fract(sin(i*12.9+float(k)*4.1+n)*43.7),across=r*sin((fract(f)-.5)*6.28318/n)/broad;
+      float reach=(k==1?.93:1.)-.10*h-(white||yellow||red?0.:.10*exp(-across*across*60.))-(red?.05*sin(across*19.+h*6.):0.);
+      float u=(r-.53*reach)/(.47*reach),shape=yellow?across*across*(1.+1.1*max(u,0.))*4.+u*u*u*u:across*across*4.+pow(abs(u),white?5.:3.4);
+      float in_=clamp((1.-shape)/(blur*(3.6/broad*.35+2.4))+.5,0.,1.);
+      vec3 col=tint*mix(red?.62:.80,1.22,smoothstep(.12,.80,r))*(1.+.30*across*(h>.5?1.:-1.)+.12*(h-.5));
+      col*=1.-(1.-far)*(.13*exp(-across*across*420.)+.07*(.5+.5*sin(across*62.)));      // the midrib, and fine veins
+      if(k==1)col*=.80;
+      c=mix(c,col,in_);cover=max(cover,in_);
+    }
+    // The eye is domed and stippled. A yellow flower and a poppy have a dark one.
+    float eye=clamp((heart-r)/blur+.5,0.,1.),dome=r/heart;
+    vec3 mid=(yellow||red?vec3(.10,.040,.016):vec3(.80,.40,.030))*(1.18-.55*dome*dome);
+    vec2 q=p*34.; mid*=1.+(1.-far)*.40*(fract(sin(dot(floor(q),vec2(12.9,78.2)))*43758.5)-.4);
+    c=mix(c*(1.-.35*smoothstep(heart*1.7,heart,r)),mid,eye);
+    return max(cover,eye);
+  }
+`;
+
 // Three red caps with pale spots on cream stems, the tallest 1 high.
 export function toadstools() {
   const m=new Shape(),cream=[.86,.76,.58],shade=[.50,.42,.30],red=[.62,.035,.018],deep=[.30,.014,.010],spot=[.95,.88,.76];

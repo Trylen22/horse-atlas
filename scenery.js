@@ -2,7 +2,7 @@ import * as T from 'three';
 import {SIZE,gust,table} from './terrain.js';
 import {line,yard,laneDistance,wear,solid,release,ground,noise,ramp,bank,forest,meadow,trailDistance,inPass,trails} from './valley.js';
 import {keepClear as onCourse} from './course.js';
-import {fern,leaflets,toadstools} from './undergrowth.js';
+import {fern,leaflets,petals,toadstools} from './undergrowth.js';
 import {shapes,surface,soft} from './stonework.js';
 import {makeTrees,kindOf,barkOf,veil,NEAR} from './trees.js';
 
@@ -133,10 +133,11 @@ function fade(mat,start,end,bloom=false,bark=false,skin='') {
       #include <clipping_planes_fragment>
       if(depthFade<.02)discard;`).replace('#include <opaque_fragment>','diffuseColor.a*=veil(depthFade);\n#include <opaque_fragment>').replace('#include <fog_fragment>',`
       gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*vec3(.69,.77,.84),.7*smoothstep(30.,375.,vFogDepth));`);
-    if(skin==='fern') {
+    if(skin==='fern' || skin==='flower') {
       sh.vertexShader='varying vec2 blade;\n'+sh.vertexShader.replace('#include <project_vertex>','blade=uv;\n#include <project_vertex>');
-      sh.fragmentShader='varying vec2 blade;\n'+leaflets+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-        diffuseColor.a*=leaflets(blade,diffuseColor.rgb);if(diffuseColor.a<.06)discard;`);
+      sh.fragmentShader='varying vec2 blade;\n'+(skin==='fern'?leaflets:petals)+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+        ${skin==='fern'?'diffuseColor.a*=leaflets(blade,diffuseColor.rgb);':'if(blade.x>4.)diffuseColor.a*=petals(blade-8.,diffuseColor.rgb);'}
+        if(diffuseColor.a<.06)discard;`);
     }
     else if(skin)surface(sh,skin==='wood');
     if(bark){sh.uniforms.table=table;sh.fragmentShader=soft+sh.fragmentShader;}
@@ -146,7 +147,7 @@ function fade(mat,start,end,bloom=false,bark=false,skin='') {
 const detail=fade(new T.MeshLambertMaterial(),67,99,false,true);
 const stem=fade(new T.MeshLambertMaterial(),NEAR[0],NEAR[1]-4,false,true);      // the trees' own wood goes as their pictures come
 
-export const petal=fade(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),36,62,true);
+export const petal=fade(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),36,62,true,false,'flower');
 const frond=fade(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),36,62,true,false,'fern');
 export const reed=fade(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),150,195,true);      // the same for what stands along the water, seen from further off
 const far=fade(new T.MeshLambertMaterial(),265,346);
@@ -178,11 +179,11 @@ const scree=fade(new T.MeshLambertMaterial(),265,346,false,false,'stone'),granit
 // eye, or lupins, whose florets climb from open and pale-lipped to tight buds. `part` says what a corner belongs to
 // (0 green, 1 petal, 2 eye), since the instance's tint is for the petals only. `fine` is the one seen from close by.
 function sprig(spike,fine) {
-  const pos=[],colors=[],normals=[],parts=[],V=(x,y,z)=>new T.Vector3(x,y,z),n=V(),e=V(),up=V(0,1,0);
+  const pos=[],colors=[],normals=[],parts=[],face_=[],V=(x,y,z)=>new T.Vector3(x,y,z),n=V(),e=V(),up=V(0,1,0);
   // light: brightness at each corner. Normals lean to the sky, so a drift of flowers is lit as one soft surface.
-  function tri(kind,a,b,c,light,soft=.72) {
+  function tri(kind,a,b,c,light,soft=.72,on=null) {
     n.subVectors(b,a).cross(e.subVectors(c,a)).normalize();if(n.y<0)n.negate();n.lerp(up,soft).normalize();
-    [a,b,c].forEach((p,i)=>{pos.push(p.x,p.y,p.z);normals.push(n.x,n.y,n.z);parts.push(kind);const l=light[i]??light;colors.push(l,l,l);});
+    [a,b,c].forEach((p,i)=>{pos.push(p.x,p.y,p.z);normals.push(n.x,n.y,n.z);parts.push(kind);const l=light[i]??light;colors.push(l,l,l);face_.push(...(on?[on[i][0]+8,on[i][1]+8]:[0,0]));});
   }
   for(let i=0;i<4;i++) {
     const x=Math.sin(i*4)*.35,z=Math.cos(i*4)*.38,h=.65+.12*i,a0=i*1.9,out=V(Math.cos(a0),0,Math.sin(a0));
@@ -214,19 +215,18 @@ function sprig(spike,fine) {
     // The flower faces up and a little outward.
     const face=V(out.x*.34,1,out.z*.34).normalize(),u=V(-out.z,0,out.x),v=face.clone().cross(u);
     const at=(a,r,lift,w=0)=>top.clone().addScaledVector(u,Math.cos(a)*r-Math.sin(a)*w).addScaledVector(v,Math.sin(a)*r+Math.cos(a)*w).addScaledVector(face,lift);
-    const petals=fine?7:5,R=.135+.02*(i%2);
-    for(let k=0;k<petals;k++) {
-      const a=k*Math.PI*2/petals+i,dip=.012*((k*5+i)%3-1);
-      const m=fine?.046:.078,heart=at(a,.012,0),l=at(a,R*.6,.036,-m),r=at(a,R*.6,.036,m);
-      if(!fine){tri(1,heart,at(a,R*.95,.03,-m),at(a,R*.95,.03,m),[.62,1.1,1.1]);continue;}
-      const tl=at(a,R*.93,.026+dip,-m*.72),tr=at(a,R*.93,.026+dip,m*.72),tip=at(a,R*1.05,.012+dip);
-      tri(1,heart,l,r,[.5,.98,.98]);tri(1,l,tl,tr,[.98,1.12,1.12]);tri(1,l,tr,r,[.98,1.12,.98]);tri(1,tl,tip,tr,[1.12,1.2,1.12]);
-    }
-    const eye=fine?6:3;
-    for(let k=0;k<eye;k++)tri(2,at(k*Math.PI*2/eye,.034,.014),at((k+1)*Math.PI*2/eye,.034,.014),at(0,0,.036),[.8,.8,1.25],.4);
+    // One cupped disc, cut into petals as it is drawn (undergrowth.js, `petals`). No two of the four are open alike.
+    const R=.150+.022*(i%2),cup=.026+.020*((i*3)%4)/3,n=fine?9:6,rings=fine?[[.52,cup],[1,cup*(i%2?.35:1.25)]]:[[1,cup]];
+    const p=(k,[r,lift])=>{const a=(k%n)*Math.PI*2/n+i;return {at:at(a,R*r,lift+(r===1?.010*((k*5+i)%3-1):0)),on:[Math.cos(a)*r,Math.sin(a)*r]};},heart={at:at(0,0,0),on:[0,0]};
+    for(let k=0;k<n;k++)rings.forEach((ring,j)=>{
+      const A=p(k,ring),B=p(k+1,ring);
+      if(!j){tri(1,heart.at,A.at,B.at,1,.72,[heart.on,A.on,B.on]);return;}
+      const C=p(k,rings[0]),D=p(k+1,rings[0]);
+      tri(1,C.at,A.at,B.at,1,.72,[C.on,A.on,B.on]);tri(1,C.at,B.at,D.at,1,.72,[C.on,B.on,D.on]);
+    });
   }
   const g=new T.BufferGeometry();
-  for(const [name,list,size] of [['position',pos,3],['color',colors,3],['normal',normals,3],['part',parts,1]])
+  for(const [name,list,size] of [['position',pos,3],['color',colors,3],['normal',normals,3],['part',parts,1],['uv',face_,2]])
     g.setAttribute(name,new T.Float32BufferAttribute(list,size));
   return g;
 }
