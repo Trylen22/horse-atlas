@@ -10,6 +10,7 @@ export const LAYERS = {
   artery:     { name:'Arteries', one:'Artery', color:'#d8352c', rank:1, kind:'artery', tint:0xc9201b, rows:['From','Course','Supplies'] },
   vein:       { name:'Veins', one:'Vein', color:'#4f74d9', rank:1, kind:'vein', tint:0x3558b8, rows:['Into','Course','Drains'] },
   nerve:      { name:'Nerves', one:'Nerve', color:'#ffd95e', rank:1, kind:'nerve', tint:0xffd257, rows:['From','Course','Supplies'] },
+  organ:      { name:'Organs', one:'Organ', color:'#d98f86', rank:.5, kind:'mucosa', rows:['Position','Form','Function'] },
   muscle_deep:{ name:'Deep muscles', one:'Deep muscle', short:'Deep muscles', color:'#8d3a31', rank:2, kind:'muscle' },
   muscle_sup: { name:'Superficial muscles', one:'Superficial muscle', short:'Superficial muscles', color:'#c0574a', rank:3, kind:'muscle' },
 };
@@ -61,7 +62,7 @@ export async function loadSoft() {
   const xyz=new Int16Array(buffer,0,set.count*3), tendon=new Uint8Array(buffer,set.count*6), group=new T.Group(), items=[];
   for (const part of set.parts) for (const side of part.mid?['midline']:part.only?[part.only]:['left','right']) {
     const f=facts[part.id], layer=LAYERS[part.layer], {g,anchor}=shape(part,xyz,tendon,side);
-    const material=makeMaterial(layer.kind,layer.tint?{color:layer.tint}:{},g); material.transmission=0; material.vertexColors=layer.kind==='muscle'; material.polygonOffset=true; material.polygonOffsetFactor=-layer.rank*.6; material.polygonOffsetUnits=-layer.rank;
+    const material=makeMaterial(f.kind||layer.kind,f.tint?{color:parseInt(f.tint,16)}:layer.tint?{color:layer.tint}:{},g); material.transmission=0; material.vertexColors=layer.kind==='muscle'; material.polygonOffset=true; material.polygonOffsetFactor=-layer.rank*.6; material.polygonOffsetUnits=-layer.rank;
     const m=new T.Mesh(g,material); m.name=`${part.id}_${side[0]}`;
     m.bone={...f,id:m.name,short:f.name.replace(/ \([^)]*\)$/,''),side,group:part.id,confidence:'',soft:part.id};
     m.layer=part.layer; m.base=material; m.box=g.boundingBox.clone(); m.anchor=anchor;

@@ -13,10 +13,10 @@ with sync_playwright() as pw:
     A=p.locator('#atlas'); st=lambda:p.evaluate("document.querySelector('#atlas').atlasState()"); btn=lambda t:A.get_by_role('button',name=t,exact=True)
     p.keyboard.press('e'); p.wait_for_selector('#atlas[open] main:not([inert])',timeout=60000)
     p.wait_for_function("document.querySelector('#atlas').atlasState().shown>200",timeout=8000); p.wait_for_timeout(1400); s=st(); assert all(s['on'].values()) and s['glass']==0,s; shot('all')
-    V=('artery','vein','nerve'); N=s['shown']      # both sides of everything
+    V=('artery','vein','nerve','organ'); N=s['shown']      # both sides of everything
     # peel by layer
     p.click('#layers [data-layer=muscle_sup]'); assert not st()['on']['muscle_sup'] and st()['shown']<N; shot('deep')
-    p.click('#layers [data-layer=muscle_deep]'); p.click('#layers [data-layer=tendon]'); p.wait_for_timeout(200); shot('vessels')
+    p.click('#layers [data-layer=muscle_deep]'); p.click('#layers [data-layer=tendon]'); p.wait_for_timeout(200); shot('vessels'); [p.click(f'#layers [data-layer={k}]') for k in V[:3]]; p.wait_for_timeout(200); shot('organs'); btn('Right').click(); p.wait_for_timeout(800); shot('organs-right'); btn('Left').click(); p.wait_for_timeout(800); [p.click(f'#layers [data-layer={k}]') for k in V[:3]]
     for k in V:p.click(f'#layers [data-layer={k}]')
     assert st()['shown']==0; shot('bones')
     for k in ('muscle_sup','muscle_deep','tendon',*V):p.click(f'#layers [data-layer={k}]')
@@ -51,8 +51,16 @@ with sync_playwright() as pw:
     p.locator('#supplied button').nth(1).click(); p.wait_for_timeout(500); assert st()['choice']!='radial_nerve_l'; btn('Show all').click(); p.wait_for_timeout(800)
     p.fill('#atlas input','sciatic nerve'); btn('Sciatic nerve').click(); p.wait_for_timeout(900); shot('sciatic')
     p.click('[data-supply]'); p.wait_for_timeout(900); shot('sciatic-supply')
-    p.fill('#atlas input','aorta'); btn('Aorta').click(); p.wait_for_timeout(900); shot('aorta'); btn('Show all').click(); p.wait_for_timeout(800)
+    p.fill('#atlas input','aorta'); btn('Aorta').click(); p.wait_for_timeout(900); assert st()['glass']>200; shot('aorta'); btn('Show all').click(); p.wait_for_timeout(800)
     p.fill('#atlas input','palmar vein'); btn('Medial and lateral palmar veins').click(); p.wait_for_timeout(900); shot('palmar'); btn('Show all').click(); p.wait_for_timeout(800)
+    # organs: seen through everything over them but the backbone
+    for q,n,f in(('left ventricle','Left ventricle','heart'),('caecum','Caecum','caecum'),('stomach','Stomach','stomach'),('left lung','Left lung','lung'),('liver','Liver','liver'),('left kidney','Left kidney','kidney'),('pelvic flexure','Pelvic flexure','flexure'),('brain','Brain','brain'),('parotid','Parotid gland','parotid')):
+        p.fill('#atlas input',q); btn(n).click(); p.wait_for_timeout(900); s=st(); t=p.inner_text('#facts'); assert all(x in t for x in('Position','Form','Function')) and (s['glass']>150)==(n!='Parotid gland'),(n,s,t); shot(f)
+    btn('Show all').click(); p.wait_for_timeout(800); assert st()['glass']==0
+    p.fill('#atlas input','phrenic nerve'); btn('Phrenic nerve').click(); p.wait_for_timeout(700); p.click('[data-supply]'); p.wait_for_timeout(800); assert st()['shown']==2; shot('diaphragm'); btn('Show all').click(); p.wait_for_timeout(700)
+    p.click('#quiz'); p.select_option('[data-q=subject]','organ'); p.wait_for_timeout(700); shot('quiz-organs'); p.click('[data-q=name]'); p.wait_for_timeout(700); shot('quiz-organs-name')
+    for g in p.locator('[data-q=region] option').evaluate_all('o=>o.map(x=>x.value)'): p.select_option('[data-q=region]',g); assert p.locator('.qopts button').count()==4,g
+    p.click('[data-q=stop]'); p.wait_for_timeout(700); assert st()['shown']==N and st()['glass']==0,st()
     # the inside of a limb, from the other side with that side's limb out of the way
     p.fill('#atlas input','gracilis'); btn('Gracilis').click(); p.wait_for_timeout(900); s=st(); assert s['half'] and s['choice']=='gracilis_l',s; shot('gracilis'); p.fill('#atlas input','subscapularis'); btn('Subscapularis').click(); p.wait_for_timeout(900); shot('subscap'); assert st()['glass']>=9,st(); btn('Show all').click(); p.wait_for_timeout(700)
     p.fill('#atlas input','nuchal'); btn('Nuchal ligament, funicular part').click(); p.wait_for_timeout(900); t=p.inner_text('#facts'); assert 'Nerve' not in t and 'Midline' in t,t; shot('nuchal'); btn('Show all').click(); p.wait_for_timeout(700)
