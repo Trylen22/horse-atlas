@@ -3,6 +3,7 @@ import {herons} from './herons.js';
 import {mallards} from './waterfowl.js';
 import {clues,loosePage,prop,cutFace} from './clues.js';
 import {motes} from './effects.js';
+import {snow} from './snow.js';
 import {falls} from './cascade.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -486,7 +487,7 @@ function forest(site,r) {
   const pollen=motes(site,dust,'p.x+=sin(k+t*.62);p.y+=.52*cos(k+t);','f',true);
   return (t,now)=>{
     shafts(t,.146*now.day,0xffedab,now.light);
-    pollen(t,.65*now.day,0xfce692);
+    pollen(t,snow.on?0:.65*now.day,0xfce692);
   };
 }
 function lookout(site,r) {
@@ -669,7 +670,7 @@ function hidden(site,r) {
   return (t,now)=>{
     tree();
     drift(t,.93*now.day,0xffd3dc);
-    fireflies(t,(1.-ramp(.72,.94,now.day))*.68+.49*now.golden,0xffdc69);
+    fireflies(t,snow.on?0:(1.-ramp(.72,.94,now.day))*.68+.49*now.golden,0xffdc69);
   };
 }
 
@@ -683,7 +684,7 @@ function meadow(site,r) {
     p.x+=sin(k+t)*.8;p.z+=cos(k+t*.65);p.y+=sin(t*2.78+k)*.29;
     scale.x*=.3+.7*abs(sin(t*16.+k));
   `,'f*smoothstep(0.,.45,abs(q.x))');
-  return (t,now)=>flight(t,now.day,0xffc042);
+  return (t,now)=>flight(t,snow.on?0:now.day,0xffc042);
 }
 
 // Beyond the last painted arrow on Granite Ridge. The crew's missing hard

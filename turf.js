@@ -3,9 +3,11 @@
 // Two draw calls. Every particle's flight is worked out in the vertex shader
 // from its launch, so nothing is updated per frame but the clock.
 import * as T from 'three';
+import {snow,frost} from './snow.js';
 
 const DUST=0, CLOD=1, BLADE=2, DROP=3, LOTS=360, PRINTS=220, KEEP=75;   // KEEP: seconds a print lasts
-const rnd=(a,b)=>a+(b-a)*Math.random();
+const DEEP=900, STAY=420;                                              // the same two in snow, where he can come back and find where he went
+const rnd=(a,b)=>a+(b-a)*Math.random(),min1=x=>Math.min(1,x),abs=Math.abs;
 
 function hoofprint() {
   const c=document.createElement('canvas'); c.width=c.height=64;
@@ -83,23 +85,34 @@ export function turf(scene,region,firm,wet=()=>0) {
   }),'turf bits');
   bits.m.renderOrder=6;
 
+  const keep={value:KEEP},lean2={value:new T.Vector2(1,0)};
   const flat=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);
-  const prints=make(flat,PRINTS,{from:3,info:4,lean:3},new T.ShaderMaterial({
-    uniforms:{...u,map:{value:hoofprint()}},transparent:true,depthWrite:false,
+  const prints=make(flat,DEEP,{from:3,info:4,lean:3},new T.ShaderMaterial({
+    uniforms:{...u,map:{value:hoofprint()},frost,keep,lean2},transparent:true,depthWrite:false,
     polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,
-    vertexShader:`attribute vec3 from,lean; attribute vec4 info; uniform float now; varying vec2 q; varying float a;
+    vertexShader:`attribute vec3 from,lean; attribute vec4 info; uniform float now,keep; uniform vec2 lean2; varying vec2 q,low; varying float a;
       void main(){
-        float t=now-info.x; q=uv; a=info.w*(1.-smoothstep(${(KEEP*.6).toFixed(1)},${KEEP.toFixed(1)},t));
+        float t=now-info.x; q=uv; a=info.w*(1.-smoothstep(keep*.6,keep,t));
         if(t<0.||a<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
         float co=cos(info.y), si=sin(info.y);
         vec3 o=position*info.z; o=vec3(co*o.x+si*o.z,0.,-si*o.x+co*o.z);
+        low=vec2(co*lean2.x-si*lean2.y,-(si*lean2.x+co*lean2.y));                // where the light comes from, in the print's own frame
         o.y=-(lean.x*o.x+lean.z*o.z)/lean.y;
         vec4 e=viewMatrix*vec4(from+o,1.);
         a*=1.-smoothstep(22.,38.,-e.z);
         gl_Position=projectionMatrix*e;
       }`,
-    fragmentShader:`uniform sampler2D map; uniform vec3 light; varying vec2 q; varying float a;
-      void main(){ gl_FragColor=vec4(vec3(.055,.034,.018)*light,a*texture2D(map,q).r);
+    fragmentShader:`uniform sampler2D map; uniform vec3 light; uniform vec4 frost; varying vec2 q,low; varying float a;
+      void main(){
+        if(frost.x>0.) {
+          // In snow it is a hole: blue shade in the bottom and under the wall nearest the light, and the far wall lit.
+          float d=length((q-.5)*vec2(1.,1.06))*2.,hole=smoothstep(.78,.60,d),rim=smoothstep(.98,.80,d)*smoothstep(.56,.74,d),side=dot(normalize(q-.5+1e-4),low),shoe=texture2D(map,q).r;
+          float dark=hole*(.50+.30*smoothstep(-.6,.9,side)+.22*shoe)+rim*.5*max(0.,side),pale=rim*max(0.,-side)*.75;
+          gl_FragColor=vec4(mix(vec3(.20,.30,.50),vec3(.95,.97,1.),pale/(pale+dark+.001))*light,a*min(.92,max(dark,pale)));
+          ${tail}
+          return;
+        }
+        gl_FragColor=vec4(vec3(.055,.034,.018)*light,a*texture2D(map,q).r);
         ${tail}
       }`
   }),'hoofprints');
@@ -111,7 +124,9 @@ export function turf(scene,region,firm,wet=()=>0) {
     pool.dirty=true;
   }
   const height=(x,z)=>region?region.height(x,z):0;
-  const soil=new T.Color(0x6f4a2b), mud=new T.Color(0x3a2a1b), dry=new T.Color(0xb08a5f), green=new T.Color(0x5f8426), dark=new T.Color(0x38561a);
+  const soil=new T.Color(0x6f4a2b), mud=new T.Color(0x3a2a1b), dry=new T.Color(0xb08a5f), green=new T.Color(0x5f8426), dark=new T.Color(0x38561a),powder=new T.Color(0xdfe8f4);
+  prints.count=PRINTS;prints.m.geometry.instanceCount=PRINTS;
+  snow.heard(on=>{keep.value=on?STAY:KEEP;prints.count=prints.m.geometry.instanceCount=on?DEEP:PRINTS;prints.next%=prints.count;});
   const c=new T.Color();
   function bit(kind,x,y,z,vx,vy,vz,life,size,colour,alpha) {
     c.copy(colour).multiplyScalar(rnd(.82,1.15));
@@ -130,6 +145,7 @@ export function turf(scene,region,firm,wet=()=>0) {
     if(firm(x,z)) return;
     const {bare,wet,mire}=ground(x,z), y=height(x,z), fx=Math.cos(yaw), fz=-Math.sin(yaw);
     const k=region?region.ramp(2.2,10.5,v):Math.min(1,Math.max(0,(v-2.2)/8.3));
+    if(snow.on) return wade(x,y,z,fx,fz,yaw,v,k,bare,off,skid);
     if(!off) {
       const e=.2;
       if(!under && (bare>.12 || mire>.2)) put(prints,{from:[x,y+.022,z],info:[u.now.value,yaw,.155+.02*k,Math.min(.85,.35+.5*Math.max(bare,wet)+.2*k)],
@@ -154,6 +170,28 @@ export function turf(scene,region,firm,wet=()=>0) {
     if(skid>.2) for(let i=0;i<2;i++) bit(DUST,x,y+.08,z,fx*v*.3+rnd(-.5,.5),rnd(.4,1),fz*v*.3+rnd(-.5,.5),rnd(.9,1.7),rnd(.45,.8),dry,.16+.22*bare);
   }
 
+  // In snow: a print wherever he treads, powder off his toes even at a walk, and lumps of it thrown up at speed.
+  function wade(x,y,z,fx,fz,yaw,v,k,bare,off,skid) {
+    const deep=1-.6*bare,go=min1(abs(v)/4),e=.2;
+    if(!off) {
+      put(prints,{from:[x,y+.024,z],info:[u.now.value,yaw,.25+.03*k,.9*deep],lean:[height(x-e,z)-height(x+e,z),2*e,height(x,z-e)-height(x,z+e)]});
+      for(let i=Math.round(deep*(1+6*k)*rnd(.7,1.4));i>0;i--) bit(DUST,x+rnd(-.12,.12),y+rnd(.02,.1),z+rnd(-.12,.12),
+        fx*v*.2+rnd(-.6,.6),rnd(.2,.7)*(.4+k),fz*v*.2+rnd(-.6,.6),rnd(.7,1.4)*(.7+.5*k),rnd(.22,.5)*(.45+1.1*k),powder,(.10+.38*k)*deep);
+    }
+    const dig=Math.max(k,skid,.22*go);
+    for(let i=Math.round(rnd(.6,1.2)*(off?15:4)*dig*deep);i>0;i--) {
+      const up=rnd(.7,2.9)*(.4+.7*dig),back=(off?-1:.8)*(.6+.2*v)*rnd(.1,1),s=rnd(-.7,.7);
+      bit(CLOD,x+rnd(-.06,.06),y+.05,z+rnd(-.06,.06),fx*back+fz*s,up,fz*back-fx*s,2*up/9.81+.7,rnd(.008,.030)*(.7+.5*dig),powder,.95);
+    }
+    if(skid>.2) for(let i=0;i<2;i++) bit(DUST,x,y+.08,z,fx*v*.3+rnd(-.5,.5),rnd(.4,1),fz*v*.3+rnd(-.5,.5),rnd(.9,1.7),rnd(.45,.8),powder,.3);
+  }
+  // Breath in the cold: a small cloud from the nose, slowing at once and drifting up.
+  const cloud=new T.Color(1.15,1.2,1.3);
+  function breath(p,dx,dz,v,much) {
+    for(let i=0;i<6+4*much;i++)bit(DUST,p.x+rnd(-.02,.02),p.y+rnd(-.02,.02),p.z+rnd(-.02,.02),
+      dx*(v+rnd(.5,1.7))+rnd(-.12,.12),rnd(-.30,.05),dz*(v+rnd(.5,1.7))+rnd(-.12,.12),rnd(1.1,2.1),rnd(.11,.21)*(.8+.6*much),cloud,.29+.10*much);
+  }
+
   // Into a puddle: drops thrown up and outward, and a breath of spray.
   const drop=new T.Color(0xa9bcc4), spray=new T.Color(0xc3d0d4);
   function puddle(p,yaw,v,deep) {
@@ -170,6 +208,10 @@ export function turf(scene,region,firm,wet=()=>0) {
     const {x,z}=p;
     if(firm(x,z)) return;
     const {bare,wet}=ground(x,z),y=height(x,z),n=Math.round(2+6*amount);
+    if(snow.on) {
+      for(let i=0;i<n;i++){const up=rnd(1,3.2)*(.5+.6*amount),k=rnd(.35,1.05);bit(i%3?CLOD:DUST,x+rnd(-.25,.25),y+.05,z+rnd(-.25,.25),vx*k+rnd(-1,1),up*(i%3?1:.3),vz*k+rnd(-1,1),2*up/9.81+.8,i%3?rnd(.012,.045):rnd(.35,.8),powder,i%3?.95:.3);}
+      return;
+    }
     for(let i=0;i<n;i++) {
       const up=rnd(1.2,3.6)*(.5+.6*amount),k=rnd(.35,1.05),kind=Math.random()<.35*(1-bare)?BLADE:CLOD;
       bit(kind,x+rnd(-.25,.25),y+.05,z+rnd(-.25,.25),vx*k+rnd(-1,1),up,vz*k+rnd(-1,1),2*up/9.81+.8,kind===CLOD?rnd(.016,.05):rnd(.035,.07),kind===BLADE?(Math.random()<.5?green:dark):wet>.3?mud:soil,1);
@@ -178,7 +220,7 @@ export function turf(scene,region,firm,wet=()=>0) {
   }
 
   return {
-    hoof,plough,puddle,light:u.light.value,
+    hoof,plough,puddle,breath,light:u.light.value,
     // now: the day/night palette. Hidden while a recorded frame is on screen.
     update(dt,now,live) {
       u.now.value+=dt;
@@ -188,6 +230,8 @@ export function turf(scene,region,firm,wet=()=>0) {
       const sky=k=>a[k]/b[k], even=.21*sky('r')+.72*sky('g')+.07*sky('b'), sun=.38+.62*Math.min(1,now.lightPower/5.3);
       const lit=k=>sun*(even+.3*(sky(k)-even));
       u.light.value.setRGB(lit('r'),lit('g'),lit('b'));
+      if(snow.on)for(const q of ['r','g','b'])u.light.value[q]**=.42;                    // powder and breath are as pale as the snow they hang over
+      const l=now.light,flat_=Math.hypot(l.x,l.z)||1;lean2.value.set(l.x/flat_,l.z/flat_);
       bits.m.visible=live; prints.m.visible=live;
       for(const pool of [bits,prints]) if(pool.dirty) {
         for(const k in pool.a) pool.a[k].needsUpdate=true;

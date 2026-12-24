@@ -12,6 +12,8 @@ import {PIPE} from './pipe.js';
 import {ADRIFT} from './boat.js';
 import {HOME as CAR} from './car.js';
 import {BOW_AT} from './weather.js';
+import {GIFT} from './winter.js';
+import {snow} from './snow.js';
 import {story2} from './story.js';
 import {saveStory} from './world.js';
 
@@ -95,6 +97,9 @@ export function wonders({scene,dog,horse,daylight,sound,say,aside,once,busy,talk
     },'#f3eddc');words.position.set(0,1.2,.03);g.add(words);
   },o=>solid(o,0,0,1.9,.3,1.7));
   fixed.push({at:NOTICE,p:notice,id:'notice',near:8,slow:4.5,go(){look(...NOTICE,0,4.4,1.4,1.05,8,40,.3);say('A cow','We’ve been waiting to see Walt.',over(NOTICE[0]-15,NOTICE[1]-6,.6),2);say('Another cow','Nobody’s told us anything.',over(NOTICE[0]+13,NOTICE[1]-8,.6),.5);}});
+
+  // ── a present by the tree in the yard (winter.js) ── Once each winter, and only while there is snow.
+  fixed.push({at:GIFT.at,p:GIFT,id:'gift'+snow.winter,near:4.6,slow:2.4,when:()=>snow.on,go(){look(...GIFT.at,.42,3.6,1.05,.55,7,40,.4);send(GIFT.at[0]+1.2,GIFT.at[1]+.5,7);say('The dog','That one’s yours. I didn’t open it. It’s a carrot.',null,1.3);}});
 
   // ── the pay phone on the creek road, a long way from anything ──
   let road=[1e9,0,0];for(const t of trails)for(let i=1;i<t.length;i++){const [a,b]=t[i-1],u=t[i][0]-a,w=t[i][1]-b,k=max(0,min(1,((PHONE[0]-a)*u+(PHONE[1]-b)*w)/(u*u+w*w))),d=hypot(a+u*k-PHONE[0],b+w*k-PHONE[1]);if(d<road[0])road=[d,a+u*k,b+w*k];}
@@ -272,7 +277,7 @@ export function wonders({scene,dog,horse,daylight,sound,say,aside,once,busy,talk
       if(I.id===18 && !seen.sip && I.t>4){once('sip');aside('That’s duck water, that is. Good, though.');return;}
     }
     for(const f of fixed) {
-      const d=far(...f.at);f.p.g.visible=d<220;
+      const d=far(...f.at),off=f.when && !f.when();f.p.g.visible=d<220 && !off;if(off)continue;
       if(kept.calm>2.5 && d<f.near && abs(s.v)<f.slow && !seen[f.id] && hypot(D.x-s.x,D.z-s.z)<16){once(f.id);f.go();return;}
     }
     phone(dt,free);council(dt,free);sail(dt,free);shooting(dt,free);

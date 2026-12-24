@@ -11,6 +11,7 @@ import {blocks} from './course.js';
 import {jumpPlan,startJump} from './jump.js';
 import {clearOfRail} from './ragdoll.js';
 import * as T from 'three';
+import {dust} from './snow.js';
 
 import * as valley from './valley.js';
 import {survey,surfaceShader,water} from './terrain.js';
@@ -213,7 +214,7 @@ export function buildField(scene, random, sunDir) {
     texture.needsUpdate = true;
     return {update() {}, shade:{texture,enabled:{value:false},strength:{value:1}}};
   }
-  const r = random(405), cube = new T.BoxGeometry(), timber = new T.MeshLambertMaterial();
+  const r = random(405), cube = new T.BoxGeometry(), timber = dust(new T.MeshLambertMaterial());
   const dummy = new T.Object3D(), fixtures = new T.Group();
   scene.add(fixtures);
   let parts = [];
@@ -536,7 +537,7 @@ export function buildField(scene, random, sunDir) {
     panes.visible=lamps>0;
     glass.color.copy(dark).lerp(warm,lamps);
   }
-  return {update,shade,time,lampHold,woods,splash,wake:stream.wake,stats,fence,sites:stops.sites,posts,restore(camera,target){
+  return {update,shade,time,stable,lampHold,woods,splash,wake:stream.wake,stats,fence,sites:stops.sites,posts,restore(camera,target){
     camera.position.copy(eye);camera.lookAt(target);
   }};
 }

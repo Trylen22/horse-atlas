@@ -3,6 +3,7 @@
 // tree takes the light as one soft mass. Near trees are instances of the models. Far ones are pictures of the
 // same models from eight sides, taken once at the start: they turn as you pass and match the model you ride up to.
 import * as T from 'three';
+import {crowns} from './snow.js';
 
 const KINDS=3, SIDES=8, TALL=384, WIDE={pine:.62,broad:1.10};      // a sheet has a row for each kind and a column for each side; picture width over tree height
 export const NEAR=[66,88];                             // metres: models fade out, pictures fade in
@@ -239,6 +240,7 @@ export function makeTrees(random,uniforms,clearView) {
     return mat;
   }
   const mats={pine:model(maps.pine),broad:model(maps.broad),farPine:picture('pine'),farBroad:picture('broad')};
+  crowns(mats);
 
   let taken=false;
   function photograph(renderer) {

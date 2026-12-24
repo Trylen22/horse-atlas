@@ -172,6 +172,8 @@ body.kb :is(#playMenu,#view,#vetBill) :focus-visible { outline: 2px solid var(--
 /* Top row: the three things reached for most. */
 #panel #quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px }
 #takePhoto { grid-column: 1 / -1 }
+#takePhoto:has(+ #snowing:not([hidden])) { grid-column: span 2 }   /* room for the snow beside it, in winter */
+#panel #snowing[hidden] { display: none }
 #quick button, #turns button { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 6px 4px }
 #turns { display: grid; gap: 6px; grid-template-columns: repeat(3, 1fr) }
 #turns button { font-size: 13px; line-height: 1.25 }

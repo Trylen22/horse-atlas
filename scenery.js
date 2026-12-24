@@ -4,6 +4,7 @@ import {line,yard,laneDistance,wear,solid,release,ground,noise,ramp,bank,forest,
 import {keepClear as onCourse} from './course.js';
 import {fern,toadstools} from './undergrowth.js';
 import {shapes,surface,soft} from './stonework.js';
+import {snow,dust,straw} from './snow.js';
 import {makeTrees,kindOf,barkOf,veil,NEAR} from './trees.js';
 
 // All chunks borrow these shapes. Release instance buffers on eviction, never
@@ -26,7 +27,7 @@ forms.apple=(()=>{
   g.setAttribute('color',new T.Float32BufferAttribute(c,3));return g;
 })();
 forms.fallen=(()=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-1.25,0,0, -.62,0,.34, .05,0,.46, .62,0,.27, 1.1,0,0, .62,0,-.27, .05,0,-.46, -.62,0,-.34],3));g.setAttribute('normal',new T.Float32BufferAttribute(Array(8).fill([0,1,0]).flat(),3));g.setIndex([0,1,7,1,2,7,2,6,7,2,3,6,3,5,6,3,4,5]);return g;})();
-const paint=new T.MeshLambertMaterial();
+const paint=dust(new T.MeshLambertMaterial());
 export function builder(parent,mat=paint) {
   const dummy=new T.Object3D(), batches=new Map();
   function part(kind,x,y,z,w,h,d,tint,rz=0,ry=0,rx=0) {
@@ -133,6 +134,7 @@ function fade(mat,start,end,bloom=false,bark=false,skin='') {
     if(skin)surface(sh,skin==='wood');
     if(bark){sh.uniforms.table=table;sh.fragmentShader=soft+sh.fragmentShader;}
   };
+  (bloom?straw:dust)(mat);
   return mat;
 }
 const detail=fade(new T.MeshLambertMaterial(),67,99,false,true);
@@ -539,7 +541,7 @@ export function scenery(scene,random) {
       for(const m of c.near.children)if(m.material===petal) {
         const {center,radius}=m.boundingSphere;
         const away=Math.hypot(ex-center.x,ez-center.z)-radius;
-        m.visible=away<63;
+        m.visible=away<63 && !snow.on;                       // the flowers are under it
         m.userData.fine??=m.geometry;m.geometry=away<5?m.userData.fine:plain.get(m.userData.fine);
       }
     }
@@ -593,5 +595,5 @@ export function scenery(scene,random) {
         }
     return out;
   }
-  return {time,update,cull,cells,blocked,trunks};
+  return {time,update,cull,cells,blocked,trunks,mats};
 }

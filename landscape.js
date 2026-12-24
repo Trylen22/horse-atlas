@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { summits } from './snow.js';
 
 
 const tau = 2*Math.PI;
@@ -195,6 +196,7 @@ function ranges(scene,noise) {
         #include <tonemapping_fragment>
         gl_FragColor.rgb=mix(gl_FragColor.rgb,air,haze);`);
   };
+  summits(mat);
   // Cull the folded ranges by azimuth. Share all vertex attributes, and
   // use exact bounds per sweep so a downward view can reject every peak.
   const mesh=new T.Group(),sectors=12;
