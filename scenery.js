@@ -19,6 +19,13 @@ const forms={
   cone:new T.ConeGeometry(1,1,16).translate(0,.5,0)
 };
 Object.assign(forms,shapes);
+// An apple, dimpled at the top, with its stalk; and one leaf, for those coming down (leaffall below).
+forms.apple=(()=>{
+  const g=new T.LatheGeometry([[.001,-.80],[.34,-.90],[.78,-.62],[1,.02],[.90,.58],[.50,.86],[.16,.70],[.05,.62],[.045,1.15],[.001,1.17]].map(p=>new T.Vector2(...p)),9),p=g.attributes.position,c=[];
+  for(let i=0;i<p.count;i++){const y=p.getY(i),q=Math.hypot(p.getX(i),p.getZ(i));c.push(...(q<.1&&y>.5?[.25,.16,.08]:q<.6&&y>.5?[1.1,1.9,.9]:[1,1,1]));}
+  g.setAttribute('color',new T.Float32BufferAttribute(c,3));return g;
+})();
+forms.fallen=(()=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-1.25,0,0, -.62,0,.34, .05,0,.46, .62,0,.27, 1.1,0,0, .62,0,-.27, .05,0,-.46, -.62,0,-.34],3));g.setAttribute('normal',new T.Float32BufferAttribute(Array(8).fill([0,1,0]).flat(),3));g.setIndex([0,1,7,1,2,7,2,6,7,2,3,6,3,5,6,3,4,5]);return g;})();
 const paint=new T.MeshLambertMaterial();
 export function builder(parent,mat=paint) {
   const dummy=new T.Object3D(), batches=new Map();
@@ -31,7 +38,8 @@ export function builder(parent,mat=paint) {
   }
   function finish(shadow=false) {
     for(const [kind,parts] of batches) {
-      const mesh=new T.InstancedMesh(forms[kind],kind in shapes?kind==='stump' || kind==='log'?sawn:mat===far?scree:granite:mat,parts.length);
+      const mesh=new T.InstancedMesh(forms[kind],kind==='apple'?fruit:kind==='fallen'?leaffall:kind in shapes?kind==='stump' || kind==='log'?sawn:mat===far?scree:granite:mat,parts.length);
+      if(kind==='fallen')mesh.frustumCulled=false;
       parts.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c);});
       mesh.receiveShadow=true; mesh.castShadow=shadow;
       // Loose stones out on the hills stay out of the water's mirror: it has no hills, so they hung in it as dark smudges.
@@ -105,6 +113,14 @@ function fade(mat,start,end,bloom=false,bark=false,skin='') {
       float turn=atan(grainAt.y,grainAt.x)*4.6+1.5*soft(round_*1.9+vec2(grainAt.z*.55,grainAt.z*.31))+.35*soft(round_*6.+grainAt.z*2.3),strip=floor(turn),edge=abs(fract(turn)-.5)*2.;
       float plate=fract(sin(strip*12.99+floor(grainAt.z*1.1+fract(strip*.618)*7.)*78.23)*43758.5);
       diffuseColor.rgb*=grainAt.w*(1.02+.75*plate)*(1.-.62*smoothstep(.58,.98,edge))*(.80+.40*soft(vec2(turn*2.7,grainAt.z*2.1)));
+      if(vColor.r>.5) {
+        // Birch: pale paper, dark marks running across it, more of them toward the foot.
+        float row=grainAt.z*5.2,mark=fract(sin(floor(row)*91.7+floor(turn*.75+floor(row)*.37)*17.3)*4375.5);
+        float cell_=turn*.75+floor(row)*.37,wide_=.30+.65*fract(mark*7.3),oval=length(vec2((fract(cell_)-.5)*2./wide_,(fract(row)-.5)*2./(.28+.35*fract(mark*3.1))));
+        float dark=step(.60-.32*smoothstep(2.6,0.,foot),mark)*smoothstep(1.05,.75,oval);
+        diffuseColor.rgb=vColor.rgb*grainAt.w*(.86+.22*soft(vec2(turn*.6,grainAt.z*9.)));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035,.030,.028),.92*max(dark,smoothstep(.55,.0,foot-.35*soft(vec2(turn*2.,3.)))*.8));
+      }
       // Moss climbs a dark trunk from the ground, higher on one side.
       float climb=.55+.5*sin(turn*.217+1.)+.28*sin(turn*1.7+foot*2.1)+.22*plate;
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.135,.022)*(.65+.8*plate),.82*smoothstep(.0,.55,climb-foot*.62)*smoothstep(.3,.2,vColor.r));`);
@@ -124,6 +140,27 @@ const detail=fade(new T.MeshLambertMaterial(),67,99,false,true);
 export const petal=fade(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),36,62,true);
 export const reed=fade(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),150,195,true);      // the same for what stands along the water, seen from further off
 const far=fade(new T.MeshLambertMaterial(),265,346);
+const fruit=fade(new T.MeshPhongMaterial({vertexColors:true,specular:0x3a3a34,shininess:46}),67,99);
+// Leaves off the turned trees. An instance stands where the leaf lands; its height is how far it falls, 0 for one already down.
+const leaffall=new T.MeshLambertMaterial({side:T.DoubleSide});leaffall.customProgramCacheKey=()=>'leaffall';
+leaffall.onBeforeCompile=sh=>{
+  sh.uniforms.breeze=clock;
+  sh.vertexShader='uniform float breeze;'+gust+sh.vertexShader.replace('#include <beginnormal_vertex>','vec3 objectNormal=vec3(0.,1.,0.);').replace('#include <project_vertex>',`
+    vec3 root=instanceMatrix[3].xyz;float size=length(instanceMatrix[0].xyz),drop=instanceMatrix[1].y,seed=fract(root.x*3.71+root.z*5.13)*6.283;
+    float range=distance(cameraPosition.xz,root.xz);if(range>58.){gl_Position=vec4(2.,2.,2.,1.);return;}
+    float life=fract(breeze*(.052+.02*fract(seed*3.1))+seed),down=min(1.,life/.86),up=1.-down;if(drop<.1)up=0.;
+    size*=(1.-smoothstep(44.,58.,range))*(drop<.1?1.:smoothstep(0.,.05,life)*smoothstep(1.,.95,life));
+    float swing=breeze*1.7+seed,air=min(1.,up*drop);
+    // It rocks from side to side and turns as it comes; the wind carries it.
+    vec3 flat_=mat3(instanceMatrix)*vec3(position.x,0.,position.z)/length(instanceMatrix[0].xyz);
+    float a=air*(.9*sin(swing*1.9)+.5),b=air*(swing*1.3);
+    flat_.xz=mat2(cos(b),sin(b),-sin(b),cos(b))*flat_.xz; flat_=vec3(flat_.x*cos(a),flat_.x*sin(a)+flat_.y,flat_.z);
+    vec3 at=root+flat_*size+vec3(0.,up*drop+.075+(drop<.1?.35*position.x*size:0.),0.);
+    at.xz+=air*(vec2(sin(swing),cos(swing*.83))*.45)-up*drop*vec2(.30,.20);
+    if(drop<.1)at.y+=.05*gust(root.xz)*abs(position.x);
+    vec4 mvPosition=viewMatrix*vec4(at,1.);gl_Position=projectionMatrix*mvPosition;`);
+  sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n normal=normalize(vNormal);');
+};
 // Stone and sawn wood (stonework.js), whatever the rest of a builder is painted with.
 const scree=fade(new T.MeshLambertMaterial(),265,346,false,false,'stone'),granite=fade(new T.MeshLambertMaterial(),900,1000,false,false,'stone'),sawn=fade(new T.MeshLambertMaterial(),900,1000,false,false,'wood');
 
@@ -361,7 +398,7 @@ export function scenery(scene,random) {
   }
   function* thicket(cell) {
     const {trees,x0,z0}=cell,g=new T.Group();
-    const conifer=builder(g,mats.pine),broad=builder(g,mats.broad),trunk=builder(g,detail),patches=new Map();
+    const conifer=builder(g,mats.pine),broad=builder(g,mats.broad),trunk=builder(g,detail),leaves=builder(g,leaffall),patches=new Map(),tone=new T.Color();
     const r=random(371+x0*753+z0);
     for(const {x,z,y,h,c,needle,kind} of trees) {
       const turn=(x*3.7+z*1.9)%6.283,name=needle?'pine':'broad';
@@ -370,7 +407,14 @@ export function scenery(scene,random) {
       const apple=!needle && Math.abs(x-757)<80 && Math.abs(z+471)<62;
       if(apple)for(let l=0;l<34;l++) {
         const a=l*2.4,v=y+h*(.42+r()*.3),d=h*(.36-.5*Math.max(0,(v-y)/h-.58))*(.92+.16*r());
-        trunk.part('rock',x+d*Math.sin(a),v,z+d*Math.cos(a),.082,.09,.08,l%4?0xcd331b:0xee8a24);
+        trunk.part('apple',x+d*Math.sin(a),v,z+d*Math.cos(a),.078,.078,.078,l%4?l%3?0xc4261a:0xa81c22:0xd9a531,.3*Math.sin(l*7),l);
+      }
+      // Under a tree that has turned: leaves lying about, and a few on their way down.
+      const s=random(x*13+z*7|0);
+      if(!needle && !apple && (kind===2 || c.r>c.g*1.25))for(let l=0;l<64;l++) {
+        const a=s()*6.283,d=h*(.06+.50*Math.sqrt(s())),u=x+d*Math.cos(a),v=z+d*Math.sin(a),falls=l<11;
+        if(bank(u,v)<.4)continue;
+        leaves.part('fallen',u,ground(u,v),v,.09+.05*s(),falls?h*(.45+.3*s()):.01,.09+.05*s(),tone.copy(c).multiplyScalar(.85+.6*s()),0,s()*6.283);
       }
     }
     const glade=Math.hypot(x0+48-480,z0+48+2330)<162;
@@ -410,7 +454,7 @@ export function scenery(scene,random) {
         if(trailDistance(u,v)>1.6 && bank(u,v)>.6)plant('toadstool',u,v,s,s*(.9+.4*wild()),0xffffff);
       }
     }
-    for(const b of [trunk,...patches.values(),conifer,broad])b.finish();
+    for(const b of [trunk,...patches.values(),conifer,broad,leaves])b.finish();
     for(const mesh of g.children) {
       if(mesh.material===petal) {
         mesh.layers.disable(1);

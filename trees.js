@@ -26,15 +26,19 @@ function sheet(w,h,draw) {
   const t=new T.CanvasTexture(cv); t.anisotropy=4; return t;
 }
 const grey=v=>`rgb(${v|0},${v|0},${v|0})`;
-function tuft(r) {
-  return sheet(256,256,g=>{
-    for(let i=0;i<150;i++) {
-      const k=i/150,a=r()*TAU,d=112*(1-k*.75)*sqrt(.25+.75*r()),x=128+d*cos(a),y=128+d*sin(a)*.94;
-      const len=17+11*r(),turn=a+(r()-.5)*1.5;
-      g.save(); g.translate(x,y); g.rotate(turn);
-      g.fillStyle=grey(142+76*k+26*r()-22*(y/256));
-      g.beginPath(); g.moveTo(-len*.7,0); g.quadraticCurveTo(0,-len*.62,len*.8,0); g.quadraticCurveTo(0,len*.62,-len*.7,0); g.fill();
-      g.restore();
+function tuft(r) {         // short leafy twigs lying every way, none from the middle, or each card would read as a star
+  return sheet(512,512,g=>{
+    const n=74;
+    for(let i=0;i<n;i++) {
+      const k=i/n,a0=i*2.39996,d=200*sqrt(r())*(1-.25*k),x=256+d*cos(a0),y=256+d*sin(a0),dir=a0+(r()-.5)*2.6,len=60+34*r(),bend=(r()-.5)*1.2;
+      const X=u=>x+cos(dir+bend*u)*len*(u-.5),Y=u=>y+sin(dir+bend*u)*len*(u-.5),low=96+92*k;
+      g.strokeStyle=grey(low*.55);g.lineWidth=2.5;g.beginPath();g.moveTo(X(0),Y(0));for(let u=.2;u<=1;u+=.2)g.lineTo(X(u),Y(u));g.stroke();
+      for(let j=0;j<9;j++) {
+        const u=.08+j*.115,q=j===8?0:j%2?1:-1,l=(27+13*r())*(1.05-.25*u),v=low+30*u+30*(r()-.5)-22*(y/512);
+        g.save();g.translate(X(u),Y(u));g.rotate(dir+bend*u+q*(.65+.5*r()));g.fillStyle=grey(v);
+        g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(l*.42,-l*.52,l*1.1,0);g.quadraticCurveTo(l*.42,l*.52,0,0);g.fill();
+        g.fillStyle=grey(v*1.12);g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(l*.42,-l*.52,l*1.1,0);g.fill();g.restore();      // one half catches more light
+      }
     }
   });
 }
@@ -74,6 +78,17 @@ function limb(m,a,b,r0,r1,sides=7) {
     m.quad(add(a,n0,r0),add(a,n1,r0),add(b,n1,r1),add(b,n0,r1),[n0,n1,n1,n0],1);
   }
 }
+// A limb through several points, one ring at each joint, so there is no seam where it bends.
+function branch(m,points,radii,sides) {
+  let e=null,last=null;
+  points.forEach((p,k)=>{
+    const a=points[max(0,k-1)],b=points[min(points.length-1,k+1)],d=unit(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
+    const f=unit(...cross(d,e??(abs(d[0])>.8?[0,0,1]:[1,0,0])));e=unit(...cross(f,d));
+    const ring=Array.from({length:sides+1},(_,i)=>{const t=TAU*i/sides,n=[0,1,2].map(q=>e[q]*cos(t)+f[q]*sin(t));return [add(p,n,radii[k]),n];});
+    if(last)for(let i=0;i<sides;i++)m.quad(last[i][0],last[i+1][0],ring[i+1][0],ring[i][0],[last[i][1],last[i+1][1],ring[i+1][1],ring[i][1]],1);
+    last=ring;
+  });
+}
 function conifer(r,{skirt,full,rows,droop,ragged}) {
   const wood=new Mesh(),leaf=new Mesh();
   limb(wood,[0,-.03,0],[0,.06,0],.036,.025); limb(wood,[0,.06,0],[0,.62,0],.025,.012); limb(wood,[0,.62,0],[0,.95,0],.012,.003,5);
@@ -94,18 +109,22 @@ function conifer(r,{skirt,full,rows,droop,ragged}) {
     }
   }
   for(let j=0;j<3;j++) {                                // the leader
-    const a=j*PI/3,w=[cos(a)*.03,0,sin(a)*.03];
-    leaf.quad([-w[0],.9,-w[2]],[0,1.01,0],[0,1.01,0],[w[0],.9,w[2]],[0,1,0],1.05,[0,0,1,0,1,.2,0,.6]);
+    const a=j*PI/3;
+    for(const q of [-1,1]){const w=[cos(a)*.034*q,-.012,sin(a)*.034*q];leaf.quad([0,.885,0],[0,1.02,0],add([0,1.02,0],w,1),add([0,.885,0],w,1),unit(w[0]*20,.7,w[2]*20),[.6,1.1,1.0,.6]);}
   }
   return {wood:wood.geometry(),leaf:leaf.geometry()};
 }
 function broadleaf(r,{blobs,centre,cards,size,trunk,thick,hang=0}) {
-  const wood=new Mesh(),leaf=new Mesh(),top=[0,trunk,0];
-  limb(wood,[0,-.03,0],[0,.07,0],thick*1.75,thick,8); limb(wood,[0,.07,0],top,thick,thick*.68,8);
+  const wood=new Mesh(),leaf=new Mesh(),bow=(r()-.5)*.05,sway=(r()-.5)*.05;
+  // The trunk spreads into the ground, leans a little one way and back, and hands its girth over to the limbs.
+  const stem=t=>[bow*sin(t*PI)+sway*t*.4,-.03+(trunk+.03)*t,sway*sin(t*PI*.8)],girth=t=>thick*(t<.1?2.3-9*t:t<.3?1.4-1.7*(t-.1):1.06-.5*(t-.3));
+  const cuts=[0,.05,.12,.3,.55,.8,1];branch(wood,cuts.map(stem),cuts.map(girth),9);
   for(const [x,y,z,R] of blobs) {
     const L=Math.hypot(x,z); if(L<.03 && y<trunk+.1)continue;
-    const from=[0,trunk*(L>.12?.82+.18*r():1)-.01,0],knee=[x*.42,from[1]+(y-from[1])*.42,z*.42],end=[x*.86,y-R*.15,z*.86];
-    limb(wood,from,knee,thick*.5,thick*.36,5); limb(wood,knee,end,thick*.36,thick*.1,5);
+    const t=L>.12?.72+.24*r():.97,from=stem(t),end=[x*.9,y-R*.1,z*.9],side=[(r()-.5)*.05,0,(r()-.5)*.05];
+    const at=u=>[from[0]+(end[0]-from[0])*u**1.15+side[0]*sin(u*PI),from[1]+(end[1]-from[1])*u**.85,from[2]+(end[2]-from[2])*u**1.15+side[2]*sin(u*PI)];
+    branch(wood,[0,.3,.65,1].map(at),[.62,.40,.25,.08].map(k=>k*thick),6);
+    for(const q of [-1,1]){const f=at(.55),d=unit(-z*q+x*.8,.09,x*q+z*.8);limb(wood,f,add(f,d,R*.85),thick*.2,thick*.05,4);}
   }
   const lowest=min(...blobs.map(b=>b[1]-b[3])),highest=max(...blobs.map(b=>b[1]+b[3]));
   blobs.forEach(([cx,cy,cz,R],b)=>{
@@ -118,9 +137,9 @@ function broadleaf(r,{blobs,centre,cards,size,trunk,thick,hang=0}) {
       const face=unit(dir[0]+(r()-.5)*1.1,dir[1]*.8+(r()-.5)*1.1,dir[2]+(r()-.5)*1.1),roll=r()*TAU;
       const e=unit(...cross(face,abs(face[1])>.9?[1,0,0]:[0,1,0])),f=cross(face,e),s=size*(.8+.45*r());
       const A=[0,1,2].map(k=>(e[k]*cos(roll)+f[k]*sin(roll))*s),B=[0,1,2].map(k=>(f[k]*cos(roll)-e[k]*sin(roll))*s*(1+hang));
-      const lift=(p[1]-lowest)/(highest-lowest),tone=(.68+.36*lift+.26*dir[1])*(.92+.16*r());
+      const lift=(p[1]-lowest)/(highest-lowest),deep=min(1,Math.hypot(p[0]-centre[0],p[2]-centre[2])/.27),tone=(.40+.40*lift+.34*dir[1]+.20*deep)*(.88+.24*r());
       const at=(x,y)=>[p[0]+A[0]*x+B[0]*y,p[1]+A[1]*x+B[1]*y,p[2]+A[2]*x+B[2]*y];
-      leaf.quad(at(-1,-1),at(1,-1),at(1,1),at(-1,1),n,max(.42,tone));
+      leaf.quad(at(-1,-1),at(1,-1),at(1,1),at(-1,1),n,max(.26,tone));
     }
   });
   return {wood:wood.geometry(),leaf:leaf.geometry()};
@@ -143,10 +162,12 @@ export function makeTrees(random,uniforms,clearView) {
   const maps={pine:bough(random(77)),broad:tuft(random(78))};
 
   const light=`uniform float rake;uniform vec3 lightAt,lit,dim;varying vec3 crownLight;
-    vec3 leafLight(vec3 n){
-      float s=smoothstep(-.5,.9,dot(n,lightAt));
-      return mix(mix(vec3(.62,.72,.80),vec3(1.34,1.27,1.02),s),mix(dim,lit,s),rake);
+    vec3 leafLight(vec3 n,vec3 away){
+      float s=smoothstep(-.5,.9,dot(n,lightAt)),through=max(0.,dot(away,lightAt)); through*=through*through;
+      return mix(mix(vec3(.56,.69,.77),vec3(1.42,1.34,1.04),s),mix(dim,lit,s),rake)*(1.+through*vec3(.85,.80,.25));
     }\n`;
+  // Across one crown: the hollows go cool and deep, the outer leaves warm.
+  const depth=v=>`mix(vec3(.80,.98,1.10),vec3(1.10,1.03,.82),smoothstep(.25,.95,${v}))`;
   const dither='fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))';
   const air=`float air=1.-exp(-.00138*max(0.,vFogDepth-48.));
         gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*vec3(.71,.82,.91),air);`;
@@ -167,10 +188,10 @@ export function makeTrees(random,uniforms,clearView) {
         float clear=max(clearView(at.xz,1.5),smoothstep(2.,5.,at.y-cameraPosition.y));
         seen=min(clear,smoothstep(2.,5.5,distance(at.xyz,cameraPosition)));
         vec4 mvPosition=viewMatrix*at; gl_Position=projectionMatrix*mvPosition;
-        tone=shade; crownLight=leafLight(normalize(mat3(instanceMatrix)*normal));`);
+        tone=shade; crownLight=leafLight(normalize(mat3(instanceMatrix)*normal),normalize(at.xyz-cameraPosition));`);
       sh.fragmentShader='varying float alphaLOD,tone,seen;varying vec3 crownLight;\n'+veil+sh.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
-        diffuseColor.rgb*=crownLight*tone;`).replace('#include <alphatest_fragment>',`
+        diffuseColor.rgb*=crownLight*tone*${depth('sampledDiffuseColor.g*tone')};`).replace('#include <alphatest_fragment>',`
         if(alphaLOD<${dither})discard;
         #include <alphatest_fragment>
         diffuseColor.a*=veil(seen); if(diffuseColor.a<.02)discard;`).replace('#include <fog_fragment>',air);
@@ -198,11 +219,11 @@ export function makeTrees(random,uniforms,clearView) {
         gl_Position=projectionMatrix*mvPosition;
         vec3 view=normalize(vec3(cameraPosition.x-root.x,0.,cameraPosition.z-root.z));
         vec3 side=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
-        crownLight=leafLight(normalize(side*position.x*2.+vec3(0.,(position.y-.45)*1.3,0.)+view*.35));
+        crownLight=leafLight(normalize(side*position.x*2.+vec3(0.,(position.y-.45)*1.3,0.)+view*.35),-view);
         wood=bark[int(kind)];`);
       sh.fragmentShader='varying float alphaLOD;varying vec3 crownLight,wood;\n'+sh.fragmentShader.replace('#include <map_fragment>',`
         vec4 pic=texture2D(map,vMapUv); diffuseColor.a*=pic.a;`).replace('#include <color_fragment>',`
-        diffuseColor.rgb*=pic.r*crownLight*mix(wood,vColor.rgb,smoothstep(.25,.75,pic.g));`).replace('#include <alphatest_fragment>',`
+        diffuseColor.rgb*=pic.r*crownLight*mix(wood,vColor.rgb*${depth('pic.r')},smoothstep(.25,.75,pic.g));`).replace('#include <alphatest_fragment>',`
         if(1.-alphaLOD>=${dither})discard;
         #include <alphatest_fragment>`).replace('#include <fog_fragment>',air);
     };
