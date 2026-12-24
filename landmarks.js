@@ -478,15 +478,7 @@ function forest(site,r) {
   for(let i=0;i<210;i++) {
     const x=r()*62-31,z=r()*64-32;
     if(trailDistance(x-866,z-1860)<1.9)continue;
-    const y=ground(x-866,z-1860);
-    for(let j=0;j<9;j++) {
-      const a=j*2.4,l=.21+r()*.52;
-      part('pole',x+l*.5*cos(a),y+.19,z-l*.5*sin(a),.087,l*1.36,.038,j%2?0x507332:0x869638,-1.02,a);
-    }
-    if(i%3===0) {
-      part('pole',x,y+.13,z,.041,.29,.039,cream);
-      part('sphere',x,y+.29,z,.157,.092,.156,0xbf5026);
-    }
+    for(let j=0;j<9;j++)r();                 // ferns stood here; the wood's own grow round it now (scenery.js). The draws keep the rest in place.
   }
   finish(true);
   const seeds=[],dust=[];

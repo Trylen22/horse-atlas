@@ -2,6 +2,7 @@ import * as T from 'three';
 import {SIZE,gust} from './terrain.js';
 import {line,yard,laneDistance,wear,solid,release,ground,noise,ramp,bank,forest,meadow,trailDistance,inPass,trails} from './valley.js';
 import {keepClear as onCourse} from './course.js';
+import {fern,toadstools} from './undergrowth.js';
 import {makeTrees,kindOf,barkOf,veil,NEAR} from './trees.js';
 
 // All chunks borrow these shapes. Release instance buffers on eviction, never
@@ -74,7 +75,7 @@ function fade(mat,start,end,bloom=false,bark=false) {
   mat.customProgramCacheKey=()=>[start,end,bloom,bark].join('/');
   mat.onBeforeCompile=sh=>{
     sh.uniforms.breeze=clock; sh.uniforms.focus=focus; sh.uniforms.lightAt=crown.lightAt;
-    sh.vertexShader='uniform vec2 focus;'+occlusion+'uniform float breeze; uniform vec3 lightAt; varying float depthFade; varying vec4 grainAt;\n'+(bloom?'attribute float part;'+gust:'')+sh.vertexShader.replace('#include <project_vertex>',`
+    sh.vertexShader='uniform vec2 focus;'+occlusion+'uniform float breeze; uniform vec3 lightAt; varying float depthFade; varying vec4 grainAt; varying float foot;\n'+(bloom?'attribute float part;'+gust:'')+sh.vertexShader.replace('#include <project_vertex>',`
       vec3 root=(modelMatrix*instanceMatrix[3]).xyz;
       depthFade=1.-smoothstep(${start}.,${end}.,distance(cameraPosition.xz,root.xz));
       if(depthFade<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
@@ -85,10 +86,12 @@ function fade(mat,start,end,bloom=false,bark=false) {
         else if(part>1.5)vColor=color*mix(vec3(.86,.44,.03),vec3(.16,.065,.02),step(instanceColor.b,.05)*step(.35,instanceColor.g));
         // They nod on their own, and bow with the gusts that cross the grass.
         vec3 push=vec3(.83,0.,.56)*gust(root.xz)*.42+vec3(.10,0.,.05)*sin(root.x*2.+root.z+breeze*1.7);
+        // The horse parts them as he wades through.
+        vec2 aside=root.xz-focus; push.xz+=aside/(.2+length(aside))*.75*(1.-smoothstep(.35,1.35,length(aside)));
         push*=position.y*position.y*length(instanceMatrix[1].xyz);
         transformed.x+=dot(instanceMatrix[0].xyz,push)/dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz);
         transformed.z+=dot(instanceMatrix[2].xyz,push)/dot(instanceMatrix[2].xyz,instanceMatrix[2].xyz);`:''}
-      ${bark?`grainAt=vec4(position.xz,position.y*instanceMatrix[1].y+root.x,
+      ${bark?`foot=position.y*length(instanceMatrix[1].xyz); grainAt=vec4(position.xz,position.y*instanceMatrix[1].y+root.x,
         1.+.42*dot(normalize(mat3(instanceMatrix)*vec3(position.x,0.,position.z)+1e-4).xz,normalize(lightAt.xz)));`:''}
       #include <project_vertex>`);
     // Bark: ragged vertical plates, and a side toward the light even in deep shade.
@@ -96,10 +99,13 @@ function fade(mat,start,end,bloom=false,bark=false) {
       #include <color_fragment>
       float turn=atan(grainAt.y,grainAt.x)*4.6,strip=floor(turn),edge=abs(fract(turn)-.5)*2.;
       float plate=fract(sin(strip*12.99+floor(grainAt.z*1.1+fract(strip*.618)*7.)*78.23)*43758.5);
-      diffuseColor.rgb*=grainAt.w*(1.02+.75*plate)*(1.-.5*smoothstep(.72,.98,edge));`);
+      diffuseColor.rgb*=grainAt.w*(1.02+.75*plate)*(1.-.5*smoothstep(.72,.98,edge));
+      // Moss climbs a dark trunk from the ground, higher on one side.
+      float climb=.55+.5*sin(turn*.217+1.)+.28*sin(turn*1.7+foot*2.1)+.22*plate;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.135,.022)*(.65+.8*plate),.82*smoothstep(.0,.55,climb-foot*.62)*smoothstep(.3,.2,vColor.r));`);
     // A petal is lit the same from both sides: light comes through it.
     if(bloom)sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n normal=normalize(vNormal);');
-    sh.fragmentShader='varying float depthFade; varying vec4 grainAt;\n'+veil+sh.fragmentShader.replace('#include <clipping_planes_fragment>',`
+    sh.fragmentShader='varying float depthFade; varying vec4 grainAt; varying float foot;\n'+veil+sh.fragmentShader.replace('#include <clipping_planes_fragment>',`
       #include <clipping_planes_fragment>
       if(depthFade<.02)discard;`).replace('#include <opaque_fragment>','diffuseColor.a*=veil(depthFade);\n#include <opaque_fragment>').replace('#include <fog_fragment>',`
       gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*vec3(.69,.77,.84),.7*smoothstep(30.,375.,vFogDepth));`);
@@ -169,7 +175,8 @@ function sprig(spike,fine) {
 }
 forms.sprig=sprig(false,true);forms.spike=sprig(true,true);
 // A patch well away from the eye wears the plain ones.
-const plain=new Map([[forms.sprig,sprig(false,false)],[forms.spike,sprig(true,false)]]);
+forms.fern=fern(true);forms.toadstool=toadstools();
+const plain=new Map([[forms.sprig,sprig(false,false)],[forms.spike,sprig(true,false)],[forms.fern,fern(false)],[forms.toadstool,forms.toadstool]]);
 
 forms.leaves=new T.PlaneGeometry().translate(0,.5,0);
 // Two static draws cover the valley. Each instance is a root, a height and a
@@ -371,6 +378,27 @@ export function scenery(scene,random) {
       const id=Math.floor((x-x0)/32)+3*Math.floor((z-z0)/32);
       if(!patches.has(id))patches.set(id,builder(g,petal));
       patches.get(id).part(spire?'spike':'sprig',x,ground(x,z)-.03,z,h,spire?h*1.65:h,h,c,0,r()*6);
+    }
+    // The forest floor: banks of fern, wood anemones between them, toadstools about the feet of some of the pines.
+    const wild=random(977+x0*31+z0);
+    if([0,48,96].some(a=>[0,48,96].some(b=>forest(x0+a,z0+b)>.3))) {
+      const plant=(kind,x,z,w,h,c)=>{
+        const id=9+Math.floor((x-x0)/32)+3*Math.floor((z-z0)/32);
+        if(!patches.has(id))patches.set(id,builder(g,petal));
+        patches.get(id).part(kind,x,ground(x,z)-.03,z,w,h,w,c,0,wild()*6);
+      };
+      for(let k=0;k<2600;k++) {
+        if(k%300===299)yield;
+        const x=x0+wild()*SIZE,z=z0+wild()*SIZE,s=wild(),q=wild();
+        if(q>forest(x,z) || trailDistance(x,z)<1.7 || wear(x,z)<1.9 || bank(x,z)<.6 || inPass(x,z) || laneDistance(x,z)<7 || line.near(x,z)<4 || keepClear(x,z) || ground(x,z)>150)continue;
+        const bankOf=noise(x+40,z-9,11)*.7+noise(x,z,4)*.3;
+        if(bankOf>.52){const h=.55+.65*s*(.6+bankOf*.6);plant('fern',x,z,h*1.05,h,[0x6f9a35,0x5a8a30,0x86a63c,0x4c7d34][k%4]);}
+        else if(bankOf<.40 && s<.62){const h=.20+.14*s;plant('sprig',x,z,h*1.1,h,k%5?0xfff6ee:0xd9c4ff);}
+      }
+      for(const {x,z,h,needle} of trees)if(needle && wild()<.30)for(let k=0;k<3;k++) {
+        const a=wild()*6.28,d=.35+h*.036+wild()*.7,u=x+d*Math.cos(a),v=z+d*Math.sin(a),s=.13+.13*wild();
+        if(trailDistance(u,v)>1.6 && bank(u,v)>.6)plant('toadstool',u,v,s,s*(.9+.4*wild()),0xffffff);
+      }
     }
     for(const b of [trunk,...patches.values(),conifer,broad])b.finish();
     for(const mesh of g.children) {

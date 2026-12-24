@@ -8,7 +8,7 @@ export const SIZE=96;
 const stride=256, key=(i,j)=>i+j*stride;
 function* geometry(x,z,step,n,skirt=true) {
   const count=(n+1)**2+(skirt?4*(n+1):0);
-  const pos=new Float32Array(count*3),uv=new Float32Array(count*2),color=new Float32Array(count*3);
+  const pos=new Float32Array(count*3),uv=new Float32Array(count*2),color=new Float32Array(count*3),wooded=new Float32Array(count);
   const indices=[];
   for(let i=0,k=0;i<=n;i++) for(let j=0;j<=n;j++,k++) {
     const a=x+j*step,b=z+i*step,y=ground(a,b);
@@ -18,6 +18,7 @@ function* geometry(x,z,step,n,skirt=true) {
     const trail=step>4?0:Math.max(0,1-Math.min(wear(a,b),trailDistance(a,b))/5);
     const soil=ramp(6,-1,bank(a,b));
     const woods=forest(a,b),gold=meadow(a,b);
+    wooded[k]=woods;
     const tint=ramp(0,53,Math.max(Math.abs(a)-53,Math.abs(b)-37));
     color[3*k]=trail; color[3*k+1]=soil;
     color[3*k+2]=tint*(.52+gold*.4-woods*.49+.18*(noise(a,b,24)-.5));
@@ -27,6 +28,7 @@ function* geometry(x,z,step,n,skirt=true) {
   g.setAttribute('position',new T.BufferAttribute(pos,3));
   g.setAttribute('uv',new T.BufferAttribute(uv,2));
   g.setAttribute('color',new T.BufferAttribute(color,3));
+  g.setAttribute('wooded',new T.BufferAttribute(wooded,1));
   g.setIndex(indices); g.computeVertexNormals();
   if(skirt) {
     const normal=g.attributes.normal.array;
@@ -35,7 +37,7 @@ function* geometry(x,z,step,n,skirt=true) {
       for(let i=0;i<=n;i++,k++) {
         const v=base+i*d;
         for(const a of [pos,color,normal]) a.copyWithin(3*k,3*v,3*v+3);
-        uv.copyWithin(2*k,2*v,2*v+2);
+        uv.copyWithin(2*k,2*v,2*v+2);wooded[k]=wooded[v];
         pos[3*k+1]-=step*5;
         if(i<n) indices.push(v,v+d,k,k,v+d,k+1);
       }
@@ -171,11 +173,26 @@ export const gust=`
     return smoothstep(.42,.95,n);
   }
 `;
+// The forest floor. litter: where fallen needles lie bare and the grass thins out. dapple: spots of sun that have found a
+// way down between the boughs, shifting as the crowns sway.
+// `soft` is smooth noise with one random value per unit of p: one look at a small table, where working out four hashes a
+// time took a third of the ground's cost.
+const table=(()=>{
+  const d=new Uint8Array(128*128);let s=77;for(let i=0;i<d.length;i++){s=(Math.imul(s,1664525)+1013904223)>>>0;d[i]=s>>>24;}
+  const t=new T.DataTexture(d,128,128,T.RedFormat);t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=t.magFilter=T.LinearFilter;t.needsUpdate=true;return {value:t};
+})();
+const floorOf=`
+  uniform sampler2D table;
+  float soft(vec2 p){ vec2 a=floor(p),f=fract(p); return textureLod(table,(a+f*f*(3.-2.*f)+.5)/128.,0.).r; }
+  float litter(vec2 p){ return smoothstep(.40,.62,.62*soft(p*.21+7.)+.38*soft(p*.83)); }
+  float dapple(vec2 p){ vec2 s=vec2(sin(breeze*.7+p.y*.13),cos(breeze*.55+p.x*.11))*.22;
+    return smoothstep(.54,.70,.30*soft(p*.31+3.)+.42*soft(p*1.05+s)+.28*soft(p*2.5+s*2.1)); }
+`;
 export function surfaceShader(mat,shade) {
   const build=mat.onBeforeCompile;
   mat.onBeforeCompile=sh=>{
     build.call(mat,sh);
-    sh.uniforms.breeze=breeze;
+    sh.uniforms.breeze=breeze;sh.uniforms.table=table;
     sh.uniforms.shade={value:shade.texture};
     sh.uniforms.shadeOn=shade.enabled;
     sh.uniforms.shadeDepth=shade.strength;
@@ -183,13 +200,13 @@ export function surfaceShader(mat,shade) {
     sh.uniforms.localGrid={value:shade.grid.texture};
     sh.uniforms.rider={value:shade.grid.center};
     sh.uniforms.gridOrigin={value:shade.grid.origin};
-    sh.vertexShader=`varying vec2 fieldXZ;
+    sh.vertexShader=`varying vec2 fieldXZ; varying float woods;
       #ifdef USE_MAP
-        attribute vec4 levels;
+        attribute vec4 levels; attribute float wooded;
         uniform vec2 rider;
       #endif
       uniform sampler2D localGrid; uniform vec2 gridOrigin;
-      uniform float breeze; ${gust}
+      uniform float breeze; ${gust}${floorOf}
     `+sh.vertexShader.replace('#include <project_vertex>',`
       #ifdef USE_INSTANCING
         fieldXZ=ipos.xz;
@@ -209,11 +226,12 @@ export function surfaceShader(mat,shade) {
         transformed.y*=1.-.24*blow;
         // Dark at the root, light at the tip, paler where it lies over.
         vColor.rgb*=mix(.62,1.16,up)*(1.+.42*blow*up);
-        transformed*=smoothstep(.72,2.,s.g+gpatch*.4)*s.b;
+        woods=s.a;
+        transformed*=smoothstep(.72,2.,s.g+gpatch*.4)*s.b*(1.-.72*s.a*litter(fieldXZ));
         transformed.y+=(s.r-ipos.y)/instanceMatrix[1].y;
         vColor.rgb*=1.-s.a*.57;
       #else
-        fieldXZ=position.xz;
+        fieldXZ=position.xz; woods=wooded;
         // Blend before the CPU swaps topology. At the outside edge the
         // elevations are already exactly those of the static 16 m survey.
         float range=distance(fieldXZ,rider);
@@ -223,15 +241,11 @@ export function surfaceShader(mat,shade) {
         transformed.y=mix(transformed.y,levels.w,smoothstep(280.,376.,range));
       #endif
       #include <project_vertex>`);
-    sh.fragmentShader='uniform float breeze;'+gust+`varying vec2 fieldXZ; uniform sampler2D shade; uniform bool shadeOn; uniform float shadeDepth,rake;
+    sh.fragmentShader='uniform float breeze;'+gust+floorOf+`varying vec2 fieldXZ; varying float woods; uniform sampler2D shade; uniform bool shadeOn; uniform float shadeDepth,rake;
       float grain(vec2 p) {
         vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);
       }
-      float mottled(vec2 p) {
-        vec2 a=floor(p),b=fract(p);b=b*b*(3.-2.*b);
-        return mix(mix(grain(a),grain(a+vec2(1,0)),b.x),mix(grain(a+vec2(0,1)),grain(a+1.),b.x),b.y);
-      }
-      float chipping(vec2 q){return mottled(q*.37)+mottled(q*.084)+.54*mottled(q*.029);}
+      float chipping(vec2 q){return soft(q*.37)+soft(q*.084)+.54*soft(q*.029);}
     `+sh.fragmentShader.replace('#include <color_fragment>',`
       #ifdef USE_MAP
         vec2 p=fieldXZ;
@@ -257,9 +271,9 @@ export function surfaceShader(mat,shade) {
           vec2 a=vec2(p.x,altitude*1.25),b=vec2(p.y+61.,altitude*1.25);
           chips=mix(chips,across<.02?chipping(a):across>.98?chipping(b):mix(chipping(a),chipping(b),across),wall);
           // Beds of rock, gently folded: each its own tone, with a dark seam under it, and cracks that stop at the seams.
-          float bed=altitude*.11+2.7*mottled(vec2(altitude*.085,4.))+2.6*mottled(p*.017)+.6*mottled(p*.09),layer=floor(bed),up=bed-layer,tone=grain(vec2(layer,layer*1.7+3.));
+          float bed=altitude*.11+2.7*soft(vec2(altitude*.085,4.))+2.6*soft(p*.017)+.6*soft(p*.09),layer=floor(bed),up=bed-layer,tone=grain(vec2(layer,layer*1.7+3.));
           float along=mix(p.x,p.y,across)*(.16+.12*tone)+7.*tone+.5*chips,crack=abs(fract(along)-.5)*2.;
-          float close=1.-smoothstep(170.,460.,vFogDepth),broken=smoothstep(.22,.72,mottled(p*.055+layer*3.7));      // a seam comes and goes along its length
+          float close=1.-smoothstep(170.,460.,vFogDepth),broken=smoothstep(.22,.72,soft(p*.055+layer*3.7));      // a seam comes and goes along its length
           ledges=(.72+.56*tone)*(1.-close*(.50*broken*smoothstep(.05+.16*broken,.0,up)+.30*smoothstep(.90,1.,crack)*step(.35,grain(vec2(floor(along),layer))))+.16*close*smoothstep(.72,1.,up));
           ledges=mix(1.,ledges,wall);
           diffuseColor.rgb*=mix(vec3(1.),mix(vec3(1.09,1.,.87),vec3(.92,.98,1.07),tone),wall*.8);
@@ -270,6 +284,14 @@ export function surfaceShader(mat,shade) {
         float stand=smoothstep(175.,580.,vFogDepth)*(1.-smoothstep(88.,181.,altitude));
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.046,.103,.063)*(.45+chips*.44),stand*.54);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.81,.88,.92),snow);
+        // Under the pines: a carpet of brown needles, moss where it stays damp.
+        if(woods>.02) {
+          float bare=litter(p)*woods*(1.-crag);
+float close=1.-smoothstep(3.,11.,vFogDepth);      // single needles, lying two ways, only where they can be told apart
+          float strewn=mix(.5,mix(grain(floor(vec2(p.x+p.y,p.x-p.y)*vec2(17.,85.))),grain(floor(vec2(p.x*.4+p.y,p.x-p.y*.4)*vec2(79.,15.))),step(.5,grain(floor(p*7.)))),close);
+          vec3 needles=mix(vec3(.088,.050,.026),vec3(.215,.122,.058),.30*fleck+.35*strewn+.35*soft(p*1.9));
+          diffuseColor.rgb=mix(diffuseColor.rgb*mix(vec3(1.),vec3(.80,1.06,.62),.6*woods),needles,.86*bare);
+        }
         float grit=.72+fleck*.33+.23*grain(floor(p*6.));
         float wear=smoothstep(.54,.85,vColor.r+.12*(fleck-.5)+.1*sin(p.x*4.+p.y*3.));
         vec3 earth=vec3(.355,.213,.096)*grit;
@@ -292,6 +314,12 @@ export function surfaceShader(mat,shade) {
           skim*=1.-.8*crag;
         #endif
         reflectedLight.directDiffuse+=directLight.color*BRDF_Lambert(diffuseColor.rgb)*skim*(.17+.6*into*into*into);
+        // In the shade of the wood, the sun that gets through.
+        if(woods>.02) {
+          float spots=mix(dapple(fieldXZ),.30,smoothstep(26.,70.,vFogDepth));
+          vec3 lost=max(vec3(0.),directionalLights[0].color-directLight.color);
+          reflectedLight.directDiffuse+=lost*BRDF_Lambert(diffuseColor.rgb)*(woods*spots*(.35+.65*saturate(directLight.direction.y+.4)));
+        }
       #endif`);
     // Extend aerial perspective on high ground so the actual relief reads through the haze.
     if(mat.map) sh.fragmentShader=sh.fragmentShader.replace('#include <fog_fragment>',`
