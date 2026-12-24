@@ -242,7 +242,7 @@ export function surfaceShader(mat,shade) {
         transformed.y=mix(transformed.y,levels.w,smoothstep(280.,376.,range));
       #endif
       #include <project_vertex>`);
-    sh.fragmentShader='uniform float breeze;'+gust+floorOf+rings+puddles+`varying vec2 fieldXZ; varying float woods,upward; uniform sampler2D shade; uniform bool shadeOn; uniform float shadeDepth,rake;
+    sh.fragmentShader='uniform float breeze;'+gust+floorOf+rings+puddles+`varying vec2 fieldXZ; varying float woods,upward; uniform sampler2D shade; uniform bool shadeOn; uniform float shadeDepth,rake; vec4 hewn;
       float grain(vec2 p) {
         vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);
       }
@@ -266,22 +266,32 @@ export function surfaceShader(mat,shade) {
         // the wall itself, from its two sides: laid from above it smears into streaks.
         vec3 lie=(vec4(normalize(vNormal),0.)*viewMatrix).xyz;
         float wall=crag*smoothstep(.90,.66,lie.y);
-        float chips=chipping(p),ledges=1.;
+        float chips=chipping(p),ledges=1.; hewn=vec4(0.);
         if(wall>.01) {
           float across=smoothstep(.3,.7,abs(lie.x)/(abs(lie.x)+abs(lie.z)+.001));
           vec2 a=vec2(p.x,altitude*1.25),b=vec2(p.y+61.,altitude*1.25);
           chips=mix(chips,across<.02?chipping(a):across>.98?chipping(b):mix(chipping(a),chipping(b),across),wall);
           // Beds of rock, gently folded: each its own tone, with a dark seam under it, and cracks that stop at the seams.
-          float bed=altitude*.11+2.7*soft(vec2(altitude*.085,4.))+2.6*soft(p*.017)+.6*soft(p*.09),layer=floor(bed),up=bed-layer,tone=grain(vec2(layer,layer*1.7+3.));
-          float along=mix(p.x,p.y,across)*(.16+.12*tone)+7.*tone+.5*chips,crack=abs(fract(along)-.5)*2.;
+          float bed=altitude*.11+2.7*soft(vec2(altitude*.085,4.))+1.1*soft(p*.017)+.5*soft(p*.09),layer=floor(bed),up=bed-layer,tone=grain(vec2(layer,layer*1.7+3.));
+          float along=(across>.5?p.y:p.x)*(.16+.12*tone)+7.*tone+.26*chips+.35*up*(tone-.5),crack=abs(fract(along)-.5)*2.;
           float close=1.-smoothstep(170.,460.,vFogDepth),broken=smoothstep(.22,.72,soft(p*.055+layer*3.7));      // a seam comes and goes along its length
           ledges=(.72+.56*tone)*(1.-close*(.50*broken*smoothstep(.05+.16*broken,.0,up)+.30*smoothstep(.90,1.,crack)*step(.35,grain(vec2(floor(along),layer))))+.16*close*smoothstep(.72,1.,up));
+          // Every block between the cracks faces its own way and stands out by its own amount: its top catches the sky and
+          // its foot is in shadow. The light is worked out from that further down (hewn).
+          float cell=floor(along),at=along-cell,r1=grain(vec2(cell+3.,layer)),r2=grain(vec2(cell+37.,layer+5.));
+          float lip=smoothstep(.76,.93,up),foot=1.-smoothstep(.0,.20,up),side=(smoothstep(.86,1.,at)-smoothstep(.14,.0,at));
+          vec3 sideways=normalize(vec3(lie.z,0.,-lie.x)+1e-4);
+          vec3 face=vec3(lie.x,lie.y*.45,lie.z)+sideways*((r1-.5)*1.25+.55*side*(sideways.x+sideways.z>0.?1.:-1.))+vec3(0.,(r2-.5)*.7+1.15*lip-.55*foot,0.);
+          hewn=vec4(normalize(face),wall*(1.-smoothstep(260.,620.,vFogDepth)));
+          ledges*=mix(1.,.80+.42*r2,close);
           ledges=mix(1.,ledges,wall);
           diffuseColor.rgb*=mix(vec3(1.),mix(vec3(1.09,1.,.87),vec3(.92,.98,1.07),tone),wall*.8);
         }
         grade=mix(grade,abs(normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)))*mat3(viewMatrix)).y,.56);
         float snow=smoothstep(242.,274.,altitude+chips*32.+145.*(grade-.92)+12.*sin(p.x*.06)+7.*sin(p.y*.18));
         diffuseColor.rgb*=mix(1.,.36+.38*chips,crag)*ledges;
+        // Moss and small grass along the ledges, thinning with height.
+        if(hewn.a>.01)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.105,.150,.036)*(.6+.7*fleck),hewn.a*smoothstep(.45,.85,hewn.y)*smoothstep(.30,.62,soft(p*.11+altitude*.05))*(1.-smoothstep(70.,150.,altitude))*.85);
         float stand=smoothstep(175.,580.,vFogDepth)*(1.-smoothstep(88.,181.,altitude));
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.046,.103,.063)*(.45+chips*.44),stand*.54);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.81,.88,.92),snow);
@@ -312,6 +322,11 @@ float close=1.-smoothstep(3.,11.,vFogDepth);      // single needles, lying two w
       vec2 fieldUV=fieldXZ/vec2(128.,96.)+.5;
       if(shadeOn && max(abs(fieldUV.x-.5),abs(fieldUV.y-.5))<.5)
         diffuseColor.rgb*=mix(1.,texture2D(shade,fieldUV).r,shadeDepth);`)
+    .replace('#include <normal_fragment_maps>',`
+      #include <normal_fragment_maps>
+      #ifdef USE_MAP
+        if(hewn.a>.01)normal=normalize(mix(normal,(viewMatrix*vec4(hewn.xyz,0.)).xyz,hewn.a));
+      #endif`)
     // A low sun skims flat ground but strikes standing grass full on, and shines through it
     // toward the viewer. directLight still holds the sun or moon, with its shadow.
     .replace('#include <lights_fragment_begin>',`

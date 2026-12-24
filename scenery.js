@@ -357,7 +357,10 @@ export function scenery(scene,random) {
       if(laneDistance(x,z)<11)continue;
       // Its edge has to clear the path, not just its middle: a big one used to lie half across. (The two draws keep the rest of the cell as it was.)
       if(trailDistance(x,z)<2.4+1.4*s || line.near(x,z)<4.5+1.4*s){r();r();continue;}
-      const rock=stone.part(s>.42?'boulder':'cobble',x,y,z,s*1.4,s*.85,s,[0x8a8779,0x7d7f7c,0x968d7b,0x84877a][k%4],r(),r()*6);
+      // On a bank it is bedded down to its downhill edge: set by its middle, a big one hung in the air there.
+      const e=s*1.1,drop=y-Math.min(y,ground(x+e,z),ground(x-e,z),ground(x,z+e),ground(x,z-e)),bed=y-.9*drop;
+      if(drop>.6*e){r();r();continue;}                       // too steep for a loose rock to lie on
+      const rock=stone.part(s>.42?'boulder':'cobble',x,bed,z,s*1.4,s*.85,s,[0x8a8779,0x7d7f7c,0x968d7b,0x84877a][k%4],r(),r()*6);
       if(s>.42 && y>-1.4)rockContact(group,rock);
     }
     if(z0>-551 && z0<-70 && Math.abs(x0)<1180 && r()<.53) {
