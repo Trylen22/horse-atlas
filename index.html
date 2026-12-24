@@ -202,10 +202,11 @@
   "./vista.js": "./vista.js?v=20261223zq",
   "./forage.js": "./forage.js?v=20261223zs",
   "./sleep.js": "./sleep.js?v=20261223zv",
-  "./album.js": "./album.js?v=20261223zw",
+  "./album.js": "./album.js?v=20261223zx",
   "./neigh.js": "./neigh.js?v=20261223zw",
+  "./ball.js": "./ball.js?v=20261223zx",
   "./goat.js": "./goat.js?v=20261223zp",
-  "./wonders.js": "./wonders.js?v=20261223zw",
+  "./wonders.js": "./wonders.js?v=20261223zx",
   "./boat.js": "./boat.js?v=20261223c",
   "./car.js": "./car.js?v=20261223d",
   "./pipe.js": "./pipe.js?v=20261223w",
@@ -244,10 +245,10 @@
   "./sound.js": "./sound.js?v=20261223wx1",
   "./minimap.js": "./minimap.js?v=20261223feat2",
   "./photo.js": "./photo.js?v=20261223feat2",
-  "./moments.js": "./moments.js?v=20261223zr",
+  "./moments.js": "./moments.js?v=20261223zx",
   "./weather.js": "./weather.js?v=20261223wx1",
   "./thin.js": "./thin.js?v=20261222p",
-  "./dog.js": "./dog.js?v=20261223zh",
+  "./dog.js": "./dog.js?v=20261223zx",
   "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js",
   "./canine/study.js": "./canine/study.js?v=20261213d",
   "./canine/skeleton.js": "./canine/skeleton.js?v=20261213a",
@@ -10758,7 +10759,7 @@ const quests = region ? missions({ sites: activeField.posts.sites, say: (...a) =
   gus: miller, wrecks: () => wrecks, rain: v => sounds.rain(v), behind: rideBehind, jump: () => manualJump(ANIMALS[0]),
   cue: (...a) => soundOn ? sounds.cue(...a) : null, load: (...a) => sounds.load(...a), headset: on => fun.call(on), splash: p => activeField.splash(p, ANIMALS[0].state.time) }) : null;
 const eats = window.eats = region ? forage({ horse: ANIMALS[0], blocked: activeField.woods.blocked, sound: playEffect, crunch, splash: p => activeField.splash(p, ANIMALS[0].state.time) }) : null;
-const fun = region ? moments({ scene, camera, canvas, film, horse: ANIMALS[0], dog, sound: playEffect, splash: p => activeField.splash(p, ANIMALS[0].state.time), daylight, quests, show, wrecks: () => wrecks, woods: activeField.woods, sites: activeField.posts.sites,
+const fun = region ? moments({ behind: (on, zoom, out = 0) => { CHASE.out = out; rideBehind(on, zoom); }, scene, camera, canvas, film, horse: ANIMALS[0], dog, sound: playEffect, splash: p => activeField.splash(p, ANIMALS[0].state.time), daylight, quests, show, wrecks: () => wrecks, woods: activeField.woods, sites: activeField.posts.sites,
   audio: () => ({ ctx: actx, out: master, on: soundOn }), place: placeHorse, gait: sceneGait,
   quiet: () => car?.driving || rail?.riding || gusPlayer?.active || dog.active || !document.getElementById('journal').hidden || !menu.hidden || !!exchange || PLAYER.animal !== ANIMALS[0] }) : null;
 window.fun = fun;
