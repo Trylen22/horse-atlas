@@ -9,7 +9,7 @@ with sync_playwright() as pw:
     p=b.new_page(viewport={'width':820,'height':1180} if wk else {'width':1440,'height':900}); p.set_default_timeout(20000); errs=[]
     p.on('pageerror',lambda e:(errs.append(str(e)),print('ERR',e))); p.on('console',lambda m:(errs.append(m.text),print('CON',m.text)) if m.type=='error' else None)
     shot=lambda n:out and p.screenshot(path=f"{out}/{'wk-' if wk else ''}{n}.png")
-    p.goto(url); p.wait_for_function('Number.isFinite(window.introDone)',timeout=90000)
+    p.goto(url,timeout=60000); p.wait_for_function('Number.isFinite(window.introDone)',timeout=90000)
     A=p.locator('#atlas'); st=lambda:p.evaluate("document.querySelector('#atlas').atlasState()"); btn=lambda t:A.get_by_role('button',name=t,exact=True)
     p.keyboard.press('e'); p.wait_for_selector('#atlas[open] main:not([inert])',timeout=60000)
     p.wait_for_function("document.querySelector('#atlas').atlasState().shown>200",timeout=8000); p.wait_for_timeout(1400); s=st(); assert all(s['on'].values()) and s['glass']==0,s; shot('all')
