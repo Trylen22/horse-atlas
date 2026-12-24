@@ -5,9 +5,13 @@
 // shower; without one the palette is worked out afresh and nothing of the shower is left in it. The rain, the splashes,
 // the mist and the bow are one draw each, moved in the vertex shader, and none of them is drawn when it is dry. Time comes
 // from the frame, never from a timer, so all of it holds still in photo mode, where the bow goes by the hour chosen there.
+//
+// In winter (snow.js) the same streaks are flakes. A few are always coming down, and a shower is when they come thick: it
+// leaves nothing wet and is not heard.
 import * as T from 'three';
 import {table} from './terrain.js';
 import {hourLength} from './daynight.js';
+import {snow,frost} from './snow.js';
 
 const {min,max,abs,hypot,exp,sin,cos,asin,floor,random,round,PI}=Math;
 const clamp=(x,a,b)=>min(b,max(a,x)),mix=(a,b,k)=>a+(b-a)*k,ramp=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
@@ -48,7 +52,7 @@ function soft(x,z) {
 export function weather({scene,camera,renderer,sun,hemi,sunDir,sky,daylight,region,grid,sounds,ride,halted,coats,heard=()=>true}) {
   const calm=matchMedia('(prefers-reduced-motion: reduce)'),on=!!region;
   // age: seconds into the shower, or null. stand: how much of it shows, eased away while a scene or a mission has the screen.
-  const S={age:null,stand:1,gloom:0,far:0,rain:0,damp:0,pools:0,bow:0,held:null,clock:0,ridden:0,here:0,due:FIRST,roll:0,seed:0,under:1};
+  const S={age:null,stand:1,gloom:0,far:0,rain:0,damp:0,pools:0,bow:0,flakes:0,held:null,clock:0,ridden:0,here:0,due:FIRST,roll:0,seed:0,under:1};
   try{const kept=JSON.parse(localStorage.getItem(KEY));if(kept?.ridden>0){S.ridden=min(kept.ridden,FIRST);S.due=FIRST;}}catch(e){}
   addEventListener('pagehide',()=>{try{localStorage.setItem(KEY,JSON.stringify({ridden:round(S.ridden)}));}catch(e){}});
 
@@ -59,16 +63,28 @@ export function weather({scene,camera,renderer,sun,hemi,sunDir,sky,daylight,regi
     g.setAttribute('seed',new T.InstancedBufferAttribute(seed,4));g.instanceCount=count;
     const m=new T.Mesh(g,material);m.frustumCulled=false;m.renderOrder=order;m.visible=false;scene.add(m);return m;
   };
-  const u={amount:{value:0},clock:wetness.rainClock,wind:{value:new T.Vector2(1.1,.55)},eyeGo:{value:new T.Vector3()},ahead:{value:new T.Vector2()},px:{value:.001},
+  const u={frost,amount:{value:0},clock:wetness.rainClock,wind:{value:new T.Vector2(1.1,.55)},eyeGo:{value:new T.Vector3()},ahead:{value:new T.Vector2()},px:{value:.001},
     tint:{value:new T.Color()},roof:{value:new T.Vector4(1e6,-1e6,1e6,-1e6)},roofTop:{value:0},fall:{value:8.5},localGrid:{value:grid?.texture},gridOrigin:{value:grid?.origin},gridCenter:{value:grid?.center},quiet:{value:1}};
   const indoors='bool indoors(vec3 p){return p.x>roof.x && p.x<roof.y && p.z>roof.z && p.z<roof.w && p.y<roofTop;}';
   const streaks=cells(5400,new T.PlaneGeometry(1,1),new T.ShaderMaterial({name:'Rain',uniforms:u,transparent:true,depthWrite:false,side:T.DoubleSide,toneMapped:false,
-    vertexShader:`attribute vec4 seed; uniform float amount,clock,px,roofTop,fall,quiet; uniform vec2 wind,ahead; uniform vec3 eyeGo; uniform vec4 roof; varying vec2 q; varying float a;
+    vertexShader:`attribute vec4 seed; uniform float amount,clock,px,roofTop,fall,quiet; uniform vec2 wind,ahead; uniform vec3 eyeGo; uniform vec4 frost; uniform vec4 roof; varying vec2 q; varying float a;
       ${indoors}
       void main(){
         gl_Position=vec4(2.,2.,2.,1.); a=0.; q=vec2(position.x*2.,position.y+.5);
         float off=step(.6,fract(seed.w*7.31)),pick=fract(seed.w*31.7+seed.x);
         if(pick>amount*quiet)return;
+        if(frost.x>0.) {
+          // A flake comes down at a walk and wanders, no two alike. It is drawn a little long when he hurries past it.
+          vec3 room=mix(vec3(13.,8.,13.),vec3(44.,22.,44.),off),here=cameraPosition+vec3(ahead.x,0.,ahead.y)*mix(5.,19.,off);
+          vec3 sink=vec3(wind.x*.5,-(.75+.55*seed.w)*fall/8.5,wind.y*.5),roam=vec3(sin(clock*(.6+.5*seed.x)+seed.w*40.),.25*sin(clock*1.3+seed.y*40.),cos(clock*(.5+.6*seed.z)+seed.x*40.))*.32;
+          vec3 p=mod(seed.xyz*room+sink*clock+roam-here+.5*room,room)-.5*room+here;
+          if(indoors(p))return;
+          vec3 to=p-cameraPosition; float d=length(to),r=mix(.0095,.0165,seed.y*seed.y*seed.y)*(1.+.7*off),wide=max(r,d*px*1.05);
+          vec3 go=(sink-eyeGo)*.012,over=normalize(cross(to,vec3(.01,1.,0.))),top=cross(over,to/max(d,.01)),lie=go-to*dot(go,to)/max(d*d,.01);
+          a=min(1.,r/wide*1.25)*smoothstep(.5,2.,d)*mix(1.-smoothstep(5.2,7.,d),smoothstep(5.,8.,d)*(1.-smoothstep(16.,23.,d)),off)*(.70+.30*seed.x);
+          q=position.xy*2.; gl_Position=projectionMatrix*viewMatrix*vec4(p+(over*q.x+top*q.y)*wide+lie*q.y,1.);
+          return;
+        }
         vec3 box=mix(vec3(15.,10.,15.),vec3(42.,22.,42.),off),mid=cameraPosition+vec3(ahead.x,0.,ahead.y)*mix(6.,19.,off);
         vec3 v=vec3(wind.x,-fall,wind.y)*(.88+.24*seed.w);
         vec3 p=mod(seed.xyz*box+v*clock-mid+.5*box,box)-.5*box+mid;
@@ -80,8 +96,8 @@ export function weather({scene,camera,renderer,sun,hemi,sunDir,sky,daylight,regi
         a=min(1.,thin/wide*2.2)*smoothstep(.7,2.6,d)*mix(1.-smoothstep(6.5,8.5,d),smoothstep(6.,10.,d)*(1.-smoothstep(16.,23.,d)),off)*(.55+.45*seed.y);
         gl_Position=projectionMatrix*viewMatrix*vec4(p+side*position.x*wide-along*position.y*length(go)*mix(.034,.062,off),1.);
       }`,
-    fragmentShader:`uniform vec3 tint; varying vec2 q; varying float a;
-      void main(){ float e=smoothstep(0.,.35,q.y)*(1.-smoothstep(.72,1.,q.y)); gl_FragColor=vec4(tint*(.92+.2*q.y),a*e*(1.-q.x*q.x)*.62); }`}),7);
+    fragmentShader:`uniform vec3 tint; uniform vec4 frost; varying vec2 q; varying float a;
+      void main(){ if(frost.x>0.){float r=dot(q,q); if(r>1.)discard; gl_FragColor=vec4(tint*1.12,a*(1.-r)*(1.+.6*r)*.95); return;} float e=smoothstep(0.,.35,q.y)*(1.-smoothstep(.72,1.,q.y)); gl_FragColor=vec4(tint*(.92+.2*q.y),a*e*(1.-q.x*q.x)*.62); }`}),7);
 
   // ── splashes ── Where a drop lands: a bead thrown straight up and three outward, no two alike. The ground's height comes from the grass's survey.
   const splashes=cells(620,new T.PlaneGeometry(1,1),new T.ShaderMaterial({name:'Splashes',uniforms:u,transparent:true,depthWrite:false,toneMapped:false,
@@ -165,6 +181,7 @@ export function weather({scene,camera,renderer,sun,hemi,sunDir,sky,daylight,regi
   const grey=(c,k,lift=.80,cool=.05)=>{const l=(.2126*c.r+.7152*c.g+.0722*c.b)*lift;c.r=mix(c.r,l*(1-cool),k);c.g=mix(c.g,l,k);c.b=mix(c.b,l*(1+1.5*cool),k);};
   const near0=scene.fog?.near,far0=scene.fog?.far,pale=new T.Color(1,1,1),tmp=new T.Color();
   function air(now) {
+    snow.light(now,hemi,renderer);
     const g=S.gloom*S.stand,f=S.far*S.stand,o=scene.fog;
     if(g>0 || f>0) {
       if(!now.moonlit)sun.color.lerp(tmp.copy(pale).multiplyScalar(.86),.55*g);
@@ -184,9 +201,10 @@ export function weather({scene,camera,renderer,sun,hemi,sunDir,sky,daylight,regi
     }
     sky.pall.value.set(g,f);
     if(o){o.near=g>0?mix(near0,14,g*S.rainy):near0;o.far=g>0?mix(far0,430,g*S.rainy):far0;}
-    if(S.age===null && !(S.damp>0))return;
+    if(S.age===null && !(S.damp>0) && !(S.flakes>0))return;
     wetness.airSun.value.copy(now.skySun);wetness.airFar.value.copy(now.skyFar);wetness.airHigh.value.copy(now.skyHigh);wetness.airToward.value.copy(now.toward);
     u.tint.value.copy(now.horizonFar).lerp(now.horizonSun,.5).lerp(pale,.34*now.day+.05).multiplyScalar(1+.10*now.day);
+    if(snow.on)u.tint.value.setRGB(.66+.32*now.day,.71+.26*now.day-.05*now.golden*now.day,.86+.11*now.day-.12*now.golden*now.day);   // a flake is as pale as the ground
     mist.material.uniforms.near.value.copy(now.sunward);mist.material.uniforms.far.value.copy(now.horizonFar);
     // The bow by the sun as it stands, at whatever hour. Late light has less blue and green to give it.
     const h=asin(clamp(now.sun.y,-1,1))*180/PI,b=bow.material.uniforms,k=S.bow*S.stand*ramp(-.6,4,h)*(1-ramp(41,43.5,h))*(1-.9*g);
@@ -251,10 +269,14 @@ export function weather({scene,camera,renderer,sun,hemi,sunDir,sky,daylight,regi
   function update(dt) {
     if(rehearse>0){rehearse--;for(const m of parts)m.visible=rehearse>0;}
     if(!on || !(dt>0))return;
+    if(frost.value.x>0 || snow.on){const was=frost.value.x;snow.update(dt,camera);if(was!==frost.value.x)daylight.stir();}
     // halted: 0 no; 1 a scene, it waits; 1.5 the same with the screen dark, so at once; 2 a mission or the opening, it is called off; 3 that, at once.
     const why=halted();S.here+=dt;
+    const flurry=snow.on && !why?1:0,flew=S.flakes;S.flakes=why===3 || why===1.5?0:S.flakes+clamp(flurry-S.flakes,-dt/(snow.on?1.6:.8),dt/3);if(!flew && S.flakes)daylight.stir();
+    if(snow.on)wipe();
     if(S.age===null) {
       if(S.damp>0 || S.pools>0){if(why===3)wipe();else dry(why===2?70*dt:dt);show(dt);}
+      else if(S.flakes || flew)show(dt);
       if(why)return;
       if(ride())S.ridden+=dt;
       if(S.ridden>S.due && S.here>SOONEST && (S.look=(S.look??0)-dt)<0){S.look=2;if(good(0) || !soon())start();}
@@ -265,31 +287,32 @@ export function weather({scene,camera,renderer,sun,hemi,sunDir,sky,daylight,regi
     if(!why && S.held===null)S.age+=dt;
     read(S.age);
     if(S.held===null && S.age>=GONE)over();
-    if(S.rain>0){S.damp=min(1,S.damp+dt*S.rain/26);S.pools=min(1,S.pools+dt*S.rain/85);}else dry(dt);
-    if(S.age>S.roll && !why){S.roll=Infinity;if(heard())sounds.play('roll',.42,.85+.2*random());}
+    if(S.rain>0 && !snow.on){S.damp=min(1,S.damp+dt*S.rain/26);S.pools=min(1,S.pools+dt*S.rain/85);}else dry(dt);
+    if(S.age>S.roll && !why){S.roll=Infinity;if(heard() && !snow.on)sounds.play('roll',.42,.85+.2*random());}
     show(dt);
   }
   function dry(dt){S.damp=max(0,S.damp-dt/150);S.pools=max(0,S.pools-dt/190);}
   // Hand the numbers round. With every one at nought this puts everything back.
   function show(dt) {
     const k=S.rain*S.stand,off=S.age!==null && halted()>=2?S.stand:1;
-    wetness.damp.value=S.damp*off;wetness.pools.value=S.pools*off;wetness.rainfall.value=k;
+    wetness.damp.value=S.damp*off;wetness.pools.value=S.pools*off;wetness.rainfall.value=snow.on?0:k;
     S.clock+=dt;wetness.rainClock.value=S.clock%4096;
     const live=S.age!==null && S.stand>0,inn=shelter();S.under+=(inn-S.under)*(1-exp(-3*dt));
-    const fall=k*S.under*(1-.35*daylight.now.cover);
-    streaks.visible=splashes.visible=fall>.004;
+    // Between showers the snow comes and goes by itself, slowly.
+    const thin=S.flakes*(.27+.15*sin(S.clock*.047)*sin(S.clock*.031+1)),fall=(snow.on?max(k,thin):max(k,S.flakes*.2))*S.under*(1-.35*daylight.now.cover);
+    streaks.visible=fall>.004;splashes.visible=streaks.visible && !frost.value.x;
     if(streaks.visible) {
       // Eased, and a cut is not a movement.
       go.subVectors(camera.position,last);if(go.length()<40*dt+.4)u.eyeGo.value.lerp(go.multiplyScalar(.75/max(dt,.004)),1-exp(-7*dt));
       camera.getWorldDirection(ahead);const flat=hypot(ahead.x,ahead.z)||1;u.ahead.value.set(ahead.x/flat,ahead.z/flat).multiplyScalar(min(1,flat*1.3));
-      u.px.value=2*Math.tan(camera.fov*PI/360)/renderer.domElement.height;u.amount.value=.12+.88*fall;
+      u.px.value=2*Math.tan(camera.fov*PI/360)/renderer.domElement.height;u.amount.value=frost.value.x?fall:.12+.88*fall;
       u.quiet.value=calm.matches?.4:1;u.fall.value=calm.matches?6:8.5;
     }
     last.copy(camera.position);
     const t=mist.material.uniforms.thick.value.set(S.rainy*S.stand*S.under,max(S.rainy,.34*S.bow)*S.stand*S.under);mist.visible=t.x>.004 || t.y>.004;
     if(!live)bow.visible=false;
     coat(max(0,S.damp*1.15-.15)*off);
-    sounds.shower(k*(.55+.45*S.under));
+    sounds.shower(snow.on?0:k*(.55+.45*S.under));
     // The palette is bent once a frame while there is something to bend, and once more after to find it straight.
     const bend=live || S.damp>0;if(bend || bent)daylight.stir();bent=bend;
     if(live && S.bow>0){const s=now.sun,l=hypot(s.x,s.z)||1,p=camera.position;BOW_AT[0]=p.x-s.x/l*95;BOW_AT[1]=p.z-s.z/l*95;}else BOW_AT.up=0;

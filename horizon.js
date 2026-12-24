@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {places,ground} from './valley.js';
 import {builder} from './scenery.js';
+import {dust} from './snow.js';
 
 // Keep only the shapes a rider can resolve across the valley. One box batch
 // per place so Three can reject the whole site. No actors, shadows or contacts.
@@ -13,6 +14,7 @@ export function horizon(scene) {
       float air=1.-exp(-.00127*max(0.,vFogDepth-30.));
       gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*vec3(.78,.88,.95),air);`);
   };
+  dust(paint);
   function model(name,make) {
     const g=new T.Group(),[x,z]=places[name];
     g.position.set(x,0,z);

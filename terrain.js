@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {wear,ground,bank,forest,meadow,noise,ramp,trailDistance,gorge} from './valley.js';
 import {wetness,rings,puddles} from './weather.js';
+import {frost,white} from './snow.js';
 
 // Fixed 96 m cells, power-of-two sample spacing. Keep a single, indexed 16 m
 // survey behind them. Only its replaced cells need holes, never a second terrain
@@ -193,7 +194,7 @@ export function surfaceShader(mat,shade) {
   const build=mat.onBeforeCompile;
   mat.onBeforeCompile=sh=>{
     build.call(mat,sh);
-    sh.uniforms.breeze=breeze;sh.uniforms.table=table;Object.assign(sh.uniforms,wetness);
+    sh.uniforms.breeze=breeze;sh.uniforms.table=table;Object.assign(sh.uniforms,wetness);sh.uniforms.frost=frost;
     sh.uniforms.shade={value:shade.texture};
     sh.uniforms.shadeOn=shade.enabled;
     sh.uniforms.shadeDepth=shade.strength;
@@ -207,7 +208,7 @@ export function surfaceShader(mat,shade) {
         uniform vec2 rider;
       #endif
       uniform sampler2D localGrid; uniform vec2 gridOrigin;
-      uniform float breeze; ${gust}${floorOf}
+      uniform float breeze; uniform vec4 frost; ${gust}${floorOf}
     `+sh.vertexShader.replace('#include <project_vertex>',`
       #ifdef USE_INSTANCING
         fieldXZ=ipos.xz; upward=position.y;
@@ -231,6 +232,12 @@ export function surfaceShader(mat,shade) {
         transformed*=smoothstep(.72,2.,s.g+gpatch*.4)*s.b*(1.-.72*s.a*litter(fieldXZ));
         transformed.y+=(s.r-ipos.y)/instanceMatrix[1].y;
         vColor.rgb*=1.-s.a*.57;
+        // In snow only the ends of the longest stand out of it, gone to straw, each with a little rime.
+        if(frost.x>0.) {
+          float root_=(s.r-ipos.y)/instanceMatrix[1].y,out_=smoothstep(.50,.74,gpatch+.3*(fract(ipos.x*7.3+ipos.z*3.1)-.5));
+          transformed=vec3(transformed.x*.62,transformed.y-root_,transformed.z)*mix(1.,1.3*out_,frost.x); transformed.y+=root_;
+          vColor.rgb=mix(vColor.rgb,mix(vec3(.60,.51,.36),vec3(.92,.92,.92),.8*up*up)*(.8+.4*gpatch),.9*frost.x);
+        }
       #else
         fieldXZ=position.xz; woods=wooded; upward=0.;
         // Blend before the CPU swaps topology. At the outside edge the
@@ -242,7 +249,7 @@ export function surfaceShader(mat,shade) {
         transformed.y=mix(transformed.y,levels.w,smoothstep(280.,376.,range));
       #endif
       #include <project_vertex>`);
-    sh.fragmentShader='uniform float breeze;'+gust+floorOf+rings+puddles+`varying vec2 fieldXZ; varying float woods,upward; uniform sampler2D shade; uniform bool shadeOn; uniform float shadeDepth,rake; vec4 hewn;
+    sh.fragmentShader='uniform float breeze; uniform vec4 frost;'+gust+floorOf+rings+puddles+`varying vec2 fieldXZ; varying float woods,upward; uniform sampler2D shade; uniform bool shadeOn; uniform float shadeDepth,rake; vec4 hewn;
       float grain(vec2 p) {
         vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);
       }
@@ -315,6 +322,23 @@ float close=1.-smoothstep(3.,11.,vFogDepth);      // single needles, lying two w
           diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.86,.90,.80),vec3(.47,.44,.44),max(wear,vColor.g)),damp*(1.-.8*snow));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.050,.038,.024),.80*puddle);
         }
+        // Snow (snow.js): soft-edged, sliding off what is steep, trodden to slush and earth along the trails, thin at the water
+        // and under the pines, where the needles show.
+        float deep=0.;
+        if(frost.x>0.) {
+          float broad_=soft(p*.31+5.),small=soft(p*1.7+2.),rough_=.6*broad_+.4*small;
+          float worn=smoothstep(.40,.86,vColor.r+.16*(rough_-.5));
+          deep=smoothstep(.0,.20,lie.y-.52-.27*crag+.30*(mix(rough_,chips*.55,crag)-.5)+.44*crag*smoothstep(1.2,1.75,chips));
+          deep=max(deep,hewn.a*smoothstep(.42,.72,hewn.y)*(.62+.38*small));                 // along the ledges of the cliffs
+          deep*=1.-smoothstep(.45,.95,vColor.g+.35*(small-.5));
+          deep*=1.-(.30+.58*smoothstep(.60,.34,small))*worn;
+          if(woods>.02)deep*=1.-.62*woods*smoothstep(.30,.62,.55*soft(p*.83+7.)+.45*broad_);
+          deep*=smoothstep(0.,.25,frost.x*1.25-rough_*.8*(1.-frost.x));
+          deep*=1.-.42*smoothstep(175.,580.,vFogDepth)*(1.-smoothstep(88.,181.,altitude))*smoothstep(.55,1.1,chips);
+          // What shows through is the winter's: straw and dull earth.
+          diffuseColor.rgb=mix(diffuseColor.rgb,dot(diffuseColor.rgb,vec3(.35,.5,.15))*vec3(1.18,.98,.74),.7*frost.x*(1.-crag));
+          diffuseColor.rgb=mix(diffuseColor.rgb,${white}*(.90+.14*broad_)*mix(vec3(1.),vec3(.86,.82,.78),worn),deep);
+        }
       #else
         #include <color_fragment>
         if(damp>0.)diffuseColor.rgb*=mix(vec3(1.),vec3(.88,.93,.82),damp);
@@ -322,10 +346,16 @@ float close=1.-smoothstep(3.,11.,vFogDepth);      // single needles, lying two w
       vec2 fieldUV=fieldXZ/vec2(128.,96.)+.5;
       if(shadeOn && max(abs(fieldUV.x-.5),abs(fieldUV.y-.5))<.5)
         diffuseColor.rgb*=mix(1.,texture2D(shade,fieldUV).r,shadeDepth);`)
+    // Drifts: the light finds long low swells in the snow, and small ones close to.
     .replace('#include <normal_fragment_maps>',`
       #include <normal_fragment_maps>
       #ifdef USE_MAP
         if(hewn.a>.01)normal=normalize(mix(normal,(viewMatrix*vec4(hewn.xyz,0.)).xyz,hewn.a));
+        if(deep>.02 && vFogDepth<70.) {
+          vec2 q=p*.62+9.,r=p*2.9; float a=soft(q),b=soft(r),near_=1.-smoothstep(8.,24.,vFogDepth);
+          vec2 tilt=.62*(a-vec2(soft(q+vec2(.5,0.)),soft(q+vec2(0.,.5))))+.26*near_*(b-vec2(soft(r+vec2(.5,0.)),soft(r+vec2(0.,.5))));
+          normal=normalize(normal+(viewMatrix*vec4(tilt.x,0.,tilt.y,0.)).xyz*deep*(1.-smoothstep(38.,70.,vFogDepth)));
+        }
       #endif`)
     // A low sun skims flat ground but strikes standing grass full on, and shines through it
     // toward the viewer. directLight still holds the sun or moon, with its shadow.
@@ -338,6 +368,18 @@ float close=1.-smoothstep(3.,11.,vFogDepth);      // single needles, lying two w
           skim*=1.-.8*crag;
         #endif
         reflectedLight.directDiffuse+=directLight.color*BRDF_Lambert(diffuseColor.rgb)*skim*(.17+.6*into*into*into);
+        #ifdef USE_MAP
+          if(deep>0.)reflectedLight.directDiffuse+=directLight.color*BRDF_Lambert(diffuseColor.rgb)*skim*deep*vec3(.20,.17,.15);      // and snow passes it on from grain to grain
+        #endif
+        // Glitter: here and there a crystal lies just so, and another when he has moved on.
+        #ifdef USE_MAP
+          if(deep>.3 && frost.y>0. && vFogDepth<26.) {
+            float h=grain(floor(p*46.)),k=grain(floor(p*17.)+3.),lean_=dot(cameraPosition,vec3(2.1,1.3,1.7));
+            float fine=smoothstep(.988,1.,h)*smoothstep(.90,1.,sin(h*7400.+lean_*(.6+h)))*(1.-smoothstep(5.,13.,vFogDepth));
+            float coarse=smoothstep(.985,1.,k)*smoothstep(.93,1.,sin(k*5900.+lean_*.7))*smoothstep(5.,11.,vFogDepth)*(1.-smoothstep(16.,26.,vFogDepth))*.35;
+            reflectedLight.directDiffuse+=directLight.color*(frost.y*deep*(fine+coarse)*1.1);
+          }
+        #endif
         // Drops on the blades after a shower: now one and now another catches the sun as he goes by. A bead somewhere up the blade.
         #ifndef USE_MAP
           if(damp>0.) {

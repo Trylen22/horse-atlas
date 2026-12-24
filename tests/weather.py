@@ -21,7 +21,7 @@ W="(({phase,age,gloom,rain,damp,pools,bow,bowPower,stand,ridden,due})=>({phase,a
 def start(b,size=(1180,820,1),touch=False,**more):
     w,h,d=size;c=b.new_context(viewport=dict(width=w,height=h),device_scale_factor=d if not WK else 1,has_touch=touch,**more);p=c.new_page();p.errors=[]
     p.on('pageerror',lambda e:p.errors.append((str(e)+' '+(e.stack or ''))[:600]));p.on('console',lambda m:p.errors.append(m.text[:600]) if m.type=='error' and 'favicon' not in m.text else None);p.set_default_timeout(30000)
-    p.goto(f'http://127.0.0.1:{PORT}/');p.wait_for_function("Number.isFinite(window.introDone)&&window.quests&&window.weather",timeout=90000);p.wait_for_selector('#loader',state='hidden')
+    p.goto(f'http://127.0.0.1:{PORT}/?nosnow');p.wait_for_function("Number.isFinite(window.introDone)&&window.quests&&window.weather",timeout=90000);p.wait_for_selector('#loader',state='hidden')
     p.evaluate("()=>{horse.IDLE.auto=false;document.getElementById('begin')?.remove()}");p.wait_for_timeout(1200);return p
 def snap(p,name):
     if SHOTS:p.screenshot(path=f'{SHOTS}/{name}.jpg',type='jpeg',quality=88)

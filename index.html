@@ -152,7 +152,7 @@
   #loader > div { width: 73.2%; white-space: nowrap; letter-spacing: .08em; line-height: 1.2; overflow-wrap: break-word; }
   #loader small { display: block; white-space: normal; font-size: .8em; opacity: .6; margin-top: .5em; letter-spacing: .02em; }
 </style>
-<link rel="stylesheet" href="play.css?v=20261223zv">
+<link rel="stylesheet" href="play.css?v=20261224sn2">
 <link rel="stylesheet" href="minimap.css?v=20261221c1">
 <style>
 .playing-gus :is(#examine,#jumpMove,#rear,#tK,#rideHint) { display:none !important }
@@ -204,7 +204,7 @@
   "./sleep.js": "./sleep.js?v=20261223zv",
   "./album.js": "./album.js?v=20261223zv",
   "./goat.js": "./goat.js?v=20261223zp",
-  "./wonders.js": "./wonders.js?v=20261223wx1",
+  "./wonders.js": "./wonders.js?v=20261224sn1",
   "./boat.js": "./boat.js?v=20261223c",
   "./car.js": "./car.js?v=20261223d",
   "./pipe.js": "./pipe.js?v=20261223w",
@@ -219,32 +219,34 @@
   "./valley.js": "./valley.js?v=20261223u",
   "./effects.js": "./effects.js?v=20261213g",
   "./cascade.js": "./cascade.js?v=20261223gfx24",
-  "./terrain.js": "./terrain.js?v=20261223gfx59",
-  "./scenery.js": "./scenery.js?v=20261223gfx59",
-  "./trees.js": "./trees.js?v=20261223gfx59",
-  "./horizon.js": "./horizon.js?v=20261214r1",
+  "./terrain.js": "./terrain.js?v=20261224sg1",
+  "./scenery.js": "./scenery.js?v=20261224sg1",
+  "./trees.js": "./trees.js?v=20261224sg1",
+  "./horizon.js": "./horizon.js?v=20261224sg1",
   "./rides.js": "./rides.js?v=20261214t2",
   "./waterside.js": "./waterside.js?v=20261223gfx30",
   "./waterfowl.js": "./waterfowl.js?v=20261223gfx34",
   "./stonework.js": "./stonework.js?v=20261223gfx24",
-  "./undergrowth.js": "./undergrowth.js?v=20261223gfx59",
-  "./landmarks.js": "./landmarks.js?v=20261223gfx34",
+  "./undergrowth.js": "./undergrowth.js?v=20261224sg1",
+  "./landmarks.js": "./landmarks.js?v=20261224sg1",
   "./blossom.js": "./blossom.js?v=20261223gfx30",
   "./herons.js": "./herons.js?v=20261223gfx34",
   "./jump.js": "./jump.js?v=20261222d",
   "./lens.js": "./lens.js?v=20261223gfx1",
-  "./landscape.js": "./landscape.js?v=20261223gfx59",
+  "./landscape.js": "./landscape.js?v=20261224sg1",
   "./ragdoll.js": "./ragdoll.js?v=20261221w2",
   "./injuries.js": "./injuries.js?v=20261214g1",
   "./vetbill.js": "./vetbill.js?v=20261221w4",
   "./wreck.js": "./wreck.js?v=20261221w4",
-  "./turf.js": "./turf.js?v=20261223wx1",
+  "./turf.js": "./turf.js?v=20261224sn1",
   "./registration.js": "./registration.js?v=20261213c",
   "./sound.js": "./sound.js?v=20261223wx1",
   "./minimap.js": "./minimap.js?v=20261223feat2",
   "./photo.js": "./photo.js?v=20261223feat2",
   "./moments.js": "./moments.js?v=20261223zr",
-  "./weather.js": "./weather.js?v=20261223wx1",
+  "./weather.js": "./weather.js?v=20261224sn1",
+  "./snow.js": "./snow.js?v=20261224sn1",
+  "./winter.js": "./winter.js?v=20261224sn1",
   "./thin.js": "./thin.js?v=20261222p",
   "./dog.js": "./dog.js?v=20261223zh",
   "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js",
@@ -259,7 +261,7 @@
   "./canine/materials.js": "./canine/materials.js?v=20261213a",
   "./canine/tissue.js": "./canine/tissue.js?v=20261213a",
   "./specimen.js": "./specimen.js?v=20261213c",
-  "./world.js": "./world.js?v=20261223zc",
+  "./world.js": "./world.js?v=20261224sn1",
   "./xray.js": "./xray.js?v=20261214d",
   "./course.js": "./course.js?v=20261214k3",
   "./parkour.js": "./parkour.js?v=20261214k2",
@@ -392,6 +394,7 @@ document.addEventListener('pointerdown', e => {
     <button id="openMap" aria-keyshortcuts="M">Map <kbd>M</kbd></button>
     <button id="vetBills">Vet bills</button>
     <button id="takePhoto" data-when="photo">Take a photo</button>
+    <button id="snowing" aria-pressed="false" hidden></button>
   </section>
   <section id="moves">
     <h2>Moves <span id="speed">0 km/h</span></h2>
@@ -777,6 +780,8 @@ let dog = null;   // the Lab (dog.js), made once the page's controls exist
 import { Sky } from 'three/addons/objects/Sky.js';
 import { dayNight } from './daynight.js';
 import { weather } from './weather.js';
+import { snow } from './snow.js';
+import { winter } from './winter.js';
 // Multi-horse rewrite (M1): everything that belongs to one animal lives on its object. Today there is one,
 // ANIMALS[0] = A, the horse the page opens with. Later steps pass the animal into the functions.
 const ANIMALS = [{}];
@@ -1308,7 +1313,7 @@ function updateGrass(hx, hz) {
     if (d > fadeEnd) { t.visible = false; continue; }
     t.geometry = t.userData.shapes[Math.hypot(Math.max(0, Math.abs(camera.position.x - cx) - H), Math.max(0, Math.abs(camera.position.z - cz) - H)) < 5 ? 0 : 1];
     const f = d < 6 ? 1 : lerp(1, 0.35, clamp((d - 6) / 14, 0, 1));
-    t.count = Math.max(1, Math.floor(GRASS_N * f * grassQ.density)); t.visible = true; grassDrawn += t.count;
+    t.count = Math.max(1, Math.floor(GRASS_N * f * grassQ.density * (snow.on ? .42 : 1))); t.visible = true; grassDrawn += t.count;
   }
 }
 
@@ -10802,6 +10807,14 @@ const rain = window.weather = region ? weather({ scene, camera, renderer, sun, h
   coats: () => [...ANIMALS.map(C => C.group), dog.group],
   halted: () => quests.cur || film.black && quests.busy ? 3 : show.busy || quests.busy || quests.ending || quests.morning.busy || dawnTales.busy || document.getElementById('begin') ? 2 :
     film.black ? 1.5 : film.scene || exchange || studying || stall.going || fun.pipe.trip || fun.wild.bowl.mode !== 'ready' || REC.pos >= 0 || BENCH.on ? 1 : 0 }) : null;
+// Snow, the lights and the tree in the yard, from December 23 to New Year's Day (snow.js, winter.js).
+const yule = window.winter = region ? winter({ scene, stable: activeField.stable, mats: activeField.woods.mats, daylight, horse: ANIMALS[0], dog, turf: hoofTurf, warm: compileQuiet,
+  mouth: () => { idMouths(ANIMALS[0]); return ANIMALS[0].idle.mB; }, sound: () => crunch(.3, .6) }) : null;
+window.snow = snow;
+{ const b = document.getElementById('snowing');
+  b.hidden = !region || !(snow.season || snow.on);
+  snow.heard(on => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.textContent = on ? 'Snow: on' : 'Snow: off'; });
+  b.addEventListener('click', () => snow.set(!snow.on)); }
 // Photo mode (photo.js). While it is open frame() goes no further than here: nothing in the world is stepped.
 const photo = window.photo = photoMode({ camera, renderer, look, canvas, view: viewEl, controls, region, daylight, sun, sunDir, fade: CAMF.U.uFadeOn, draw: () => drawView(PLAYER.animal),
   can: () => { const s = PLAYER.animal.state;
@@ -10964,6 +10977,7 @@ function frame(now) { const A = PLAYER.animal;
   // CX = Center X, CZ = Center Z, SX = Shadow X, SZ = Shadow Z, XZ = horse head position in XZ coords world
   rain?.update(gamePaused ? 0 : dt);
   daylight.update(gamePaused ? 0 : rdt);   // pause stops the clock too
+  yule?.update(gamePaused || REC.pos >= 0 || exchange || studying ? 0 : dt, camera, renderer.domElement.height);
   if (!show?.busy) minimap.update(rdt, gusPlayer.active ? gusPlayer.state : dog.active ? dog.state : A.state);
   sounds.update(rdt, soundOn && !gamePaused, daylight.night, Math.abs(A.state.v), !A.state.gait && Math.abs(A.state.v) < 0.1, region?.waterSound(hx,hz));
   if (dt > 0) sounds.breathe(dt, soundOn && !gusPlayer.active && !dog.active, A.state.crash || A.state.flight || A.motor ? 0 : Math.abs(A.state.v), frac(A.state.phase - A.G.off[1]));
