@@ -530,6 +530,7 @@ for i in 'styloglossus hyoglossus genioglossus ceratohyoideus'.split():F[i]['kee
 # on the surface: nothing has to turn to glass to show them
 for i in 'parotid_gland eye facial_artery facial_vein transverse_facial_artery facial_nerve jugular_vein external_thoracic_vein'.split():F[i]['skin']=1
 assert all('region' in x for x in F.values()),[k for k,x in F.items() if 'region' not in x]
+import notes;notes.fill(F,notes.HORSE)
 if __name__=='__main__':
     import json as _j
     a={p['id'] for p in _j.loads((Path(__file__).resolve().parents[2]/'data/soft.json').read_text())['parts']};assert a==set(F),(a^set(F))

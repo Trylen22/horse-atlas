@@ -84,6 +84,7 @@ o('epiglottis','Epiglottis','Cartilago epiglottica','At the front of the larynx,
 for i in 'nasal_septum dorsal_concha ventral_concha ethmoid_conchae palatine_sinus hard_palate soft_palate nasopharynx oesophagus palatine_tonsil epiglottis'.split():F[i]['inner']=1
 for i in 'tongue geniohyoideus mylohyoideus digastricus pterygoideus_medialis stylohyoideus larynx medial_retropharyngeal_node hyoid sublingual_gland mandibular_gland lingual_artery lingual_nerve hypoglossal_nerve'.split():F[i]['inner']=1
 for i in 'geniohyoideus mylohyoideus digastricus pterygoideus_medialis pterygoideus_lateralis stylohyoideus occipitohyoideus maxillary_artery lingual_artery common_carotid lingual_nerve hypoglossal_nerve inferior_alveolar_nerve'.split():F[i]['deep']=1
+import notes;notes.fill(F,notes.COW)
 def write():
     site=Path(__file__).resolve().parents[2]; a={p['id'] for p in json.loads((site/'data/cow-soft.json').read_text())['parts']}; assert a==set(F),a^set(F)
     p=site/'data/cow-soft-facts.json'; p.write_text(json.dumps(F,ensure_ascii=False,separators=(',',':'))); print(len(F),'facts',p.stat().st_size)

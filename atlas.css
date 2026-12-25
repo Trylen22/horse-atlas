@@ -139,3 +139,4 @@
   #atlas #quizbox > [data-q=shown] {flex:0 0 auto}
   #atlas #quizbox .qask {margin:0}
 }
+#atlas #quizbox .qresult p.qnote {color:#c7ced2;font-size:14px}

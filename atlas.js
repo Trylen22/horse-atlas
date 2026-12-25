@@ -393,7 +393,8 @@ export async function createAtlas(back, kind='horse', change) {
   regions.after(empty);
   search.oninput=()=>{
     const q=search.value.trim().toLowerCase();
-    for (const m of every) m.row.hidden=!q.split(/\s+/).every(word=>m.key.includes(word));
+    const has=text=>q.split(/\s+/).every(word=>text.includes(word)), named=every.some(m=>has(m.key));
+    for (const m of every) m.row.hidden=!has(named?m.key:`${m.key} ${m.bone.note} ${m.bone.action}`.toLowerCase());      // no part is called that: look in the notes (“sweeney”)
     for (const group of regions.children) {
       const count=group.querySelectorAll('button:not([hidden])').length;
       group.querySelector('small').textContent=count;
@@ -754,7 +755,7 @@ export async function createAtlas(back, kind='horse', change) {
     }
     const old=box.querySelector('.qresult'); old?.remove();
     box.querySelector('.qscore').outerHTML=`<small class="qscore">${quiz.score} / ${quiz.asked}${quiz.streak>2?` · streak ${quiz.streak}`:''} · ${quiz.region==='all'?'All regions':title(quiz.region)}</small>`;
-    box.insertAdjacentHTML('beforeend',`<div class="qresult ${right?'ok':'no'}"><p>${msg}</p><em>${t.bone.latin}</em><small>${t.bone.rows?t.bone.rows.map((x,i)=>`${LAYERS[t.layer].rows[i]}: ${x}.`).join('<br>'):t.layer?`Origin: ${t.bone.origin}.<br>Insertion: ${t.bone.insertion}.<br>Action: ${t.bone.action}.${t.bone.nerve?`<br>Nerve: ${t.bone.nerve}.`:''}`:`${title(t.bone.region)}${t.bone.note?` · ${t.bone.note}`:''}`}</small>${right?'':'<small class="qback">It will come up again.</small>'}<button data-q="next">Next</button></div>`);
+    box.insertAdjacentHTML('beforeend',`<div class="qresult ${right?'ok':'no'}"><p>${msg}</p><em>${t.bone.latin}</em><small>${t.bone.rows?t.bone.rows.map((x,i)=>`${LAYERS[t.layer].rows[i]}: ${x}.`).join('<br>'):t.layer?`Origin: ${t.bone.origin}.<br>Insertion: ${t.bone.insertion}.<br>Action: ${t.bone.action}.${t.bone.nerve?`<br>Nerve: ${t.bone.nerve}.`:''}`:`${title(t.bone.region)}${t.bone.note?` · ${t.bone.note}`:''}`}</small>${t.layer && t.bone.note?`<p class="qnote">${t.bone.note}</p>`:''}${right?'':'<small class="qback">It will come up again.</small>'}<button data-q="next">Next</button></div>`);
     wire();
     box.querySelector('[data-q=next]').focus({preventScroll:true});
     if (quiz.mode==='find' && !right) frame(t.bone.side==='right'?'Right':'Left',near(t));
