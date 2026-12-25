@@ -5,6 +5,7 @@ import { createSection, PLANES } from './section.js';
 import { createSight } from './sight.js';
 import { createCompare } from './compare.js';
 import { marker } from './grade.js';
+import { DIFFER } from './differ.js';
 import { splitHead, grainMap, boneMaterial } from './specimen.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as T from 'three';
@@ -668,6 +669,7 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
   function startQuiz(mode='find',region='all',subject=quiz?.subject||'bone') {
     endCut(false);
     if (subject==='bone' && mode==='recall') mode='name';
+    if (mode==='differ') region='all';
     const before=quiz?.before||{...on}; $('#pins').replaceChildren();
     above=NESTED.has(subject)?.5:9; peeled.clear();      // organs are found through everything over them, and through each other
     on.organ=subject==='organ'; on.lymph=subject==='lymph'; on.hoof=subject==='hoof'; on.synovial=subject==='synovial'; on.skin=false; on.bone=true; on.muscle_sup=subject==='muscle_sup'; on.muscle_deep=on.tendon=subject.startsWith('muscle'); on.artery=on.vein=on.nerve=subject==='nerve';
@@ -678,6 +680,7 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
     const has=new Set(every.filter(ask).map(m=>m.bone.region)); if (!has.has(region)) region='all';
     const pool=visible().filter(m=>ask(m) && (region==='all'||m.bone.region===region));
     quiz={mode,region,subject,before,has,pool,deck:shuffle(pool.slice()),score:0,asked:0,streak:0,target:null,answered:false,click:quizClick};
+    if (mode==='differ') quiz.deck=shuffle(DIFFER.slice());
     $('#quiz').setAttribute('aria-pressed','true');
     $('#catalog').hidden=true; facts.hidden=true; box.hidden=false;
     nextQuestion();
@@ -704,20 +707,23 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
   function head2() {
     const r=quiz.region==='all'?'All regions':title(quiz.region);
     return `<div class="qtop"><h2>Quiz</h2><button data-q="stop">Done</button></div>
-      <div class="qmodes"><button data-q="find" aria-pressed="${quiz.mode==='find'}">Find it</button><button data-q="name" aria-pressed="${quiz.mode==='name'}">Name it</button><button data-q="type" aria-pressed="${quiz.mode==='type'}">Type it</button><button data-q="pins" aria-pressed="${quiz.mode==='pins'}">Pins</button>${quiz.subject==='bone'?'':`<button data-q="recall" aria-pressed="${quiz.mode==='recall'}">Recall</button>`}</div>
-      <select aria-label="Subject" data-q="subject">${Object.entries(SUBJECTS).filter(([k])=>!['organ','lymph','hoof','synovial'].includes(k) || every.filter(m=>m.layer===k && m.bone.side!=='right').length>3).map(([k,v])=>`<option value="${k}"${k===quiz.subject?' selected':''}>${v}</option>`).join('')}</select>
-      <select aria-label="Region" data-q="region">${REGIONS.filter(x=>x==='all'||quiz.has.has(x)).map(x=>`<option value="${x}"${x===quiz.region?' selected':''}>${x==='all'?'All regions':title(x)}</option>`).join('')}</select>
-      <small class="qscore">${quiz.score} / ${quiz.asked}${quiz.streak>2?` · streak ${quiz.streak}`:''} · ${r}</small>`;
+      <div class="qmodes"><button data-q="find" aria-pressed="${quiz.mode==='find'}">Find it</button><button data-q="name" aria-pressed="${quiz.mode==='name'}">Name it</button><button data-q="type" aria-pressed="${quiz.mode==='type'}">Type it</button><button data-q="pins" aria-pressed="${quiz.mode==='pins'}">Pins</button>${quiz.subject==='bone'?'':`<button data-q="recall" aria-pressed="${quiz.mode==='recall'}">Recall</button>`}<button data-q="differ" aria-pressed="${quiz.mode==='differ'}">Horse or cow</button></div>
+      ${quiz.mode==='differ'?'':`<select aria-label="Subject" data-q="subject">${Object.entries(SUBJECTS).filter(([k])=>!['organ','lymph','hoof','synovial'].includes(k) || every.filter(m=>m.layer===k && m.bone.side!=='right').length>3).map(([k,v])=>`<option value="${k}"${k===quiz.subject?' selected':''}>${v}</option>`).join('')}</select>
+      <select aria-label="Region" data-q="region">${REGIONS.filter(x=>x==='all'||quiz.has.has(x)).map(x=>`<option value="${x}"${x===quiz.region?' selected':''}>${x==='all'?'All regions':title(x)}</option>`).join('')}</select>`}
+      <small class="qscore">${quiz.score} / ${quiz.asked}${quiz.streak>2?` · streak ${quiz.streak}`:''}${quiz.mode==='differ'?'':` · ${r}`}</small>`;
   }
   function wire() {
     box.querySelector('[data-q=stop]').onclick=stopQuiz;
-    for (const b of box.querySelectorAll('[data-q=find],[data-q=name],[data-q=type],[data-q=pins],[data-q=recall]')) b.onclick=()=>startQuiz(b.dataset.q,quiz.region);
-    box.querySelector('[data-q=region]').onchange=e=>startQuiz(quiz.mode,e.target.value);
-    box.querySelector('[data-q=subject]').onchange=e=>startQuiz(quiz.mode,quiz.region,e.target.value);
+    for (const b of box.querySelectorAll('[data-q=find],[data-q=name],[data-q=type],[data-q=pins],[data-q=recall],[data-q=differ]')) b.onclick=()=>startQuiz(b.dataset.q,quiz.region);
+    if (quiz.mode!=='differ') {
+      box.querySelector('[data-q=region]').onchange=e=>startQuiz(quiz.mode,e.target.value);
+      box.querySelector('[data-q=subject]').onchange=e=>startQuiz(quiz.mode,quiz.region,e.target.value);
+    }
     const nx=box.querySelector('[data-q=next]'); if (nx) nx.onclick=nextQuestion;
   }
   function nextQuestion() {
     if (quiz.mode==='pins') return setPins(true);
+    if (quiz.mode==='differ') return differ();
     if (!quiz.deck.length) quiz.deck=shuffle(quiz.pool.slice());
     const t=quiz.target=quiz.deck.pop(); quiz.answered=false;
     if (quiz.mode==='find') {
@@ -818,6 +824,28 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
     for (const b of box.querySelectorAll('.qopts button')) b.onclick=()=>answer(opts.find(m=>m.bone.id===b.dataset.id),b);
     frame(t.bone.inner?'Medial':t.bone.side==='right'?'Right':'Left',near(t));
   }
+  // Horse or cow: a part both have is lit, one fact about it is told, and the question is whose it is. The same questions in both atlases.
+  function differ() {
+    if (!quiz.deck.length) quiz.deck=shuffle(DIFFER.slice());
+    const q=quiz.fact=quiz.deck.pop(), whose=quiz.whose=Math.random()<.5?'horse':'cow'; quiz.answered=false;
+    const is=m=>(m.bone.soft||m.bone.id.replace(/_[lr]$/,''))===q.id && m.bone.side!=='right', layer=soft.items.find(is)?.layer;
+    ghost(false); setMark(null); peeled.clear(); above=NESTED.has(layer)?.5:9;
+    for (const k in on) on[k]=k==='bone'||k===layer; show('all'); $('#catalog').hidden=true; facts.hidden=true;
+    const t=quiz.target=visible().find(is)||every.find(is); setMark(t); ghost(true,t);
+    box.innerHTML=head2()+`<p class="qask">Horse or cow?</p><p class="qname">${q.name||t.bone.name}</p><p class="qfact">${q[whose]}</p><div class="qopts two"><button data-kind="horse">Horse</button><button data-kind="cow">Cow</button></div>`;
+    for (const b of box.querySelectorAll('[data-kind]')) b.onclick=()=>{
+      const right=b.dataset.kind===whose; quiz.answered=true; quiz.asked++;
+      if (right) { quiz.score++; quiz.streak++; } else { quiz.streak=0; quiz.deck.splice(Math.max(0,quiz.deck.length-4),0,q); }
+      for (const o of box.querySelectorAll('[data-kind]')) { o.disabled=true; if (o.dataset.kind===whose) o.classList.add('right'); }
+      if (!right) b.classList.add('wrong');
+      setMark(t,right);
+      box.querySelector('.qscore').textContent=`${quiz.score} / ${quiz.asked}${quiz.streak>2?` · streak ${quiz.streak}`:''}`;
+      box.insertAdjacentHTML('beforeend',`<div class="qresult ${right?'ok':'no'}"><p>${right?'Correct.':`That's the ${whose}.`}</p><p class="qnote"><b>Horse:</b> ${q.horse}</p><p class="qnote"><b>Cow:</b> ${q.cow}</p>${right?'':'<small class="qback">It will come up again.</small>'}<button data-q="next">Next</button></div>`);
+      wire(); box.querySelector('[data-q=next]').focus({preventScroll:true});
+    };
+    const o=new T.Vector3(); t.box.getSize(o); frame(t.bone.inner?'Medial':'Left',[{box:t.box.clone().expandByScalar(Math.max(.02,.17-o.length()/2))}]);      // room enough round a small part to see where it is
+    wire();
+  }
   // Type it, as in a practical exam: a part is lit and its name is written in. grade.js marks it. Half a name, or the wrong
   // side or limb, is pointed out and can be put right.
   let mark_;
@@ -865,7 +893,7 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
   }
   $('#quiz').onclick=()=>quiz?stopQuiz():startQuiz('find','all',on.muscle_sup?'muscle_sup':on.muscle_deep?'muscle_deep':on.nerve||on.artery||on.vein?'nerve':'bone');
   dialog.quizName=()=>quiz?.target?.bone.name;
-  dialog.quizState=()=>quiz && {mode:quiz.mode,target:quiz.target?.bone.id,score:quiz.score,asked:quiz.asked,pins:quiz.pins?.map(q=>q.m.bone.name)};   // tests
+  dialog.quizState=()=>quiz && {mode:quiz.mode,target:quiz.target?.bone.id,score:quiz.score,asked:quiz.asked,whose:quiz.whose,fact:quiz.fact?.id,pins:quiz.pins?.map(q=>q.m.bone.name)};   // tests
   dialog.addEventListener('keydown',e=>{ if (quiz?.answered && (e.key==='Enter'||e.key===' ') && !e.target.closest('select')) { e.preventDefault(); nextQuestion(); } });
   // A dialog can't fill the screen itself, so what is inside it does. (An iPhone allows this for video only: no button there.)
   const full=$('#full'), page=$('main'), ask=page.requestFullscreen||page.webkitRequestFullscreen, filled=()=>(document.fullscreenElement||document.webkitFullscreenElement)===page;
