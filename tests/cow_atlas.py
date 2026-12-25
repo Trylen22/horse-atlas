@@ -26,6 +26,7 @@ with sync_playwright() as pw:
     btn('Show all').click(); p.wait_for_timeout(800); assert st()['glass']==0 and st()['shown']==N
     p.fill('#atlas input','facial nerve'); btn('Facial nerve (VII)').click(); p.wait_for_timeout(700); print('supply',p.inner_text('[data-supply]')); p.click('[data-supply]'); p.wait_for_timeout(800); shot('supply'); btn('Show all').click(); p.wait_for_timeout(700)
     p.click('#labels'); p.wait_for_timeout(200); assert p.locator('.tag').count()>5; shot('labels'); p.click('#labels')
+    p.click('#section'); p.wait_for_timeout(900); shot('cut'); p.click('#cut [data-plane=Sagittal]'); p.wait_for_timeout(900); c=p.evaluate("document.querySelector('#atlas').sectionState()"); assert c['on'] and {'skull','brain_m'}<=set(c['faces']),c; shot('cut-mid'); p.click('#section'); p.wait_for_timeout(300); assert st()['shown']==N and st()['glass']==0; btn('Left').click(); p.wait_for_timeout(700)
     p.click('#quiz')
     for sub in('bone','muscle_sup','muscle_deep','nerve','organ','lymph'):
         p.select_option('[data-q=subject]',sub)

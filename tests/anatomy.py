@@ -102,6 +102,17 @@ with sync_playwright() as pw:
     p.fill('#atlas input','nuchal'); btn('Nuchal ligament, funicular part').click(); p.wait_for_timeout(900); t=p.inner_text('#facts'); assert 'Nerve' not in t and 'Midline' in t,t; shot('nuchal'); btn('Show all').click(); p.wait_for_timeout(700)
     p.fill('#atlas input','masseter'); btn('Masseter').click(); p.wait_for_timeout(900); shot('head'); btn('Show all').click(); p.wait_for_timeout(700)
     btn('Medial').click(); p.wait_for_timeout(900); s=st(); assert s['half'] and s['shown']<N,s; shot('medial'); btn('Left').click(); p.wait_for_timeout(800); assert not st()['half'] and st()['shown']==N,(st(),N)
+    # the section: a cut in each plane, its faces chosen and named, the slider, and nothing left behind
+    cut=lambda:p.evaluate("document.querySelector('#atlas').sectionState()"); slide=lambda v:p.evaluate("v=>{const i=document.querySelector('#cut input');i.value=v;i.dispatchEvent(new Event('input'))}",v); find='#atlas input[type=search]'
+    p.click('#section'); p.wait_for_timeout(1000); c=cut(); assert c['on'] and c['name']=='Transverse' and {'left_ventricle_m','longissimus_l','longissimus_r'}<=set(c['faces']),c; assert 'Level of T' in p.inner_text('#cut small'); shot('cut-chest')
+    p.click('#labels'); p.wait_for_timeout(300); tags=p.locator('.tag').all_inner_texts(); assert 'Longissimus' in tags and 'Left ventricle' in tags and 'Left lung' in tags+[x.replace('Right','Left') for x in tags],tags
+    g=p.locator('.tag',has_text='Left ventricle').first.bounding_box(); p.click('#labels'); p.mouse.click(g['x']+g['width']/2,g['y']+g['height']/2); p.wait_for_timeout(300); assert st()['choice']=='left_ventricle_m',st()
+    slide(400); d=cut(); assert d['at']<c['at'] and 'left_ventricle_m' not in d['faces'],d; shot('cut-belly')
+    for q,n,plane,say in(('frog','Frog, forelimb','Sagittal','left of the midline'),('encephalon','Brain','Sagittal','On the midline'),('median nerve','Median nerve','Dorsal','above the ground')):
+        p.click(f'#cut [data-plane={plane}]'); p.fill(find,q); btn(n).click(); p.wait_for_timeout(1000); c=cut(); assert c['name']==plane and st()['choice'] in c['faces'] and say in p.inner_text('#cut small'),(n,c,p.inner_text('#cut small')); shot('cut-'+q.split()[0])
+    btn('Isolate').click(); p.wait_for_timeout(500); assert cut()['faces']==['median_nerve_l'],cut(); btn('Show all').click(); p.wait_for_timeout(800); assert not cut()['on'] and p.locator('#cut').is_hidden() and st()['shown']==N,(cut(),st())
+    p.click('#section'); btn('Medial').click(); p.wait_for_timeout(900); assert cut()['name']=='Sagittal' and not st()['half']; p.click('#quiz'); p.wait_for_timeout(500); assert not cut()['on']; p.click('[data-q=stop]'); p.wait_for_timeout(700)
+    p.click('#section'); p.wait_for_timeout(900); p.click('#section'); p.wait_for_timeout(300); assert not cut()['on'] and st()['shown']==N; btn('Left').click(); p.wait_for_timeout(700)
     for v in('Cranial','Caudal','Dorsal'):
         btn(v).click(); p.wait_for_timeout(800); shot(v.lower())
     if not wk:

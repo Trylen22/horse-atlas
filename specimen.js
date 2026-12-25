@@ -114,7 +114,7 @@ export function boneMaterial(mesh, ao, grain, photo, plane) {
        axial=(modelMatrix*vec4(position,1.)).x; across=(modelMatrix*vec4(position,1.)).z;
        ${photo?'':'basis=mat3(modelViewMatrix); vBone=position; vN=normal; vT=tissue;'}`);
     s.fragmentShader=varying+'uniform float cut,halved,porous; uniform sampler2D grain;\n'+s.fragmentShader.replace('#include <clipping_planes_fragment>',
-      'if(axial<cut || across>halved) discard;');
+      '#include <clipping_planes_fragment>\nif(axial<cut || across>halved) discard;');
     if(photo) {
       s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
         diffuseColor.rgb*=1.46;`);
