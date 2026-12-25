@@ -124,3 +124,18 @@
   #atlas #cut {padding:4px 12px 6px;gap:0}
   #atlas #cut button {padding:4px 12px;font-size:13px}
 }
+
+/* Quiz: a typed answer */
+#atlas #quizbox .qmodes {flex-wrap:wrap}
+#atlas #quizbox .qtype {display:flex;gap:6px}
+#atlas #quizbox .qtype input {margin:0;flex:1;min-width:0}
+#atlas #quizbox .qtype button {background:var(--mint);color:#071d1b;padding:8px 16px}
+#atlas #quizbox [data-q=shown] {align-self:flex-start;background:#22272b;padding:8px 14px;font-size:13px;font-weight:400}
+#atlas #quizbox .qhint.again {opacity:1;color:#f0b07a}
+@media(max-width:850px){      /* the two menus side by side: the question stays in sight */
+  #atlas #quizbox:not([hidden]) {flex-flow:row wrap;gap:8px 10px}
+  #atlas #quizbox > * {flex:0 0 100%;box-sizing:border-box}
+  #atlas #quizbox > select {flex:0 0 calc(50% - 5px);min-width:0}
+  #atlas #quizbox > [data-q=shown] {flex:0 0 auto}
+  #atlas #quizbox .qask {margin:0}
+}

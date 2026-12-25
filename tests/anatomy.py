@@ -96,6 +96,15 @@ with sync_playwright() as pw:
         for g in p.locator('[data-q=region] option').evaluate_all('o=>o.map(x=>x.value)'):
             p.select_option('[data-q=region]',g); o=p.locator('.qopts button').all_inner_texts(); assert len(set(o))==4,(sub,g,o)
         p.wait_for_timeout(500); shot('recall-'+sub); k=p.evaluate("document.querySelector('#atlas').quizState()"); p.click(f".qopts [data-id={k['target']}]"); assert 'Correct' in p.inner_text('.qresult'); print(sub,p.inner_text('.qname'),'|',p.inner_text('.qask'),o)
+    # typed answers: right, right with a slip, half right, wrong side, wrong; a missed one comes round again after four others
+    Q=lambda:p.evaluate("document.querySelector('#atlas').quizState()"); name=lambda:p.evaluate("document.querySelector('#atlas').quizName()"); say=lambda s:(p.fill('.qtype input',s),p.press('.qtype input','Enter')); after=lambda:p.click('[data-q=next]')
+    p.select_option('[data-q=subject]','muscle_sup'); p.click('[data-q=type]'); p.select_option('[data-q=region]','all'); p.wait_for_timeout(700); assert Q()['mode']=='type'; s0=Q()['score']
+    p.click('.qtype input'); p.keyboard.type('fe f'); assert p.input_value('.qtype input')=='fe f' and A.is_visible(); shot('type')
+    say('right '+name()); assert 'Check the side' in p.inner_text('.qhint') and Q()['asked']==0; say(name().upper()); assert 'Correct' in p.inner_text('.qresult') and Q()['score']==s0+1; shot('type-right'); after()
+    n=name(); say('liver'); assert 'Not that one' in p.inner_text('.qresult') and n in p.inner_text('.qresult') and 'come up again' in p.inner_text('.qresult'); shot('type-wrong'); after()
+    for i in range(4): assert name()!=n; p.click('[data-q=shown]'); assert name() in p.inner_text('.qresult'); after()
+    assert name()==n,(name(),n); w=max(n.split(' (')[0].replace(',','').split(),key=len); say(n.split(' (')[0].replace(w,w[:3]+w[4]+w[3]+w[5:] if w[3]!=w[4] else w[:-1])); assert 'Correct' in p.inner_text('.qresult') and n in p.inner_text('.qresult'),(n,p.inner_text('.qresult')); after()
+    p.select_option('[data-q=subject]','bone'); assert Q()['mode']=='type'; p.wait_for_timeout(500); shot('type-bone'); say(name()); assert 'Correct' in p.inner_text('.qresult'); p.click('[data-q=name]')
     p.select_option('[data-q=subject]','bone'); assert p.locator('[data-q=recall]').count()==0 and p.locator('.qopts button').count()==4; p.click('[data-q=stop]'); p.wait_for_timeout(700); assert st()['shown']==N,st()
     # the inside of a limb, from the other side with that side's limb out of the way
     p.fill('#atlas input','gracilis'); btn('Gracilis').click(); p.wait_for_timeout(900); s=st(); assert s['half'] and s['choice']=='gracilis_l',s; shot('gracilis'); p.fill('#atlas input','subscapularis'); btn('Subscapularis').click(); p.wait_for_timeout(900); shot('subscap'); assert st()['glass']>=9,st(); btn('Show all').click(); p.wait_for_timeout(700)

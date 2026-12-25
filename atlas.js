@@ -1,6 +1,7 @@
 import { createScan } from './registration.js';
 import { loadSoft, LAYERS } from './soft.js';
 import { createSection, PLANES } from './section.js';
+import { marker } from './grade.js';
 import { splitHead, grainMap, boneMaterial } from './specimen.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as T from 'three';
@@ -659,14 +660,14 @@ export async function createAtlas(back, kind='horse', change) {
   function head2() {
     const r=quiz.region==='all'?'All regions':title(quiz.region);
     return `<div class="qtop"><h2>Quiz</h2><button data-q="stop">Done</button></div>
-      <div class="qmodes"><button data-q="find" aria-pressed="${quiz.mode==='find'}">Find it</button><button data-q="name" aria-pressed="${quiz.mode==='name'}">Name it</button>${quiz.subject==='bone'?'':`<button data-q="recall" aria-pressed="${quiz.mode==='recall'}">Recall</button>`}</div>
+      <div class="qmodes"><button data-q="find" aria-pressed="${quiz.mode==='find'}">Find it</button><button data-q="name" aria-pressed="${quiz.mode==='name'}">Name it</button><button data-q="type" aria-pressed="${quiz.mode==='type'}">Type it</button>${quiz.subject==='bone'?'':`<button data-q="recall" aria-pressed="${quiz.mode==='recall'}">Recall</button>`}</div>
       <select aria-label="Subject" data-q="subject">${Object.entries(SUBJECTS).map(([k,v])=>`<option value="${k}"${k===quiz.subject?' selected':''}>${v}</option>`).join('')}</select>
       <select aria-label="Region" data-q="region">${REGIONS.filter(x=>x==='all'||quiz.has.has(x)).map(x=>`<option value="${x}"${x===quiz.region?' selected':''}>${x==='all'?'All regions':title(x)}</option>`).join('')}</select>
       <small class="qscore">${quiz.score} / ${quiz.asked}${quiz.streak>2?` · streak ${quiz.streak}`:''} · ${r}</small>`;
   }
   function wire() {
     box.querySelector('[data-q=stop]').onclick=stopQuiz;
-    for (const b of box.querySelectorAll('[data-q=find],[data-q=name],[data-q=recall]')) b.onclick=()=>startQuiz(b.dataset.q,quiz.region);
+    for (const b of box.querySelectorAll('[data-q=find],[data-q=name],[data-q=type],[data-q=recall]')) b.onclick=()=>startQuiz(b.dataset.q,quiz.region);
     box.querySelector('[data-q=region]').onchange=e=>startQuiz(quiz.mode,e.target.value);
     box.querySelector('[data-q=subject]').onchange=e=>startQuiz(quiz.mode,quiz.region,e.target.value);
     const nx=box.querySelector('[data-q=next]'); if (nx) nx.onclick=nextQuestion;
@@ -679,6 +680,7 @@ export async function createAtlas(back, kind='horse', change) {
       box.innerHTML=head2()+`<p class="qask">Find</p><p class="qname">${t.bone.name}</p><p class="qhint">${quiz.subject==='bone'?'Click it on the skeleton.':'Click it on either side.'} Orbit and zoom as needed.</p>`;
       frame(direction||'Left',undefined);
     } else if (quiz.mode==='recall') recall(t);
+    else if (quiz.mode==='type') typed(t);
     else {
       setMark(t); ghost(true,t);
       const same=quiz.pool.filter(m=>m!==t && m.bone.region===t.bone.region);
@@ -712,6 +714,24 @@ export async function createAtlas(back, kind='horse', change) {
     for (const b of box.querySelectorAll('.qopts button')) b.onclick=()=>answer(opts.find(m=>m.bone.id===b.dataset.id),b);
     frame(t.bone.inner?'Medial':t.bone.side==='right'?'Right':'Left',near(t));
   }
+  // Type it, as in a practical exam: a part is lit and its name is written in. grade.js marks it. Half a name, or the wrong
+  // side or limb, is pointed out and can be put right.
+  let mark_;
+  function typed(t) {
+    setMark(t); ghost(true,t);
+    box.innerHTML=head2()+`<p class="qask">Name the lit ${quiz.subject==='bone'?'bone':'part'}</p><form class="qtype"><input type="text" aria-label="Your answer" placeholder="English or Latin" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"><button>Check</button></form><p class="qhint" role="status">Small spelling slips are forgiven.</p><button data-q="shown">Show the answer</button>`;
+    const say=box.querySelector('input'), hint=box.querySelector('.qhint');
+    mark_??=marker([...new Set(every.map(m=>m.bone))]);
+    box.querySelector('form').onsubmit=e=>{
+      e.preventDefault(); if (quiz.answered || !say.value.trim()) return;
+      const got=mark_(t.bone,say.value), again={part:'Right so far, but that is not the whole name.',side:'The name is right. Check the side.',limb:'The name is right. Check which limb.'}[got];
+      if (again) { hint.textContent=again; hint.classList.add('again'); say.select(); return; }
+      answer(got==='no'?null:t,null,got==='close'?`Correct. The spelling is <b>${t.bone.name}</b>.`:got==='ok'?`Correct: <b>${t.bone.name}</b>.`:`Not that one. It's the <b>${t.bone.name}</b>.`);
+    };
+    box.querySelector('[data-q=shown]').onclick=()=>answer(null,null,`It's the <b>${t.bone.name}</b>.`);
+    frame(t.bone.inner?'Medial':t.bone.side==='right'?'Right':'Left',near(t));
+    if (matchMedia('(pointer:fine)').matches) say.focus({preventScroll:true});      // on a tablet the keyboard would cover the part before it had been seen
+  }
   // The bone with its neighbours: close enough to see it, wide enough to know where it is.
   function near(t) {
     const c=new T.Vector3(),o=new T.Vector3(); t.box.getCenter(c);
@@ -719,13 +739,14 @@ export async function createAtlas(back, kind='horse', change) {
     return quiz.pool.filter(m=>m===t || m.box.getCenter(o).distanceTo(c)<r);
   }
   function quizClick(m) { if (quiz.mode==='find' && !quiz.answered) answer(m); }
-  function answer(m,btn) {
+  function answer(m,btn,told) {
     const t=quiz.target; quiz.answered=true; quiz.asked++;
-    const right=m===t || !!m.layer && m.bone.soft===t.bone.soft;
-    if (right) { quiz.score++; quiz.streak++; } else quiz.streak=0;
+    const right=m===t || !!m?.layer && m.bone.soft===t.bone.soft;
+    if (right) { quiz.score++; quiz.streak++; } else { quiz.streak=0; quiz.deck.splice(Math.max(0,quiz.deck.length-4),0,t); }      // a missed one comes round again after four others
     setMark(t,right);
     let msg;
-    if (quiz.mode==='find') msg=right?'Correct.':`That's the <b>${m.bone.name}</b>. The ${t.bone.name.toLowerCase()} is lit.`;
+    if (told) { msg=told; box.querySelectorAll('.qtype,.qhint,[data-q=shown]').forEach(e=>e.remove()); }
+    else if (quiz.mode==='find') msg=right?'Correct.':`That's the <b>${m.bone.name}</b>. The ${t.bone.name.toLowerCase()} is lit.`;
     else {
       for (const b of box.querySelectorAll('.qopts button')) { b.disabled=true; if (b.dataset.id===t.bone.id) b.classList.add('right'); }
       if (!right && btn) btn.classList.add('wrong');
@@ -733,12 +754,13 @@ export async function createAtlas(back, kind='horse', change) {
     }
     const old=box.querySelector('.qresult'); old?.remove();
     box.querySelector('.qscore').outerHTML=`<small class="qscore">${quiz.score} / ${quiz.asked}${quiz.streak>2?` · streak ${quiz.streak}`:''} · ${quiz.region==='all'?'All regions':title(quiz.region)}</small>`;
-    box.insertAdjacentHTML('beforeend',`<div class="qresult ${right?'ok':'no'}"><p>${msg}</p><em>${t.bone.latin}</em><small>${t.bone.rows?t.bone.rows.map((x,i)=>`${LAYERS[t.layer].rows[i]}: ${x}.`).join('<br>'):t.layer?`Origin: ${t.bone.origin}.<br>Insertion: ${t.bone.insertion}.<br>Action: ${t.bone.action}.${t.bone.nerve?`<br>Nerve: ${t.bone.nerve}.`:''}`:`${title(t.bone.region)}${t.bone.note?` · ${t.bone.note}`:''}`}</small><button data-q="next">Next</button></div>`);
+    box.insertAdjacentHTML('beforeend',`<div class="qresult ${right?'ok':'no'}"><p>${msg}</p><em>${t.bone.latin}</em><small>${t.bone.rows?t.bone.rows.map((x,i)=>`${LAYERS[t.layer].rows[i]}: ${x}.`).join('<br>'):t.layer?`Origin: ${t.bone.origin}.<br>Insertion: ${t.bone.insertion}.<br>Action: ${t.bone.action}.${t.bone.nerve?`<br>Nerve: ${t.bone.nerve}.`:''}`:`${title(t.bone.region)}${t.bone.note?` · ${t.bone.note}`:''}`}</small>${right?'':'<small class="qback">It will come up again.</small>'}<button data-q="next">Next</button></div>`);
     wire();
     box.querySelector('[data-q=next]').focus({preventScroll:true});
     if (quiz.mode==='find' && !right) frame(t.bone.side==='right'?'Right':'Left',near(t));
   }
   $('#quiz').onclick=()=>quiz?stopQuiz():startQuiz('find','all',on.muscle_sup?'muscle_sup':on.muscle_deep?'muscle_deep':on.nerve||on.artery||on.vein?'nerve':'bone');
+  dialog.quizName=()=>quiz?.target?.bone.name;
   dialog.quizState=()=>quiz && {mode:quiz.mode,target:quiz.target?.bone.id,score:quiz.score,asked:quiz.asked};   // tests
   dialog.addEventListener('keydown',e=>{ if (quiz?.answered && (e.key==='Enter'||e.key===' ') && !e.target.closest('select')) { e.preventDefault(); nextQuestion(); } });
   $('#about').onclick=()=>$('dialog').showModal();

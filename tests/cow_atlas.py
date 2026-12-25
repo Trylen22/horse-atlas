@@ -38,6 +38,8 @@ with sync_playwright() as pw:
                 k=p.evaluate("document.querySelector('#atlas').quizState()"); wrong=next(b for b in p.locator('.qopts button').all() if b.get_attribute('data-id')!=k['target']); wrong.click(); assert "It's" in p.inner_text('.qresult'); p.click('[data-q=next]') if p.locator('[data-q=next]').count() else p.locator('#quizbox').get_by_role('button',name='Next',exact=True).click(); p.wait_for_timeout(60)
             k=p.evaluate("document.querySelector('#atlas').quizState()")
             if q!='find': assert len(set(p.locator('.qopts button').all_inner_texts()))==4,(sub,q); p.click(f".qopts [data-id={k['target']}]"); assert 'Correct' in p.inner_text('.qresult'); shot(f'quiz-{sub}-{q}')
+    for sub in('bone','muscle_deep','organ'):
+        p.select_option('[data-q=subject]',sub); p.click('[data-q=type]'); n=p.evaluate("document.querySelector('#atlas').quizName()"); p.fill('.qtype input',n.split(' (')[0]); p.press('.qtype input','Enter'); assert 'Correct' in p.inner_text('.qresult'),(n,p.inner_text('#quizbox'))
     p.click('[data-q=stop]'); p.wait_for_timeout(700); assert st()['shown']==N
     p.click('#atlas #about'); assert 'Polish Academy' in p.inner_text('#atlas dialog'); shot('about'); p.locator('#atlas dialog button').click()
     if not wk: p.set_viewport_size({'width':390,'height':844}); p.wait_for_timeout(900); shot('phone'); assert A.locator('header').evaluate('e=>e.scrollWidth<=e.clientWidth'); p.set_viewport_size({'width':1440,'height':900}); p.wait_for_timeout(500)
