@@ -2,6 +2,7 @@ import { createScan } from './registration.js';
 import { loadSoft, LAYERS } from './soft.js';
 import { createSection, PLANES } from './section.js';
 import { createSight } from './sight.js';
+import { createCompare } from './compare.js';
 import { marker } from './grade.js';
 import { splitHead, grainMap, boneMaterial } from './specimen.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -193,6 +194,7 @@ export async function createAtlas(back, kind='horse', change) {
   let mark=null, markGood=false, quiz=null;
   let choice, hot, scope = 'all', head, flight, direction = 'Left', labels = false;
   const visible = () => every.filter(m=>m.visible && !(m.glass && m.glass<.4) && (!m.layer || soft.group.visible));
+  const beside=createCompare(kind,(to,part)=>change(to,part && {...part,open:beside.opened()}));
   const cut=createSection(renderer,camera,visible), sight=createSight(renderer,scene,camera);
   const whole = () => meshes.filter(m=>m.visible).concat(meshes.some(m=>m.visible)?[]:visible());      // what a view of everything is framed on
   const buttons = [...dialog.querySelectorAll('nav button')];
@@ -511,6 +513,7 @@ export async function createAtlas(back, kind='horse', change) {
       region.onclick=()=>{show('region');frame(direction||'Left');};
       all.onclick=()=>reset(false);
     }
+    if (choice) { const me=choice, at=$('#actions'); beside.panel(me.bone,me.layer?me.bone:null,at,()=>at.isConnected && choice===me); }
     render();
   }
   // A nerve and its muscles: those whose facts name it, on its own side.
@@ -552,7 +555,7 @@ export async function createAtlas(back, kind='horse', change) {
     if (fly) { above=m.bone.skin?9:m.bone.deep?.5:rank(m); peeled.delete(m); if (m.layer && !on[m.layer]) on[m.layer]=true; }
     show(fly?(under(m) || m.bone.view && !m.bone.deep?'region':'all'):scope);      // from below, the rest of the horse would fill the picture
     // A muscle is framed with room round it, so that the bones it runs between are in the picture.
-    if (fly) frame(m.bone.view||(m.bone.inner?'Medial':m.bone.side==='right'?'Right':'Left'),[m.layer?{box:m.box.clone().expandByScalar(Math.max(.22*m.box.getSize(new V()).length(),.09))}:m]);
+    if (fly) frame(m.bone.view||(m.bone.inner?'Medial':m.bone.side==='right'?'Right':'Left'),[m.layer?{box:m.box.clone().expandByScalar(Math.max(.22*m.box.getSize(new V()).length(),.09))}:{box:m.box.clone().expandByScalar(m.box.getSize(new V()).length()<.09?.05:0)}]);      // a tooth or a sesamoid gets room round it too
   }
   // ── Section ── a flat cut, moved with a slider. It starts through what is chosen, or through the middle of the chest.
   const spine=meshes.filter(m=>m.bone.region==='vertebral column');
@@ -966,6 +969,10 @@ export async function createAtlas(back, kind='horse', change) {
       renderer.render(scene,scanCamera);
     },
     ready(focus){sweeping=false;normalLayout();storyView(focus);show(choice?scope:'all');if(!focus)layOn();$('main').inert=false;$('#skip').hidden=true;$('#return').focus();},
-    close(){dialog.close();normalLayout();}
+    close(){dialog.close();normalLayout();},
+    pick({id,side,open}){      // arriving from the same part in the other animal
+      const is=every.filter(m=>(m.bone.soft||m.bone.id)===id), m=is.find(m=>m.bone.side===side)||is[0]; if (!m) return;
+      beside.setOpen(!!open); choose(m,true); m.row.closest('details').open=true;
+    }
   };
 }

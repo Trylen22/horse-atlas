@@ -13,7 +13,7 @@
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 
-<link rel="stylesheet" href="atlas.css?v=20261225c">
+<link rel="stylesheet" href="atlas.css?v=20261225d">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%90%8E%3C/text%3E%3C/svg%3E">
 <style>
   :root { color-scheme: dark; }
@@ -219,11 +219,12 @@
   "./gusscene.js": "./gusscene.js?v=20261222c",
   "./millyard.js": "./millyard.js?v=20261221w",
   "./papers.js": "./papers.js?v=20261222g",
-  "./atlas.js": "./atlas.js?v=20261225c",
-  "./soft.js": "./soft.js?v=20261225c",
-  "./grade.js": "./grade.js?v=20261225c",
-  "./section.js": "./section.js?v=20261225c",
-  "./sight.js": "./sight.js?v=20261225c",
+  "./atlas.js": "./atlas.js?v=20261225d",
+  "./compare.js": "./compare.js?v=20261225d",
+  "./soft.js": "./soft.js?v=20261225d",
+  "./grade.js": "./grade.js?v=20261225d",
+  "./section.js": "./section.js?v=20261225d",
+  "./sight.js": "./sight.js?v=20261225d",
   "./daynight.js": "./daynight.js?v=20261223wx1",
   "./train.js": "./train.js?v=20261223zw",
   "./race.js": "./race.js?v=20261223zt",
@@ -10650,11 +10651,11 @@ async function openAtlas(focus) {
   examine.innerHTML = label;
 };
 // The horse's atlas and the cow's: one is in memory at a time.
-async function changeAnimal(kind) {
+async function changeAnimal(kind, part) {
   const next = await (await import('./atlas.js')).createAtlas(() => swapAtlas(false), kind, changeAnimal);
   if (!studying || exchange) { next.dispose(); return; }
   atlas.close(); atlas.dispose(); atlas = next;
-  atlas.open(); atlas.ready();
+  atlas.open(); atlas.ready(); if (part) atlas.pick(part);
 }
 let savedOrbit, savedAim;
 function swapAtlas(enter,focus) {
