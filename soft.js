@@ -11,6 +11,7 @@ export const LAYERS = {
   artery:     { name:'Arteries', one:'Artery', color:'#d8352c', rank:1, kind:'artery', tint:0xc9201b, rows:['From','Course','Supplies'] },
   vein:       { name:'Veins', one:'Vein', color:'#4f74d9', rank:1, kind:'vein', tint:0x3558b8, rows:['Into','Course','Drains'] },
   nerve:      { name:'Nerves', one:'Nerve', color:'#ffd95e', rank:1, kind:'nerve', tint:0xffd257, rows:['From','Course','Supplies'] },
+  landmark:   { name:'Bony landmarks', one:'Landmark on a bone', short:'Bony landmarks', color:'#35c9c1', rank:0, kind:'cartilage', tint:0x19b8b0, rows:['Position','Form','Attachments and neighbours'] },
   organ:      { name:'Organs', one:'Organ', color:'#d98f86', rank:.5, kind:'mucosa', rows:['Position','Form','Function'] },
   lymph:      { name:'Lymph nodes', one:'Lymph', short:'Lymph', color:'#9cc168', rank:.5, kind:'gland', tint:0x93b050, rows:['Position','Drains','Passes on to'] },
   hoof:       { name:'Hoof, chestnut and ergot', one:'Part of the hoof', short:'Hoof and horn', color:'#a98c6a', rank:0, kind:'cartilage', tint:0x8d7a63, rows:['Position','Form','Role'] },
@@ -69,6 +70,7 @@ export async function loadSoft(prefix='') {      // '' for the horse, 'cow-' for
     const material=makeMaterial(f.kind||layer.kind,f.tint?{color:parseInt(f.tint,16)}:layer.tint?{color:layer.tint}:{},g); material.transmission=0; material.vertexColors=layer.kind==='muscle'; material.polygonOffset=true; material.polygonOffsetFactor=-layer.rank*.6; material.polygonOffsetUnits=-layer.rank;
     const m=new T.Mesh(g,material); m.name=`${part.id}_${side[0]}`;
     m.bone={...f,id:m.name,short:f.name.replace(/ \([^)]*\)$/,''),side,group:part.id,confidence:'',soft:part.id};
+    if (f.on) m.bone.on=`${f.on}_${side[0]}`;
     m.layer=part.layer; m.base=material; m.box=g.boundingBox.clone(); m.anchor=anchor;
     items.push(m); group.add(m);
   }

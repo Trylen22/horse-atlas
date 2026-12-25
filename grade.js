@@ -33,7 +33,8 @@ const ALSO=[[/^Proximal phalanx/,'first phalanx'],[/^Middle phalanx/,'second pha
 function names(b) {
   const out=new Map(), add=s=>{ const w=bag(split(s).filter(x=>!LIMB.has(x) && !(b.ownSide && SIDE.has(x)))); if (w.length) out.set(w.join(' '),w); };
   const raw=b.name.replace(/,\s*(left|right|forelimb|hindlimb)\b/gi,'').replace(/:.*(?=\))|:[^)]*$/,''), bare=flat(raw).replace(/\s+/g,' ').trim(), core=bare, cut=core.split(/\s*,\s*/);
-  add(b.name); add(raw); add(raw.replace(/\((mare|fused)\)/,'')); add(core); for (const [who,...also] of ALSO) if (who.test(b.name)) also.forEach(add);
+  add(b.name); add(raw); if (b.on) add(raw.replace(/ of the (scapula|humerus|ulna|radius|third metacarpal|proximal phalanx|middle phalanx|distal phalanx|ilium|hip bone|femur|patella|tibia|talus|calcaneus|third metatarsal)$/,''));      // the lit bone is plain to see
+  add(raw.replace(/\((mare|fused)\)/,'')); add(core); for (const [who,...also] of ALSO) if (who.test(b.name)) also.forEach(add);
   if (cut.length>1) {
     if (!/ (part|head)$/.test(cut[1])) add(cut[1]);
     add(core.replace(/ (brachii|femoris)/g,''));

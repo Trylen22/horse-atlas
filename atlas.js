@@ -161,7 +161,12 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
   const parts=photo && splitHead(photo,bones,new Uint8Array(jaw)), grain=grainMap(), plane={value:-5};
   let offset=0;
   const lit=m=>m===mark?(markGood?0x19c46a:0xff8a00):m===hot?0x87420c:m===choice && scope!=='bone'?(m.layer==='organ'?0x02352b:m.layer?0x04705c:0x036350):0;
-  function paint(m) { m.material=m.base; m.base.emissive.set(lit(m)); }
+  function paint(m) { m.material=m.base; m.base.emissive.set(lit(m)); if (m.bone.on) stand(m); }
+  function stand(m) {      // the pin that is meant is red and larger among the blue-green ones
+    const own=m===choice || m===mark, k=own && m.box.min.distanceTo(m.box.max)<.03?1.5:1;
+    m.base.color.set(own?0xe0200a:LAYERS.landmark.tint); if (own) m.base.emissive.set(m===mark && markGood?0x0b8a45:m===hot?0x87420c:0x5a0a00);
+    m.scale.setScalar(k); m.position.copy(m.box.getCenter(new V())).multiplyScalar(1-k);
+  }
   for (const [x,y,z,power,color] of [[2,4,-3,2.65,0xfff6eb],[-2,2,3,2.9,0xe1edff],[-2,-1,-2,.48,0xffd7b2]]) {
     const light = new T.DirectionalLight(color,power);
     light.position.set(x,y,z);
@@ -188,7 +193,7 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
   });
   // The soft tissue lies over the bones in layers. Whatever is chosen from the list, layers above it turn to glass.
   scene.add(soft.group);
-  const every=[...meshes,...soft.items], on={bone:true,organ:true,lymph:true,hoof:true,synovial:false,tendon:true,artery:true,vein:true,nerve:true,muscle_deep:true,muscle_sup:true,skin:false}, peeled=new Set();
+  const every=[...meshes,...soft.items], on={bone:true,organ:true,lymph:true,hoof:true,synovial:false,landmark:false,tendon:true,artery:true,vein:true,nerve:true,muscle_deep:true,muscle_sup:true,skin:false}, peeled=new Set();
   const rank=m=>m.layer?LAYERS[m.layer].rank:0;
   let above=9, half=false;
   const VESSEL=['artery','vein','nerve'], NESTED=new Set(['organ','lymph','hoof']);      // nested: one lies inside another, so a quiz has to see through them
@@ -257,7 +262,7 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
     flight = move;
     move(time);
   }
-  buttons.forEach(b=>b.onclick=()=>{ if (cut.on && b.textContent==='Medial') setCut('Sagittal',0,true); else frame(b.textContent); });
+  buttons.forEach(b=>b.onclick=()=>{ if (cut.on && b.textContent==='Medial') setCut('Sagittal',0,true); else frame(b.textContent,quiz?.room); });
   function fit() {
     if(!$('main').inert && !$('dialog').open) frame(direction,choice && !cut.on?[choice]:undefined);
   }
@@ -285,7 +290,17 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
     const r=canvas.getBoundingClientRect();
     ray.setFromCamera(new T.Vector2((e.clientX-r.left)*2/r.width-1,1-(e.clientY-r.top)*2/r.height),camera);
     if (cut.on) return cut.pick(ray);
+    if (on.landmark) { const m=nearPin(e.clientX-r.left,e.clientY-r.top,e.pointerType==='touch'?22:12); if (m) return m; }
     return ray.intersectObjects(visible(),false).find(h=>!(half && h.point.z>0 && /^(skull|mandible|frontal_sinus)$/.test(h.object.bone.soft||h.object.bone.id)))?.object;
+  }
+  // A landmark's pin is a few pixels wide: near it counts, if nothing solid stands in front of it.
+  function nearPin(x,y,reach) {
+    const from=camera.position, others=visible();
+    const near=others.filter(m=>m.bone.on).map(m=>{ const q=onScreen(m.anchor); return [q.z<1?Math.hypot(q.x-x,q.y-y):99,m]; }).filter(([d])=>d<reach).sort((a,b)=>a[0]-b[0]);
+    for (const [,m] of near) {
+      const way=m.anchor.clone().sub(from), far=way.length(); ray.set(from,way.divideScalar(far));
+      const h=ray.intersectObjects(others,false)[0]; if (!h || h.object===m || h.distance>far-.012) return m;
+    }
   }
   let press;
   canvas.addEventListener('pointerdown',e=>{press=e.isPrimary && e.button===0 ? e : null;});
@@ -334,7 +349,7 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
     placed=[]; $('#tags').replaceChildren();
     if (!labels || cut.on || scope==='head') return;
     const w=stage.clientWidth, h=stage.clientHeight, {found,point}=survey(), taken=[];
-    const list=[...found].filter(([m,a])=>a.size>=9 && m!==choice).sort((a,b)=>b[1].size-a[1].size).map(([m])=>m);
+    const list=[...found].filter(([m,a])=>a.size>=(m.bone.on?1:9) && m!==choice).sort((a,b)=>!!b[0].bone.on-!!a[0].bone.on || b[1].size-a[1].size).map(([m])=>m);
     if (choice) list.unshift(choice);
     for (const m of list) {
       const p=point(m) || m===choice && (m.anchor?.clone() || m.box.getCenter(new V())); if (!p) continue;
@@ -399,7 +414,7 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
     for (const m of soft.items.filter(m=>m.layer==='bone' && m.bone.region===region && m.bone.side!=='right')) group.append(softRow(m));
   }
   // One row for each pair; choosing it takes the side facing the camera.
-  for (const layer of ['skin','muscle_sup','muscle_deep','tendon','organ','artery','vein','nerve','lymph','hoof','synovial']) {
+  for (const layer of ['skin','muscle_sup','muscle_deep','tendon','organ','artery','vein','nerve','lymph','hoof','synovial','landmark']) {
     if (!soft.items.some(m=>m.layer===layer)) continue;
     const group=document.createElement('details'), L=LAYERS[layer];
     group.innerHTML=`<summary><i style="background:${L.color}"></i>${L.name}<small></small></summary>`;
@@ -417,7 +432,7 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
       if (twin) { twin.row=m.row; twin.key=m.key; }
       return m.row;
   }
-  $('#count').textContent=`${bones.length+soft.items.filter(m=>m.layer==='bone').length} ${cow?'pieces of bone, horn and tooth':'bones and fragments'}, ${soft.items.filter(m=>m.bone.side!=='right' && !m.bone.rows).length} muscles, tendons and ligaments, ${soft.items.filter(m=>m.bone.side!=='right' && VESSEL.includes(m.layer)).length} vessels and nerves, ${soft.items.filter(m=>m.layer==='organ' && !(m.twin && m.bone.side==='right')).length} organs, ${new Set(soft.items.filter(m=>m.layer==='lymph').map(m=>m.bone.soft)).size} ${cow?'lymph nodes':'groups of lymph nodes and vessels'}${cow?'':`, ${soft.items.filter(m=>m.layer==='hoof' && m.bone.side!=='right').length} parts of the hoof and other horn, ${soft.items.filter(m=>m.layer==='synovial' && m.bone.side!=='right').length} joint pouches, bursae and sheaths`}`;
+  $('#count').textContent=`${bones.length+soft.items.filter(m=>m.layer==='bone').length} ${cow?'pieces of bone, horn and tooth':'bones and fragments'}, ${soft.items.filter(m=>m.bone.side!=='right' && !m.bone.rows).length} muscles, tendons and ligaments, ${soft.items.filter(m=>m.bone.side!=='right' && VESSEL.includes(m.layer)).length} vessels and nerves, ${soft.items.filter(m=>m.layer==='organ' && !(m.twin && m.bone.side==='right')).length} organs, ${new Set(soft.items.filter(m=>m.layer==='lymph').map(m=>m.bone.soft)).size} ${cow?'lymph nodes':'groups of lymph nodes and vessels'}${cow?'':`, ${soft.items.filter(m=>m.layer==='hoof' && m.bone.side!=='right').length} parts of the hoof and other horn, ${soft.items.filter(m=>m.layer==='synovial' && m.bone.side!=='right').length} joint pouches, bursae and sheaths, ${soft.items.filter(m=>m.layer==='landmark' && m.bone.side!=='right').length} bony landmarks`}`;
   const layers=$('#layers');
   for (const [key,L] of Object.entries(LAYERS).reverse()) {
     if (key!=='bone' && !soft.items.some(m=>m.layer===key)) continue;
@@ -453,8 +468,10 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
     if (head) head.visible=!skeleton.visible;
     const dental=choice?.bone.region==='skull' && !choice.photo;
     // Seen through everything over it: the inside of the shoulder is shown with the limb alone, so there too.
-    const clear=above===.5 && (mode==='all' || mode==='region' && under(choice));
+    const clear=above===.5 && (mode==='all' || mode==='region' && (under(choice) || choice.layer==='landmark'));
     // One vessel or nerve among hundreds: the rest fade, unless it lies bare on the surface.
+    // A landmark is shown on its own bone: that stays solid, and what covers it turns to glass.
+    const pin=choice?.layer==='landmark', ground=pin && boneOf(choice), base=pin?ground:!choice?.layer && choice;
     const thread=(mode==='all' || mode==='region') && VESSEL.includes(choice?.layer) && !choice.bone.skin;
     for (const m of meshes) {
       const source=dental?m.artist:m.photo||m.artist;
@@ -463,16 +480,16 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
       if(m.photo) m.box.copy(m.geometry.boundingBox || new T.Box3().setFromObject(m));
       // What a vessel feeds (`near`) stays half clear beside it, and `keep` stays solid.
       // An organ is looked at through the ribs, the limbs or the skull. The backbone stays, to place it by.
-      glass(m,!cut.on && m!==choice && clear && (m.bone.region!=='vertebral column' || choice?.bone.spine)?.2:0);
-      m.visible=m===choice || on.bone && (mode==='all' || mode==='supply' || (mode==='region' && m.bone.region===choice.bone.region));
+      glass(m,!cut.on && m!==choice && m!==ground && clear && (m.bone.region!=='vertebral column' || choice?.bone.spine)?.2:0);
+      m.visible=m===choice || m===ground || on.bone && (mode==='all' || mode==='supply' || (mode==='region' && m.bone.region===choice.bone.region));
       if(!cow && !dental && m.bone.region==='skull' && !m.photo) m.visible=false;
       paint(m);
       m.row.setAttribute('aria-pressed',m===choice);
     }
     soft.group.visible=mode!=='head' && !sweeping;
     for (const m of soft.items) {
-      m.visible=m===choice || mode==='supply' && supply.has(m) || on[m.layer] && !peeled.has(m) && (mode==='all' || mode==='supply' && m.layer==='bone' || (mode==='region' && m.bone.region===choice.bone.region));
-      glass(m,cut.on && m.layer!=='synovial'?0:m.layer==='synovial'?(m===choice?.72:choice?.layer==='synovial'?.4:.5):m===choice || choice?.bone.keep?.includes(m.bone.soft)?0:choice?.bone.near?.includes(m.bone.soft) && mode!=='supply'?.28:thread && VESSEL.includes(m.layer)?.1:m.bone.outer && choice && (mode==='all' || mode==='region') && !(choice.bone.skin && choice.layer===m.layer) && m.box.max.x>choice.box.min.x && m.box.min.x<choice.box.max.x && m.box.max.y>choice.box.min.y && m.box.min.y<choice.box.max.y?.13:mode==='supply'?(m.layer==='bone'?0:.5):(m.layer==='organ' || m.layer==='lymph' || quiz && m.layer==='hoof') && above<9 && mode==='all'?(!choice?(m.layer==='lymph'?0:.5):choice.layer==='organ' || choice.layer==='lymph'?.05:.09):clear?(m.layer.startsWith('muscle')||m.layer==='skin'?.018:m.layer==='bone'?.2:.08):(mode==='all' ? rank(m)>above : mode==='region' && under(choice) && SLING.has(m.bone.soft))?.13:0);
+      m.visible=m===choice || mode==='bone' && on.landmark && base && m.bone.on===base.bone.id || mode==='supply' && supply.has(m) || on[m.layer] && !peeled.has(m) && (mode==='all' || mode==='supply' && m.layer==='bone' || (mode==='region' && m.bone.region===choice.bone.region));
+      glass(m,m.layer==='landmark'?0:pin && above<9 && !cut.on && m!==choice?(m.layer==='bone'?(clear?.2:0):.05):cut.on && m.layer!=='synovial'?0:m.layer==='synovial'?(m===choice?.72:choice?.layer==='synovial'?.4:.5):m===choice || choice?.bone.keep?.includes(m.bone.soft)?0:choice?.bone.near?.includes(m.bone.soft) && mode!=='supply'?.28:thread && VESSEL.includes(m.layer)?.1:m.bone.outer && choice && (mode==='all' || mode==='region') && !(choice.bone.skin && choice.layer===m.layer) && m.box.max.x>choice.box.min.x && m.box.min.x<choice.box.max.x && m.box.max.y>choice.box.min.y && m.box.min.y<choice.box.max.y?.13:mode==='supply'?(m.layer==='bone'?0:.5):(m.layer==='organ' || m.layer==='lymph' || quiz && m.layer==='hoof') && above<9 && mode==='all'?(!choice?(m.layer==='lymph'?0:.5):choice.layer==='organ' || choice.layer==='lymph'?.05:.09):clear?(m.layer.startsWith('muscle')||m.layer==='skin'?.018:m.layer==='bone'?.2:.08):(mode==='all' ? rank(m)>above : mode==='region' && under(choice) && SLING.has(m.bone.soft))?.13:0);
       paint(m);
       m.row.setAttribute('aria-pressed',!!choice && choice.bone.soft===m.bone.soft);
     }
@@ -487,30 +504,37 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
       const b=choice.bone, me=choice;
       facts.innerHTML=`<h2>${b.name}</h2><em>${b.latin}</em><small>${b.one||LAYERS[me.layer].one} · ${title(b.side)}</small>
         <dl>${b.rows?LAYERS[me.layer].rows.map((h,i)=>`<dt>${h}</dt><dd>${b.rows[i]}</dd>`).join(''):`<dt>Origin</dt><dd>${b.origin}</dd><dt>Insertion</dt><dd>${b.insertion}</dd><dt>Action</dt><dd>${b.action}</dd>${b.nerve?`<dt>Nerve</dt><dd>${b.nerve}</dd>`:''}`}</dl>
-        ${b.match?'<div id="supplied"></div>':''}
+        ${b.match || b.on?'<div id="supplied"></div>':''}
         ${b.note?`<p>${b.note}</p>`:''}
         <div id="actions"><button aria-pressed="${mode==='bone'}">Isolate</button><button aria-pressed="${mode==='region'}">Isolate region</button><button>Hide</button><button>Show all</button></div>`;
       const [one,region,hide,all]=facts.querySelectorAll('#actions button');
       if (b.match) suppliedBy(me,mode);
+      if (b.on) links([boneOf(me)]);
       one.onclick=()=>{show('bone');frame(direction||'Left');};
       region.onclick=()=>{show('region');frame(direction||'Left');};
       // Take it off, and its twin on the other side, to see what lies under it.
       hide.onclick=()=>{ peeled.add(me); peeled.add(me.twin); choice=null; show('all'); };
       all.onclick=()=>reset(false);
     } else if (choice) {
-      const b=choice.bone;
+      const b=choice.bone, marks=soft.items.filter(m=>m.bone.on===b.id);
       facts.innerHTML=`<h2>${b.name}</h2><em>${b.latin}</em>
         <small>${title(b.region)} · ${title(b.side)}</small>
         ${b.rows?`<dl>${(b.heads||LAYERS.bone.rows).map((h,i)=>`<dt>${h}</dt><dd>${b.rows[i]}</dd>`).join('')}</dl>`:''}
         ${b.note?`<p>${b.note}</p>`:''}${b.model?`<small class="model">${b.model}</small>`:''}
+        ${marks.length?`<h3>Landmarks</h3><div id="supplied"></div>`:''}
         <div id="actions"><button aria-pressed="${mode==='bone'}">Isolate</button><button aria-pressed="${mode==='region'}">Isolate region</button><button>Show all</button></div>`;
-      const [one,region,all]=facts.querySelectorAll('button');
+      links(marks);
+      const [one,region,all]=facts.querySelectorAll('#actions button');
       one.onclick=()=>{show('bone');frame(direction||'Left');};
       region.onclick=()=>{show('region');frame(direction||'Left');};
       all.onclick=()=>reset(false);
     }
     if (choice) { const me=choice, at=$('#actions'); beside.panel(me.bone,me.layer?me.bone:null,at,()=>at.isConnected && choice===me); }
     render();
+  }
+  // From a bone to the landmarks on it, and back.
+  function links(list) {
+    for (const m of list) { const n=document.createElement('button'); n.textContent=m.layer?m.bone.name.replace(/ of the (?!forearm|scapular|extensor|trochlea|dorsal|collateral|psoas).*$/,''):`On the ${m.bone.name.replace(/\s*\([^)]*\)|, (left|right|forelimb|hindlimb)/g,'').toLowerCase()}`; n.onclick=()=>choose(m,true); facts.querySelector('#supplied').append(n); }
   }
   // A nerve and its muscles: those whose facts name it, on its own side.
   const supply=new Set();
@@ -542,6 +566,7 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
     if ((mat.userData.glass||0)===a) return;
     mat.userData.glass=a; mat.transparent=!!a; mat.opacity=a||1; mat.depthWrite=!a; mat.needsUpdate=true;
   }
+  const boneOf=m=>meshes.find(o=>o.bone.id===m.bone.on);
   function choose(m,fly) {
     choice=m;
     if (fly && cut.on) {      // the cut goes to what is chosen
@@ -549,9 +574,10 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
       show('all'); setCut(cut.name,m.box.getCenter(new V()).getComponent(PLANES[cut.name].axis),true); return;
     }
     if (fly) { above=m.bone.skin?9:m.bone.deep?.5:rank(m); peeled.delete(m); if (m.layer && !on[m.layer]) on[m.layer]=true; }
-    show(fly?(under(m) || m.bone.view && !m.bone.deep?'region':'all'):scope);      // from below, the rest of the horse would fill the picture
+    show(fly?(under(m) || m.bone.view && (!m.bone.deep || m.bone.on)?'region':'all'):scope);      // from below, the rest of the horse would fill the picture
     // A muscle is framed with room round it, so that the bones it runs between are in the picture.
-    if (fly) frame(m.bone.view||(m.bone.inner?'Medial':m.bone.side==='right'?'Right':'Left'),[m.layer?{box:m.box.clone().expandByScalar(m.bone.close?.018:Math.max(.22*m.box.getSize(new V()).length(),.09))}:{box:m.box.clone().expandByScalar(m.box.getSize(new V()).length()<.09?.05:0)}]);      // a tooth or a sesamoid gets room round it too
+    if (fly && m.layer==='landmark') frame(m.bone.view||(m.bone.inner?'Medial':m.bone.side==='right'?'Right':'Left'),[{box:boneOf(m).box.clone().expandByScalar(.02)}]);
+    else if (fly) frame(m.bone.view||(m.bone.inner?'Medial':m.bone.side==='right'?'Right':'Left'),[m.layer?{box:m.box.clone().expandByScalar(m.bone.close?.018:Math.max(.22*m.box.getSize(new V()).length(),.09))}:{box:m.box.clone().expandByScalar(m.box.getSize(new V()).length()<.09?.05:0)}]);      // a tooth or a sesamoid gets room round it too
   }
   // ── Section ── a flat cut, moved with a slider. It starts through what is chosen, or through the middle of the chest.
   const spine=meshes.filter(m=>m.bone.region==='vertebral column');
@@ -660,19 +686,20 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
   // skeleton view are asked (the separate dental and skull-part models are not).
   const box=$('#quizbox'), REGIONS=['all','skull','vertebral column','thorax','abdomen and pelvis','thoracic limb','pelvic limb'];
   const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
-  const SUBJECTS={bone:'Bones',muscle_sup:'Superficial muscles',muscle_deep:'Deep muscles and tendons',nerve:'Arteries, veins and nerves',organ:'Organs',lymph:'Lymph nodes',hoof:'Hoof',synovial:'Joint pouches, bursae and sheaths'};
+  const SUBJECTS={bone:'Bones',muscle_sup:'Superficial muscles',muscle_deep:'Deep muscles and tendons',nerve:'Arteries, veins and nerves',organ:'Organs',lymph:'Lymph nodes',hoof:'Hoof',synovial:'Joint pouches, bursae and sheaths',landmark:'Bony landmarks'};
   function startQuiz(mode='find',region='all',subject=quiz?.subject||'bone') {
     endCut(false);
     if (subject==='bone' && mode==='recall') mode='name';
     if (mode==='differ') region='all';
     const before=quiz?.before||{...on}; $('#pins').replaceChildren();
     above=NESTED.has(subject)?.5:9; peeled.clear();      // organs are found through everything over them, and through each other
-    on.organ=subject==='organ'; on.lymph=subject==='lymph'; on.hoof=subject==='hoof'; on.synovial=subject==='synovial'; on.skin=false; on.bone=true; on.muscle_sup=subject==='muscle_sup'; on.muscle_deep=on.tendon=subject.startsWith('muscle'); on.artery=on.vein=on.nerve=subject==='nerve';
+    on.organ=subject==='organ'; on.lymph=subject==='lymph'; on.hoof=subject==='hoof'; on.synovial=subject==='synovial'; on.landmark=subject==='landmark'; on.skin=false; on.bone=true; on.muscle_sup=subject==='muscle_sup'; on.muscle_deep=on.tendon=subject.startsWith('muscle'); on.artery=on.vein=on.nerve=subject==='nerve';
     if (scope==='head') reset(true);
     choice=null; if (labels) $('#labels').click();
     show('all');
-    const ask=subject==='bone'?m=>!m.layer || m.layer==='bone' && m.bone.side!=='right':subject==='muscle_sup'?m=>m.layer===subject && m.bone.side!=='right':NESTED.has(subject)||subject==='synovial'?m=>m.layer===subject && !(m.twin && m.bone.side==='right'):subject==='nerve'?m=>VESSEL.includes(m.layer) && m.bone.side!=='right':m=>(m.layer==='muscle_deep'||m.layer==='tendon') && m.bone.side!=='right';
+    const ask=subject==='bone'?m=>!m.layer || m.layer==='bone' && m.bone.side!=='right':subject==='muscle_sup'?m=>m.layer===subject && m.bone.side!=='right':NESTED.has(subject)||subject==='synovial'||subject==='landmark'?m=>m.layer===subject && !(mode==='find' && subject==='landmark' && m.bone.deep) && !(m.twin && m.bone.side==='right'):subject==='nerve'?m=>VESSEL.includes(m.layer) && m.bone.side!=='right':m=>(m.layer==='muscle_deep'||m.layer==='tendon') && m.bone.side!=='right';
     const has=new Set(every.filter(ask).map(m=>m.bone.region)); if (!has.has(region)) region='all';
+    if (subject==='landmark') for (const m of every) if (m.bone.region==='thorax' && !has.has('thorax')) m.visible=false;      // the ribs would hide the inner side of the forelimb
     const pool=visible().filter(m=>ask(m) && (region==='all'||m.bone.region===region));
     quiz={mode,region,subject,before,has,pool,deck:shuffle(pool.slice()),score:0,asked:0,streak:0,target:null,answered:false,click:quizClick};
     if (mode==='differ') quiz.deck=shuffle(DIFFER.slice());
@@ -689,9 +716,10 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
   // Name it: everything but the lit bone goes translucent, so a bone behind the scapula or inside the ribcage
   // still shows. ghost(false) puts every material back.
   function ghost(on,keep) {
+    const own=keep?.bone.on && boneOf(keep);
     for (const m of every) for (const mat of new Set([m.material,m.base])) {
       if (!mat) continue;
-      const g=on && m!==keep;
+      const g=on && m!==keep && m!==own;
       if (!on) { if (mat.userData.op) { [mat.transparent,mat.opacity,mat.depthWrite]=mat.userData.op; delete mat.userData.op; mat.needsUpdate=true; } continue; }
       if (mat.userData.op===undefined) mat.userData.op=[mat.transparent,mat.opacity,mat.depthWrite];
       const [tr,op,dw]=mat.userData.op;
@@ -703,7 +731,7 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
     const r=quiz.region==='all'?'All regions':title(quiz.region);
     return `<div class="qtop"><h2>Quiz</h2><button data-q="stop">Done</button></div>
       <div class="qmodes"><button data-q="find" aria-pressed="${quiz.mode==='find'}">Find it</button><button data-q="name" aria-pressed="${quiz.mode==='name'}">Name it</button><button data-q="type" aria-pressed="${quiz.mode==='type'}">Type it</button><button data-q="pins" aria-pressed="${quiz.mode==='pins'}">Pins</button>${quiz.subject==='bone'?'':`<button data-q="recall" aria-pressed="${quiz.mode==='recall'}">Recall</button>`}<button data-q="differ" aria-pressed="${quiz.mode==='differ'}">Horse or cow</button></div>
-      ${quiz.mode==='differ'?'':`<select aria-label="Subject" data-q="subject">${Object.entries(SUBJECTS).filter(([k])=>!['organ','lymph','hoof','synovial'].includes(k) || every.filter(m=>m.layer===k && m.bone.side!=='right').length>3).map(([k,v])=>`<option value="${k}"${k===quiz.subject?' selected':''}>${v}</option>`).join('')}</select>
+      ${quiz.mode==='differ'?'':`<select aria-label="Subject" data-q="subject">${Object.entries(SUBJECTS).filter(([k])=>!['organ','lymph','hoof','synovial','landmark'].includes(k) || every.filter(m=>m.layer===k && m.bone.side!=='right').length>3).map(([k,v])=>`<option value="${k}"${k===quiz.subject?' selected':''}>${v}</option>`).join('')}</select>
       <select aria-label="Region" data-q="region">${REGIONS.filter(x=>x==='all'||quiz.has.has(x)).map(x=>`<option value="${x}"${x===quiz.region?' selected':''}>${x==='all'?'All regions':title(x)}</option>`).join('')}</select>`}
       <small class="qscore">${quiz.score} / ${quiz.asked}${quiz.streak>2?` · streak ${quiz.streak}`:''}${quiz.mode==='differ'?'':` · ${r}`}</small>`;
   }
@@ -723,8 +751,9 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
     const t=quiz.target=quiz.deck.pop(); quiz.answered=false;
     if (quiz.mode==='find') {
       setMark(null); ghost(false);
-      box.innerHTML=head2()+`<p class="qask">Find</p><p class="qname">${t.bone.name}</p><p class="qhint">${quiz.subject==='bone'?'Click it on the skeleton.':'Click it on either side.'} Orbit and zoom as needed.</p>`;
-      frame(direction||'Left',undefined);
+      box.innerHTML=head2()+`<p class="qask">Find</p><p class="qname">${t.bone.name}</p><p class="qhint">${quiz.subject==='bone'?'Click it on the skeleton.':quiz.subject==='landmark'?'Click its pin or line. Some can only be seen from the inside, the front or the back.':'Click it on either side.'} Orbit and zoom as needed.</p>`;
+      quiz.room=t.bone.on?quiz.pool.filter(m=>m.bone.region===t.bone.region):undefined;
+      frame(direction||'Left',quiz.room);      // pins are small: the right limb fills the picture
     } else if (quiz.mode==='recall') recall(t);
     else if (quiz.mode==='type') typed(t);
     else {
@@ -735,9 +764,9 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
       const opts=shuffle([t,...mirror.slice(0,1),...pickFrom].filter((m,i,a)=>a.indexOf(m)===i).slice(0,4));
       // A small region (one or two muscles) borrows its wrong answers from the rest of the horse.
       for (const o of shuffle((quiz.pool.length>3?quiz.pool:visible()).filter(m=>(quiz.subject==='bone')===(!m.layer||m.layer==='bone') && (m.bone.side!=='right' || (NESTED.has(m.layer) || m.layer==='synovial') && !m.twin)))) { if (opts.length>=4) break; if (!opts.includes(o) && !(o.layer && o.bone.soft===t.bone.soft)) opts.push(o); }
-      box.innerHTML=head2()+`<p class="qask">Name the lit ${quiz.subject==='bone'?'bone':'part'}</p><div class="qopts">${opts.map(o=>`<button data-id="${o.bone.id}">${o.bone.name}</button>`).join('')}</div>`;
+      box.innerHTML=head2()+`<p class="qask">Name the lit ${quiz.subject==='bone'?'bone':quiz.subject==='landmark'?'landmark':'part'}</p><div class="qopts">${opts.map(o=>`<button data-id="${o.bone.id}">${o.bone.name}</button>`).join('')}</div>`;
       for (const b of box.querySelectorAll('.qopts button')) b.onclick=()=>answer(every.find(m=>m.bone.id===b.dataset.id),b);
-      frame(t.bone.inner?'Medial':t.bone.side==='right'?'Right':'Left',near(t));
+      frame(look(t),near(t));
     }
     wire();
   }
@@ -746,10 +775,14 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
   let looked=0;
   function setPins(first) {
     setMark(null); ghost(false); quiz.target=null; quiz.answered=false; quiz.pins=[]; quiz.marked=false;
-    const pool=new Set(quiz.pool), mine=m=>pool.has(m) || pool.has(m.twin);
-    if (first) frame(direction==='Medial'||!direction?'Left':direction,quiz.region==='all'?undefined:quiz.pool,true);
+    const pool=new Set(quiz.pool), marks=quiz.subject==='landmark'; let mine=m=>pool.has(m) || pool.has(m.twin);
+    if (marks) {      // landmarks: one bone at a time, from the side that shows the most of them
+      if (!quiz.bones?.length) quiz.bones=shuffle([...new Set(quiz.pool.map(m=>m.bone.on))].map(id=>{ const own=quiz.pool.filter(m=>m.bone.on===id && !m.bone.deep), by={}; for (const m of own) (by[look(m)]??=[]).push(m); return Object.entries(by).sort((a,b)=>b[1].length-a[1].length)[0]; }).filter(x=>x && x[1].length>1));
+      const [from,own]=quiz.bones.pop(); mine=m=>m.bone.on===own[0].bone.on;
+      quiz.room=near(own[0]); frame(from,quiz.room,true);
+    } else if (first) frame(direction==='Medial'||!direction?'Left':direction,quiz.region==='all'?undefined:quiz.pool,true);
     const w=stage.clientWidth, h=stage.clientHeight, {found,point}=survey(), done=quiz.done??=new Set(), room=w<600?34:46;
-    const list=[...found].filter(([m,a])=>mine(m) && a.size>=14).map(([m])=>m), fresh=list.filter(m=>!done.has(m.bone.soft||m.bone.id));
+    const list=[...found].filter(([m,a])=>mine(m) && a.size>=(marks?1:14)).map(([m])=>m), fresh=list.filter(m=>!done.has(m.bone.soft||m.bone.id));
     if (fresh.length<4) done.clear();
     const kinds=new Set();
     for (const m of [...shuffle(fresh),...shuffle(list.filter(m=>!fresh.includes(m)))]) {
@@ -762,7 +795,7 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
     quiz.pins.sort((a,b)=>a.x-b.x);
     $('#pins').replaceChildren(...quiz.pins.map((q,i)=>{ const b=q.el=document.createElement('button'); b.textContent=i+1; b.setAttribute('aria-label','Pin '+(i+1)); b.onclick=()=>atPin(i); return b; }));
     box.innerHTML=head2()+(quiz.pins.length?`<p class="qask">Name each pin</p><form class="qsheet"><ol>${quiz.pins.map((q,i)=>`<li><button type="button" data-pin="${i}" aria-label="Pin ${i+1}">${i+1}</button><input type="text" aria-label="Name of pin ${i+1}" placeholder="English or Latin" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="${i<quiz.pins.length-1?'next':'done'}"><p hidden></p></li>`).join('')}</ol><div><button>Check the sheet</button><button type="button" data-q="pins2">New pins</button></div></form>`
-      :'<p class="qask">Nothing here to pin</p><button data-q="pins2">New pins</button>')+'<p class="qhint">Turn the animal or zoom in, then press New pins, to be asked about that side.</p>';
+      :'<p class="qask">Nothing here to pin</p><button data-q="pins2">New pins</button>')+`<p class="qhint">${marks?'New pins takes you to the next bone.':'Turn the animal or zoom in, then press New pins, to be asked about that side.'}</p>`;
     wire(); box.querySelector('[data-q=pins2]').onclick=()=>setPins();
     const form=box.querySelector('form'); if (!form) return render();
     const fields=[...form.querySelectorAll('input')];
@@ -814,10 +847,10 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
     const heads=cow && what==='nerve' && t.bone.region==='skull';
     for (const strict of heads?[true]:[true,false]) for (const o of heads?shuffle(CRANIAL.slice()):others) if (opts.length<4 && o!==t && said(o) && !opts.some(p=>said(p)===said(o)) && !(strict && clash(o))) opts.push(o);
     setMark(t); ghost(true,t);
-    const ask=what==='nerve'?'Which nerve works it?':{artery:'What does it supply?',nerve:'What does it supply?',vein:'What does it drain?',lymph:'What does it drain?',synovial:'Where is it?'}[t.layer]||'What does it do?';
+    const ask=what==='nerve'?'Which nerve works it?':{artery:'What does it supply?',nerve:'What does it supply?',vein:'What does it drain?',lymph:'What does it drain?',synovial:'Where is it?',landmark:'What attaches here or lies against it?'}[t.layer]||'What does it do?';
     box.innerHTML=head2()+`<p class="qask">${ask}</p><p class="qname">${t.bone.name}</p><div class="qopts">${shuffle(opts).map(o=>`<button data-id="${o.bone.id}">${said(o)}</button>`).join('')}</div>`;
     for (const b of box.querySelectorAll('.qopts button')) b.onclick=()=>answer(opts.find(m=>m.bone.id===b.dataset.id),b);
-    frame(t.bone.inner?'Medial':t.bone.side==='right'?'Right':'Left',near(t));
+    frame(look(t),near(t));
   }
   // Horse or cow: a part both have is lit, one fact about it is told, and the question is whose it is. The same questions in both atlases.
   function differ() {
@@ -846,7 +879,7 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
   let mark_;
   function typed(t) {
     setMark(t); ghost(true,t);
-    box.innerHTML=head2()+`<p class="qask">Name the lit ${quiz.subject==='bone'?'bone':'part'}</p><form class="qtype"><input type="text" aria-label="Your answer" placeholder="English or Latin" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"><button>Check</button></form><p class="qhint" role="status">Small spelling slips are forgiven.</p><button data-q="shown">Show the answer</button>`;
+    box.innerHTML=head2()+`<p class="qask">Name the lit ${quiz.subject==='bone'?'bone':quiz.subject==='landmark'?'landmark':'part'}</p><form class="qtype"><input type="text" aria-label="Your answer" placeholder="English or Latin" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"><button>Check</button></form><p class="qhint" role="status">Small spelling slips are forgiven.</p><button data-q="shown">Show the answer</button>`;
     const say=box.querySelector('input'), hint=box.querySelector('.qhint');
     mark_??=marker([...new Set(every.map(m=>m.bone))]);
     box.querySelector('form').onsubmit=e=>{
@@ -856,16 +889,18 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
       answer(got==='no'?null:t,null,got==='close'?`Correct. The spelling is <b>${t.bone.name}</b>.`:got==='ok'?`Correct: <b>${t.bone.name}</b>.`:`Not that one. It's the <b>${t.bone.name}</b>.`);
     };
     box.querySelector('[data-q=shown]').onclick=()=>answer(null,null,`It's the <b>${t.bone.name}</b>.`);
-    frame(t.bone.inner?'Medial':t.bone.side==='right'?'Right':'Left',near(t));
+    frame(look(t),near(t));
     if (matchMedia('(pointer:fine)').matches) say.focus({preventScroll:true});      // on a tablet the keyboard would cover the part before it had been seen
   }
   // The bone with its neighbours: close enough to see it, wide enough to know where it is.
+  const look=t=>t.layer==='landmark' && t.bone.view || (t.bone.inner?'Medial':t.bone.side==='right'?'Right':'Left');
   function near(t) {
+    if (t.bone.on) return [{box:boneOf(t).box.clone().expandByScalar(.02)}];      // a landmark, with the whole of its bone
     const c=new T.Vector3(),o=new T.Vector3(); t.box.getCenter(c);
     const r=Math.max(.32,t.box.getSize(o).length()*1.6);
     return quiz.pool.filter(m=>m===t || m.box.getCenter(o).distanceTo(c)<r);
   }
-  function quizClick(m) { if (quiz.mode==='find' && !quiz.answered) answer(m); }
+  function quizClick(m) { if (quiz.mode==='find' && !quiz.answered && (quiz.subject!=='landmark' || m.bone.on)) { answer(m); if (quiz.target.bone.on && m!==quiz.target && m!==quiz.target.twin) frame(look(quiz.target),near(quiz.target)); } }
   function answer(m,btn,told) {
     const t=quiz.target; quiz.answered=true; quiz.asked++;
     const right=m===t || !!m?.layer && m.bone.soft===t.bone.soft;
@@ -888,6 +923,7 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
   }
   $('#quiz').onclick=()=>quiz?stopQuiz():startQuiz('find','all',on.muscle_sup?'muscle_sup':on.muscle_deep?'muscle_deep':on.nerve||on.artery||on.vein?'nerve':'bone');
   dialog.quizName=()=>quiz?.target?.bone.name;
+  dialog.pinAt=id=>{ const m=soft.items.find(o=>o.bone.id===id), q=onScreen(m.anchor), r=canvas.getBoundingClientRect(), {items,found}=survey(), c=m.anchor.clone().project(camera); return {x:q.x+r.left,y:q.y+r.top,size:found.get(m)?.size||0,seen:items.includes(m) && sight.shows(items,m,c.x,c.y)}; };   // tests
   dialog.quizState=()=>quiz && {mode:quiz.mode,target:quiz.target?.bone.id,score:quiz.score,asked:quiz.asked,whose:quiz.whose,fact:quiz.fact?.id,pins:quiz.pins?.map(q=>q.m.bone.name)};   // tests
   dialog.addEventListener('keydown',e=>{ if (quiz?.answered && (e.key==='Enter'||e.key===' ') && !e.target.closest('select')) { e.preventDefault(); nextQuestion(); } });
   // A dialog can't fill the screen itself, so what is inside it does. (An iPhone allows this for video only: no button there.)

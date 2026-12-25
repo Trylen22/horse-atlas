@@ -13,7 +13,7 @@ with sync_playwright() as pw:
     p.goto(url,timeout=60000); p.wait_for_function('Number.isFinite(window.introDone)',timeout=90000)
     A=p.locator('#atlas'); st=lambda:p.evaluate("document.querySelector('#atlas').atlasState()"); btn=lambda t:A.get_by_role('button',name=t,exact=True)
     p.keyboard.press('e'); p.wait_for_selector('#atlas[open] main:not([inert])',timeout=60000)
-    p.wait_for_function("document.querySelector('#atlas').atlasState().shown>200",timeout=8000); p.wait_for_timeout(1400); s=st(); assert all(v for k,v in s['on'].items() if k not in('synovial','skin')) and s['glass']==0,s; shot('all')
+    p.wait_for_function("document.querySelector('#atlas').atlasState().shown>200",timeout=8000); p.wait_for_timeout(1400); s=st(); assert all(v for k,v in s['on'].items() if k not in('synovial','skin','landmark')) and s['glass']==0,s; shot('all')
     V=('artery','vein','nerve','organ','lymph','hoof'); N=s['shown']      # both sides of everything
     # peel by layer
     p.click('#layers [data-layer=muscle_sup]'); assert not st()['on']['muscle_sup'] and st()['shown']<N; shot('deep')
