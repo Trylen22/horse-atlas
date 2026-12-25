@@ -143,7 +143,7 @@ caninus | The middle one of three muscles lying side by side: levator of the upp
 depressor_labii_superioris | The lowest of the three muscles that run forward to the muzzle. The horse has no separate one.
 maxillary_artery | In the adult cow the internal carotid artery is tiny or missing. The brain is fed through this net of arteries instead.
 frontal_nerve | Blocked at the upper edge of the orbit to numb the upper eyelid. It is not the main nerve of the horn: that is the cornual nerve.
-inferior_alveolar_nerve | A block at the mental foramen numbs the lower lip and the incisors.
+inferior_alveolar_nerve | Blocked on the inner side of the jaw before lower cheek teeth are worked on.
 lingual_nerve | It carries feeling. The hypoglossal nerve moves the tongue.
 parotid_duct | Runs with the facial artery and vein round the edge of the jaw, as in the horse. The parotid glands give much of the 100 litres or more of saliva a cow makes in a day.
 dental_pad | A cow cannot bite grass off. It wraps its tongue round the grass, presses it against the pad and tears it.

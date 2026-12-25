@@ -23,11 +23,11 @@ with sync_playwright() as pw:
     rows=p.locator('#regions button'); n=rows.count(); print('rows',n)
     for i in range(n):      # every row opens with facts and the part in view
         t=rows.nth(i).evaluate("e=>{e.closest('details').open=true;return e.textContent}"); rows.nth(i).click(); p.wait_for_timeout(620); f=p.inner_text('#facts'); assert t in f and (len(f)>90),(t,f); shot('p-'+''.join(c if c.isalnum() else '-' for c in t.lower())[:28])
-    btn('Show all').click(); assert st()['on']['skin']; p.click('#layers [data-layer=skin]'); p.wait_for_timeout(800); assert st()['glass']==0 and st()['shown']==N      # her skin muscle came with its row
+    btn('Show all').click(); assert st()['on']['skin'] and st()['on']['synovial']; p.click('#layers [data-layer=skin]'); p.click('#layers [data-layer=synovial]'); p.wait_for_timeout(800); assert st()['glass']==0 and st()['shown']==N      # her skin muscle came with its row
     p.fill('#atlas input','facial nerve'); btn('Facial nerve (VII)').click(); p.wait_for_timeout(700); print('supply',p.inner_text('[data-supply]')); p.click('[data-supply]'); p.wait_for_timeout(800); shot('supply'); btn('Show all').click(); p.wait_for_timeout(700)
     p.click('#labels'); p.wait_for_timeout(200); assert p.locator('.tag').count()>5; shot('labels'); p.click('#labels')
     p.click('#section'); p.wait_for_timeout(900); shot('cut'); p.click('#cut [data-plane=Sagittal]'); p.wait_for_timeout(900); c=p.evaluate("document.querySelector('#atlas').sectionState()"); assert c['on'] and {'skull','brain_m'}<=set(c['faces']),c; shot('cut-mid'); p.click('#section'); p.wait_for_timeout(300); assert st()['shown']==N and st()['glass']==0; btn('Left').click(); p.wait_for_timeout(700)
-    p.click('#quiz')
+    p.click('#quiz'); offered=p.locator('[data-q=subject] option').evaluate_all('a=>a.map(o=>o.value)'); assert offered==['bone','muscle_sup','muscle_deep','nerve','organ','lymph'],offered      # she has no feet yet and only one joint
     for sub in('bone','muscle_sup','muscle_deep','nerve','organ','lymph'):
         p.select_option('[data-q=subject]',sub)
         for q in('find','name') if sub=='bone' else ('find','name','recall'):

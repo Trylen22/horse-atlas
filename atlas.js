@@ -550,7 +550,7 @@ export async function createAtlas(back, kind='horse', change) {
       show('all'); setCut(cut.name,m.box.getCenter(new V()).getComponent(PLANES[cut.name].axis),true); return;
     }
     if (fly) { above=m.bone.skin?9:m.bone.deep?.5:rank(m); peeled.delete(m); if (m.layer && !on[m.layer]) on[m.layer]=true; }
-    show(fly?(under(m) || m.bone.view?'region':'all'):scope);      // from below, the rest of the horse would fill the picture
+    show(fly?(under(m) || m.bone.view && !m.bone.deep?'region':'all'):scope);      // from below, the rest of the horse would fill the picture
     // A muscle is framed with room round it, so that the bones it runs between are in the picture.
     if (fly) frame(m.bone.view||(m.bone.inner?'Medial':m.bone.side==='right'?'Right':'Left'),[m.layer?{box:m.box.clone().expandByScalar(Math.max(.22*m.box.getSize(new V()).length(),.09))}:m]);
   }
@@ -702,7 +702,7 @@ export async function createAtlas(back, kind='horse', change) {
     const r=quiz.region==='all'?'All regions':title(quiz.region);
     return `<div class="qtop"><h2>Quiz</h2><button data-q="stop">Done</button></div>
       <div class="qmodes"><button data-q="find" aria-pressed="${quiz.mode==='find'}">Find it</button><button data-q="name" aria-pressed="${quiz.mode==='name'}">Name it</button><button data-q="type" aria-pressed="${quiz.mode==='type'}">Type it</button><button data-q="pins" aria-pressed="${quiz.mode==='pins'}">Pins</button>${quiz.subject==='bone'?'':`<button data-q="recall" aria-pressed="${quiz.mode==='recall'}">Recall</button>`}</div>
-      <select aria-label="Subject" data-q="subject">${Object.entries(SUBJECTS).map(([k,v])=>`<option value="${k}"${k===quiz.subject?' selected':''}>${v}</option>`).join('')}</select>
+      <select aria-label="Subject" data-q="subject">${Object.entries(SUBJECTS).filter(([k])=>!['organ','lymph','hoof','synovial'].includes(k) || every.filter(m=>m.layer===k && m.bone.side!=='right').length>3).map(([k,v])=>`<option value="${k}"${k===quiz.subject?' selected':''}>${v}</option>`).join('')}</select>
       <select aria-label="Region" data-q="region">${REGIONS.filter(x=>x==='all'||quiz.has.has(x)).map(x=>`<option value="${x}"${x===quiz.region?' selected':''}>${x==='all'?'All regions':title(x)}</option>`).join('')}</select>
       <small class="qscore">${quiz.score} / ${quiz.asked}${quiz.streak>2?` · streak ${quiz.streak}`:''} · ${r}</small>`;
   }
