@@ -5,7 +5,7 @@ import numpy as np
 from parts import sheet,cord,SUP,DEEP
 from vessels import tree
 from organs import tube,part,skin
-from small import fan,line,orbit
+from small import fan,line,orbit,patch
 from head import U,ear
 A_,V_,N_='artery','vein','nerve'; A=np.array; S=(0,0,-1)
 C=A([1.176,1.476,-.075]);APEX=A([1.120,1.466,-.034]);R=.0205;(d,up,out),EYE=orbit(C,APEX,R)
@@ -58,6 +58,7 @@ VESSELS=[
  tree('oculomotor_nerve',N_,(.004,.0035),[[1.052,1.467,-.007],[1.074,1.461,-.020],FISS,APEX-up*.004],(.003,.002,[APEX-up*.004,eye(-2.2,0,.75),eye(-1.3,0,1.05)]),(.003,.002,[APEX-up*.004,eye(-2.1,-.10,-.75),eye(-1.3,-.15,-1.00),eye(-.3,-.35,-1.32)]),(.002,.0015,[eye(-2.1,-.10,-.75),eye(-1.5,-.95,-.20)])),
  tree('trochlear_nerve',N_,(.0025,.002),[[1.040,1.480,-.018],[1.056,1.470,-.028],[1.084,1.462,-.032],APEX+up*.008-out*.006,eye(-2.0,-.85,1.00),eye(-1.0,-1.02,.92)]),
  tree('abducent_nerve',N_,(.003,.002),[[1.038,1.464,-.008],[1.066,1.458,-.020],[1.092,1.452,-.030],APEX+out*.003,eye(-2.1,.60,0),eye(-1.3,.82,0)]),
+ tree('ophthalmic_nerve',N_,(.006,.0045),[GANG,FISS,APEX+up*.009,[1.150,1.469,-.048]],(.003,.0015,[FISS,APEX+up*.007+out*.008,eye(-1.2,1.0,1.05),eye(.2,1.1,1.40)]),(.0025,.0012,[FISS,eye(-2.3,-.35,.35),eye(-1.5,-1.05,.30),eye(-.4,-1.45,.05)])),
  tree('maxillary_nerve',N_,(.009,.008),[GANG,[1.076,1.455,-.030],[1.098,1.448,-.036],[1.118,1.434,-.043],[1.140,1.423,-.046]],(.004,.003,[[1.140,1.423,-.046],[1.162,1.402,-.036],[1.178,1.368,-.028],[1.230,1.352,-.022],[1.300,1.356,-.019],[1.360,1.357,-.012]]),(.003,.002,[[1.140,1.423,-.046],[1.168,1.412,-.022],[1.215,1.398,-.010],[1.290,1.386,-.005]])),
  tree('mandibular_nerve',N_,(.008,.006),[GANG,OVAL,[1.060,1.435,-.046],[1.070,1.434,-.048]],
    (.003,.002,[[1.060,1.435,-.046],[1.080,1.424,-.064],[1.090,1.416,-.084],s(1.104,1.400,-.010)]),(.003,.002,[[1.062,1.438,-.050],[1.076,1.462,-.064],[1.082,1.490,-.074]]),
@@ -69,21 +70,11 @@ VESSELS=[
  tree('accessory_nerve',N_,(.004,.003),[[1.008,1.454,-.022],[.998,1.434,-.044],[.984,1.414,-.064],[.958,1.394,-.080],[.930,1.372,-.090]],(.003,.002,[[.984,1.414,-.064],[.982,1.370,-.074],[.962,1.325,-.078]])),
  tree('nasolacrimal_duct','organ',(.004,.003),[eye(.55,-1.25,-.55),[1.218,1.452,-.058],[1.260,1.434,-.048],[1.330,1.408,-.037],[1.400,1.392,-.034],[1.446,1.386,-.033]]),
 ]
-def shell(a0,a1,b0,b1,r0,r1,n=16,m=9):      # a patch on the eyeball: between two angles across it (0 = outer corner, 90 = up) and two distances from its front
-    rows=[]
-    for f in np.linspace(a0,a1,n):
-        e=np.sqrt(max(.02,1-abs(2*(f-a0)/(a1-a0)-1)**4)); q=[]
-        for r,seq in((r1,np.linspace(b0,b1,m)),(r0,np.linspace(b1,b0,m))):
-            for g in seq:
-                mid=(b0+b1)/2;g=mid+(g-mid)*e; th=1-(2*(g-b0)/(b1-b0)-1)**2; rr=r0+(r-r0)*(.15+.85*th)*e if r==r1 else r0
-                q.append(C+R*rr*(d*np.cos(np.radians(g))+np.sin(np.radians(g))*(out*np.cos(np.radians(f))+up*np.sin(np.radians(f)))))
-        rows.append(q)
-    return A(rows)
 def solids():
     O='organ'
     return [
-     dict(id='lacrimal_gland',layer=O,rings=[shell(25,125,62,112,1.10,1.36)]),
-     dict(id='third_eyelid',layer=O,rings=[shell(140,222,28,88,1.02,1.15),shell(158,205,88,128,1.08,1.36)]),
+     dict(id='lacrimal_gland',layer=O,rings=[patch(C,R,(d,up,out),25,125,62,112,1.10,1.36)]),
+     dict(id='third_eyelid',layer=O,rings=[patch(C,R,(d,up,out),140,222,28,88,1.02,1.15),patch(C,R,(d,up,out),158,205,88,128,1.08,1.36)]),
      dict(id='scutiform_cartilage',layer=O,rings=[skin([[1.066,1.503,.010,.003],[1.054,1.496,.026,.004],[1.042,1.488,.012,.003]],0,0,14,.008)]),
      part('trachea',tube([[.978,1.303,0,.047,.046],[.950,1.293,0,.047,.046],[.920,1.283,0,.046,.046]],nr=18,step=.0011,rings=.0075,cap=(0,0))),
      dict(id='thyroid_gland',layer=O,mid=1,rings=[*[tube([[.934,1.292,g*.027,.016,.008],[.952,1.302,g*.030,.032,.012],[.974,1.312,g*.033,.036,.012],[.992,1.316,g*.036,.018,.007]],nr=12,nu=18,shape=lambda u,a:1+.05*np.sin(u[:,None]*30+3*np.sin(a*2)[None])) for g in(1,-1)],

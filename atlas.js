@@ -8,7 +8,7 @@ import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const views = { Left:[0,0,-1], Right:[0,0,1], Cranial:[1,0,0], Caudal:[-1,0,0], Dorsal:[0,1,-.00001], Medial:[0,0,1], Ventral:[-.15,-1,-.3] };      // Medial: the right half away, and the left seen from inside; Ventral: from underneath, a little to the left
+const views = { Left:[0,0,-1], Right:[0,0,1], Cranial:[1,0,0], Caudal:[-1,0,0], Dorsal:[0,1,-.00001], Medial:[0,0,1], Ventral:[-.15,-1,-.3], Belly:[0,-1,-.00001] };      // Belly: straight up from below, with no button of its own; Medial: the right half away, and the left seen from inside; Ventral: from underneath, a little to the left
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const title = s => s[0].toUpperCase() + s.slice(1);
 const V = T.Vector3;
@@ -27,7 +27,7 @@ const layout = `
     </header>
     <footer>
       <div id="cut" role="group" aria-label="Section" hidden></div>
-      <nav aria-label="Camera view">${Object.keys(views).map(v=>`<button>${v}</button>`).join('')}</nav>
+      <nav aria-label="Camera view">${Object.keys(views).filter(v=>v!=='Belly').map(v=>`<button>${v}</button>`).join('')}</nav>
       <small>Drag to orbit　·　Scroll to zoom　·　Right-drag to pan</small>
     </footer>
     <output hidden></output>

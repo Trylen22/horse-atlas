@@ -18,6 +18,16 @@ def orbit(C,APEX,R):      # the muscles of one eye, from its middle, the back of
  cord('ventral_oblique',DEEP,*[[*p,w,t,*n] for p,w,t,n in((C+d*R*.35-out*R*1.45-up*R*.35,.007,.004,-up),(C+d*R*.15-out*R*.65-up*R*1.12,.011,.004,-up),(C+d*R*.05+out*R*.35-up*R*1.20,.012,.004,-up),(C-d*R*.05+out*R*1.18-up*R*.30,.010,.002,out))],flesh=(.05,.90)),
  line('levator_palpebrae',DEEP,up,[*(APEX+up*.008),.005,.003],[*(C-d*R*.9+up*R*1.30),.013,.003],[*(C+d*R*.35+up*R*1.34),.022,.003],[*(C+d*R*.95+up*R*1.02),.030,.002],flesh=(.05,.72))]
 C=A([1.187,1.617,-.087]);APEX=A([1.112,1.612,-.044]);R=.0225;(d,up,out),EYE=orbit(C,APEX,R)
+def patch(C,R,frame,a0,a1,b0,b1,r0,r1,n=16,m=9):      # a patch on the eyeball: between two angles across it (0 = outer corner, 90 = up) and two distances from its front
+    d,up,out=frame; rows=[]
+    for f in np.linspace(a0,a1,n):
+        e=np.sqrt(max(.02,1-abs(2*(f-a0)/(a1-a0)-1)**4)); q=[]
+        for r,seq in((r1,np.linspace(b0,b1,m)),(r0,np.linspace(b1,b0,m))):
+            for g in seq:
+                mid=(b0+b1)/2;g=mid+(g-mid)*e; th=1-(2*(g-b0)/(b1-b0)-1)**2; rr=r0+(r-r0)*(.15+.85*th)*e if r==r1 else r0
+                q.append(C+R*rr*(d*np.cos(np.radians(g))+np.sin(np.radians(g))*(out*np.cos(np.radians(f))+up*np.sin(np.radians(f)))))
+        rows.append(q)
+    return A(rows)
 N=(-.43,.90,0)      # up from the back of the larynx
 def spine():
     import build
