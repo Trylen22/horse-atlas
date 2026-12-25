@@ -26,7 +26,7 @@ function tissue(m) {
   if (id==='skull') return [0xe6d3b0,0,.0045,0x120e0d,0,-1];      // the scans hold only the outside of a skull; what is drawn inside goes over this
   if (id.startsWith('mandible')) return [0xe6d3b0,0,.004,SPONGE,2,-1];
   if (!m.layer || m.layer==='bone') return /cheek|incis|canine|horn/.test(id)?[0xf3ecda,0,0,0,0,5.5]:LONG.test(id)?[0xefe0c2,0,.007,MARROW,2,5]:[0xefe0c2,0,.0016,SPONGE,2,5];
-  if (m.layer.startsWith('muscle')) return [0xc9a08c,0,.0007,0x7d2f28,1,m.layer==='muscle_sup'?3:3.2];
+  if (m.layer.startsWith('muscle') || m.layer==='skin') return [0xc9a08c,0,.0007,0x7d2f28,1,m.layer==='muscle_sup'?3:3.2];
   const wall=WALL[id], rank={tendon:4,hoof:1,organ:2}[m.layer]??6;
   return [c?c[0]:base,c?c[1]||0:m.layer==='organ'?3:0,wall?wall[0]:0,wall?wall[1]:0,0,rank];
 }

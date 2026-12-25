@@ -13,7 +13,7 @@ with sync_playwright() as pw:
     p.goto(url,timeout=60000); p.wait_for_function('Number.isFinite(window.introDone)',timeout=90000)
     A=p.locator('#atlas'); st=lambda:p.evaluate("document.querySelector('#atlas').atlasState()"); btn=lambda t:A.get_by_role('button',name=t,exact=True)
     p.keyboard.press('e'); p.wait_for_selector('#atlas[open] main:not([inert])',timeout=60000)
-    p.wait_for_function("document.querySelector('#atlas').atlasState().shown>200",timeout=8000); p.wait_for_timeout(1400); s=st(); assert all(v for k,v in s['on'].items() if k!='synovial') and s['glass']==0,s; shot('all')
+    p.wait_for_function("document.querySelector('#atlas').atlasState().shown>200",timeout=8000); p.wait_for_timeout(1400); s=st(); assert all(v for k,v in s['on'].items() if k not in('synovial','skin')) and s['glass']==0,s; shot('all')
     V=('artery','vein','nerve','organ','lymph','hoof'); N=s['shown']      # both sides of everything
     # peel by layer
     p.click('#layers [data-layer=muscle_sup]'); assert not st()['on']['muscle_sup'] and st()['shown']<N; shot('deep')
@@ -72,6 +72,10 @@ with sync_playwright() as pw:
         p.fill('#atlas input',q); btn(n).click(); p.wait_for_timeout(900); s=st(); t=p.inner_text('#facts'); assert n in t and ('Role' in t or 'Drains' in t) and (s['glass']>0)==bool(seen),(n,s,t); assert (A.get_by_role('button',name='Ventral',exact=True).get_attribute('aria-pressed')=='true')==(f=='frog'); shot('hoof-'+f); btn('Show all').click(); p.wait_for_timeout(700)
     # joint pouches: off until asked for; choosing one turns them on, with the bones solid behind it and a sheath's own tendons solid inside it
     assert not st()['on']['synovial'] and st()['shown']==N
+    # the skin muscles stay off until asked for; choosing one brings them, and the horn in the skin says what it is
+    for q,n,w in(('panniculus','Cutaneus trunci','flies'),('chestnut','Chestnut, forelimb','Horn in the skin'),('ergot','Ligaments of the ergot, hindlimb','Digital fascia'),('perineal reflex','External anal sphincter','Closes the anus')):
+        p.fill('#atlas input',q); r=btn(n); r.count() or p.fill('#atlas input',n.split(',')[0]); btn(n).first.click(); p.wait_for_timeout(900); t=p.inner_text('#facts'); assert n in t and w in t,t; shot(q.split()[0]); assert st()['on']['skin']
+    btn('Show all').click(); p.wait_for_timeout(500); p.click('#layers [data-layer=skin]'); p.wait_for_timeout(400); assert st()['shown']==N and st()['glass']==0,st()
     for q,n,f,w in(('bog spavin','Tarsocrural joint pouch','tarsocrural','bog spavin'),('digital sheath','Digital sheath, forelimb','sheath','windgalls'),('navicular bursa','Navicular bursa, forelimb','navbursa','emergency'),('cunean','Cunean bursa','cunean','bone spavin'),('poll','Cranial nuchal bursa (atlantal)','poll','poll evil')):
         p.fill('#atlas input',q); r=btn(n); r.count() or p.fill('#atlas input',n.split(' (')[0].split(',')[0]); btn(n).click(); p.wait_for_timeout(900); s=st(); t=p.inner_text('#facts'); assert all(x in t for x in(n,w,'Communicates with')) and s['on']['synovial'] and s['glass']>100,(n,s,t); shot('syn-'+f)
     btn('Show all').click(); p.wait_for_timeout(700); p.click('#layers [data-layer=synovial]'); p.wait_for_timeout(500); assert st()['shown']==N and st()['glass']==0,st()

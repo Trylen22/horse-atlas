@@ -87,6 +87,9 @@ def sheet(r):
     if r.get('on')=='head':      # outward from the skull, `over` metres off it
         base=at(HEAD,x,y)+.0008+r.get('over',0); T=.0012+(r['thick']-.0012)*belly*(.15+.85*edge); F=gaussian_filter(base,.8,mode='nearest'); ten=np.maximum(1-smooth(a*.45,a+.03,u),1-smooth(b*.45,b+.03,1-u))*np.ones_like(v)
         return np.concatenate([np.stack([x,y,-F-T],-1),np.stack([x,y,-F],-1)[:,::-1]],1),np.concatenate([ten,ten[:,::-1]],1)
+    if r.get('on')=='s':      # in the skin: over the muscles, following them without dipping into every groove
+        S=SKIN['s'];base=np.maximum(at(gaussian_filter(S,5),x,y),at(gaussian_filter(S,1.5),x,y))+r.get('over',0)*(.3+.7*edge)*np.minimum(1,belly+.35); T=.0012+(r['thick']-.0012)*belly*(.15+.85*edge); F=gaussian_filter(base,1,mode='nearest'); ten=np.maximum(1-smooth(a*.45,a+.03,u),1-smooth(b*.45,b+.03,1-u))*np.ones_like(v)
+        return np.concatenate([np.stack([x,y,-F-T],-1),np.stack([x,y,-F],-1)[:,::-1]],1),np.concatenate([ten,ten[:,::-1]],1)
     env=at(ENV,x,y)-r.get('depth',0); T=.0018+(r['thick']-.0018)*belly*(.12+.88*edge)
     out=env-r.get('relief',.012)*(1-belly**.5*edge)+r.get('swell',0)*belly*edge
     inner=out-T; floor=at(BONE if not r.get('on')=='ribs' else np.maximum(RIBS,BONE),x,y)+.0015; floor=np.where(floor<.02,-1,floor)
@@ -159,7 +162,7 @@ def place(p):
 def main(made=None,name='soft'):
     '''made: (parts, organs and bones) of another animal; cow.py gives hers'''
     if made is None:
-        import parts,vessels,organs,joints,head,hoof,synovia,small,trunks,limbs; made=(parts.PARTS+joints.PARTS+small.PARTS+vessels.PARTS+trunks.PARTS+limbs.PARTS+head.DUCT+hoof.VEINS,lambda:organs.parts()+joints.bones()+head.parts()+hoof.parts()+synovia.parts()+small.pieces())
+        import parts,vessels,organs,joints,head,hoof,synovia,small,trunks,limbs,skin; made=(parts.PARTS+joints.PARTS+small.PARTS+vessels.PARTS+trunks.PARTS+limbs.PARTS+head.DUCT+hoof.VEINS+skin.PARTS,lambda:organs.parts()+joints.bones()+head.parts()+hoof.parts()+synovia.parts()+skin.solids()+small.pieces())
     flesh,solid=made; idx=[];pos=[];ten=[];off=0
     for r in flesh:
         if 's' not in SKIN and r['layer'] in('artery','vein','nerve'):

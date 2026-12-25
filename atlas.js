@@ -183,7 +183,7 @@ export async function createAtlas(back, kind='horse', change) {
   });
   // The soft tissue lies over the bones in layers. Whatever is chosen from the list, layers above it turn to glass.
   scene.add(soft.group);
-  const every=[...meshes,...soft.items], on={bone:true,organ:true,lymph:true,hoof:true,synovial:false,tendon:true,artery:true,vein:true,nerve:true,muscle_deep:true,muscle_sup:true}, peeled=new Set();
+  const every=[...meshes,...soft.items], on={bone:true,organ:true,lymph:true,hoof:true,synovial:false,tendon:true,artery:true,vein:true,nerve:true,muscle_deep:true,muscle_sup:true,skin:false}, peeled=new Set();
   const rank=m=>m.layer?LAYERS[m.layer].rank:0;
   let above=9, half=false;
   const VESSEL=['artery','vein','nerve'], NESTED=new Set(['organ','lymph','hoof']);      // nested: one lies inside another, so a quiz has to see through them
@@ -297,7 +297,7 @@ export async function createAtlas(back, kind='horse', change) {
       hot=m;
       paint(m);
       const b=m.bone;
-      tip.innerHTML=m.layer ? `<b>${b.name}</b><em>${b.latin}</em><small>${LAYERS[m.layer].one}</small><small>${b.action}.</small>`
+      tip.innerHTML=m.layer ? `<b>${b.name}</b><em>${b.latin}</em><small>${b.one||LAYERS[m.layer].one}</small><small>${b.action}.</small>`
         : `<b>${b.name}</b><em>${b.latin}</em><small>${title(b.region)} · ${b.confidence} confidence</small><small>${b.note}</small>`;
       tip.hidden=false;
       render();
@@ -356,7 +356,7 @@ export async function createAtlas(back, kind='horse', change) {
     for (const m of soft.items.filter(m=>m.layer==='bone' && m.bone.region===region && m.bone.side!=='right')) group.append(softRow(m));
   }
   // One row for each pair; choosing it takes the side facing the camera.
-  for (const layer of ['muscle_sup','muscle_deep','tendon','organ','artery','vein','nerve','lymph','hoof','synovial']) {
+  for (const layer of ['skin','muscle_sup','muscle_deep','tendon','organ','artery','vein','nerve','lymph','hoof','synovial']) {
     if (!soft.items.some(m=>m.layer===layer)) continue;
     const group=document.createElement('details'), L=LAYERS[layer];
     group.innerHTML=`<summary><i style="background:${L.color}"></i>${L.name}<small></small></summary>`;
@@ -374,7 +374,7 @@ export async function createAtlas(back, kind='horse', change) {
       if (twin) { twin.row=m.row; twin.key=m.key; }
       return m.row;
   }
-  $('#count').textContent=`${bones.length+soft.items.filter(m=>m.layer==='bone').length} ${cow?'pieces of bone, horn and tooth':'bones and fragments'}, ${soft.items.filter(m=>m.bone.side!=='right' && !m.bone.rows).length} muscles, tendons and ligaments, ${soft.items.filter(m=>m.bone.side!=='right' && VESSEL.includes(m.layer)).length} vessels and nerves, ${soft.items.filter(m=>m.layer==='organ' && !(m.twin && m.bone.side==='right')).length} organs, ${new Set(soft.items.filter(m=>m.layer==='lymph').map(m=>m.bone.soft)).size} ${cow?'lymph nodes':'groups of lymph nodes and vessels'}${cow?'':`, ${soft.items.filter(m=>m.layer==='hoof' && m.bone.side!=='right').length} parts of the hoof, ${soft.items.filter(m=>m.layer==='synovial' && m.bone.side!=='right').length} joint pouches, bursae and sheaths`}`;
+  $('#count').textContent=`${bones.length+soft.items.filter(m=>m.layer==='bone').length} ${cow?'pieces of bone, horn and tooth':'bones and fragments'}, ${soft.items.filter(m=>m.bone.side!=='right' && !m.bone.rows).length} muscles, tendons and ligaments, ${soft.items.filter(m=>m.bone.side!=='right' && VESSEL.includes(m.layer)).length} vessels and nerves, ${soft.items.filter(m=>m.layer==='organ' && !(m.twin && m.bone.side==='right')).length} organs, ${new Set(soft.items.filter(m=>m.layer==='lymph').map(m=>m.bone.soft)).size} ${cow?'lymph nodes':'groups of lymph nodes and vessels'}${cow?'':`, ${soft.items.filter(m=>m.layer==='hoof' && m.bone.side!=='right').length} parts of the hoof and other horn, ${soft.items.filter(m=>m.layer==='synovial' && m.bone.side!=='right').length} joint pouches, bursae and sheaths`}`;
   const layers=$('#layers');
   for (const [key,L] of Object.entries(LAYERS).reverse()) {
     if (key!=='bone' && !soft.items.some(m=>m.layer===key)) continue;
@@ -429,7 +429,7 @@ export async function createAtlas(back, kind='horse', change) {
     soft.group.visible=mode!=='head' && !sweeping;
     for (const m of soft.items) {
       m.visible=m===choice || mode==='supply' && supply.has(m) || on[m.layer] && !peeled.has(m) && (mode==='all' || mode==='supply' && m.layer==='bone' || (mode==='region' && m.bone.region===choice.bone.region));
-      glass(m,cut.on && m.layer!=='synovial'?0:m.layer==='synovial'?(m===choice?.72:choice?.layer==='synovial'?.4:.5):m===choice || choice?.bone.keep?.includes(m.bone.soft)?0:choice?.bone.near?.includes(m.bone.soft) && mode!=='supply'?.28:thread && VESSEL.includes(m.layer)?.1:m.bone.outer && choice && (mode==='all' || mode==='region') && !(choice.bone.skin && choice.layer===m.layer) && m.box.max.x>choice.box.min.x && m.box.min.x<choice.box.max.x && m.box.max.y>choice.box.min.y && m.box.min.y<choice.box.max.y?.13:mode==='supply'?(m.layer==='bone'?0:.5):(m.layer==='organ' || m.layer==='lymph' || quiz && m.layer==='hoof') && above<9 && mode==='all'?(!choice?(m.layer==='lymph'?0:.5):choice.layer==='organ' || choice.layer==='lymph'?.05:.09):clear?(m.layer.startsWith('muscle')?.018:m.layer==='bone'?.2:.08):(mode==='all' ? rank(m)>above : mode==='region' && under(choice) && SLING.has(m.bone.soft))?.13:0);
+      glass(m,cut.on && m.layer!=='synovial'?0:m.layer==='synovial'?(m===choice?.72:choice?.layer==='synovial'?.4:.5):m===choice || choice?.bone.keep?.includes(m.bone.soft)?0:choice?.bone.near?.includes(m.bone.soft) && mode!=='supply'?.28:thread && VESSEL.includes(m.layer)?.1:m.bone.outer && choice && (mode==='all' || mode==='region') && !(choice.bone.skin && choice.layer===m.layer) && m.box.max.x>choice.box.min.x && m.box.min.x<choice.box.max.x && m.box.max.y>choice.box.min.y && m.box.min.y<choice.box.max.y?.13:mode==='supply'?(m.layer==='bone'?0:.5):(m.layer==='organ' || m.layer==='lymph' || quiz && m.layer==='hoof') && above<9 && mode==='all'?(!choice?(m.layer==='lymph'?0:.5):choice.layer==='organ' || choice.layer==='lymph'?.05:.09):clear?(m.layer.startsWith('muscle')||m.layer==='skin'?.018:m.layer==='bone'?.2:.08):(mode==='all' ? rank(m)>above : mode==='region' && under(choice) && SLING.has(m.bone.soft))?.13:0);
       paint(m);
       m.row.setAttribute('aria-pressed',!!choice && choice.bone.soft===m.bone.soft);
     }
@@ -442,7 +442,7 @@ export async function createAtlas(back, kind='horse', change) {
     $('aside').scrollTop=0;
     if (choice?.layer) {
       const b=choice.bone, me=choice;
-      facts.innerHTML=`<h2>${b.name}</h2><em>${b.latin}</em><small>${LAYERS[me.layer].one} · ${title(b.side)}</small>
+      facts.innerHTML=`<h2>${b.name}</h2><em>${b.latin}</em><small>${b.one||LAYERS[me.layer].one} · ${title(b.side)}</small>
         <dl>${b.rows?LAYERS[me.layer].rows.map((h,i)=>`<dt>${h}</dt><dd>${b.rows[i]}</dd>`).join(''):`<dt>Origin</dt><dd>${b.origin}</dd><dt>Insertion</dt><dd>${b.insertion}</dd><dt>Action</dt><dd>${b.action}</dd>${b.nerve?`<dt>Nerve</dt><dd>${b.nerve}</dd>`:''}`}</dl>
         ${b.match?'<div id="supplied"></div>':''}
         ${b.note?`<p>${b.note}</p>`:''}
@@ -627,7 +627,7 @@ export async function createAtlas(back, kind='horse', change) {
     if (subject==='bone' && mode==='recall') mode='name';
     const before=quiz?.before||{...on};
     above=NESTED.has(subject)?.5:9; peeled.clear();      // organs are found through everything over them, and through each other
-    on.organ=subject==='organ'; on.lymph=subject==='lymph'; on.hoof=subject==='hoof'; on.synovial=subject==='synovial'; on.bone=true; on.muscle_sup=subject==='muscle_sup'; on.muscle_deep=on.tendon=subject.startsWith('muscle'); on.artery=on.vein=on.nerve=subject==='nerve';
+    on.organ=subject==='organ'; on.lymph=subject==='lymph'; on.hoof=subject==='hoof'; on.synovial=subject==='synovial'; on.skin=false; on.bone=true; on.muscle_sup=subject==='muscle_sup'; on.muscle_deep=on.tendon=subject.startsWith('muscle'); on.artery=on.vein=on.nerve=subject==='nerve';
     if (scope==='head') reset(true);
     choice=null; if (labels) $('#labels').click();
     show('all');
