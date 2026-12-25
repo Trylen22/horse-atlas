@@ -403,8 +403,9 @@ export async function createAtlas(back, kind='horse', change) {
       m.geometry=source.geometry;
       m.base=source.material;
       if(m.photo) m.box.copy(m.geometry.boundingBox || new T.Box3().setFromObject(m));
+      // What a vessel feeds (`near`) stays half clear beside it, and `keep` stays solid.
       // An organ is looked at through the ribs, the limbs or the skull. The backbone stays, to place it by.
-      glass(m,m!==choice && above===.5 && mode==='all' && m.bone.region!=='vertebral column'?.2:0);
+      glass(m,m!==choice && above===.5 && mode==='all' && (m.bone.region!=='vertebral column' || choice?.bone.spine)?.2:0);
       m.visible=m===choice || on.bone && (mode==='all' || mode==='supply' || (mode==='region' && m.bone.region===choice.bone.region));
       if(!cow && !dental && m.bone.region==='skull' && !m.photo) m.visible=false;
       paint(m);
@@ -413,7 +414,7 @@ export async function createAtlas(back, kind='horse', change) {
     soft.group.visible=mode!=='head' && !sweeping;
     for (const m of soft.items) {
       m.visible=m===choice || mode==='supply' && supply.has(m) || on[m.layer] && !peeled.has(m) && (mode==='all' || mode==='supply' && m.layer==='bone' || (mode==='region' && m.bone.region===choice.bone.region));
-      glass(m,m.layer==='synovial'?(m===choice?.72:choice?.layer==='synovial'?.4:.5):m===choice || choice?.bone.keep?.includes(m.bone.soft)?0:m.bone.outer && choice && (mode==='all' || mode==='region') && !(choice.bone.skin && choice.layer===m.layer) && m.box.max.x>choice.box.min.x && m.box.min.x<choice.box.max.x && m.box.max.y>choice.box.min.y && m.box.min.y<choice.box.max.y?.13:mode==='supply'?(m.layer==='bone'?0:.5):(m.layer==='organ' || m.layer==='lymph' || quiz && m.layer==='hoof') && above<9 && mode==='all'?(!choice?(m.layer==='lymph'?0:.5):choice.layer==='organ' || choice.layer==='lymph'?.05:.09):above===.5 && mode==='all'?(m.layer.startsWith('muscle')?.018:m.layer==='bone'?.2:.08):(mode==='all' ? rank(m)>above : mode==='region' && under(choice) && SLING.has(m.bone.soft))?.13:0);
+      glass(m,m.layer==='synovial'?(m===choice?.72:choice?.layer==='synovial'?.4:.5):m===choice || choice?.bone.keep?.includes(m.bone.soft)?0:choice?.bone.near?.includes(m.bone.soft) && mode!=='supply'?.28:m.bone.outer && choice && (mode==='all' || mode==='region') && !(choice.bone.skin && choice.layer===m.layer) && m.box.max.x>choice.box.min.x && m.box.min.x<choice.box.max.x && m.box.max.y>choice.box.min.y && m.box.min.y<choice.box.max.y?.13:mode==='supply'?(m.layer==='bone'?0:.5):(m.layer==='organ' || m.layer==='lymph' || quiz && m.layer==='hoof') && above<9 && mode==='all'?(!choice?(m.layer==='lymph'?0:.5):choice.layer==='organ' || choice.layer==='lymph'?.05:.09):above===.5 && mode==='all'?(m.layer.startsWith('muscle')?.018:m.layer==='bone'?.2:.08):(mode==='all' ? rank(m)>above : mode==='region' && under(choice) && SLING.has(m.bone.soft))?.13:0);
       paint(m);
       m.row.setAttribute('aria-pressed',!!choice && choice.bone.soft===m.bone.soft);
     }

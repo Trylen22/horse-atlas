@@ -79,6 +79,12 @@ with sync_playwright() as pw:
         p.fill('#atlas input',q); btn(n).count() or p.fill('#atlas input',n); btn(n).click(); p.wait_for_timeout(900); t=p.inner_text('#facts'); assert n in t and w in t and 'Origin' in t,(n,t); shot('small-'+f)
     p.fill('#atlas input','recurrent'); btn('Left recurrent laryngeal nerve').click(); p.wait_for_timeout(700); p.click('[data-supply]'); p.wait_for_timeout(900); assert p.locator('#supplied button').count()==5,p.inner_text('#facts'); shot('roarer')
     btn('Show all').click(); p.wait_for_timeout(700); assert st()['shown']==N and st()['glass']==0,st()
+    # the deep vessels and nerves: what one feeds stays half clear beside it, and a nerve lights the muscles it works
+    for q,n,f,w in(('redworm','Cranial mesenteric artery and jejunal arteries','jejunal','thromboembolic colic'),('mycosis','Internal carotid artery','internal-carotid','guttural pouch'),('coronaria','Coronary arteries','coronary','Wall of the heart'),('portae','Portal vein','portal','Everything taken up'),('trigeminal','Maxillary nerve (V2)','v2','upper teeth'),('vertebralis','Vertebral artery','vertebral','transverse processes')):
+        p.fill('#atlas input',q); btn(n).count() or p.fill('#atlas input',n.split(' (')[0]); btn(n).click(); p.wait_for_timeout(900); s=st(); t=p.inner_text('#facts'); assert n in t and w in t and s['glass']>100 and (s['shown']==N or s['half']),(n,s,t); shot('deep-'+f)
+    for n,c in(('Oculomotor nerve (III)',5),('Abducent nerve (VI)',2),('Trochlear nerve (IV)',1),('Hypoglossal nerve (XII)',4),('Mandibular nerve (V3)',6)):
+        p.fill('#atlas input',n.split(' (')[0]); btn(n).click(); p.wait_for_timeout(700); p.click('[data-supply]'); p.wait_for_timeout(700); k=p.locator('#supplied button').count()-1; assert k==c,(n,k,p.inner_text('#facts')); shot('works-'+n.split()[0].lower())
+    btn('Show all').click(); p.wait_for_timeout(700); assert st()['shown']==N and st()['glass']==0,st()
     # recall: the right answer scores, and only one of the four is right
     p.click('#quiz')
     for sub in('muscle_sup','muscle_deep','nerve','organ','lymph','hoof','synovial'):
