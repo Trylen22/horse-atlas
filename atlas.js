@@ -555,7 +555,7 @@ export async function createAtlas(back, kind='horse', change, tell) {      // te
     if (fly) { above=m.bone.skin?9:m.bone.deep?.5:rank(m); peeled.delete(m); if (m.layer && !on[m.layer]) on[m.layer]=true; }
     show(fly?(under(m) || m.bone.view && !m.bone.deep?'region':'all'):scope);      // from below, the rest of the horse would fill the picture
     // A muscle is framed with room round it, so that the bones it runs between are in the picture.
-    if (fly) frame(m.bone.view||(m.bone.inner?'Medial':m.bone.side==='right'?'Right':'Left'),[m.layer?{box:m.box.clone().expandByScalar(Math.max(.22*m.box.getSize(new V()).length(),.09))}:{box:m.box.clone().expandByScalar(m.box.getSize(new V()).length()<.09?.05:0)}]);      // a tooth or a sesamoid gets room round it too
+    if (fly) frame(m.bone.view||(m.bone.inner?'Medial':m.bone.side==='right'?'Right':'Left'),[m.layer?{box:m.box.clone().expandByScalar(m.bone.close?.018:Math.max(.22*m.box.getSize(new V()).length(),.09))}:{box:m.box.clone().expandByScalar(m.box.getSize(new V()).length()<.09?.05:0)}]);      // a tooth or a sesamoid gets room round it too
   }
   // ── Section ── a flat cut, moved with a slider. It starts through what is chosen, or through the middle of the chest.
   const spine=meshes.filter(m=>m.bone.region==='vertebral column');
