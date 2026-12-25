@@ -13,7 +13,7 @@
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 
-<link rel="stylesheet" href="atlas.css?v=20261225f">
+<link rel="stylesheet" href="atlas.css?v=20261225g">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%90%8E%3C/text%3E%3C/svg%3E">
 <style>
   :root { color-scheme: dark; }
@@ -219,13 +219,13 @@
   "./gusscene.js": "./gusscene.js?v=20261222c",
   "./millyard.js": "./millyard.js?v=20261221w",
   "./papers.js": "./papers.js?v=20261222g",
-  "./atlas.js": "./atlas.js?v=20261225f",
-  "./feed.js": "./feed.js?v=20261225f",
-  "./compare.js": "./compare.js?v=20261225f",
-  "./soft.js": "./soft.js?v=20261225f",
-  "./grade.js": "./grade.js?v=20261225f",
-  "./section.js": "./section.js?v=20261225f",
-  "./sight.js": "./sight.js?v=20261225f",
+  "./atlas.js": "./atlas.js?v=20261225g",
+  "./feed.js": "./feed.js?v=20261225g",
+  "./compare.js": "./compare.js?v=20261225g",
+  "./soft.js": "./soft.js?v=20261225g",
+  "./grade.js": "./grade.js?v=20261225g",
+  "./section.js": "./section.js?v=20261225g",
+  "./sight.js": "./sight.js?v=20261225g",
   "./daynight.js": "./daynight.js?v=20261223wx1",
   "./train.js": "./train.js?v=20261223zw",
   "./race.js": "./race.js?v=20261223zt",
@@ -10581,14 +10581,18 @@ window.pip = pipEgg;
 if(!region)document.getElementById('storyRow').hidden=true;
 // Standing quietly with the old mare, Examine looks at her: the worn cheek teeth, which are why.
 let withHer = false; const EXAMINE = examine.innerHTML;
+// Near one of the cows at the windpump it opens the cow's atlas. They step away from a horse closer than 4.2 m.
+let byCow = false;
+const cowBeside = s => !!activeField?.posts?.sites?.get('pump')?.stock?.all.some(c => Math.hypot(c.x - s.x, c.z - s.z) < (byCow ? 8 : 6.5));
 function besideHer() {
-  const now = !dog.active && !!oldMare?.beside(PLAYER.animal.state);
+  const now = !dog.active && !!oldMare?.beside(PLAYER.animal.state), cow = !dog.active && !now && cowBeside(PLAYER.animal.state);
+  if (cow !== byCow) { byCow = cow; if (cow && !studying) import('./feed.js').then(f => f.ahead('cow')).catch(() => {}); if (!opening) examine.innerHTML = cow ? 'Examine a cow <kbd>E</kbd>' : EXAMINE; }
   if (now !== withHer) { withHer = now; if (!opening) examine.innerHTML = now ? 'Examine her <kbd>E</kbd>' : EXAMINE; }
 }
 examine.onclick = () => {
   if (dog?.active) return dog.examine();
   if (withHer) { book.find('mare-teeth'); return openAtlas('Upper cheek tooth 4 (rostral to caudal), left'); }
-  openAtlas();
+  openAtlas(undefined, byCow ? 'cow' : 'horse');
 };
 // The Vet Bill (wreck.js, vetbill.js). Wrecks: on by default; off keeps the old stumble.
 let WRECKS = (() => { try { return localStorage.getItem('horseAtlasWrecks') !== 'off'; } catch (e) { return true; } })();
@@ -10632,7 +10636,7 @@ wrecks.onPeak = (A, injuries, { signal }) => {
   const show = () => { b.classList.toggle('on', WRECKS); b.setAttribute('aria-pressed', WRECKS); };
   show(); b.addEventListener('click', () => { WRECKS = !WRECKS; show(); try { localStorage.setItem('horseAtlasWrecks', WRECKS ? 'on' : 'off'); } catch (e) {} });
   document.getElementById('vetBills').addEventListener('click', () => { setMenu(false); vetBills.list(); }); }
-async function openAtlas(focus) {
+async function openAtlas(focus, kind = 'horse') {
   if (opening || studying || exchange || !Number.isFinite(window.introDone)) return;
   setMenu(false);
   book?.close();
@@ -10640,8 +10644,8 @@ async function openAtlas(focus) {
   const label = examine.innerHTML;
   examine.textContent = 'Loading bones…';
   try {
-    if (atlas && atlas.kind !== 'horse') { atlas.dispose(); atlas = null; }
-    atlas ??= await (await import('./atlas.js')).createAtlas(() => swapAtlas(false), 'horse', changeAnimal, n => examine.textContent = `Loading bones… ${n}%`);
+    if (atlas && atlas.kind !== kind) { atlas.dispose(); atlas = null; }
+    atlas ??= await (await import('./atlas.js')).createAtlas(() => swapAtlas(false), kind, changeAnimal, n => examine.textContent = `Loading bones… ${n}%`);
     while (PLAYER.animal.state.flight || PLAYER.animal.state.crash || PLAYER.animal.state.fall) await new Promise(requestAnimationFrame);
     swapAtlas(true,focus);
   } catch (error) {

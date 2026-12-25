@@ -17,7 +17,7 @@ const BONES={
 };
 // No counterpart, and worth saying so. The rest have nothing to show, and no button.
 export const ONLY={
-  horse:{ guttural_pouch:'None. The auditory tube runs straight, with no pouch on it.', nasal_diverticulum:'None. The nostril is small and stiff, with no false nostril.', internal_carotid_artery:'It closes as the animal grows up. A net of small arteries, the rete mirabile, feeds the brain instead.' },
+  horse:{ guttural_pouch:'None. The auditory tube runs straight, with no pouch on it.', nasal_diverticulum:'None. The nostril is small and stiff, with no false nostril.', deep_facial_vein:'None. The veins that open into it in the horse run to the maxillary vein instead.', internal_carotid_artery:'It closes as the animal grows up. A net of small arteries, the rete mirabile, feeds the brain instead.' },
   cow:{ horn_corium:'None. The horse has no horns.', cornual_diverticulum:'None. The horse has no horns.', cornual_artery:'None. The horse has no horns.', cornual_nerve:'None by this name, as the horse has no horns.', muzzle:'None. The upper lip is thin, hairy and mobile, and takes hold of the grass.',
     incisor_4:'None. The horse has three incisors on each side. Most males also have a canine tooth, which stands on its own behind them.', palatine_sinus:'None in the hard palate.', rete_mirabile:'None. The internal carotid artery runs straight to the brain.', frontalis:'None.', pharyngeal_septum:'None. The roof of the pharynx is not divided.', buccal_papillae:'None. The lining of the cheek is smooth.' },
 };

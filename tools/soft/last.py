@@ -38,9 +38,8 @@ PARTS=[
  tree('dorsal_scapular_nerve',N,(.005,.002),[[.455,1.325,-.036],[.434,1.362,-.054],[.408,1.408,-.070],[.376,1.452,-.080],[.336,1.486,-.090],[.286,1.500,-.100]],(.003,.002,[[.408,1.408,-.070],[.438,1.470,-.062],[.478,1.532,-.056],[.520,1.585,-.052]])),
  tree('caudal_auricular_nerve',N,(.0035,.0015),[[1.004,1.664,-.056],[.980,1.672,-.066],[.970,1.705,-.076],[.978,1.755,-.088],[.986,1.815,-.088]],(.002,.0014,[[.970,1.705,-.076],[.962,1.735,-.066],[.968,1.765,-.050]])),
 ]
-def loop(c,axis,r,n=26):      # points round a circle
-    a=A(axis,float);a/=np.linalg.norm(a);u=np.cross(a,[1,.1,.2]);u/=np.linalg.norm(u);w=np.cross(a,u);t=np.linspace(0,2*np.pi,n)
-    return a,lambda t,R:A(c)+R*(np.cos(t)[:,None]*u+np.sin(t)[:,None]*w)
+import ear
+from ear import loop
 def valve(c,axis,r,cusps,long,close):      # its ring, and the cusps hanging from it with the flow
     from organs import tube
     a,at=loop(c,axis,r); t=np.linspace(0,2*np.pi,40); out=[tube([[*p,.0045,.0045] for p in at(t,r)],nr=8,nu=44,cap=(1,1))]
@@ -60,15 +59,6 @@ def sac():      # the pericardium with a window cut in its left side
             rows.append(np.stack([x+(a-t)*np.cos(th),np.full(46,yy),z+(b-t)*np.sin(th)],1))
         g.append(A(rows))
     return shell(g[0],g[1])
-def cochlea(c):
-    from organs import tube
-    t=np.linspace(0,2.4*2*np.pi,60); a,at=loop(c,(.55,-.25,-.8),1); p=A([at(A([q]),.0058*(1-.62*q/t[-1]))[0]+a*.0075*q/t[-1] for q in t]); return tube([[*x,.0032*(1-.45*i/60),.0032*(1-.45*i/60)] for i,x in enumerate(p)],nr=8,nu=64)
-def canal(c,axis):
-    from organs import tube
-    a,at=loop(c,axis,1); return tube([[*p,.0016,.0016] for p in at(np.linspace(0,1.6*np.pi,22),.0056)],nr=8,nu=26)
-def disc(c,axis,r):      # a thin shallow cone: the eardrum
-    from organs import shell
-    a,at=loop(c,axis,r); t=np.linspace(0,2*np.pi,28); R=np.linspace(.0002,r,6); g=[A([at(t,q)+a*(.0022*(1-q/r)+d) for q in R]) for d in(0,.0006)]; return shell(g[0],g[1])
 def cap():      # the cartilage of the scapula: on to the top edge of the bone, wherever that is
     import build
     q=build.points(build.B['scapula_l'],5e5); low=[]
@@ -94,8 +84,8 @@ def solids():
      dict(id='parathyroid_glands',layer=O,rings=[bead([.947,1.556,-.037,.003,.003],[.952,1.560,-.037,.009,.007],[.957,1.564,-.037,.003,.003])]),
      part('pituitary_gland',tube([[1.046,1.6640,0,.010,.005],[1.054,1.6625,0,.020,.010],[1.063,1.6620,0,.021,.011],[1.071,1.6630,0,.010,.006]],nr=14,nu=16,n0=(0,1,0)),tube([[1.062,1.665,0,.005,.005],[1.068,1.676,0,.004,.004]],nr=8,nu=6,n0=(1,0,0))),
      dict(id='auditory_tube',layer=O,rings=[tube([[1.114,1.558,-.0215,.005,.018],[1.092,1.592,-.031,.005,.014],[1.066,1.630,-.044,.005,.009],[1.040,1.660,-.051,.005,.006],[1.024,1.680,-.057,.005,.006]],nr=10,nu=22,n0=(0,1,0))]),
-     dict(id='middle_ear',layer=O,rings=[disc([1.017,1.686,-.0745],(.1,.25,1),.0065),bead([1.017,1.6865,-.0725,.0014,.0014],[1.017,1.692,-.0705,.002,.002],[1.016,1.697,-.0690,.0038,.0036],[1.0155,1.699,-.0685,.002,.002],n0=(1,0,0)),bead([1.013,1.698,-.0680,.0036,.003],[1.012,1.695,-.0665,.003,.0026],[1.012,1.692,-.0645,.0012,.0012],n0=(1,0,0)),bead([1.012,1.692,-.0640,.0016,.0016],[1.0125,1.6925,-.0615,.0030,.0016],[1.013,1.693,-.0592,.0034,.0024],n0=(1,0,0))]),
-     dict(id='inner_ear',layer=O,rings=[cochlea([1.021,1.692,-.0530]),bead([1.017,1.693,-.054,.004,.004],[1.012,1.695,-.055,.0065,.0060],[1.007,1.697,-.055,.004,.004]),canal([1.004,1.7015,-.0555],(.7,0,-.7)),canal([1.002,1.6965,-.0580],(.1,1,.1)),canal([.9995,1.6985,-.0530],(.7,0,.7))]),
+     dict(id='middle_ear',layer=O,rings=ear.middle()),
+     dict(id='inner_ear',layer=O,rings=ear.inner()),
      dict(id='vomeronasal_organ',layer=O,rings=[tube([[1.268,1.454,-.007,.004,.004],[1.290,1.435,-.007,.008,.007],[1.320,1.405,-.007,.009,.008],[1.350,1.373,-.007,.008,.007],[1.374,1.346,-.007,.006,.006],[1.386,1.332,-.008,.004,.004]],nr=12,nu=24,n0=(0,1,0))]),
      part('bile_duct',tube([[-.150,1.118,.004,.007,.007],[-.205,1.156,.044,.010,.010],[-.248,1.186,.088,.013,.013],[-.276,1.202,.118,.014,.014],[-.296,1.216,.146,.010,.010]],nr=10,nu=26),tube([[-.300,1.170,.142,.006,.006],[-.275,1.180,.120,.009,.009],[-.252,1.188,.092,.009,.009]],nr=10,nu=14),tube([[-.440,1.296,-.035,.004,.004],[-.390,1.294,.044,.006,.006],[-.345,1.280,.098,.007,.007],[-.315,1.246,.134,.008,.008],[-.300,1.222,.148,.007,.007]],nr=10,nu=26)),
      part('cervix',tube([[-.936,1.350,0,.052,.028],[-.955,1.3505,0,.050,.032],[-.978,1.3505,0,.044,.030],[-.994,1.3500,0,.042,.026],[-.999,1.3500,0,.026,.014]],nr=16,nu=18,cap=(.5,.5),n0=(0,1,0))),
