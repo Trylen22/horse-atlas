@@ -65,6 +65,7 @@
 #atlas.scanning aside {position:relative;opacity:var(--catalog)}
 #atlas.scanning :is(header,footer) {opacity:var(--panels)}
 @media(max-width:380px){
+  #atlas nav button {padding:6px 5px}
   #atlas header button {padding:5px 6px;font-size:11px}
 }
 

@@ -159,7 +159,7 @@ def place(p):
 def main(made=None,name='soft'):
     '''made: (parts, organs and bones) of another animal; cow.py gives hers'''
     if made is None:
-        import parts,vessels,organs,joints,head; made=(parts.PARTS+joints.PARTS+vessels.PARTS+head.DUCT,lambda:organs.parts()+joints.bones()+head.parts())
+        import parts,vessels,organs,joints,head,hoof; made=(parts.PARTS+joints.PARTS+vessels.PARTS+head.DUCT+hoof.VEINS,lambda:organs.parts()+joints.bones()+head.parts()+hoof.parts())
     flesh,solid=made; idx=[];pos=[];ten=[];off=0
     for r in flesh:
         if 's' not in SKIN and r['layer'] in('artery','vein','nerve'):

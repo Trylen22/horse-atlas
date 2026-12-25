@@ -13,7 +13,7 @@ with sync_playwright() as pw:
     A=p.locator('#atlas'); st=lambda:p.evaluate("document.querySelector('#atlas').atlasState()"); btn=lambda t:A.get_by_role('button',name=t,exact=True)
     p.keyboard.press('e'); p.wait_for_selector('#atlas[open] main:not([inert])',timeout=60000)
     p.wait_for_function("document.querySelector('#atlas').atlasState().shown>200",timeout=8000); p.wait_for_timeout(1400); s=st(); assert all(s['on'].values()) and s['glass']==0,s; shot('all')
-    V=('artery','vein','nerve','organ','lymph'); N=s['shown']      # both sides of everything
+    V=('artery','vein','nerve','organ','lymph','hoof'); N=s['shown']      # both sides of everything
     # peel by layer
     p.click('#layers [data-layer=muscle_sup]'); assert not st()['on']['muscle_sup'] and st()['shown']<N; shot('deep')
     p.click('#layers [data-layer=muscle_deep]'); p.click('#layers [data-layer=tendon]'); p.wait_for_timeout(200); shot('vessels'); [p.click(f'#layers [data-layer={k}]') for k in V[:3]]; p.wait_for_timeout(200); shot('organs'); btn('Right').click(); p.wait_for_timeout(800); shot('organs-right'); btn('Left').click(); p.wait_for_timeout(800); [p.click(f'#layers [data-layer={k}]') for k in V[:3]]
@@ -28,7 +28,7 @@ with sync_playwright() as pw:
     # by its nerve
     p.fill('#atlas input','suprascapular'); assert p.locator('#regions button:visible').count()==3; p.fill('#atlas input','')
     # a bone from the list shows through too
-    p.fill('#atlas input','scapula, left'); p.locator('#regions button:visible').first.click(); p.wait_for_timeout(800); assert st()['glass']==N,st(); shot('bone'); btn('Show all').click(); p.wait_for_timeout(800)
+    p.fill('#atlas input','scapula, left'); p.locator('#regions button:visible').first.click(); p.wait_for_timeout(800); assert st()['glass']==N-32,st(); shot('bone'); btn('Show all').click(); p.wait_for_timeout(800)      # the 32 hoof parts are nowhere near it, and stay solid
     # click one on the body, then take it off
     r=p.locator('#atlas article').bounding_box(); x,y=r['x']+r['width']*.5,r['y']+r['height']*.42; p.mouse.click(x,y); c=st()['choice']; print('clicked',c); assert c and c.endswith('_l')
     btn('Hide').click(); assert st()['shown']==N-2; p.mouse.click(x,y); c2=st()['choice']; print('under it',c2); assert c2!=c; btn('Show all').click(); p.wait_for_timeout(800)
@@ -66,9 +66,12 @@ with sync_playwright() as pw:
         p.fill('#atlas input',q); btn(n).click(); p.wait_for_timeout(900); t=p.inner_text('#facts'); assert n in t and w in t,(n,t); shot('j-'+f)
         assert (st()['glass']>150)==(f in('hyoid','cruciate','hip','mylohyoideus','obturator')) or f not in('hyoid','cruciate','hip'),(n,st())
         btn('Isolate region').click(); p.wait_for_timeout(700); f in('sesamoidean','hyoid') and shot('j-'+f+'-region'); btn('Show all').click(); p.wait_for_timeout(700)
+    # the hoof: a part inside it turns it to glass, its own outside does not, and the ground surface is seen from below
+    for q,n,f,seen in(('hoof wall','Hoof wall and bars, forelimb','wall',0),('frog','Frog, forelimb','frog',0),('sensitive','Lamellar corium (sensitive laminae), forelimb','laminae',1),('digital cushion','Digital cushion, hindlimb','cushion',1),('coronary venous','Coronary venous plexus, forelimb','plexus',1)):
+        p.fill('#atlas input',q); btn(n).click(); p.wait_for_timeout(900); s=st(); t=p.inner_text('#facts'); assert n in t and ('Role' in t or 'Drains' in t) and (s['glass']>0)==bool(seen),(n,s,t); assert (A.get_by_role('button',name='Ventral',exact=True).get_attribute('aria-pressed')=='true')==(f=='frog'); shot('hoof-'+f); btn('Show all').click(); p.wait_for_timeout(700)
     # recall: the right answer scores, and only one of the four is right
     p.click('#quiz')
-    for sub in('muscle_sup','muscle_deep','nerve','organ','lymph'):
+    for sub in('muscle_sup','muscle_deep','nerve','organ','lymph','hoof'):
         p.select_option('[data-q=subject]',sub); p.click('[data-q=recall]')
         for g in p.locator('[data-q=region] option').evaluate_all('o=>o.map(x=>x.value)'):
             p.select_option('[data-q=region]',g); o=p.locator('.qopts button').all_inner_texts(); assert len(set(o))==4,(sub,g,o)
