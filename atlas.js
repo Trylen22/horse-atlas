@@ -1,3 +1,4 @@
+import { ahead, bytes, forget, json, percent, photoSkull } from './feed.js';
 import { createScan } from './registration.js';
 import { loadSoft, LAYERS } from './soft.js';
 import { createSection, PLANES } from './section.js';
@@ -122,15 +123,15 @@ function hollows(g) {
   g.deleteAttribute('color'); return ao;
 }
 
-export async function createAtlas(back, kind='horse', change) {
-  const loader = new GLTFLoader(), cow = kind==='cow', stamp=new URL(import.meta.url).search;
+export async function createAtlas(back, kind='horse', change, tell) {      // tell(percent) while it loads
+  const loader = new GLTFLoader(), cow = kind==='cow', model=async url=>loader.parseAsync(await bytes(url),'');
+  const says=tell && setInterval(()=>tell(percent(kind)),120); if (tell) tell(percent(kind));
   const [{bones}, {scene:skeleton}, photo, buffer, jaw, soft] = await Promise.all(cow ? [
-    fetch('data/cow-bones.json'+stamp).then(r=>r.json()), loader.loadAsync('assets/cow-bones.glb'+stamp), null, null, null, loadSoft('cow-')
+    json('data/cow-bones.json'), model('assets/cow-bones.glb'), null, null, null, loadSoft('cow-')
   ] : [
-    fetch('data/bones.json').then(r=>r.json()), loader.loadAsync('assets/skeleton-bones.glb'),
-    loader.loadAsync('assets/skull-photo.glb'), fetch('assets/occlusion.bin').then(r=>r.arrayBuffer()),
-    fetch('assets/jaw.bin').then(r=>r.arrayBuffer()), loadSoft()
-  ]);
+    json('data/bones.json'), model('assets/skeleton-bones.glb'),
+    photoSkull(), bytes('assets/occlusion.bin'), bytes('assets/jaw.bin'), loadSoft()
+  ]).finally(()=>{ clearInterval(says); forget(kind); });
   const dialog = document.createElement('dialog');
   dialog.id = 'atlas';
   dialog.setAttribute('aria-label',cow?'Cow Atlas':'Horse Atlas');
@@ -156,8 +157,7 @@ export async function createAtlas(back, kind='horse', change) {
   scene.environment=pmrem.fromScene(env,.06).texture;
   scene.environmentIntensity=.36;
   env.dispose(); pmrem.dispose();
-  const scan=photo?.scene.getObjectByName('skull_photo');
-  const parts=photo && splitHead(scan,bones,new Uint8Array(jaw)), grain=grainMap(), plane={value:-5};
+  const parts=photo && splitHead(photo,bones,new Uint8Array(jaw)), grain=grainMap(), plane={value:-5};
   let offset=0;
   const lit=m=>m===mark?(markGood?0x19c46a:0xff8a00):m===hot?0x87420c:m===choice && scope!=='bone'?(m.layer==='organ'?0x02352b:m.layer?0x04705c:0x036350):0;
   function paint(m) { m.material=m.base; m.base.emissive.set(lit(m)); }
@@ -176,7 +176,7 @@ export async function createAtlas(back, kind='horse', change) {
     m.artist={geometry:m.geometry,material:boneMaterial(m,ao,grain,null,plane)};
     if(parts && i<2) {
       m.geometry=parts[i];
-      m.photo={geometry:m.geometry,material:boneMaterial(m,null,grain,scan.material.map,plane)};
+      m.photo={geometry:m.geometry,material:boneMaterial(m,null,grain,photo.map,plane)};
       bone.note='Photographed skull and mandible, separated approximately along the bite. Select a tooth to see the labeled dental model.';
     }
     m.base=m.material=(m.photo||m.artist).material;
@@ -194,7 +194,7 @@ export async function createAtlas(back, kind='horse', change) {
   let mark=null, markGood=false, quiz=null;
   let choice, hot, scope = 'all', head, flight, direction = 'Left', labels = false;
   const visible = () => every.filter(m=>m.visible && !(m.glass && m.glass<.4) && (!m.layer || soft.group.visible));
-  const beside=createCompare(kind,(to,part)=>change(to,part && {...part,open:beside.opened()}));
+  const beside=createCompare(kind,(to,part,tell)=>change(to,part && {...part,open:beside.opened()},tell));
   const cut=createSection(renderer,camera,visible), sight=createSight(renderer,scene,camera);
   const whole = () => meshes.filter(m=>m.visible).concat(meshes.some(m=>m.visible)?[]:visible());      // what a view of everything is framed on
   const buttons = [...dialog.querySelectorAll('nav button')];
@@ -879,7 +879,7 @@ export async function createAtlas(back, kind='horse', change) {
     b.onclick=async()=>{
       if (b.dataset.animal===kind || b.disabled) return;
       const name=b.textContent; b.disabled=true; b.textContent='Loading…';
-      try { await change(b.dataset.animal); } catch (error) { console.error(error); b.textContent=`${name}: retry`; b.disabled=false; }
+      try { await change(b.dataset.animal,undefined,n=>b.textContent=`Loading ${n}%`); } catch (error) { console.error(error); b.textContent=`${name}: retry`; b.disabled=false; }
     };
   }
   dialog.oncancel=e=>{e.preventDefault();if ($('main').inert) $('#skip').click(); else back();};
@@ -968,7 +968,7 @@ export async function createAtlas(back, kind='horse', change) {
         (h-T.MathUtils.lerp(viewport.height,stage.clientHeight,settle))/2,w,h);
       renderer.render(scene,scanCamera);
     },
-    ready(focus){sweeping=false;normalLayout();storyView(focus);show(choice?scope:'all');if(!focus)layOn();$('main').inert=false;$('#skip').hidden=true;$('#return').focus();},
+    ready(focus){setTimeout(()=>dialog.open && ahead(cow?'horse':'cow'),2500);sweeping=false;normalLayout();storyView(focus);show(choice?scope:'all');if(!focus)layOn();$('main').inert=false;$('#skip').hidden=true;$('#return').focus();},
     close(){dialog.close();normalLayout();},
     pick({id,side,open}){      // arriving from the same part in the other animal
       const is=every.filter(m=>(m.bone.soft||m.bone.id)===id), m=is.find(m=>m.bone.side===side)||is[0]; if (!m) return;

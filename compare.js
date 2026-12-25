@@ -53,7 +53,7 @@ export function createCompare(kind, change) {      // kind: the animal on show
     const [head,sheet]=box.children; sheet.hidden=!open;
     head.onclick=()=>{ open=!open; head.setAttribute('aria-expanded',open); sheet.hidden=!open; };      // stays open from part to part
     const go=box.querySelector('[data-across]');
-    if (go) go.onclick=async()=>{ go.disabled=true; go.textContent='Loading…'; try { await change(other,{id:to,side:b.side}); } catch (e) { console.error(e); go.disabled=false; go.textContent='Could not load · Retry'; } };
+    if (go) go.onclick=async()=>{ go.disabled=true; go.textContent='Loading…'; try { await change(other,{id:to,side:b.side},n=>go.textContent=`Loading ${n}%`); } catch (e) { console.error(e); go.disabled=false; go.textContent='Could not load · Retry'; } };
     at.before(box);
   }
   return { panel, opened:()=>open, setOpen:v=>{ open=v; } };

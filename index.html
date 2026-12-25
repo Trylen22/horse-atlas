@@ -13,7 +13,7 @@
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 
-<link rel="stylesheet" href="atlas.css?v=20261225d">
+<link rel="stylesheet" href="atlas.css?v=20261225e">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%90%8E%3C/text%3E%3C/svg%3E">
 <style>
   :root { color-scheme: dark; }
@@ -219,12 +219,13 @@
   "./gusscene.js": "./gusscene.js?v=20261222c",
   "./millyard.js": "./millyard.js?v=20261221w",
   "./papers.js": "./papers.js?v=20261222g",
-  "./atlas.js": "./atlas.js?v=20261225d",
-  "./compare.js": "./compare.js?v=20261225d",
-  "./soft.js": "./soft.js?v=20261225d",
-  "./grade.js": "./grade.js?v=20261225d",
-  "./section.js": "./section.js?v=20261225d",
-  "./sight.js": "./sight.js?v=20261225d",
+  "./atlas.js": "./atlas.js?v=20261225e",
+  "./feed.js": "./feed.js?v=20261225e",
+  "./compare.js": "./compare.js?v=20261225e",
+  "./soft.js": "./soft.js?v=20261225e",
+  "./grade.js": "./grade.js?v=20261225e",
+  "./section.js": "./section.js?v=20261225e",
+  "./sight.js": "./sight.js?v=20261225e",
   "./daynight.js": "./daynight.js?v=20261223wx1",
   "./train.js": "./train.js?v=20261223zw",
   "./race.js": "./race.js?v=20261223zt",
@@ -10640,7 +10641,7 @@ async function openAtlas(focus) {
   examine.textContent = 'Loading bones…';
   try {
     if (atlas && atlas.kind !== 'horse') { atlas.dispose(); atlas = null; }
-    atlas ??= await (await import('./atlas.js')).createAtlas(() => swapAtlas(false), 'horse', changeAnimal);
+    atlas ??= await (await import('./atlas.js')).createAtlas(() => swapAtlas(false), 'horse', changeAnimal, n => examine.textContent = `Loading bones… ${n}%`);
     while (PLAYER.animal.state.flight || PLAYER.animal.state.crash || PLAYER.animal.state.fall) await new Promise(requestAnimationFrame);
     swapAtlas(true,focus);
   } catch (error) {
@@ -10651,8 +10652,8 @@ async function openAtlas(focus) {
   examine.innerHTML = label;
 };
 // The horse's atlas and the cow's: one is in memory at a time.
-async function changeAnimal(kind, part) {
-  const next = await (await import('./atlas.js')).createAtlas(() => swapAtlas(false), kind, changeAnimal);
+async function changeAnimal(kind, part, tell) {
+  const next = await (await import('./atlas.js')).createAtlas(() => swapAtlas(false), kind, changeAnimal, tell);
   if (!studying || exchange) { next.dispose(); return; }
   atlas.close(); atlas.dispose(); atlas = next;
   atlas.open(); atlas.ready(); if (part) atlas.pick(part);
@@ -11117,7 +11118,7 @@ setTimeout(() => {
     setTimeout(() => { if (story2.opened) introStart(PLAYER.animal); beginStory(); document.getElementById('loader').classList.add('done');
       window.introLate = () => { if (INTRO.gait < 0 && INTRO.orbit === -1) introStart(PLAYER.animal); };
       last = performance.now(); requestAnimationFrame(frame);
-      requestAnimationFrame(() => requestAnimationFrame(() => { window.introDone = performance.now(); })); }, 150);
+      requestAnimationFrame(() => requestAnimationFrame(() => { window.introDone = performance.now(); setTimeout(() => { if (!opening && !studying) import('./feed.js').then(f => f.ahead('horse')).catch(() => {}); }, 6000); })); }, 150);
   } catch (err) {
     console.error(err);
     document.getElementById('loaderSub').textContent = 'Something broke: ' + err.message;

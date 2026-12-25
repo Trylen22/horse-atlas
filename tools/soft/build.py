@@ -191,7 +191,7 @@ def main(made=None,name='soft'):
             if k==0:idx.append({'id':r['id'],'layer':r['layer'],'nu':nu,'nr':nr,'at':off,'len':1.0,**{x:r[x] for x in('mid','only','sheet') if r.get(x)}})
             else:idx[-1].setdefault('more',[]).append([nu,nr,off])
             pos.append(np.round(R.reshape(-1,3)*1e4).astype('<i2'));ten.append(np.zeros(nu*nr,'u1'));off+=nu*nr
-    p=np.concatenate(pos);(SITE/f'assets/{name}.bin').write_bytes(p.tobytes()+np.concatenate(ten).tobytes())
+    from pack import pack;p=np.concatenate(pos);(SITE/f'assets/{name}.bin').write_bytes(pack(p,np.concatenate(ten),idx))
     (SITE/f'data/{name}.json').write_text(json.dumps(dict(count=off,scale=1e-4,parts=idx),separators=(',',':'))); print(len(idx),'parts',off,'points',round((off*7)/1024),'kB')
     return idx,p
 if __name__=='__main__':

@@ -3,6 +3,7 @@
 // meshes for both sides that behave like the bones in atlas.js: each has .bone (the facts), .box, .base and .anchor.
 import * as T from 'three';
 import { makeMaterial } from './canine/materials.js';
+import { bytes, json, points } from './feed.js';
 
 export const LAYERS = {
   bone:       { name:'Bones', one:'Bone, modelled', color:'#d9cdb0', rank:0, kind:'bone', rows:['Position','Form','Attachments'] },
@@ -61,9 +62,8 @@ function shape(part, xyz, tendon, side) {
 }
 
 export async function loadSoft(prefix='') {      // '' for the horse, 'cow-' for the cow
-  const v=new URL(import.meta.url).search;      // the data belongs to this version of the code: never a cached older one
-  const [set,facts,buffer]=await Promise.all([fetch(`data/${prefix}soft.json`+v).then(r=>r.json()),fetch(`data/${prefix}soft-facts.json`+v).then(r=>r.json()),fetch(`assets/${prefix}soft.bin`+v).then(r=>r.arrayBuffer())]);
-  const xyz=new Int16Array(buffer,0,set.count*3), tendon=new Uint8Array(buffer,set.count*6), group=new T.Group(), items=[];
+  const [set,facts,buffer]=await Promise.all([json(`data/${prefix}soft.json`),json(`data/${prefix}soft-facts.json`),bytes(`assets/${prefix}soft.bin`)]);
+  const {xyz,tendon}=points(buffer,set), group=new T.Group(), items=[];
   for (const part of set.parts) for (const side of part.mid?['midline']:part.only?[part.only]:['left','right']) {
     const f=facts[part.id], layer=LAYERS[part.layer], {g,anchor}=shape(part,xyz,tendon,side);
     const material=makeMaterial(f.kind||layer.kind,f.tint?{color:parseInt(f.tint,16)}:layer.tint?{color:layer.tint}:{},g); material.transmission=0; material.vertexColors=layer.kind==='muscle'; material.polygonOffset=true; material.polygonOffsetFactor=-layer.rank*.6; material.polygonOffsetUnits=-layer.rank;
