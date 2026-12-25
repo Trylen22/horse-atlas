@@ -9,13 +9,15 @@ A=np.array; unit=lambda v:v/np.linalg.norm(v)
 def fan(id,layer,*b,flat=.35,face=(0,0,-1),**k):return tree(id,layer,(.012,.012),*[(p,q,[x if isinstance(x[0],str) else [*x[:3],*(x[3:] if len(x)>3 else face)] for x in c]) for p,q,c in b],flat=flat,**k)
 def line(id,layer,face,*p,flesh=(.06,.94),**k):return cord(id,layer,*[[*q,*face] for q in p],flesh=flesh,**k)
 # ── the eye: everything is measured from the middle of the eyeball and the line to the back of the orbit
-C=A([1.187,1.617,-.087]);APEX=A([1.112,1.612,-.044]);R=.0225;d=unit(C-APEX);up=unit(A([0,1,0])-d*d[1]);out=unit(np.cross(d,up));out=out if out[0]<0 else -out      # `out`: to the outer (caudal) corner
-def rectus(id,u):return line(id,DEEP,u,[*(APEX+u*.004),.006,.004],[*(C-d*R*1.25+u*R*.78),.013,.005],[*(C-d*R*.35+u*R*1.10),.015,.004],[*(C+d*R*.25+u*R*1.10),.013,.002],flesh=(.05,.80))
-EYE=[rectus('dorsal_rectus',up),rectus('ventral_rectus',-up),rectus('medial_rectus',-out),rectus('lateral_rectus',out),
+def orbit(C,APEX,R):      # the muscles of one eye, from its middle, the back of the orbit and its radius
+    d=unit(C-APEX);up=unit(A([0,1,0])-d*d[1]);out=unit(np.cross(d,up));out=out if out[0]<0 else -out      # `out`: to the outer (caudal) corner
+    def rectus(id,u):return line(id,DEEP,u,[*(APEX+u*.004),.006,.004],[*(C-d*R*1.25+u*R*.78),.013,.005],[*(C-d*R*.35+u*R*1.10),.015,.004],[*(C+d*R*.25+u*R*1.10),.013,.002],flesh=(.05,.80))
+    return (d,up,out),[rectus('dorsal_rectus',up),rectus('ventral_rectus',-up),rectus('medial_rectus',-out),rectus('lateral_rectus',out),
  line('retractor_bulbi',DEEP,up,[*(APEX+d*.004),.008,.008],[*(C-d*R*1.9),.018,.018],[*(C-d*R*1.02),.030,.030],flesh=(.02,.98)),
  cord('dorsal_oblique',DEEP,*[[*p,w,t,*n] for p,w,t,n in((APEX-out*.007+up*.004,.006,.004,-out),(C-d*R*.9-out*R*1.05+up*R*.75,.010,.004,-out),(C+d*R*.25-out*R*1.28+up*R*.95,.006,.003,up),(C-d*R*.05-out*R*.45+up*R*1.17,.009,.002,up),(C-d*R*.30+out*R*.45+up*R*1.10,.011,.002,up))],flesh=(.05,.52)),
  cord('ventral_oblique',DEEP,*[[*p,w,t,*n] for p,w,t,n in((C+d*R*.35-out*R*1.45-up*R*.35,.007,.004,-up),(C+d*R*.15-out*R*.65-up*R*1.12,.011,.004,-up),(C+d*R*.05+out*R*.35-up*R*1.20,.012,.004,-up),(C-d*R*.05+out*R*1.18-up*R*.30,.010,.002,out))],flesh=(.05,.90)),
  line('levator_palpebrae',DEEP,up,[*(APEX+up*.008),.005,.003],[*(C-d*R*.9+up*R*1.30),.013,.003],[*(C+d*R*.35+up*R*1.34),.022,.003],[*(C+d*R*.95+up*R*1.02),.030,.002],flesh=(.05,.72))]
+C=A([1.187,1.617,-.087]);APEX=A([1.112,1.612,-.044]);R=.0225;(d,up,out),EYE=orbit(C,APEX,R)
 N=(-.43,.90,0)      # up from the back of the larynx
 def spine():
     import build

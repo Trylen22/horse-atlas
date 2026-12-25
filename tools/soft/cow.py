@@ -83,7 +83,7 @@ def solid():
     sinus=[]
     for g in(1,-1):
         rows=[]
-        for x,w in((1.006,.030),(1.022,.074),(1.050,.092),(1.085,.090),(1.120,.082),(1.155,.070),(1.182,.048),(1.196,.024)):
+        for x,w in((1.016,.030),(1.026,.074),(1.050,.092),(1.085,.090),(1.120,.082),(1.155,.070),(1.182,.048),(1.196,.024)):
             z=np.linspace(-.004,-w,9); f=np.array([t(x,q,-.007) for q in z]); d=np.interp(x,[1.0,1.05,1.12,1.2],[.012,.024,.018,.005])*(1-.75*(np.abs(z)/w)**4); l=f-np.c_[0*d,d,0*d]; r=np.concatenate([f,l[::-1]]); r[:,2]*=g; rows.append(r)
         sinus.append(b.spline(np.array(rows).reshape(len(rows),-1),24).reshape(24,18,3))
     return [
@@ -122,5 +122,6 @@ def solid():
      node('medial_retropharyngeal_node',(1.022,1.392,-.022),.050,.030,.020),node('lateral_retropharyngeal_node',(.978,1.404,-.078),.044,.030,.018),
     ]
 if __name__=='__main__':
-    b.main((MUSCLES+VESSELS,solid),'cow-soft')
+    sys.modules['cow']=sys.modules['__main__']; import cow_head as hd
+    b.main((MUSCLES+hd.MUSCLES+VESSELS+hd.VESSELS,lambda:solid()+hd.solids()),'cow-soft')
     import cow_facts; cow_facts.write()
