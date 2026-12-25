@@ -103,7 +103,9 @@ with sync_playwright() as pw:
         p.wait_for_timeout(500); shot('recall-'+sub); k=p.evaluate("document.querySelector('#atlas').quizState()"); p.click(f".qopts [data-id={k['target']}]"); assert 'Correct' in p.inner_text('.qresult'); print(sub,p.inner_text('.qname'),'|',p.inner_text('.qask'),o)
     # typed answers: right, right with a slip, half right, wrong side, wrong; a missed one comes round again after four others
     Q=lambda:p.evaluate("document.querySelector('#atlas').quizState()"); name=lambda:p.evaluate("document.querySelector('#atlas').quizName()"); say=lambda s:(p.fill('.qtype input',s),p.press('.qtype input','Enter')); after=lambda:p.click('[data-q=next]')
-    p.select_option('[data-q=subject]','muscle_sup'); p.click('[data-q=type]'); p.select_option('[data-q=region]','all'); p.wait_for_timeout(700); assert Q()['mode']=='type'; s0=Q()['score']
+    p.select_option('[data-q=subject]','muscle_sup'); p.click('[data-q=type]'); p.select_option('[data-q=region]','all'); p.wait_for_timeout(700); assert Q()['mode']=='type'
+    while Q()['target'].endswith('_m'): p.click('[data-q=type]')      # a midline part has no side to get wrong
+    s0=Q()['score']
     p.click('.qtype input'); p.keyboard.type('fe f'); assert p.input_value('.qtype input')=='fe f' and A.is_visible(); shot('type')
     say('right '+name()); assert 'Check the side' in p.inner_text('.qhint') and Q()['asked']==0; say(name().upper()); assert 'Correct' in p.inner_text('.qresult') and Q()['score']==s0+1; shot('type-right'); after()
     n=name(); say('liver'); assert 'Not that one' in p.inner_text('.qresult') and n in p.inner_text('.qresult') and 'come up again' in p.inner_text('.qresult'); shot('type-wrong'); after()

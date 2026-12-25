@@ -1,6 +1,7 @@
 import { createScan } from './registration.js';
 import { loadSoft, LAYERS } from './soft.js';
 import { createSection, PLANES } from './section.js';
+import { createSight } from './sight.js';
 import { marker } from './grade.js';
 import { splitHead, grainMap, boneMaterial } from './specimen.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -17,6 +18,7 @@ const layout = `
   <article>
     <canvas aria-label="Horse anatomy"></canvas>
     <div id="tags"></div>
+    <div id="pins"></div>
     <header>
       <button id="return" aria-label="← Back to horse">← Back<span> to horse</span></button>
       <button id="fit" aria-keyshortcuts="F" title="Fit to view (F)">Fit</button>
@@ -24,6 +26,7 @@ const layout = `
       <button id="section" aria-pressed="false" title="Cut through everything with a flat plane">Section</button>
       <button id="labels" aria-pressed="false">Labels</button>
       <button id="quiz" aria-pressed="false">Quiz</button>
+      <button id="full" aria-pressed="false" aria-label="Full screen" title="Full screen" hidden><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M3.5 7.5v-4h4M12.5 3.5h4v4M16.5 12.5v4h-4M7.5 16.5h-4v-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </header>
     <footer>
       <div id="cut" role="group" aria-label="Section" hidden></div>
@@ -190,14 +193,14 @@ export async function createAtlas(back, kind='horse', change) {
   let mark=null, markGood=false, quiz=null;
   let choice, hot, scope = 'all', head, flight, direction = 'Left', labels = false;
   const visible = () => every.filter(m=>m.visible && !(m.glass && m.glass<.4) && (!m.layer || soft.group.visible));
-  const cut=createSection(renderer,camera,visible);
+  const cut=createSection(renderer,camera,visible), sight=createSight(renderer,scene,camera);
   const whole = () => meshes.filter(m=>m.visible).concat(meshes.some(m=>m.visible)?[]:visible());      // what a view of everything is framed on
   const buttons = [...dialog.querySelectorAll('nav button')];
   const render = () => {
     if (cut.on) cut.face();
     renderer.render(scene,camera);
     if (cut.on && scope!=='head') cut.draw(lit);
-    drawLabels();
+    drawLabels(); drawPins();
   };
   function markView(view) {
     direction = view;
@@ -205,7 +208,9 @@ export async function createAtlas(back, kind='horse', change) {
   }
   orbit.addEventListener('change',render);
   orbit.addEventListener('start',()=>{ flight = null; markView(null); clearHover(); });
+  let framed;
   function frame(view, items=cut.on?cutFace():scope==='all'?whole():visible(), instant=false) {
+    framed=items;
     clearHover();
     if (view && half!==(view==='Medial')) { half=!half; halve(); }
     markView(view);
@@ -261,7 +266,8 @@ export async function createAtlas(back, kind='horse', change) {
     else renderer.setSize(w,h,false);
     camera.aspect=w/h;
     camera.updateProjectionMatrix();
-    frame(direction || 'Left',undefined,true);
+    // A new window shape keeps what was being looked at, and a view turned by hand is left alone.
+    if (direction) frame(direction,cut.on?undefined:framed,true); else render();
   }
   new ResizeObserver(resize).observe(stage);
   function clearHover() {
@@ -284,6 +290,7 @@ export async function createAtlas(back, kind='horse', change) {
     if (!press || Math.hypot(e.clientX-press.clientX,e.clientY-press.clientY)>5) return;
     const m=pick(e);
     if (quiz) {      // an organ lies behind others: it counts if it is anywhere under the pointer
+      if (quiz.mode==='pins') { const i=quiz.pins.findIndex(q=>q.m===m); if (i>=0) atPin(i); return; }
       const t=quiz.target; if (m) quiz.click(NESTED.has(quiz.subject) && ray.intersectObjects(visible(),false).some(h=>h.object===t || h.object.bone.soft===t.bone.soft)?t:m); return; }
     if (m) choose(m,false);
   });
@@ -306,39 +313,72 @@ export async function createAtlas(back, kind='horse', change) {
     tip.style.left=Math.max(4,Math.min(e.clientX+16,stage.clientWidth-tip.offsetWidth-6))+'px';
     tip.style.top=(e.clientY+tip.offsetHeight+20>innerHeight ? e.clientY-tip.offsetHeight-12 : e.clientY+16)+'px';
   });
+  // ── Labels ── Each names a part that can be seen, with a dot on the part. They ride along while the view turns, and
+  // are chosen again when it comes to rest: closer in, more parts are big enough to name.
+  const SPLIT=/^(skull|mandible|frontal_sinus)$/, split=m=>SPLIT.test(m.bone.soft||m.bone.id);
+  let placed=[], settle=0;
+  function survey() {      // the parts in sight, and the point of each on its surface
+    const items=visible(), found=sight.look(items,every,half?split:null,stage.clientWidth/stage.clientHeight);
+    const point=m=>{
+      const at=found.get(m); if (!at) return null;
+      ray.setFromCamera(new T.Vector2(at.x,at.y),camera);
+      return ray.intersectObject(m,false).find(h=>!(half && h.point.z>0 && split(m)))?.point||null;
+    };
+    return {items,found,point};
+  }
+  const onScreen=p=>{ const q=p.clone().project(camera); return {x:(q.x+1)*stage.clientWidth/2,y:(1-q.y)*stage.clientHeight/2,z:q.z}; };
+  function placeLabels() {
+    placed=[]; $('#tags').replaceChildren();
+    if (!labels || cut.on || scope==='head') return;
+    const w=stage.clientWidth, h=stage.clientHeight, {found,point}=survey(), taken=[];
+    const list=[...found].filter(([m,a])=>a.size>=9 && m!==choice).sort((a,b)=>b[1].size-a[1].size).map(([m])=>m);
+    if (choice) list.unshift(choice);
+    for (const m of list) {
+      const p=point(m) || m===choice && (m.anchor?.clone() || m.box.getCenter(new V())); if (!p) continue;
+      const {x,y,z}=onScreen(p), wide=m.bone.short.length*3.7+12;
+      if (z>1 || x<wide || x>w-wide || y<100 || y>h-90 || taken.some(a=>a.name===m.bone.short || Math.abs(a.y-y)<35 && Math.abs(a.x-x)<a.wide+wide)) continue;
+      const tag=document.createElement('button');
+      tag.className='tag'; tag.tabIndex=-1; tag.textContent=m.bone.short; tag.onclick=()=>choose(m,false);
+      if (m===choice) tag.classList.add('on');
+      taken.push({x,y,wide,name:m.bone.short}); placed.push({m,p,tag}); $('#tags').append(tag);
+      if (taken.length>=(w<600?16:34)) break;
+    }
+    ride(placed.map(q=>({at:q.p,el:q.tag,m:q.m})));
+  }
+  function ride(list) {
+    for (const {at,el,m} of list) {
+      const {x,y,z}=onScreen(at);
+      el.style.left=x+'px'; el.style.top=y+'px';
+      el.hidden=z>1 || !m.visible || y<60 || y>stage.clientHeight-60 || x<0 || x>stage.clientWidth;
+    }
+  }
+  $('#tags').addEventListener('wheel',e=>{ e.preventDefault(); canvas.dispatchEvent(new WheelEvent('wheel',e)); },{passive:false});
   function drawLabels() {
     if (!labels) return;
-    const occupied=[], tags=$('#tags');
-    tags.replaceChildren();
-    const w=stage.clientWidth,h=stage.clientHeight;
+    if (!cut.on) {
+      ride(placed.map(q=>({at:q.p,el:q.tag,m:q.m})));
+      clearTimeout(settle); settle=setTimeout(()=>{ if (labels && dialog.open) placeLabels(); },150);
+      return;
+    }
     // On a cut, its faces are named, the largest first.
-    const faces=cut.on?new Map(cut.crossing.map(([m])=>[m,cut.middle(m)]).filter(([,c])=>c).sort((a,b)=>b[1].area-a[1].area)):null;
-    // Name what can be seen: the outermost layer that is showing.
-    const seen=visible(), top=Math.max(0,...seen.map(rank)), shown=seen.filter(m=>top<2?rank(m)===top:rank(m)===top || (top===2 && rank(m)===1));
-    for (const m of faces ? [...(faces.has(choice)?[choice]:[]),...faces.keys()] : choice ? [choice,...shown] : shown) {
-      const p=(faces?faces.get(m).p.clone():m.anchor?m.anchor.clone():m.box.getCenter(new V())).project(camera);
-      const x=(p.x+1)*w/2, y=(1-p.y)*h/2;
-      const half=m.bone.short.length*3.9+12;
-      if (Math.abs(p.z)>1 || x<half || x>w-half || y<80 || y>h-(faces?180:100) ||
-          occupied.some(a=>Math.abs(a.y-y)<34 && Math.abs(a.x-x)<a.half+half)) continue;
-      // Don't project far-side labels through the nearer limb.
-      const side = camera.position.z - orbit.target.z;
-      if (!faces && scope!=='bone' && m!==choice && Math.abs(side)>.4*camera.position.distanceTo(orbit.target)
-          && m.bone.side===(side>0?'left':'right')) continue;
+    placed=[];
+    const occupied=[], tags=$('#tags'), w=stage.clientWidth, h=stage.clientHeight;
+    tags.replaceChildren();
+    const faces=new Map(cut.crossing.map(([m])=>[m,cut.middle(m)]).filter(([,c])=>c).sort((a,b)=>b[1].area-a[1].area));
+    for (const m of [...(faces.has(choice)?[choice]:[]),...faces.keys()]) {
+      const {x,y,z}=onScreen(faces.get(m).p), wide=m.bone.short.length*3.9+12;
+      if (Math.abs(z)>1 || x<wide || x>w-wide || y<80 || y>h-180 || occupied.some(a=>Math.abs(a.y-y)<34 && Math.abs(a.x-x)<a.wide+wide)) continue;
       const tag=document.createElement('span');
-      tag.className='tag';
-      tag.style.left=x+'px'; tag.style.top=y+'px';
-      tag.textContent=m.bone.short;
-      tags.append(tag);
-      occupied.push({x,y,half});
-      if (occupied.length>=(faces?30:top?22:14)) break;
+      tag.className='tag face'; tag.style.left=x+'px'; tag.style.top=y+'px'; tag.textContent=m.bone.short;
+      tags.append(tag); occupied.push({x,y,wide});
+      if (occupied.length>=30) break;
     }
   }
   $('#labels').onclick=()=>{
     labels=!labels;
     $('#labels').setAttribute('aria-pressed',labels);
-    $('#tags').replaceChildren();
-    drawLabels();
+    $('#tags').replaceChildren(); placed=[];
+    if (cut.on) drawLabels(); else placeLabels();
   };
   const search=$('input[type=search]'), regions=$('#regions');
   for (const region of new Set(bones.map(b=>b.region))) {
@@ -625,7 +665,7 @@ export async function createAtlas(back, kind='horse', change) {
   function startQuiz(mode='find',region='all',subject=quiz?.subject||'bone') {
     endCut(false);
     if (subject==='bone' && mode==='recall') mode='name';
-    const before=quiz?.before||{...on};
+    const before=quiz?.before||{...on}; $('#pins').replaceChildren();
     above=NESTED.has(subject)?.5:9; peeled.clear();      // organs are found through everything over them, and through each other
     on.organ=subject==='organ'; on.lymph=subject==='lymph'; on.hoof=subject==='hoof'; on.synovial=subject==='synovial'; on.skin=false; on.bone=true; on.muscle_sup=subject==='muscle_sup'; on.muscle_deep=on.tendon=subject.startsWith('muscle'); on.artery=on.vein=on.nerve=subject==='nerve';
     if (scope==='head') reset(true);
@@ -640,7 +680,7 @@ export async function createAtlas(back, kind='horse', change) {
     nextQuestion();
   }
   function stopQuiz() {
-    Object.assign(on,quiz.before); quiz=null; mark=null; ghost(false); box.hidden=true; box.innerHTML='';
+    Object.assign(on,quiz.before); quiz=null; $('#pins').replaceChildren(); mark=null; ghost(false); box.hidden=true; box.innerHTML='';
     $('#quiz').setAttribute('aria-pressed','false'); $('#catalog').hidden=false;
     for (const m of every) paint(m);
     reset(false);
@@ -661,19 +701,20 @@ export async function createAtlas(back, kind='horse', change) {
   function head2() {
     const r=quiz.region==='all'?'All regions':title(quiz.region);
     return `<div class="qtop"><h2>Quiz</h2><button data-q="stop">Done</button></div>
-      <div class="qmodes"><button data-q="find" aria-pressed="${quiz.mode==='find'}">Find it</button><button data-q="name" aria-pressed="${quiz.mode==='name'}">Name it</button><button data-q="type" aria-pressed="${quiz.mode==='type'}">Type it</button>${quiz.subject==='bone'?'':`<button data-q="recall" aria-pressed="${quiz.mode==='recall'}">Recall</button>`}</div>
+      <div class="qmodes"><button data-q="find" aria-pressed="${quiz.mode==='find'}">Find it</button><button data-q="name" aria-pressed="${quiz.mode==='name'}">Name it</button><button data-q="type" aria-pressed="${quiz.mode==='type'}">Type it</button><button data-q="pins" aria-pressed="${quiz.mode==='pins'}">Pins</button>${quiz.subject==='bone'?'':`<button data-q="recall" aria-pressed="${quiz.mode==='recall'}">Recall</button>`}</div>
       <select aria-label="Subject" data-q="subject">${Object.entries(SUBJECTS).map(([k,v])=>`<option value="${k}"${k===quiz.subject?' selected':''}>${v}</option>`).join('')}</select>
       <select aria-label="Region" data-q="region">${REGIONS.filter(x=>x==='all'||quiz.has.has(x)).map(x=>`<option value="${x}"${x===quiz.region?' selected':''}>${x==='all'?'All regions':title(x)}</option>`).join('')}</select>
       <small class="qscore">${quiz.score} / ${quiz.asked}${quiz.streak>2?` · streak ${quiz.streak}`:''} · ${r}</small>`;
   }
   function wire() {
     box.querySelector('[data-q=stop]').onclick=stopQuiz;
-    for (const b of box.querySelectorAll('[data-q=find],[data-q=name],[data-q=type],[data-q=recall]')) b.onclick=()=>startQuiz(b.dataset.q,quiz.region);
+    for (const b of box.querySelectorAll('[data-q=find],[data-q=name],[data-q=type],[data-q=pins],[data-q=recall]')) b.onclick=()=>startQuiz(b.dataset.q,quiz.region);
     box.querySelector('[data-q=region]').onchange=e=>startQuiz(quiz.mode,e.target.value);
     box.querySelector('[data-q=subject]').onchange=e=>startQuiz(quiz.mode,quiz.region,e.target.value);
     const nx=box.querySelector('[data-q=next]'); if (nx) nx.onclick=nextQuestion;
   }
   function nextQuestion() {
+    if (quiz.mode==='pins') return setPins(true);
     if (!quiz.deck.length) quiz.deck=shuffle(quiz.pool.slice());
     const t=quiz.target=quiz.deck.pop(); quiz.answered=false;
     if (quiz.mode==='find') {
@@ -695,6 +736,65 @@ export async function createAtlas(back, kind='horse', change) {
       frame(t.bone.inner?'Medial':t.bone.side==='right'?'Right':'Left',near(t));
     }
     wire();
+  }
+  // Pins, as on a laid-out specimen: numbered pins stand in what can be seen, and a sheet is filled in and then marked.
+  // New pins go into whatever is facing the reader, so turning the animal gives another set.
+  let looked=0;
+  function setPins(first) {
+    setMark(null); ghost(false); quiz.target=null; quiz.answered=false; quiz.pins=[]; quiz.marked=false;
+    const pool=new Set(quiz.pool), mine=m=>pool.has(m) || pool.has(m.twin);
+    if (first) frame(direction==='Medial'||!direction?'Left':direction,quiz.region==='all'?undefined:quiz.pool,true);
+    const w=stage.clientWidth, h=stage.clientHeight, {found,point}=survey(), done=quiz.done??=new Set(), room=w<600?34:46;
+    const list=[...found].filter(([m,a])=>mine(m) && a.size>=14).map(([m])=>m), fresh=list.filter(m=>!done.has(m.bone.soft||m.bone.id));
+    if (fresh.length<4) done.clear();
+    const kinds=new Set();
+    for (const m of [...shuffle(fresh),...shuffle(list.filter(m=>!fresh.includes(m)))]) {
+      const name=m.bone.soft||m.bone.id, p=!kinds.has(name) && point(m); if (!p) continue;
+      const {x,y}=onScreen(p);
+      if (x<24 || x>w-24 || y<76 || y>h-100 || quiz.pins.some(q=>Math.hypot(q.x-x,q.y-y)<room)) continue;
+      kinds.add(name); done.add(name); quiz.pins.push({m,p,x,y});
+      if (quiz.pins.length>=10) break;
+    }
+    quiz.pins.sort((a,b)=>a.x-b.x);
+    $('#pins').replaceChildren(...quiz.pins.map((q,i)=>{ const b=q.el=document.createElement('button'); b.textContent=i+1; b.setAttribute('aria-label','Pin '+(i+1)); b.onclick=()=>atPin(i); return b; }));
+    box.innerHTML=head2()+(quiz.pins.length?`<p class="qask">Name each pin</p><form class="qsheet"><ol>${quiz.pins.map((q,i)=>`<li><button type="button" data-pin="${i}" aria-label="Pin ${i+1}">${i+1}</button><input type="text" aria-label="Name of pin ${i+1}" placeholder="English or Latin" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="${i<quiz.pins.length-1?'next':'done'}"><p hidden></p></li>`).join('')}</ol><div><button>Check the sheet</button><button type="button" data-q="pins2">New pins</button></div></form>`
+      :'<p class="qask">Nothing here to pin</p><button data-q="pins2">New pins</button>')+'<p class="qhint">Turn the animal or zoom in, then press New pins, to be asked about that side.</p>';
+    wire(); box.querySelector('[data-q=pins2]').onclick=()=>setPins();
+    const form=box.querySelector('form'); if (!form) return render();
+    const fields=[...form.querySelectorAll('input')];
+    form.querySelectorAll('[data-pin]').forEach((b,i)=>b.onclick=()=>atPin(i));
+    fields.forEach((f,i)=>{ f.onfocus=()=>atPin(i,true); f.onkeypress=e=>{ if (e.key==='Enter' && fields[i+1]) { e.preventDefault(); fields[i+1].focus(); } }; });      // keypress: the game keeps keydown to itself
+    form.onsubmit=e=>{ e.preventDefault(); if (!quiz.marked) markSheet(fields); };
+    render();
+    if (first && matchMedia('(pointer:fine)').matches) fields[0].focus({preventScroll:true});
+  }
+  function atPin(i,typing) {
+    quiz.pins.forEach((q,j)=>q.el.classList.toggle('on',i===j));
+    if (quiz.marked) { setMark(quiz.pins[i].m,quiz.pins[i].right); return; }      // once marked, the whole part lights up
+    if (!typing) box.querySelectorAll('.qsheet input')[i].focus({preventScroll:innerWidth>850});
+  }
+  function markSheet(fields) {
+    mark_??=marker([...new Set(every.map(m=>m.bone))]); quiz.marked=true; let right=0;
+    fields.forEach((f,i)=>{
+      const q=quiz.pins[i], got=f.value.trim()?mark_(q.m.bone,f.value):'no', ok=got==='ok'||got==='close'; q.right=ok; right+=ok;
+      const say=document.createElement('b'); say.textContent=q.m.bone.name;
+      const note=ok?(got==='close'?'Correct. The spelling is ':''):{part:'Only part of the name: ',side:'Wrong side: ',limb:'Wrong limb: '}[got]||'';
+      const p=f.nextElementSibling; p.hidden=false; p.append(note,say); if (f.value.trim() && !ok) { const s=document.createElement('s'); s.textContent=f.value.trim(); p.append(' ',s); }
+      f.remove(); p.parentElement.className=q.el.className=ok?'right':'wrong';
+    });
+    quiz.score+=right; quiz.asked+=quiz.pins.length;
+    box.querySelector('.qscore').textContent=`${right} of ${quiz.pins.length} on this sheet · ${quiz.score} / ${quiz.asked} in all`;
+    box.querySelector('.qask').textContent='Marked'; box.querySelector('.qhint').textContent='Press a number to light up the whole part.';
+    box.querySelector('.qsheet>div>button').remove(); $('aside').scrollTop=0;
+  }
+  function drawPins() {
+    if (quiz?.mode!=='pins' || !quiz.pins) return;
+    ride(quiz.pins.map(q=>({at:q.p,el:q.el,m:q.m})));
+    clearTimeout(looked); looked=setTimeout(()=>{      // a pin on the far side fades
+      if (quiz?.mode!=='pins' || !dialog.open) return;
+      const {items}=survey();
+      for (const q of quiz.pins) { const c=q.p.clone().project(camera); q.el.classList.toggle('behind',!sight.shows(items,q.m,c.x,c.y)); }
+    },150);
   }
   // Recall: the part is named and lit, and the question is which nerve works it or what it does. The wrong answers
   // share no telling words with the right one, so that only one can be right.
@@ -762,10 +862,15 @@ export async function createAtlas(back, kind='horse', change) {
   }
   $('#quiz').onclick=()=>quiz?stopQuiz():startQuiz('find','all',on.muscle_sup?'muscle_sup':on.muscle_deep?'muscle_deep':on.nerve||on.artery||on.vein?'nerve':'bone');
   dialog.quizName=()=>quiz?.target?.bone.name;
-  dialog.quizState=()=>quiz && {mode:quiz.mode,target:quiz.target?.bone.id,score:quiz.score,asked:quiz.asked};   // tests
+  dialog.quizState=()=>quiz && {mode:quiz.mode,target:quiz.target?.bone.id,score:quiz.score,asked:quiz.asked,pins:quiz.pins?.map(q=>q.m.bone.name)};   // tests
   dialog.addEventListener('keydown',e=>{ if (quiz?.answered && (e.key==='Enter'||e.key===' ') && !e.target.closest('select')) { e.preventDefault(); nextQuestion(); } });
+  // A dialog can't fill the screen itself, so what is inside it does. (An iPhone allows this for video only: no button there.)
+  const full=$('#full'), page=$('main'), ask=page.requestFullscreen||page.webkitRequestFullscreen, filled=()=>(document.fullscreenElement||document.webkitFullscreenElement)===page;
+  full.hidden=!(ask && (document.fullscreenEnabled||document.webkitFullscreenEnabled));
+  full.onclick=()=>filled()?(document.exitFullscreen||document.webkitExitFullscreen).call(document):Promise.resolve(ask.call(page)).catch(()=>{});
+  for (const e of ['fullscreenchange','webkitfullscreenchange']) document.addEventListener(e,()=>{ const f=filled(); full.setAttribute('aria-pressed',f); page.classList.toggle('full',f); });
   $('#about').onclick=()=>$('dialog').showModal();
-  $('#return').onclick=back;
+  $('#return').onclick=()=>{ if (filled()) full.onclick(); back(); };
   for (const b of dialog.querySelectorAll('#animal button')) {
     b.setAttribute('aria-pressed',b.dataset.animal===kind);
     b.onclick=async()=>{

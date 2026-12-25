@@ -41,6 +41,10 @@
 #atlas #skip {position:fixed;bottom:20px;right:20px;background:#25292d}
 #atlas output,#atlas .tag {position:fixed;pointer-events:none;background:#15191bf5;padding:12px;border:1px solid #3e4848;border-radius:10px;max-width:min(285px,80vw)}
 #atlas .tag {position:absolute;transform:translate(-50%,-50%);padding:4px 8px;font-size:12px;border-radius:5px;white-space:nowrap}
+#atlas button.tag {pointer-events:auto;color:inherit;font-weight:400;min-height:0;transform:translate(-50%,calc(-100% - 11px));z-index:1}
+#atlas button.tag:hover,#atlas button.tag.on {border-color:var(--mint);z-index:2}
+#atlas button.tag:before {content:'';position:absolute;left:50%;top:100%;height:11px;border-left:1px solid #aab4b8}
+#atlas button.tag:after {content:'';position:absolute;left:50%;top:calc(100% + 8px);width:6px;height:6px;margin-left:-2.5px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 1px #000}
 #atlas output small {display:block}
 #atlas #about {margin-top:16px;background:none;color:var(--soft);padding-left:0}
 #atlas #about:hover {color:white}
@@ -140,3 +144,23 @@
   #atlas #quizbox .qask {margin:0}
 }
 #atlas #quizbox .qresult p.qnote {color:#c7ced2;font-size:14px}
+/* ── pins ── */
+#atlas #pins button {position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;min-height:0;padding:0;border-radius:50%;background:#f4d35e;color:#14171a;font:700 13px/26px system-ui;text-align:center;border:0;box-shadow:0 0 0 2px #14171a,0 2px 6px #000a}
+#atlas #pins button.on {background:#fff;box-shadow:0 0 0 3px #f4d35e,0 2px 6px #000a;z-index:2}
+#atlas #pins button.right {background:#4fc487}
+#atlas #pins button.wrong {background:#f0906a}
+#atlas #pins button.behind {opacity:.28}
+#atlas #quizbox .qsheet ol {list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+#atlas #quizbox .qsheet li {display:flex;align-items:center;gap:8px}
+#atlas #quizbox .qsheet li>button {flex:0 0 30px;height:30px;min-height:0;padding:0;border-radius:50%;background:#f4d35e;color:#14171a;font-size:13px}
+#atlas #quizbox .qsheet li.right>button {background:#4fc487}
+#atlas #quizbox .qsheet li.wrong>button {background:#f0906a}
+#atlas #quizbox .qsheet input {margin:0;flex:1;min-width:0;padding:8px 11px}
+#atlas #quizbox .qsheet li p {margin:4px 0;font-size:14px}
+#atlas #quizbox .qsheet s {opacity:.55}
+#atlas #quizbox .qsheet>div {display:flex;gap:6px;margin-top:10px}
+#atlas #quizbox .qsheet>div button {padding:9px 14px;font-size:13px;background:#22272b}
+#atlas #quizbox .qsheet>div button:not([type]) {background:var(--mint);color:#071d1b}
+#atlas #full {line-height:0}
+#atlas main.full {width:100%;height:100%}
+@media(hover:none){#atlas main.full header {padding-left:64px}}      /* an iPad puts its own close button in that corner */
