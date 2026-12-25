@@ -47,7 +47,7 @@ with sync_playwright() as pw:
     p.fill('#atlas input','jugular'); btn('External jugular vein').click(); p.wait_for_timeout(900); s=st(); t=p.inner_text('#facts'); assert s['glass']==0 and 'Into' in t and 'Cranial vena cava' in t and 'Origin' not in t,(s,t); shot('jugular')
     p.fill('#atlas input','facial nerve'); btn('Facial nerve (VII)').click(); p.wait_for_timeout(900); shot('facial')
     p.fill('#atlas input','radial nerve'); btn('Radial nerve').click(); p.wait_for_timeout(900); s=st(); assert s['glass']>0,s; shot('radial')
-    p.click('[data-supply]'); p.wait_for_timeout(900); s=st(); assert s['shown']==11,s; shot('radial-supply')      # the nerve and the ten muscles it works
+    p.click('[data-supply]'); p.wait_for_timeout(900); s=st(); assert s['shown']==12,s; shot('radial-supply')      # the nerve and the eleven muscles it works
     p.locator('#supplied button').nth(1).click(); p.wait_for_timeout(500); assert st()['choice']!='radial_nerve_l'; btn('Show all').click(); p.wait_for_timeout(800)
     p.fill('#atlas input','sciatic nerve'); btn('Sciatic nerve').click(); p.wait_for_timeout(900); shot('sciatic')
     p.click('[data-supply]'); p.wait_for_timeout(900); shot('sciatic-supply')
@@ -74,6 +74,11 @@ with sync_playwright() as pw:
     for q,n,f,w in(('bog spavin','Tarsocrural joint pouch','tarsocrural','bog spavin'),('digital sheath','Digital sheath, forelimb','sheath','windgalls'),('navicular bursa','Navicular bursa, forelimb','navbursa','emergency'),('cunean','Cunean bursa','cunean','bone spavin'),('poll','Cranial nuchal bursa (atlantal)','poll','poll evil')):
         p.fill('#atlas input',q); r=btn(n); r.count() or p.fill('#atlas input',n.split(' (')[0].split(',')[0]); btn(n).click(); p.wait_for_timeout(900); s=st(); t=p.inner_text('#facts'); assert all(x in t for x in(n,w,'Communicates with')) and s['on']['synovial'] and s['glass']>100,(n,s,t); shot('syn-'+f)
     btn('Show all').click(); p.wait_for_timeout(700); p.click('#layers [data-layer=synovial]'); p.wait_for_timeout(500); assert st()['shown']==N and st()['glass']==0,st()
+    # the small muscles: what one moves stays solid beside it
+    for q,n,f,w in(('roars','Dorsal cricoarytenoid','cad','tie-back'),('LR6','Lateral rectus','lateral-rectus','Abducent'),('trochlear','Dorsal oblique','dorsal-oblique','Trochlear'),('parotidoauricularis','Parotidoauricularis','parotidoauricularis','Facial nerve'),('intercostales interni','Internal intercostals','internal-intercostals','breathing out')):
+        p.fill('#atlas input',q); btn(n).count() or p.fill('#atlas input',n); btn(n).click(); p.wait_for_timeout(900); t=p.inner_text('#facts'); assert n in t and w in t and 'Origin' in t,(n,t); shot('small-'+f)
+    p.fill('#atlas input','recurrent'); btn('Left recurrent laryngeal nerve').click(); p.wait_for_timeout(700); p.click('[data-supply]'); p.wait_for_timeout(900); assert p.locator('#supplied button').count()==5,p.inner_text('#facts'); shot('roarer')
+    btn('Show all').click(); p.wait_for_timeout(700); assert st()['shown']==N and st()['glass']==0,st()
     # recall: the right answer scores, and only one of the four is right
     p.click('#quiz')
     for sub in('muscle_sup','muscle_deep','nerve','organ','lymph','hoof','synovial'):
