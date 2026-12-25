@@ -3,7 +3,7 @@ import * as T from 'three';
 const stamp=new URL(import.meta.url).search, waiting=new Map(), got=new Map();
 // Each file with its size in kB once unzipped, for the progress figure.
 const FILES={
-  horse:[['data/bones.json',105],['data/soft.json',58],['data/soft-facts.json',267],['assets/skeleton-bones.glb',1431],['assets/occlusion.bin',35],['assets/jaw.bin',16],['assets/soft.bin',4099],['assets/skull.bin',3525],['assets/skull.jpg',205]],
+  horse:[['data/bones.json',138],['data/soft.json',58],['data/soft-facts.json',267],['assets/skeleton-bones.glb',1431],['assets/occlusion.bin',35],['assets/jaw.bin',16],['assets/soft.bin',4099],['assets/skull.bin',3525],['assets/skull.jpg',205]],
   cow:[['data/cow-bones.json',5],['data/cow-soft.json',15],['data/cow-soft-facts.json',70],['assets/cow-bones.glb',2759],['assets/cow-soft.bin',811]],
 };
 async function read(url,quiet) {

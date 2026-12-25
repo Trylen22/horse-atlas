@@ -179,3 +179,4 @@
 #atlas #full {line-height:0}
 #atlas main.full {width:100%;height:100%}
 @media(hover:none){#atlas main.full header {padding-left:64px}}      /* an iPad puts its own close button in that corner */
+#atlas #facts small.model {display:block;margin:8px 0 12px;opacity:.6}
