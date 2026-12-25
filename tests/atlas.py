@@ -34,7 +34,7 @@ with sync_playwright() as pw:
     shot("02-transition")
     ready()
     assert page.evaluate("horse.state.v===0 && horse.state.gait===0")
-    assert page.locator("#regions button").count() == 478
+    assert page.locator("#regions button").count() == 513
     shot("03-left")
     page.mouse.move(161, 223)
     page.wait_for_selector("#atlas output:visible")

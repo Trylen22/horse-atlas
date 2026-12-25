@@ -13,6 +13,7 @@ export const LAYERS = {
   organ:      { name:'Organs', one:'Organ', color:'#d98f86', rank:.5, kind:'mucosa', rows:['Position','Form','Function'] },
   lymph:      { name:'Lymph nodes', one:'Lymph', short:'Lymph', color:'#9cc168', rank:.5, kind:'gland', tint:0x93b050, rows:['Position','Drains','Passes on to'] },
   hoof:       { name:'Hoof', one:'Part of the hoof', short:'Hoof', color:'#a98c6a', rank:0, kind:'cartilage', tint:0x8d7a63, rows:['Position','Form','Role'] },
+  synovial:   { name:'Joint pouches, bursae and sheaths', one:'Joint pouch, bursa or sheath', short:'Joint pouches', color:'#a98be0', rank:.6, kind:'cartilage', tint:0xa98be0, rows:['Position','Extent','Communicates with'] },
   muscle_deep:{ name:'Deep muscles', one:'Deep muscle', short:'Deep muscles', color:'#8d3a31', rank:2, kind:'muscle' },
   muscle_sup: { name:'Superficial muscles', one:'Superficial muscle', short:'Superficial muscles', color:'#c0574a', rank:3, kind:'muscle' },
 };

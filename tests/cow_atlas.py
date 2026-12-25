@@ -14,7 +14,7 @@ with sync_playwright() as pw:
     def to(kind,title):
         p.click(f'#atlas [data-animal={kind}]'); p.wait_for_function(f"document.querySelector('#atlas h1').textContent=='{title}' && document.querySelectorAll('#atlas').length==1",timeout=60000); p.wait_for_timeout(1700)
     p.keyboard.press('e'); p.wait_for_selector('#atlas[open] main:not([inert])',timeout=60000); p.wait_for_function("document.querySelector('#atlas').atlasState().shown>200"); p.wait_for_timeout(500); shot('from-horse')
-    to('cow','Cow Atlas'); s=st(); N=s['shown']; print('cow',s,p.inner_text('#count')); assert N>70 and all(s['on'].values()); shot('all')
+    to('cow','Cow Atlas'); s=st(); N=s['shown']; print('cow',s,p.inner_text('#count')); assert N>70 and all(v for k,v in s['on'].items() if k!='synovial'); shot('all')
     for v in('Right','Cranial','Caudal','Dorsal','Medial'): btn(v).click(); p.wait_for_timeout(800); shot(v.lower())
     btn('Left').click(); p.wait_for_timeout(800)
     p.click('#layers [data-layer=muscle_sup]'); p.wait_for_timeout(200); shot('deep'); p.click('#layers [data-layer=muscle_deep]'); p.wait_for_timeout(200); shot('vessels'); [p.click(f'#layers [data-layer={k}]') for k in('artery','vein','nerve')]; p.wait_for_timeout(200); shot('organs'); p.click('#layers [data-layer=organ]'); p.click('#layers [data-layer=lymph]'); assert p.locator('#layers [data-layer=tendon]').count()==0; p.wait_for_timeout(200); assert st()['shown']==0; shot('bones')
