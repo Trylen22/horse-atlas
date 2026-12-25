@@ -26,7 +26,7 @@ with sync_playwright() as pw:
     t=p.inner_text('#facts'); assert all(x in t for x in('Origin','Insertion','Action','Nerve','Musculocutaneous')),t; shot('through')
     btn('Isolate region').click(); p.wait_for_timeout(700); shot('region'); btn('Show all').click(); p.wait_for_timeout(800); assert st()['glass']==0
     # by its nerve
-    p.fill('#atlas input','suprascapular'); assert p.locator('#regions button:visible').count()==3; p.fill('#atlas input','')
+    p.fill('#atlas input','suprascapular'); assert p.locator('#regions button:visible').count()==4; p.fill('#atlas input','')
     # a bone from the list shows through too
     p.fill('#atlas input','scapula, left'); p.locator('#regions button:visible').first.click(); p.wait_for_timeout(800); assert st()['glass']==N-32,st(); shot('bone'); btn('Show all').click(); p.wait_for_timeout(800)      # the 32 hoof parts are nowhere near it, and stay solid
     # click one on the body, then take it off
@@ -82,7 +82,11 @@ with sync_playwright() as pw:
     # the deep vessels and nerves: what one feeds stays half clear beside it, and a nerve lights the muscles it works
     for q,n,f,w in(('redworm','Cranial mesenteric artery and jejunal arteries','jejunal','thromboembolic colic'),('mycosis','Internal carotid artery','internal-carotid','guttural pouch'),('coronaria','Coronary arteries','coronary','Wall of the heart'),('portae','Portal vein','portal','Everything taken up'),('trigeminal','Maxillary nerve (V2)','v2','upper teeth'),('vertebralis','Vertebral artery','vertebral','transverse processes')):
         p.fill('#atlas input',q); btn(n).count() or p.fill('#atlas input',n.split(' (')[0]); btn(n).click(); p.wait_for_timeout(900); s=st(); t=p.inner_text('#facts'); assert n in t and w in t and s['glass']>100 and (s['shown']==N or s['half']),(n,s,t); shot('deep-'+f)
-    for n,c in(('Oculomotor nerve (III)',5),('Abducent nerve (VI)',2),('Trochlear nerve (IV)',1),('Hypoglossal nerve (XII)',4),('Mandibular nerve (V3)',6)):
+    # the limbs: the rest of the vessels and nerves fade beside a chosen one, so it can be found
+    for q,n,f,w in(('terminalis','Arteries inside the foot, forelimb','foot','terminal arch'),('profunda brachii','Deep brachial artery','deep-brachial','radial nerve'),('iliacofemoralis','Iliacofemoral and lateral circumflex femoral artery','iliacofemoral','shaft of the ilium'),('suspensory','Deep branch of the lateral plantar nerve','deep-plantar','splint bone'),('trunci','Lateral thoracic nerve','lateral-thoracic','twitch'),('medianus','Median nerve','median','')):
+        p.fill('#atlas input',q); btn(n).count() or p.fill('#atlas input',n); btn(n).click(); p.wait_for_timeout(900); s=st(); t=p.inner_text('#facts'); assert n in t and w in t and s['glass']>90,(n,s,t); shot('limb-'+f)
+    btn('Show all').click(); p.wait_for_timeout(700)
+    for n,c in(('Oculomotor nerve (III)',5),('Abducent nerve (VI)',2),('Trochlear nerve (IV)',1),('Thoracodorsal nerve',1),('Subscapular nerves',1),('Cranial and caudal pectoral nerves',4),('Hypoglossal nerve (XII)',4),('Mandibular nerve (V3)',6)):
         p.fill('#atlas input',n.split(' (')[0]); btn(n).click(); p.wait_for_timeout(700); p.click('[data-supply]'); p.wait_for_timeout(700); k=p.locator('#supplied button').count()-1; assert k==c,(n,k,p.inner_text('#facts')); shot('works-'+n.split()[0].lower())
     btn('Show all').click(); p.wait_for_timeout(700); assert st()['shown']==N and st()['glass']==0,st()
     # recall: the right answer scores, and only one of the four is right
