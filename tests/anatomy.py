@@ -13,7 +13,7 @@ with sync_playwright() as pw:
     A=p.locator('#atlas'); st=lambda:p.evaluate("document.querySelector('#atlas').atlasState()"); btn=lambda t:A.get_by_role('button',name=t,exact=True)
     p.keyboard.press('e'); p.wait_for_selector('#atlas[open] main:not([inert])',timeout=60000)
     p.wait_for_function("document.querySelector('#atlas').atlasState().shown>200",timeout=8000); p.wait_for_timeout(1400); s=st(); assert all(s['on'].values()) and s['glass']==0,s; shot('all')
-    V=('artery','vein','nerve','organ'); N=s['shown']      # both sides of everything
+    V=('artery','vein','nerve','organ','lymph'); N=s['shown']      # both sides of everything
     # peel by layer
     p.click('#layers [data-layer=muscle_sup]'); assert not st()['on']['muscle_sup'] and st()['shown']<N; shot('deep')
     p.click('#layers [data-layer=muscle_deep]'); p.click('#layers [data-layer=tendon]'); p.wait_for_timeout(200); shot('vessels'); [p.click(f'#layers [data-layer={k}]') for k in V[:3]]; p.wait_for_timeout(200); shot('organs'); btn('Right').click(); p.wait_for_timeout(800); shot('organs-right'); btn('Left').click(); p.wait_for_timeout(800); [p.click(f'#layers [data-layer={k}]') for k in V[:3]]
@@ -68,7 +68,7 @@ with sync_playwright() as pw:
         btn('Isolate region').click(); p.wait_for_timeout(700); f in('sesamoidean','hyoid') and shot('j-'+f+'-region'); btn('Show all').click(); p.wait_for_timeout(700)
     # recall: the right answer scores, and only one of the four is right
     p.click('#quiz')
-    for sub in('muscle_sup','muscle_deep','nerve','organ'):
+    for sub in('muscle_sup','muscle_deep','nerve','organ','lymph'):
         p.select_option('[data-q=subject]',sub); p.click('[data-q=recall]')
         for g in p.locator('[data-q=region] option').evaluate_all('o=>o.map(x=>x.value)'):
             p.select_option('[data-q=region]',g); o=p.locator('.qopts button').all_inner_texts(); assert len(set(o))==4,(sub,g,o)

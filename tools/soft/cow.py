@@ -18,6 +18,7 @@ head=[m for k,m in B.items() if not k.startswith('horn')]
 b.BONE=np.zeros_like(b.BONE); b.HEAD=gaussian_filter(grey_closing(maximum_filter(b.field(head),3),(25,25)),1.6); b.SKIN.clear(); b.SKIN['k']=b.HEAD
 import organs
 from organs import tube,part,skin
+from head import U,ear,plate,scroll
 # the top of the skull at (x, z): the forehead faces up, so it can't be reached from the side
 Q=np.concatenate([b.points(m,6e5) for m in head]); GT=.004; TX,TZ=.94,-.16; top=np.full((140,81),-1.); i=((Q[:,0]-TX)/GT).astype(int); j=((Q[:,2]-TZ)/GT).astype(int); np.maximum.at(top,(i,j),Q[:,1])
 top=grey_closing(top,(9,9)); top=gaussian_filter(np.maximum(top,top[:,::-1]),1.2)
@@ -72,30 +73,11 @@ VESSELS=[
 ]
 def gland(id,*path,off=0,n=30):return dict(id=id,layer='organ',rings=[skin([list(p) for p in path],0,0,n,off)])
 def node(id,p,w,h,d,**kw):      # a lymph node: a bean, long way fore and aft
-    x,y,z=p; return dict(id=id,layer='organ',rings=[tube([[x-w/2,y,z,h*.6,d*.6],[x,y,z,h,d],[x+w/2,y,z,h*.6,d*.6]],nr=12,nu=12)],**kw)
-U=dict(n0=(0,1,0))      # with this a tube's points are [x, y, z, width, height]
+    x,y,z=p; return dict(id=id,layer='lymph',rings=[tube([[x-w/2,y,z,h*.6,d*.6],[x,y,z,h,d],[x+w/2,y,z,h*.6,d*.6]],nr=12,nu=12)],**kw)
 def incisor(x,z,lean,w):      # a spade on a round root, leaning forward and out
     o=np.array([math.cos(lean),0,-math.sin(lean)]); d=o*.62+np.array([0,.78,0]); d/=np.linalg.norm(d); n=np.cross(d,np.cross(o,[0,1,0])); p=np.array([x,1.324,z])
     return tube([[*(p-d*.018),.005,.005],[*(p-d*.006),.007,.007],[*(p+d*.002),w*.72,.008],[*(p+d*.010),w*1.02,.0065],[*(p+d*.016),w,.004],[*(p+d*.019),w*.86,.0025]],nr=14,nu=16,n0=tuple(n),cap=(1,.5),ease=2)
-def ear(g=1):      # a leaf of cartilage, rolled into a tube at its base
-    A=np.array; axis=b.spline(A([[1.022,1.462,-.080],[1.020,1.470,-.115],[1.010,1.474,-.165],[.998,1.470,-.220],[.988,1.460,-.272]]),30); u=np.linspace(0,1,30)
-    half=np.interp(u,[0,.12,.3,.55,.8,.94,1],[.040,.050,.064,.062,.044,.022,.006]); bend=np.radians(np.interp(u,[0,.15,.35,.6,1],[165,140,95,68,45])); back=np.interp(u,[0,.3,1],[0,.012,.008]); T=np.gradient(axis,axis=0); T/=np.linalg.norm(T,axis=1)[:,None]; rows=[]
-    for i in range(30):
-        o=A([.86,-.22,-.45]); o-=T[i]*(o@T[i]); o/=np.linalg.norm(o); v=np.cross(T[i],o); f=np.linspace(-1,1,17)*bend[i]; R=half[i]/bend[i]; r=[]
-        for off in(0,-.0035): r.append(axis[i]+((R-(R+off)*np.cos(f))[:,None]*o+((R+off)*np.sin(f))[:,None]*v)-o*back[i])
-        rows.append(np.concatenate([r[0],r[1][::-1]]))
-    return np.array(rows)
-def plate(top,floor,w):      # the septum: a sheet in the midline between two lines
-    a=b.spline(np.array(top,float),40); c=b.spline(np.array(floor,float),40); rows=[]
-    for p,q in zip(a,c):
-        f=np.linspace(0,1,8); m=np.outer(1-f,p)+np.outer(f,q); rows.append(np.concatenate([np.c_[m,0*f-w/2],np.c_[m,0*f+w/2][::-1]]))
-    return np.array(rows)
-def scroll(path,turns):      # a shelf of bone hung from the side wall and rolled up: path [x, y, z, height, reach]
-    P=b.spline(np.array(path,float),34); rows=[]; e=np.sqrt(np.clip(1-np.abs(np.linspace(-1,1,34))**6,.02,1))
-    for k,(x,y,z,h,w) in enumerate(P):
-        a=np.linspace(0,turns*2*np.pi,30); r=np.linspace(1,.42,30); mid=np.c_[y+h/2*r*np.cos(a+.6)*e[k],z+w/2*r*np.sin(a+.6)*e[k]]; n=np.gradient(mid,axis=0); n/=np.linalg.norm(n,axis=1)[:,None]+1e-9; n=np.c_[-n[:,1],n[:,0]]*.0011
-        r=np.concatenate([mid+n,(mid-n)[::-1]]); rows.append(np.c_[np.full(len(r),x),r])
-    return np.array(rows)
+EAR=[[1.022,1.462,-.080],[1.020,1.470,-.115],[1.010,1.474,-.165],[.998,1.470,-.220],[.988,1.460,-.272]]
 def solid():
     O='organ'
     sinus=[]
@@ -114,7 +96,7 @@ def solid():
      part('brain',*[tube([[1.012,1.484,g*.019,.036,.040],[1.040,1.496,g*.023,.046,.058],[1.075,1.496,g*.022,.044,.056],[1.112,1.482,g*.014,.028,.032]],nr=14,nu=18,n0=(0,1,0),shape=lambda u,a:1+.035*np.sin(u[:,None]*34+4*np.sin(a*3)[None])) for g in(1,-1)],tube([[.996,1.476,0,.034,.026],[1.010,1.482,0,.044,.036],[1.026,1.480,0,.038,.030]],nr=14,nu=12,n0=(0,1,0)),tube([[1.050,1.468,0,.030,.020],[1.010,1.464,0,.024,.018],[.975,1.456,0,.017,.014]],nr=12,nu=14,n0=(0,1,0))),
      part('frontal_sinus',*sinus),
      *[dict(id=f'incisor_{i+1}',layer='bone',rings=[incisor(*q)]) for i,q in enumerate([(1.4205,-.0085,.10,.0165),(1.4155,-.0225,.42,.0160),(1.4060,-.0325,.85,.0150),(1.3945,-.0375,1.15,.0135)])],
-     dict(id='auricle',layer=O,rings=[ear()]),
+     dict(id='auricle',layer=O,rings=[ear(EAR,(.86,-.22,-.45))]),
      part('nasal_septum',plate([[1.178,1.492],[1.23,1.484],[1.30,1.460],[1.37,1.435],[1.432,1.405]],[[1.215,1.428],[1.26,1.400],[1.32,1.383],[1.38,1.371],[1.436,1.368]],.005)),
      dict(id='dorsal_concha',layer=O,rings=[scroll([[1.178,1.476,-.018,.026,.026],[1.22,1.468,-.017,.030,.026],[1.28,1.451,-.014,.026,.020],[1.34,1.432,-.011,.020,.014],[1.385,1.419,-.009,.012,.009]],1.15)]),
      dict(id='ventral_concha',layer=O,rings=[scroll([[1.200,1.428,-.025,.034,.034],[1.24,1.424,-.025,.046,.038],[1.29,1.413,-.022,.042,.032],[1.34,1.401,-.017,.032,.022],[1.385,1.391,-.014,.018,.014],[1.412,1.386,-.013,.009,.008]],1.35)]),
@@ -135,8 +117,8 @@ def solid():
      dict(id='mandibular_gland',layer=O,rings=[tube([[.990,1.440,-.062,.020,.014],[1.000,1.395,-.068,.036,.020],[1.022,1.335,-.066,.040,.024],[1.062,1.282,-.050,.042,.030],[1.105,1.256,-.034,.040,.034],[1.130,1.250,-.028,.024,.022]],nr=14)]),
      dict(id='sublingual_gland',layer=O,rings=[tube([[1.150,1.300,-.040,.012,.007],[1.220,1.292,-.032,.016,.009],[1.300,1.300,-.020,.014,.008],[1.365,1.310,-.010,.007,.005]],nr=10)]),
      dict(id='buccal_glands',layer=O,rings=[skin([[1.165,1.388,.014,.008],[1.230,1.368,.016,.009],[1.290,1.352,.014,.008],[1.338,1.338,.010,.006]],0,0,40,-.004),skin([[1.160,1.300,.014,.008],[1.230,1.300,.020,.011],[1.290,1.306,.018,.010],[1.336,1.318,.010,.006]],0,0,40,-.004)]),
-     dict(id='mandibular_lymph_node',layer=O,rings=[skin([[1.092,1.254,.010,.008],[1.108,1.246,.024,.016],[1.126,1.242,.010,.008]],0,0,16,.004)]),
-     dict(id='parotid_lymph_node',layer=O,rings=[skin([[1.072,1.460,.012,.008],[1.069,1.435,.026,.014],[1.066,1.410,.012,.008]],0,0,18,-.004)]),
+     dict(id='mandibular_lymph_node',layer='lymph',rings=[skin([[1.092,1.254,.010,.008],[1.108,1.246,.024,.016],[1.126,1.242,.010,.008]],0,0,16,.004)]),
+     dict(id='parotid_lymph_node',layer='lymph',rings=[skin([[1.072,1.460,.012,.008],[1.069,1.435,.026,.014],[1.066,1.410,.012,.008]],0,0,18,-.004)]),
      node('medial_retropharyngeal_node',(1.022,1.392,-.022),.050,.030,.020),node('lateral_retropharyngeal_node',(.978,1.404,-.078),.044,.030,.018),
     ]
 if __name__=='__main__':

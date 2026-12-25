@@ -17,8 +17,8 @@ with sync_playwright() as pw:
     to('cow','Cow Atlas'); s=st(); N=s['shown']; print('cow',s,p.inner_text('#count')); assert N>70 and all(s['on'].values()); shot('all')
     for v in('Right','Cranial','Caudal','Dorsal','Medial'): btn(v).click(); p.wait_for_timeout(800); shot(v.lower())
     btn('Left').click(); p.wait_for_timeout(800)
-    p.click('#layers [data-layer=muscle_sup]'); p.wait_for_timeout(200); shot('deep'); p.click('#layers [data-layer=muscle_deep]'); p.wait_for_timeout(200); shot('vessels'); [p.click(f'#layers [data-layer={k}]') for k in('artery','vein','nerve')]; p.wait_for_timeout(200); shot('organs'); p.click('#layers [data-layer=organ]'); p.click('#layers [data-layer=tendon]'); p.wait_for_timeout(200); assert st()['shown']==0; shot('bones')
-    for k in('muscle_sup','muscle_deep','tendon','artery','vein','nerve','organ'):p.click(f'#layers [data-layer={k}]')
+    p.click('#layers [data-layer=muscle_sup]'); p.wait_for_timeout(200); shot('deep'); p.click('#layers [data-layer=muscle_deep]'); p.wait_for_timeout(200); shot('vessels'); [p.click(f'#layers [data-layer={k}]') for k in('artery','vein','nerve')]; p.wait_for_timeout(200); shot('organs'); p.click('#layers [data-layer=organ]'); p.click('#layers [data-layer=lymph]'); assert p.locator('#layers [data-layer=tendon]').count()==0; p.wait_for_timeout(200); assert st()['shown']==0; shot('bones')
+    for k in('muscle_sup','muscle_deep','lymph','artery','vein','nerve','organ'):p.click(f'#layers [data-layer={k}]')
     assert st()['shown']==N
     rows=p.locator('#regions button'); n=rows.count(); print('rows',n)
     for i in range(n):      # every row opens with facts and the part in view
@@ -27,7 +27,7 @@ with sync_playwright() as pw:
     p.fill('#atlas input','facial nerve'); btn('Facial nerve (VII)').click(); p.wait_for_timeout(700); print('supply',p.inner_text('[data-supply]')); p.click('[data-supply]'); p.wait_for_timeout(800); shot('supply'); btn('Show all').click(); p.wait_for_timeout(700)
     p.click('#labels'); p.wait_for_timeout(200); assert p.locator('.tag').count()>5; shot('labels'); p.click('#labels')
     p.click('#quiz')
-    for sub in('bone','muscle_sup','muscle_deep','nerve','organ'):
+    for sub in('bone','muscle_sup','muscle_deep','nerve','organ','lymph'):
         p.select_option('[data-q=subject]',sub)
         for q in('find','name') if sub=='bone' else ('find','name','recall'):
             p.click(f'[data-q={q}]'); p.wait_for_timeout(350); k=p.evaluate("document.querySelector('#atlas').quizState()")
