@@ -1,5 +1,6 @@
 """Examine's soft tissue: layers, picking, facts, hiding, search, labels and the muscle quiz.
    python3 tests/anatomy.py [port|url] [webkit] [out dir]"""
+import re
 import os,sys
 from playwright.sync_api import sync_playwright
 a=sys.argv[1:]; wk='webkit' in a; a=[x for x in a if x!='webkit']
@@ -103,7 +104,7 @@ with sync_playwright() as pw:
     say('right '+name()); assert 'Check the side' in p.inner_text('.qhint') and Q()['asked']==0; say(name().upper()); assert 'Correct' in p.inner_text('.qresult') and Q()['score']==s0+1; shot('type-right'); after()
     n=name(); say('liver'); assert 'Not that one' in p.inner_text('.qresult') and n in p.inner_text('.qresult') and 'come up again' in p.inner_text('.qresult'); shot('type-wrong'); after()
     for i in range(4): assert name()!=n; p.click('[data-q=shown]'); assert name() in p.inner_text('.qresult'); after()
-    assert name()==n,(name(),n); w=max(n.split(' (')[0].replace(',','').split(),key=len); say(n.split(' (')[0].replace(w,w[:3]+w[4]+w[3]+w[5:] if w[3]!=w[4] else w[:-1])); assert 'Correct' in p.inner_text('.qresult') and n in p.inner_text('.qresult'),(n,p.inner_text('.qresult')); after()
+    assert name()==n,(name(),n); plain=re.sub(r' \([^)]*\)','',n); w=max(plain.replace(',','').split(),key=len); say(plain.replace(w,w[:3]+w[4]+w[3]+w[5:] if w[3]!=w[4] else w[:-1])); assert 'Correct' in p.inner_text('.qresult') and n in p.inner_text('.qresult'),(n,p.inner_text('.qresult')); after()
     p.select_option('[data-q=subject]','bone'); assert Q()['mode']=='type'; p.wait_for_timeout(500); shot('type-bone'); say(name()); assert 'Correct' in p.inner_text('.qresult'); p.click('[data-q=name]')
     p.select_option('[data-q=subject]','bone'); assert p.locator('[data-q=recall]').count()==0 and p.locator('.qopts button').count()==4; p.click('[data-q=stop]'); p.wait_for_timeout(700); assert st()['shown']==N,st()
     # the inside of a limb, from the other side with that side's limb out of the way
